@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.209 — операция</title>
+  <title>Боевой модуль v13.210 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -19,7 +19,7 @@
 
    <!-- Главное меню -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.209</h1>
+    <h1>⚔️ Боевой модуль v13.210</h1>
     <button class="menu-btn" onclick="quickStartCampaign()" style="background:#27ae60; font-weight:700;">⚡ Быстрый старт</button>
     <button class="menu-btn" onclick="openBattle()">⚡ Бой</button>
     <button class="menu-btn" onclick="openCampaign()">🎖️ Компания</button>
@@ -32,7 +32,7 @@
     <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить данные</button>
     <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
     <!-- ⚡ v13.041 / v13.059: версия + рабочее принудительное обновление сервис-воркера -->
-    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.209</p>
+    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.210</p>
     <button class="menu-btn" onclick="forceAppUpdate()" style="background:#8e44ad;">🔄 Обновить игру (свежая версия)</button>
     <p id="appUpdateStatus" role="status" aria-live="polite" style="display:none; color:#aaa; font-size:0.85rem; margin:4px 0;"></p>
     <p style="color:#aaa; margin-top:30px;">Если кнопка «Выход» не работает – просто закройте вкладку.</p>
@@ -75,7 +75,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.209 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.210 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -731,7 +731,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.209';
+var APP_VERSION = 'v13.210';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -6029,8 +6029,36 @@ function pluralRu(count, one, few, many) {
     if (n1 >= 2 && n1 <= 4) return few;
     return many;
 }
+// ⚡ v13.210 (п.2): блок пополнения разгромленного взвода у штаба (БК из склада).
+function routedReplenishMarkup(unit) {
+    try {
+        if (!unit || !unit.operationalRouted || unit.operationalAtHQ !== true) return '';
+        if (typeof replenishRoutedUnitFromDepot !== 'function') return '';
+        const idx = (appData.campaign.opUnits || []).indexOf(unit);
+        if (idx < 0) return '';
+        return `<div class="op-unit-drawer-cards" style="border-color:#27ae60;"><b>📦 Сбор у штаба</b>` +
+            `<p style="margin:4px 0;color:#bbb;font-size:.8rem;">Взвод отошёл к штабу. Отделения другого взвода примите кнопками «Пополнение взвода», боезапас — из запаса склада снабжения.</p>` +
+            `<button type="button" onclick="replenishRoutedUnitFromDepot(${idx})" style="margin-top:6px;background:#27ae60;">📦 Пополнить БК из запаса склада</button></div>`;
+    } catch (e) { return ''; }
+}
+// ⚡ v13.210 (п.1): при выборе отряда на оперкарте — уведомление о состоянии
+//    его машины(ы): застряла / сломалась (ремонт идёт автоматически).
+function notifyUnitVehicleStatusOnSelect(unit) {
+    try {
+        if (!unit || typeof opUnitIsMotorVehicle !== 'function' || !opUnitIsMotorVehicle(unit)) return;
+        const stuck = Number(unit.stuckTurns) > 0;
+        const broken = !!unit.brokenDown;
+        if (!stuck && !broken) return;
+        const turnsLeft = Math.max(1, Number(unit.vehicleRepairTurns) || 0);
+        const state = stuck
+            ? '🪤 застряла — экипаж вытаскивает, этот ход без движения'
+            : `🔧 сломалась (обездвижена) — идёт автоматический ремонт, осталось ~${turnsLeft * 10} мин`;
+        log(`🚙 [${unit.name}] машина ${state}.`);
+    } catch (e) {}
+}
 function showOpUnitInfoPopup(unit) {
     if (!unit) return;
+    notifyUnitVehicleStatusOnSelect(unit);
     let popup = document.getElementById('opUnitInfoPopup');
     if (!popup) {
         popup = document.createElement('aside'); popup.id = 'opUnitInfoPopup'; popup.setAttribute('role', 'complementary');
@@ -6306,6 +6334,7 @@ function showOpUnitInfoPopup(unit) {
       `<div class="op-unit-drawer-cards"><b>📋 Отделения (сводка)</b><div style="margin-top:5px;">${squadRows}${prisonerLossNote}</div></div>` +
       `<div class="op-unit-drawer-cards"><b>✨ Активированные бонусы и дебаффы</b><div style="margin-top:5px;">${cardMarkup}</div></div>` +
       supplyMarkup +
+      routedReplenishMarkup(unit) +
       (typeof platoonMergeMarkup==='function' ? platoonMergeMarkup(unit) : '') +
       reconSplitMarkup +
       reconOnMissionMarkup +
@@ -35843,7 +35872,17 @@ function executeMoveOrder(unit, order) {
         // Враг на гексе — вступаем в бой.
         if (enemiesOnNext.length > 0) {
             startTacticalBattle([unit], enemiesOnNext, { battleHexKey: `${unit.col},${unit.row}` });
-            order.status = 'completed';
+            // ⚡ v13.210 (п.8): бой на пути больше НЕ «выполняет» приказ — отряд
+            //    продолжит движение к цели после боя. Приказ завершается только
+            //    если цель достигнута или это штурм цели (бой в зоне штурма).
+            const reachedTargetNow = unit.col === targetCol && unit.row === targetRow;
+            const assaultDoneNow = order.behavior === 'assault' && assaultObjective &&
+                getOpHexDistance(unit.col, unit.row, assaultObjective.col, assaultObjective.row) <= assaultZoneRadius;
+            if (reachedTargetNow || assaultDoneNow) {
+                order.status = 'completed';
+            } else {
+                log(`📋 [${unit.name}] Приказ остаётся активным: после боя отряд продолжит путь к (${targetCol},${targetRow}).`);
+            }
             saveData();
             redrawOperationalMap();
             renderActiveOrders();
@@ -49071,8 +49110,8 @@ function checkEnemyEncounter(unit, behavior, order) {
             return true;
         }
 
-        case 'ignore': // Игнорировать — продолжать путь
-            log(`🚶 ${unit.name} игнорирует врага и продолжает путь.`);
+        case 'ignore': // ⚡ v13.210 (п.8): «Продолжить» — игнорировать врага, приказ НЕ срывается
+            log(`🚶 ${unit.name} игнорирует врага — приказ продолжается.`);
             return false;
 
         case 'assault': // Штурмовать — сближаться для тактического боя
@@ -49087,7 +49126,9 @@ function checkEnemyEncounter(unit, behavior, order) {
                 return false;
             }
 
-            log(`⚡ ${unit.name} штурмует врага!`);
+            log(assaultObjective
+                ? `⚡ ${unit.name} штурмует цель (${assaultObjective.col},${assaultObjective.row}): враг — «${closestEnemy.name}».`
+                : `⚡ ${unit.name} штурмует врага!`);
             if (dist === 0) {
                 startTacticalBattle([unit], [closestEnemy]);
                 if (order) order.status = 'completed';
@@ -50705,12 +50746,15 @@ function onlineOnSnapshotSync() {
   <!-- Поведение при встрече с врагом -->
   <div id="orderBehaviorBlock" style="margin-top:4px;">
     <label style="color:#aaa;">При встрече с врагом: </label>
+    <!-- ⚡ v13.210 (п.8): подприказ «при встрече» — 4 опции. «Продолжить» =
+         игнорировать врага и ДОЙТИ до цели (приказ не срывается); «Штурм цели»
+         бьёт врага у целевого гекса, а не ближайшего; старые подприказы
+         «отступить»/«перехват» в старых сохранениях продолжают работать. -->
     <select id="orderBehavior" style="background:#444; color:#fff;">
-      <option value="hold">🛡️ Закрепиться и ждать</option>
-      <option value="engage">⚔️ Атаковать</option>
-      <option value="retreat">🏃 Отступить</option>
-      <option value="ignore">🚶 Игнорировать</option>
-      <option value="assault">⚡ Штурмовать</option>
+      <option value="ignore">🚶 Продолжить (игнорировать врага)</option>
+      <option value="engage">⚔️ Атаковать ближайшего</option>
+      <option value="assault">⚡ Штурм цели</option>
+      <option value="hold">🛡️ Ждать (закрепиться на точке)</option>
     </select>
   </div>
 
