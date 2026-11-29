@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.211 — операция</title>
+  <title>Боевой модуль v13.212 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -19,7 +19,7 @@
 
    <!-- Главное меню -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.211</h1>
+    <h1>⚔️ Боевой модуль v13.212</h1>
     <button class="menu-btn" onclick="quickStartCampaign()" style="background:#27ae60; font-weight:700;">⚡ Быстрый старт</button>
     <button class="menu-btn" onclick="openBattle()">⚡ Бой</button>
     <button class="menu-btn" onclick="openCampaign()">🎖️ Компания</button>
@@ -32,7 +32,7 @@
     <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить данные</button>
     <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
     <!-- ⚡ v13.041 / v13.059: версия + рабочее принудительное обновление сервис-воркера -->
-    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.211</p>
+    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.212</p>
     <button class="menu-btn" onclick="forceAppUpdate()" style="background:#8e44ad;">🔄 Обновить игру (свежая версия)</button>
     <p id="appUpdateStatus" role="status" aria-live="polite" style="display:none; color:#aaa; font-size:0.85rem; margin:4px 0;"></p>
     <p style="color:#aaa; margin-top:30px;">Если кнопка «Выход» не работает – просто закройте вкладку.</p>
@@ -75,7 +75,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.211 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.212 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -731,7 +731,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.211';
+var APP_VERSION = 'v13.212';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -39628,13 +39628,22 @@ function updateOrderFieldVisibility(type) {
     // ⚡ v13.157: «observe» не требует целевого гекса — юнит наблюдает со своей позиции
     const hexTypes = ['attack', 'shoot', 'shoot_at', 'ambush', 'recon', 'defend', 'artillery_strike', 'moving_fire'];
     const routeTypes = ['move', 'retreat'];
-    const behaviorTypes = ['move', 'attack', 'recon', 'observe', 'retreat', 'moving_fire'];
+    // ⚡ v13.212 (упрощение): подприказ «при встрече» — только у приказов с
+    //    маршрутом (движение / отступление / сопровождение). У «атаки» и «огня
+    //    на ходу» поведение определяется самим типом приказа; скрытое меню
+    //    сбрасывается на нейтральное «Ждать», чтобы старое значение не протекало.
+    const behaviorTypes = ['move', 'retreat', 'escort'];
     const hexBlock = document.getElementById('orderTargetHexBlock');
     const routeBlock = document.getElementById('orderWaypointsBlock');
     const behaviorBlock = document.getElementById('orderBehaviorBlock');
     if (hexBlock) hexBlock.style.display = hexTypes.includes(type) ? 'block' : 'none';
     if (routeBlock) routeBlock.style.display = routeTypes.includes(type) ? 'block' : 'none';
-    if (behaviorBlock) behaviorBlock.style.display = behaviorTypes.includes(type) ? 'block' : 'none';
+    if (behaviorBlock) {
+        behaviorBlock.style.display = behaviorTypes.includes(type) ? 'block' : 'none';
+        const behaviorSelect = document.getElementById('orderBehavior');
+        if (!behaviorTypes.includes(type) && behaviorSelect) behaviorSelect.value = 'hold';
+        if (behaviorTypes.includes(type) && typeof updateOrderBehaviorHint === 'function') updateOrderBehaviorHint();
+    }
     const escortBlock = document.getElementById('orderEscortBlock');
     if (escortBlock) {
         escortBlock.style.display = (type === 'escort') ? 'block' : 'none';
@@ -39771,6 +39780,9 @@ function onOrderTypeChange() {
     if (fireDistanceContainer) {
         fireDistanceContainer.style.display = (type === 'fire_at_will') ? 'block' : 'none';
     }
+    // ⚡ v13.212: выбор «огонь по готовности» сам раскрывает «Дополнительно»
+    const advancedBlock = document.getElementById('orderAdvancedBlock');
+    if (advancedBlock) advancedBlock.open = (type === 'fire_at_will');
     if (type === 'fire_at_will') {
         const unitSelect = document.getElementById('orderTargetUnit');
         const selectedUnit = unitSelect && appData.campaign && appData.campaign.opUnits
@@ -49338,6 +49350,23 @@ function findRetreatHexFromEnemy(unit, enemy) {
     });
     return best;
 }
+// ⚡ v13.212 (упрощение): одной строкой — что делает выбранный подприказ.
+const ORDER_BEHAVIOR_HINTS = {
+    ignore: 'Отряд игнорирует врага и доходит до цели; бой на пути не срывает приказ.',
+    avoid: 'Обойдёт противника стороной; если втянуть в бой — отойдёт к своему маршруту.',
+    engage: 'Откроет огонь по готовности по ближайшему обнаруженному врагу.',
+    assault: 'Дойдёт и атакует врага у целевого гекса (зона штурма).',
+    hold: 'Дойдёт до точки и закрепится; ответный огонь с заданной дистанции.',
+    retreat: 'Старый подприказ: отходит от врага примерно на 3 гекса.',
+    skirmish: 'Старый подприказ: держит дистанцию около 2 гексов, приказ продолжается.',
+};
+function updateOrderBehaviorHint() {
+    const hint = document.getElementById('orderBehaviorHint');
+    const behaviorSelect = document.getElementById('orderBehavior');
+    if (!hint) return;
+    const value = behaviorSelect ? behaviorSelect.value : 'hold';
+    hint.textContent = ORDER_BEHAVIOR_HINTS[value] || '';
+}
 function onOrderBehaviorChange() {
     const behaviorSelect = document.getElementById('orderBehavior');
     const assaultArmorOption = document.getElementById('assaultArmorOption');
@@ -49346,6 +49375,10 @@ function onOrderBehaviorChange() {
 
     // ⚡ v13.018: галочка «не штурмовать бронетехнику» видна ВСЕГДА
     assaultArmorOption.style.display = 'block';
+    updateOrderBehaviorHint();
+    // ⚡ v13.212: при штурме раскрываем «Дополнительно» — галочка бронетехники рядом
+    const advanced = document.getElementById('orderAdvancedBlock');
+    if (advanced) advanced.open = behaviorSelect.value === 'assault';
 }
   </script>
 
@@ -50890,15 +50923,22 @@ function onlineOnSnapshotSync() {
          игнорировать врага и ДОЙТИ до цели (приказ не срывается); «Штурм цели»
          бьёт врага у целевого гекса, а не ближайшего; старые подприказы
          «отступить»/«перехват» в старых сохранениях продолжают работать. -->
-    <select id="orderBehavior" style="background:#444; color:#fff;">
+    <select id="orderBehavior" style="background:#444; color:#fff;" onchange="onOrderBehaviorChange()">
       <option value="ignore">🚶 Продолжить (игнорировать врага)</option>
       <option value="avoid">🛡️ Не вступать в бой (обходить)</option>
       <option value="engage">⚔️ Атаковать ближайшего</option>
       <option value="assault">⚡ Штурм цели</option>
       <option value="hold">🛡️ Ждать (закрепиться на точке)</option>
     </select>
+    <!-- ⚡ v13.212 (упрощение): одной строкой — что делает выбранный подприказ -->
+    <div id="orderBehaviorHint" style="color:#8ecbff; font-size:.75rem; margin-top:3px; min-height:1em;"></div>
   </div>
 
+  <!-- ⚡ v13.212 (упрощение): редко меняемые параметры убраны в свёрнутый
+       блок «⚙️ Дополнительно»; значения по умолчанию работают без раскрытия. -->
+  <details id="orderAdvancedBlock" style="margin-top:4px;">
+    <summary style="color:#8ecbff; cursor:pointer; font-size:.8rem;">⚙️ Дополнительно (огонь по готовности, штурм бронетехники)</summary>
+    <div style="padding-top:4px;">
         <div id="assaultArmorOption" style="display:block; margin-top:4px;">
     <label style="color:#aaa;">
         <input type="checkbox" id="assaultIgnoreArmor" checked>
@@ -50911,6 +50951,8 @@ function onlineOnSnapshotSync() {
     <input type="number" id="orderFireDistance" value="3" min="1" max="5" style="width:50px; background:#444; color:#fff;">
     <span style="color:#aaa;">гексов</span>
   </div>
+    </div>
+  </details>
 
   <!-- ⚡ v13.069 (R48#3): скрытное движение — только для не-техники -->
   <div id="orderStealthBlock" style="display:none; margin-top:4px;">

@@ -228,7 +228,10 @@ test('Поля панели показываются только нужным �
     route: s.elements.orderWaypointsBlock.style.display,
     behavior: s.elements.orderBehaviorBlock.style.display }; };
   assert.deepEqual(vis('move'), { hex: 'none', route: 'block', behavior: 'block' });
-  assert.deepEqual(vis('attack'), { hex: 'block', route: 'none', behavior: 'block' });
+  // ⚡ v13.212: подприказ «при встрече» — только у приказов с маршрутом
+  // (движение/отступление/сопровождение); у атаки поле скрыто и сброшено на «Ждать».
+  assert.deepEqual(vis('attack'), { hex: 'block', route: 'none', behavior: 'none' });
+  assert.equal(s.evalCtx("document.getElementById('orderBehavior').value"), 'hold', 'скрытое меню подприказа сброшено на «Ждать»');
   assert.deepEqual(vis('dig_in'), { hex: 'none', route: 'none', behavior: 'none' });
   assert.deepEqual(vis('shoot'), { hex: 'block', route: 'none', behavior: 'none' });
 });
