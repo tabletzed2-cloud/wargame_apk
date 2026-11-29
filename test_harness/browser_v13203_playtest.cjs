@@ -111,10 +111,18 @@ const root = path.resolve(__dirname, '..');
       appData.campaign.enemyOpUnits=[enemy];appData.campaign.activeBattles=[];
       appData.campaign.scenario='valencia';appData.campaign.playerFaction='BeVe';
       startTacticalBattle([ambush],[enemy]);
-      const ambushSquad=appData.squads.find(s=>s.name==='ambush squad');
+      // ⚡ v13.214 (п.2): создание боя не переключает экран и не подменяет
+      //    глобальные тактические данные — они грузятся при входе в бой.
+      check(!appData.currentBattleId,'battle creation alone does not switch globals');
+      const ambushBattle=appData.campaign.activeBattles[0];
+      const ambushSquad=ambushBattle.playerSquads.find(s=>s.name==='ambush squad');
       check(ambushSquad?.camouflaged,'triggered ambusher is camouflaged');
-      check(getBattleSquadHex(appData.map.grid,appData.squads.indexOf(ambushSquad),false)?.key==='4,5','triggered battle uses saved position');
-      check(appData.campaign.activeBattles[0].placement.playerReady,'saved setup does not ask for another deployment');
+      check(ambushSquad?.hexPos?.join(',')==='4,5','triggered battle keeps saved position in record');
+      check(ambushBattle.placement.playerReady,'saved setup does not ask for another deployment');
+      switchToBattle(ambushBattle.id);
+      const liveAmbushSquad=appData.squads.find(s=>s.name==='ambush squad');
+      check(liveAmbushSquad?.camouflaged,'opened ambush battle loads camouflage into globals');
+      check(getBattleSquadHex(appData.map.grid,appData.squads.indexOf(liveAmbushSquad),false)?.key==='4,5','opened battle uses saved position');
       // A second real battle includes passengers whose operational position is null.
       appData.currentBattleId=null;appData.campaign.activeBattles=[];
       const vehicles=SQUAD_TEMPLATES.filter(s=>/БТР Llanero/.test(s.name)).slice(0,2).map(s=>JSON.parse(JSON.stringify(s)));
@@ -123,6 +131,8 @@ const root = path.resolve(__dirname, '..');
       const target={...enemy,name:'opponent',col:3,row:3,prevCol:3,prevRow:3,movedThisTurn:false};
       appData.campaign.playerFaction='A.I.R.F.';appData.campaign.opUnits=[carrier,passenger];appData.campaign.enemyOpUnits=[target];
       startTacticalBattle([carrier],[target]);
+      // ⚡ v13.214 (п.2): открываем созданный бой явным входом — глобалы грузит switchToBattle.
+      switchToBattle(appData.campaign.activeBattles[0].id);
       const btrs=appData.squads.filter(s=>/БТР/.test(s.name));
       check(btrs.length===2 && appData.squads.length===4,'two vehicles and two passenger squads survive final roster filtering');
       check(btrs.every(s=>tacticalBtrCanFire(s)),'passengers assigned to different vehicles');

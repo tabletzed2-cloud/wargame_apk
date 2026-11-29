@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.213
+// ⚡ BUILD-МАРКЕР: v13.215
 // Shared operational playtest rules. No timers or hidden mission entities.
 function reconRouteCheckpoint(unit, order) {
     if (!unit || !order || !order.reconRoute || unit.isInBattle) return false;
@@ -46,7 +46,11 @@ function signalRepairContact(task, opponents, col, row) {
     const turn = Number(appData.campaign.currentTurn) || 1;
     if (task.contactTurn !== turn) {task.contactTurn=turn;task.contactsChecked=[];task.detectedBy=[];}
     for (const enemy of opponents || []) {
+        // ⚡ v13.215 (п.10): разбитый/отступивший взвод не способен стрелять по
+        //    связистам — раньше «застрявший» отряд, потерпевший поражение,
+        //    останавливал или умерщвлял ремонт линии без всякого боя.
         if (!enemy || enemy.isDestroyed || enemy.isSurrendered || enemy.isInBattle ||
+            enemy.isRetreated || enemy.status === 'retreated' || enemy.status === 'surrendered' ||
             !Number.isFinite(enemy.col) || !Number.isFinite(enemy.row)) continue;
         const distance = getOpHexDistance(col,row,enemy.col,enemy.row);
         if (distance > 3) continue;

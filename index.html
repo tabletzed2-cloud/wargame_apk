@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.213 — операция</title>
+  <title>Боевой модуль v13.215 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -19,7 +19,7 @@
 
    <!-- Главное меню -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.213</h1>
+    <h1>⚔️ Боевой модуль v13.215</h1>
     <button class="menu-btn" onclick="quickStartCampaign()" style="background:#27ae60; font-weight:700;">⚡ Быстрый старт</button>
     <button class="menu-btn" onclick="openBattle()">⚡ Бой</button>
     <button class="menu-btn" onclick="openCampaign()">🎖️ Компания</button>
@@ -32,7 +32,7 @@
     <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить данные</button>
     <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
     <!-- ⚡ v13.041 / v13.059: версия + рабочее принудительное обновление сервис-воркера -->
-    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.213</p>
+    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.215</p>
     <button class="menu-btn" onclick="forceAppUpdate()" style="background:#8e44ad;">🔄 Обновить игру (свежая версия)</button>
     <p id="appUpdateStatus" role="status" aria-live="polite" style="display:none; color:#aaa; font-size:0.85rem; margin:4px 0;"></p>
     <p style="color:#aaa; margin-top:30px;">Если кнопка «Выход» не работает – просто закройте вкладку.</p>
@@ -75,7 +75,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.213 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.215 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -731,7 +731,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.213';
+var APP_VERSION = 'v13.215';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -7115,6 +7115,19 @@ if (pickingTargetHex && closestKey) {
         return;
     }
 }
+  // ⚡ v13.214 (п.2): клик по гексу, где идёт тактический бой, открывает этот
+  //    бой (альтернатива списку «⚔️ Текущие бои»). Бой на паузе приказов
+  //    переключается с подсказкой (см. switchToBattle).
+  if (closestKey && minDist < size && typeof switchToBattle === 'function') {
+    const battleHere = (appData.campaign.activeBattles || []).find(b => b && String(b.hexKey || '') === closestKey);
+    if (battleHere) {
+      const miB = document.getElementById('mapInfo');
+      if (miB) { miB.innerHTML = `⚔️ Открываем бой на гексе (${closestKey})…`; miB.style.color = '#f1c40f'; }
+      switchToBattle(battleHere.id);
+      return;
+    }
+  }
+
   const clickedUnitView = findUnitAtClick(
     appData.campaign.opUnits || [],
     clickX, clickY
@@ -12555,8 +12568,12 @@ function startTacticalBattle(playerUnits, enemyUnits, opts) {
 
         // ⚡ v13.053 (R38#3): тихое вступление (зеркало онлайн-боя) или открыт
         //    редактор карты гекса — в бой НЕ переключаемся (раньше фоновое
-        //    событие выдёргивало игрока из редактора окопов на карту боя)
-        if (silentStart || (typeof hexEditorState !== 'undefined' && hexEditorState)) {
+        //    событие выдёргивало игрока из редактора окопов на карту боя).
+        // ⚡ v13.214 (п.2): вступление в идущий бой вообще не переключает экран —
+        //    если этот бой сейчас не открыт, участники просто ждут в списке боёв
+        //    («➡️ Перейти в бой» или клик по гексу боя).
+        if (silentStart || (typeof hexEditorState !== 'undefined' && hexEditorState) ||
+            appData.currentBattleId !== existingBattle.id) {
             // подкрепление в открытый сейчас бой — обновляем и живые данные
             if (appData.currentBattleId === existingBattle.id && Array.isArray(appData.squads)) {
                 existingBattle.playerSquads.forEach(ps => {
@@ -12581,6 +12598,9 @@ function startTacticalBattle(playerUnits, enemyUnits, opts) {
                     });
                 }
                 try { renderSquadSelector(); updateUI(); refreshSquadToPlaceDropdown(); } catch (e) {}
+            }
+            if (appData.currentBattleId !== existingBattle.id) {
+                try { log(`⚔️ Юниты вступили в идущий бой на гексе (${existingBattle.hexKey || '?'}) — бой ждёт в списке «Текущие бои».`); } catch (e) {}
             }
             saveData();
             if (typeof renderActiveBattlesList === 'function') { try { renderActiveBattlesList(); } catch (e) {} }
@@ -12868,55 +12888,27 @@ function startTacticalBattle(playerUnits, enemyUnits, opts) {
         return newBattle;
     }
 
-    // Подменяем глобальные данные
-    // ⚡ v13.108: связь «машина ↔ десант» пересчитываем по итоговому списку отрядов
-    relinkBattlePassengers(playerSquads);
-    appData.squads = playerSquads;
-    relinkBattlePassengers(appData.squads);
-    appData.map = tacticalMap;
-    currentTurn = 1;
-    appData.currentTurn = 1;
-    appData.currentBattleId = newBattle.id;
-    const forceDrawBtn = document.getElementById('btnForceFinishBattleAsDraw');
-    if (forceDrawBtn) forceDrawBtn.style.display = newBattle.onlineMirror ? 'none' : 'inline-block';
-    restoreBattleAP(newBattle);
-    if (appData.squads.length > 0) selectSquad(0);
-    renderSquadSelector();
-    updateUI();
-    // ⚡ v13.024: список размещения заполняется сразу при создании боя
-    refreshSquadToPlaceDropdown();
+    // ⚡ v13.214 (п.2): бой НЕ открывается автоматически — игрок сам открывает
+    //    его из списка боёв («➡️ Перейти в бой») или кликом по гексу боя на
+    //    карте операции. Глобальные тактические данные (appData.squads/map,
+    //    currentBattleId, currentTurn) не трогаем — они загрузятся при входе
+    //    в бой (switchToBattle), как при возвращении в кампанию.
     saveData();
     // ⚡ v13.051 (R36#5): онлайн — сообщаем оппоненту о начале боя (общий бой)
     if (typeof onlineBattleCreated === 'function') { try { onlineBattleCreated(newBattle); } catch (e) { console.warn('onlineBattleCreated:', e.message); } }
-
-    // ⚡ v13.091: на старте каждого тактического боя карты выбирают все подходящие взводы;
-    //    при полном выборе бонусов добавляется случайная карта игрока (v13.136: 2+случайная).
-    //    Затем — кнопка «⚔️ В бой» (activateBattleTab).
-    document.getElementById('campaignMapScreen').style.display = 'none';
-    showOnlyAppScreen('battleApp');
-    syncCampaignBattleTabVisibility();
-    document.getElementById('btnReturnToCampaign').style.display = 'inline-block';
-    document.getElementById('btnFinishBattle').style.display = 'inline-block';
-    appData.currentBattleId = newBattle.id;
-    appData.campaign.lastOpenedHexKey=String(newBattle.hexKey);
-    renderCampaignMiniMap();
-    // ⚡ v13.046 (R31#10): СНАЧАЛА показываем игроку гекс, с которого начался
-    //    бой, и какие отряды в него вступают — затем фаза выбора карт
+    if (typeof renderActiveBattlesList === 'function') { try { renderActiveBattlesList(); } catch (e) {} }
+    if (typeof redrawOperationalMap === 'function') { try { redrawOperationalMap(); } catch (e) {} }
     {
         const hp = String(hexKey).split(',');
         const pNames = playerUnits.map(u => u.name).join(', ');
         const eNames = enemyUnits.map(e => e.name).join(', ');
-        const msg = `⚔️ Начался тактический бой!\n\nГекс начала: (${hp[0]},${hp[1]})\n\nВаши юниты: ${pNames}\nВражеские юниты: ${eNames}\n\n` +
-            (newBattle.placement ? 'Сначала разместите отряды (вкладка «🗺️ Поле боя»), затем выберите бонусные карточки (обычно 2, сапёрам 3) (или пропустите) и нажмите «⚔️ В бой».'
-                                 : 'Выберите бонусные карточки (обычно 2, сапёрам 3) (или пропустите) и нажмите «⚔️ В бой».');
+        const msg = `⚔️ Начался тактический бой на гексе (${hp[0]},${hp[1]}) — ваши: ${pNames}; противник: ${eNames}.\n\n` +
+            'Бой ждёт в списке боёв — откройте кнопкой «➡️ Перейти в бой» или кликните по гексу боя на карте операции.';
         try { alert(msg); } catch (e) { /* WebView без alert */ }
-        log(msg);
         const mi0 = document.getElementById('mapInfo');
-        if (mi0) { mi0.innerHTML = `⚔️ Бой начался на гексе (${hp[0]},${hp[1]}) — ваши: ${pNames}`; mi0.style.color = '#f1c40f'; }
+        if (mi0) { mi0.innerHTML = `⚔️ Бой начался на гексе (${hp[0]},${hp[1]}) — ваши: ${pNames}. Откройте бой из списка боёв или кликните по гексу боя.`; mi0.style.color = '#f1c40f'; }
     }
-    // ⚡ v13.055 (R39#3): сначала размещение, затем карточки
-    if (typeof battleStartUI === 'function') battleStartUI(newBattle);
-    else openCardsTabForBattleStart();
+    return newBattle;
 }
 
 const CAMPAIGN_HIDDEN_BATTLE_TABS = new Set([
@@ -13023,6 +13015,21 @@ function activateBattleTab() {
   document.getElementById('battleTab').style.display = 'block';
   const battleTabBtn = document.querySelector('.tablinks[onclick*="battleTab"]');
   if (battleTabBtn) battleTabBtn.classList.add('active');
+  // ⚡ v13.214 (баг): вкладка «Бой» обязана показывать отряды ИМЕННО этого боя.
+  //    Пока экран боя был скрыт, renderSquadSelector/updateUI откладывались
+  //    (deferHiddenTacticalRoster — вкладка скрыта, открыта «🗺️ Поле боя»),
+  //    и внутрь вкладки оставался HTML прошлого боя: «последний просматриваемый
+  //    отряд из другого боя». Пересобираем выбор и перерисовываем сейчас,
+  //    когда вкладка снова видима.
+  try {
+    if (typeof selectSquad === 'function') {
+      const squadStillHere = !!(appData.squads && appData.squads.length > 0 &&
+        currentSquad && appData.squads.indexOf(currentSquad) === currentSquadIndex);
+      if (!squadStillHere) selectSquad(appData.squads && appData.squads.length > 0 ? 0 : -1);
+    }
+  } catch (e) {}
+  if (typeof renderSquadSelector === 'function') { try { renderSquadSelector(); } catch (e) {} }
+  if (typeof updateUI === 'function') { try { updateUI(); } catch (e) {} }
   document.getElementById('btnReturnToCampaign').style.display = 'inline-block';
   document.getElementById('btnFinishBattle').style.display = 'inline-block';
   const forceDrawBtn = document.getElementById('btnForceFinishBattleAsDraw');
@@ -19406,10 +19413,22 @@ function setStableTacticalHtml(element, html) {
             const statusBadge = st.label
               ? ` <span class="squad-status-badge status-${st.key}" style="background:${st.color};">${st.label}</span>`
               : '';
+            // ⚡ v13.214 (п.3): бейдж автономных анархистов в списке отрядов.
+            //    «Комиссар», взятый РАНЬШЕ карты, блокирует автономию — пишем это в подсказке.
+            const anxSquad = !!(squad.effects && squad.effects.anarchists);
+            const anxNote = (anxSquad && typeof anarchistPlatoonTookCommissar === 'function' && anarchistPlatoonTookCommissar(squad))
+              ? ' — отменено комиссаром' : '';
+            const anxTitle = anxSquad
+              ? (anxNote ? 'Анархисты в отряде, но автономия отменена «Комиссаром»'
+                         : 'Автономные анархисты: сами стреляют и двигаются; игроку доступны только спецдействия (гранаты, дымы)')
+              : '';
+            const anarchistsBadge = anxSquad
+              ? ` <span title="${anxTitle}" style="color:#af7ac5; font-weight:bold; cursor:help;">🌀 анархисты${anxNote}</span>`
+              : '';
             html += `
               <div class="squad-select-card ${activeClass}${lostClass}">
                 <div class="squad-select-info">
-                  ${squad.icon ? `<img src="${squad.icon}" style="height:60px; vertical-align:middle; margin-right:8px;">` : ''}${(appData.factions[squad.faction] && appData.factions[squad.faction].icon) ? `<img src="${appData.factions[squad.faction].icon}" style="height:40px; vertical-align:middle; margin-right:4px;">` : ''}<strong>${squad.name}</strong> [${squad.faction}]${armorStr}${statusBadge} — бойцов: ${aliveCount}/${squad.fighters.length}${status}, дух: ${squad.currentMorale ?? squad.baseMorale}/${squad.baseMorale}
+                  ${squad.icon ? `<img src="${squad.icon}" style="height:60px; vertical-align:middle; margin-right:8px;">` : ''}${(appData.factions[squad.faction] && appData.factions[squad.faction].icon) ? `<img src="${appData.factions[squad.faction].icon}" style="height:40px; vertical-align:middle; margin-right:4px;">` : ''}<strong>${squad.name}</strong> [${squad.faction}]${armorStr}${statusBadge}${anarchistsBadge} — бойцов: ${aliveCount}/${squad.fighters.length}${status}, дух: ${squad.currentMorale ?? squad.baseMorale}/${squad.baseMorale}
                   ${squad.embarkedSquadIndex != null && appData.squads[squad.embarkedSquadIndex] ? ' <span class="embarked-info">🚌 Десант: ' + appData.squads[squad.embarkedSquadIndex].name + '</span>' : ''}
                 </div>
                 <button onclick="selectSquad(${index})" ${isActive ? 'disabled' : ''}>${isActive ? '✅ Текущий' : 'Выбрать'}</button>
@@ -20794,15 +20813,15 @@ function renderActiveCardButtons() {
         ? `<button id="btnCoordinatedSuppression" onclick="beginCoordinatedSuppression()" ${disabled ? 'disabled' : ''}${suppTitle ? ` title="${suppTitle}"` : ''}>🎯 Скоординированное подавление (2 гекса, ${suppLabel})</button> `
         : `<button id="btnSuppressiveFire" onclick="openTargetModal('suppressiveFire')" ${disabled ? 'disabled' : ''}>💫 Подавить (${suppLabel}, патр. x2)</button> `;
   }
-  // Подавление от огня остаётся ручным/временным; низкий дух считается отдельно.
+  // ⚡ v13.215 (п.6): ручное подавление и снятие подавления убраны — состояние
+  //    «подавлен» выставляется и снимается только правилами игры (огонь, дух).
+  //    Осталась только неактивная плашка-индикатор состояния.
   if (!isDotCurrent) {
     const moraleSuppressed = tacticalMoraleIsSuppressed(currentSquad);
     if (currentSquad.suppressed) {
-      shootHtml += `<button id="btnToggleSuppression" onclick="toggleSuppression()" style="background:#f39c12;">💫 Подавлен огнём (снять)</button> `;
+      shootHtml += `<button id="btnToggleSuppression" disabled title="Подавлен огнём: без движения, стрельба −2. Снимется автоматически." style="background:#8e6e2a;">💫 Подавлен огнём</button> `;
     } else if (moraleSuppressed) {
       shootHtml += `<button id="btnToggleSuppression" disabled title="Дух ниже 30%: движение запрещено, меткость −1. Снимется автоматически при восстановлении духа." style="background:#8e6e2a;">😵 Подавлен низким духом (−1)</button> `;
-    } else {
-      shootHtml += `<button id="btnToggleSuppression" onclick="toggleSuppression()" style="background:#555;">😐 Не подавлен</button> `;
     }
   }
 
@@ -21359,10 +21378,12 @@ function tacticalShiftMoralePercent(squad, delta) {
     tacticalSetMoralePercent(squad, next);
     return { before, after: tacticalMoralePercent(squad) };
 }
-// Сколько бойцов в отряде задевает один снаряд: 1–3.
+// ⚡ v13.215 (п.4): снаряд САУ/миномёта задевает меньше бойцов (1–2 вместо 1–3) —
+//    одиночный обстрел щадящий, эффект накапливается при продолжительном огне.
+// Сколько бойцов в отряде задевает один снаряд: 1–2.
 function tacticalArtilleryFightersHit(trenches) {
     const roll = Math.random();
-    let count = roll < 0.5 ? 1 : (roll < 0.8 ? 2 : 3);
+    let count = roll < 0.6 ? 1 : 2;
     if (trenches && count > 2) count = 2;
     return count;
 }
@@ -21562,17 +21583,8 @@ function toggleCrewDeploy(ciIndex) {
 
 
 
-    function toggleSuppression() {
-  if (!currentSquad || !tacticalActionAllowed(currentSquad, 'utility')) return;
-  if ((typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(currentSquad)) || currentSquad.name.includes('ДОТ')) {
-    log('⛔ ДОТ не подвержен подавлению.');
-    return;
-  }
-  currentSquad.suppressed = !currentSquad.suppressed;
-  log(currentSquad.suppressed ? 'Отряд подавлен (-2 меткость).' : 'Подавление снято.');
-  saveData();
-  updateUI();
-}
+// ⚡ v13.215 (п.6): ручной переключатель подавления удалён — состояние «подавлен»
+//    управляется только правилами (подавляющий огонь, низкий дух, артобстрел).
 
 function getSquadGrenadeReplacementInfo(squad) {
   if (!squad) return null;
@@ -30758,6 +30770,16 @@ if (squadIds.length > 0) {
       drawTacticalEncirclementMark(ctx, drawX, drawY, iconSize, squad);
     }
 
+    // ⚡ v13.214 (п.3): бейдж автономных анархистов — 🌀 у иконки отряда.
+    if (squad.effects && squad.effects.anarchists) {
+      ctx.save();
+      ctx.font = Math.max(11, Math.round(iconSize * 0.5)) + 'px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🌀', drawX + iconSize * 0.58, drawY - iconSize * 0.52);
+      ctx.restore();
+    }
+
     // Рисуем иконку отряда
     // ⚡ v13.021: иконки через кэш (до загрузки — символ, после — перерисовка)
     if (squad.icon) {
@@ -32577,7 +32599,7 @@ function endOperationalTurn() {
     // ⚡ v13.039: онлайн — СВОИ приказы исполняются в НАЧАЛЕ СВОЕГО хода
     //    (onlineOnTurnChanged), а не во время хода оппонента
     if (hardMode.enabled && !(appData.campaign.online && typeof ONLINE !== 'undefined' && ONLINE.started)) {
-        processOrders();
+        processOrdersWithNotifications();
     }
     // Оперативный ИИ включён только для одиночной кампании; в сетевых матчах
     // противником управляет второй игрок.
@@ -32729,6 +32751,24 @@ function operationalMoveChainStart(unit, excludeOrderId) {
     return end;
 }
 
+// ⚡ v13.215 (п.12): уведомление о выполнении приказа кампании — обёртка над
+//    processOrders(): сравниваем статусы до/после и сообщаем о новых «completed».
+function processOrdersWithNotifications() {
+    const orders = (typeof hardMode !== 'undefined' && hardMode && Array.isArray(hardMode.orders)) ? hardMode.orders : [];
+    const before = new Map(orders.map(o => [o, o ? o.status : undefined]));
+    processOrders();
+    orders.forEach(o => {
+        if (!o || o.status !== 'completed' || before.get(o) === 'completed') return;
+        const unitId = (o.toUnitId !== undefined && o.toUnitId !== null) ? o.toUnitId : o.unitId;
+        const unit = (appData.campaign && Array.isArray(appData.campaign.opUnits)) ? appData.campaign.opUnits[unitId] : null;
+        const type = (o.type === 'company_order') ? (o.orderType || o.type) : o.type;
+        const label = (typeof getOrderTypeLabel === 'function') ? getOrderTypeLabel(type) : String(type || 'приказ');
+        const msg = `📋 Приказ выполнен: ${unit ? `«${unit.name}» — ` : ''}${label}.`;
+        try { log(msg); } catch (e) {}
+        try { if (typeof window !== 'undefined' && typeof window.toast === 'function') window.toast(msg, 'success'); } catch (e) {}
+        try { const mi = document.getElementById('mapInfo'); if (mi) { mi.innerHTML = msg; mi.style.color = '#2ecc71'; } } catch (e) {}
+    });
+}
 function processOrders() {
     // ⚡ v13.133 (п.2): проверить/объявить передачу командования (штаб роты)
     try { if (typeof checkCommandSuccession === 'function') checkCommandSuccession(); } catch (e) {}
@@ -32939,7 +32979,7 @@ function processOrders() {
                     );
                     if (enemies.length > 0) {
                         order.status = 'completed';
-                        startTacticalBattle([unit], enemies);
+                        startTacticalBattle([unit], enemies, { battleHexKey: `${unit.col},${unit.row}` }); // ⚡ v13.215 (п.2): явный гекс контакта
                     }
                 }
             }
@@ -33848,7 +33888,7 @@ function executeSeriesOrder(unit, order) {
             if (enemiesHere.length > 0) {
                 // Враг есть - начинаем бой
                 currentAction.status = 'completed';
-                startTacticalBattle([unit], enemiesHere);
+                startTacticalBattle([unit], enemiesHere, { battleHexKey: `${unit.col},${unit.row}` }); // ⚡ v13.215 (п.2): явный гекс контакта
                 break;
             }
 
@@ -33892,7 +33932,7 @@ function executeSeriesOrder(unit, order) {
                         unit.col = nextStep.col;
                         unit.row = nextStep.row;
                         currentAction.status = 'completed';
-                        startTacticalBattle([unit], enemiesOnNext);
+                        startTacticalBattle([unit], enemiesOnNext, { battleHexKey: `${nextStep.col},${nextStep.row}` }); // ⚡ v13.215 (п.2): явный гекс контакта
                         break;
                     }
 
@@ -33912,7 +33952,7 @@ function executeSeriesOrder(unit, order) {
                         );
                         if (enemiesAtTarget.length > 0) {
                             currentAction.status = 'completed';
-                            startTacticalBattle([unit], enemiesAtTarget);
+                            startTacticalBattle([unit], enemiesAtTarget, { battleHexKey: `${targetCol},${targetRow}` }); // ⚡ v13.215 (п.2): явный гекс контакта
                             break;
                         } else {
                             currentAction.status = 'completed';
@@ -34147,7 +34187,7 @@ function stepUnitTowardTarget(unit, targetCol, targetRow) {
         unit.isHolding = false;
 
         if (enemiesOnNext.length > 0) {
-            startTacticalBattle([unit], enemiesOnNext);
+            startTacticalBattle([unit], enemiesOnNext, { battleHexKey: `${next.col},${next.row}` }); // ⚡ v13.215 (п.2): явный гекс контакта
             return 'battle';
         }
         // ⚡ v13.147: вошли на чужой подконтрольный гекс — бой в этом гексе.
@@ -34241,7 +34281,7 @@ function executeAttackOrder(unit, order) {
     if (enemiesHere.length > 0) {
         // Враг есть на текущем гексе - сразу начинаем бой
         order.status = 'completed';
-        startTacticalBattle([unit], enemiesHere);
+        startTacticalBattle([unit], enemiesHere, { battleHexKey: `${unit.col},${unit.row}` }); // ⚡ v13.215 (п.2): явный гекс контакта
         return;
     }
 
@@ -34298,7 +34338,7 @@ function executeAttackOrder(unit, order) {
             unit.row = step.row;
 
             order.status = 'completed';
-            startTacticalBattle([unit], enemiesOnNext);
+            startTacticalBattle([unit], enemiesOnNext, { battleHexKey: `${step.col},${step.row}` }); // ⚡ v13.215 (п.2): явный гекс контакта
             saveData();
             redrawOperationalMap();
             return;
@@ -34319,7 +34359,7 @@ function executeAttackOrder(unit, order) {
 
             if (enemiesAtTarget.length > 0) {
                 order.status = 'completed';
-                startTacticalBattle([unit], enemiesAtTarget);
+                startTacticalBattle([unit], enemiesAtTarget, { battleHexKey: `${targetCol},${targetRow}` }); // ⚡ v13.215 (п.2): явный гекс контакта
                 saveData();
                 redrawOperationalMap();
                 return;
@@ -34351,7 +34391,7 @@ function executeAttackOrder(unit, order) {
     if (enemiesAtTarget.length > 0) {
         log(`⚔️ ${unit.name} достиг цели и атакует врага!`);
         order.status = 'completed';
-        startTacticalBattle([unit], enemiesAtTarget);
+        startTacticalBattle([unit], enemiesAtTarget, { battleHexKey: `${targetCol},${targetRow}` }); // ⚡ v13.215 (п.2): явный гекс контакта
     } else {
         log(`ℹ️ ${unit.name} прибыл на целевой гекс (${targetCol},${targetRow}), но врага там нет.`);
         order.status = 'completed';
@@ -44432,7 +44472,8 @@ function artilleryCaliberMm(unit) {
 
 // Для каждого танка/машины в гексе, куда попал артиллерийский снаряд,
 // проводится отдельная проверка 5%. Успех означает реальное повреждение.
-const OP_ARTILLERY_ARMOR_DAMAGE_CHANCE = 0.05;
+// ⚡ v13.215 (п.4): шанс повреждения машины снарядом САУ снижен 5% → 3%
+const OP_ARTILLERY_ARMOR_DAMAGE_CHANCE = 0.03;
 const OP_ARTILLERY_ARMOR_PENETRATION_MM = 30;
 function applyOperationalArtilleryArmorHit(target, vehicle, sourceName) {
     const armoredTarget = !!target && (
@@ -47941,6 +47982,9 @@ function drawOperationalUnits(ctx) {
         // ⚡ v13.056 (R39#10): уничтоженные юниты остаются в сводке потерь,
         // но их иконки не рисуются на оперативной карте.
         if (!unit || unit.isDestroyed) return;
+        // ⚡ v13.215 (п.5): разбитые взводы (отступили/сдались) покинули операцию —
+        //    иконки больше не «зависают» на гексах: их не видно, боя с ними нет.
+        if (unit.isSurrendered || unit.isRetreated || unit.status === 'retreated' || unit.status === 'surrendered') return;
         // ⚡ v13.157: актив на разведывательной миссии скрыт с карты как боевой
         //    юнит — вместо него рисуется иконка миссии (drawReconMissionOverlay).
         if (!isEnemy && (unit.reconMissionId || unit.embarkedInBtr)) return;
@@ -50853,7 +50897,7 @@ function onlineOnTurnChanged() {
     // в начале нового онлайн-хода, до обычных приказов.
     if (typeof applyOperationalMoralePressures === 'function') { try { applyOperationalMoralePressures(); } catch (e) {} }
     if (typeof hardMode !== 'undefined' && hardMode && hardMode.enabled && typeof processOrders === 'function') {
-        try { processOrders(); } catch (e) { console.warn('processOrders:', e.message); }
+        try { processOrdersWithNotifications(); } catch (e) { console.warn('processOrders:', e.message); }
     }
     if (typeof processOperationalRetreats === 'function') { try { processOperationalRetreats(); } catch (e) {} }
     if (typeof advanceSignalTransfers === 'function') { try { advanceSignalTransfers(); } catch (e) {} }
