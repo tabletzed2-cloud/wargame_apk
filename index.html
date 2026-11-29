@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.210 — операция</title>
+  <title>Боевой модуль v13.211 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -19,7 +19,7 @@
 
    <!-- Главное меню -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.210</h1>
+    <h1>⚔️ Боевой модуль v13.211</h1>
     <button class="menu-btn" onclick="quickStartCampaign()" style="background:#27ae60; font-weight:700;">⚡ Быстрый старт</button>
     <button class="menu-btn" onclick="openBattle()">⚡ Бой</button>
     <button class="menu-btn" onclick="openCampaign()">🎖️ Компания</button>
@@ -32,7 +32,7 @@
     <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить данные</button>
     <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
     <!-- ⚡ v13.041 / v13.059: версия + рабочее принудительное обновление сервис-воркера -->
-    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.210</p>
+    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.211</p>
     <button class="menu-btn" onclick="forceAppUpdate()" style="background:#8e44ad;">🔄 Обновить игру (свежая версия)</button>
     <p id="appUpdateStatus" role="status" aria-live="polite" style="display:none; color:#aaa; font-size:0.85rem; margin:4px 0;"></p>
     <p style="color:#aaa; margin-top:30px;">Если кнопка «Выход» не работает – просто закройте вкладку.</p>
@@ -75,7 +75,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.210 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.211 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -731,7 +731,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.210';
+var APP_VERSION = 'v13.211';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -12841,6 +12841,21 @@ function startTacticalBattle(playerUnits, enemyUnits, opts) {
     appData.campaign.activeBattles.push(newBattle);
     // ⚡ v13.209 (п.3): короткое уведомление о начале боя (не для зеркал).
     if (!silentStart) announceBattleStart(hexKey, playerUnits, enemyUnits);
+    // ⚡ v13.211 (п.8): приказ «не вступать в бой» — втянуть в бой всё же удалось:
+    //    после боя отряд отойдёт к исходному маршруту (см. executeMoveOrder).
+    try {
+        const avoidOrders = (typeof hardMode !== 'undefined' && hardMode && Array.isArray(hardMode.orders)) ? hardMode.orders : [];
+        (Array.isArray(playerUnits) ? playerUnits : []).forEach(pu => {
+            if (!pu) return;
+            const idx = (appData.campaign && appData.campaign.opUnits) ? appData.campaign.opUnits.indexOf(pu) : -1;
+            if (idx < 0) return;
+            avoidOrders.forEach(o => {
+                if (o && o.status === 'active' && Number(o.toUnitId) === idx && o.behavior === 'avoid') {
+                    o.avoidCaughtInBattle = true;
+                }
+            });
+        });
+    } catch (e) {}
 
     // ⚡ v13.051 (R36#5): тихое создание (зеркало боя оппонента) — глобальные
     //    тактические данные не трогаем, экран не переключаем
@@ -35598,6 +35613,94 @@ function executeRemountOrder(unit, order) {
         }
     }
 }
+// ⚡ v13.211 (п.8): «не вступать в бой» — известный (видимый) враг на шаге или
+//    в 1 гексе от него.
+function opAvoidEnemyNearNext(unit, col, row) {
+    return (appData.campaign.enemyOpUnits || []).some(e => e && !e.isDestroyed &&
+        e.col !== null && e.row !== null &&
+        getOpHexDistance(e.col, e.row, col, row) <= 1 &&
+        (typeof opEnemyVisibleToPlayer === 'function'
+            ? opEnemyVisibleToPlayer(e)
+            : (!appData.campaign.online || typeof onlineEnemyVisible !== 'function' || onlineEnemyVisible(e))));
+}
+// Обходной маршрут (Дейкстра): не подходит ближе 1 гекса к известным врагам;
+// стартовый гекс разрешён (отряд уже стоит там). Шаги БЕЗ текущей позиции.
+function findAvoidBypassRoute(unit, targetCol, targetRow) {
+    const startKey = `${unit.col},${unit.row}`;
+    const blocked = new Set();
+    (appData.campaign.enemyOpUnits || []).forEach(e => {
+        if (!e || e.isDestroyed || e.col === null || e.row === null) return;
+        blocked.add(`${e.col},${e.row}`);
+        getOpHexNeighbors(e.col, e.row).forEach(([nc, nr]) => blocked.add(`${nc},${nr}`));
+    });
+    blocked.delete(startKey);
+    blocked.delete(`${targetCol},${targetRow}`);
+    const best = new Map([[startKey, 0]]);
+    const previous = new Map();
+    const queue = [{ key: startKey, col: unit.col, row: unit.row, cost: 0 }];
+    while (queue.length) {
+        queue.sort((a, b) => a.cost - b.cost);
+        const cur = queue.shift();
+        if (cur.cost !== best.get(cur.key)) continue;
+        if (cur.col === targetCol && cur.row === targetRow) {
+            const path = [];
+            for (let key = cur.key; key !== startKey; key = previous.get(key)) {
+                const [c, r] = key.split(',').map(Number);
+                path.unshift({ col: c, row: r });
+                if (!previous.has(key)) return null;
+            }
+            return path;
+        }
+        getOpHexNeighbors(cur.col, cur.row).forEach(([nc, nr]) => {
+            const key = `${nc},${nr}`;
+            if (blocked.has(key)) return;
+            const cost = getOpMoveCost(unit, cur.col, cur.row, nc, nr);
+            if (!Number.isFinite(cost)) return;
+            const total = cur.cost + cost;
+            if (total >= (best.get(key) ?? Infinity)) return;
+            best.set(key, total);
+            previous.set(key, cur.key);
+            queue.push({ key, col: nc, row: nr, cost: total });
+        });
+    }
+    return null;
+}
+// Отход к исходному маршруту после незапланированного боя (п.8): отряд уходит
+// на ближайший свободный гекс своего прежнего маршрута.
+function opAvoidDisengageToRoute(unit, order) {
+    const snapshot = Array.isArray(order.routeSnapshot) ? order.routeSnapshot.map(String) : [];
+    const enemyHexes = new Set((appData.campaign.enemyOpUnits || []).filter(e => e && !e.isDestroyed)
+        .map(e => `${e.col},${e.row}`));
+    const goal = snapshot.filter(key => !enemyHexes.has(key))
+        .map(key => { const [c, r] = key.split(',').map(Number); return { key, col: c, row: r,
+            d: getOpHexDistance(unit.col, unit.row, c, r) }; })
+        .sort((a, b) => a.d - b.d)[0] || null;
+    if (!goal || (goal.col === unit.col && goal.row === unit.row)) {
+        delete order.avoidCaughtInBattle;
+        return false;
+    }
+    let moved = 0;
+    let guard = 0;
+    while (unit.ap > 0 && guard++ < 4) {
+        if (`${unit.col},${unit.row}` === goal.key) break;
+        const route = getRouteToTarget(unit.col, unit.row, goal.col, goal.row, unit);
+        const step = Array.isArray(route) ? route[0] : null;
+        if (!step) break;
+        const cost = getOpMoveCost(unit, unit.col, unit.row, step.col, step.row);
+        if (!Number.isFinite(cost) || unit.ap < cost) break;
+        unit.ap -= cost;
+        opRecordPrevPos(unit);
+        unit.col = step.col;
+        unit.row = step.row;
+        unit.movedThisTurn = true;
+        moved++;
+        log(`↩️ [${unit.name}] выходит из боя в сторону исходного маршрута — отходит к (${step.col},${step.row}).`);
+    }
+    if (`${unit.col},${unit.row}` === goal.key || snapshot.includes(`${unit.col},${unit.row}`)) {
+        delete order.avoidCaughtInBattle;
+    }
+    return moved > 0;
+}
 function executeMoveOrder(unit, order) {
     if (typeof reconRouteCheckpoint === 'function' && reconRouteCheckpoint(unit, order)) return;
     if (unit.isInBattle) return; // Includes direct/series calls after contact.
@@ -35716,6 +35819,10 @@ function executeMoveOrder(unit, order) {
         log(`ℹ️ [${unit.name}] Точка (${requestedEnd.col},${requestedEnd.row}) недостижима — идём к ближайшему подходу (${targetCol},${targetRow}).`);
     }
     if (!fullRoute.length && unit.col === targetCol && unit.row === targetRow) { order.status = 'completed'; return; }
+    // ⚡ v13.211 (п.8): снимок исходного маршрута — куда отходить, если втянуть
+    //    в бой («не вступать в бой») всё же удалось. Пока идёт отход после боя,
+    //    снимок НЕ перезаписывается: отступаем именно к прежнему маршруту.
+    if (!order.avoidCaughtInBattle) order.routeSnapshot = fullRoute.slice(0, 30).map(h => `${h.col},${h.row}`);
     // Маршрута нет — приказ выполнить невозможно
     if (fullRoute.length === 0) {
         order.status = 'cancelled';
@@ -35742,8 +35849,10 @@ function executeMoveOrder(unit, order) {
     //    ней: контакт с врагом на маршруте не прекращает движение.
     const holdMarchingToDestination = order.behavior === 'hold' && !!order.targetHex &&
         `${unit.col},${unit.row}` !== String(order.targetHex);
+    // ⚡ v13.211 (п.8): «не вступать в бой» тоже не останавливает марш — свой
+    //    обход противника делается в цикле шагов.
     if (!holdMarchingToDestination && order.contactRadius != null && order.behavior && order.behavior !== 'ignore' &&
-        order.behavior !== 'assault' && unit.ap > 0) {
+        order.behavior !== 'assault' && order.behavior !== 'avoid' && unit.ap > 0) {
         const contacted = checkEnemyEncounter(unit, order.behavior, order);
         if (contacted) {
             saveData(); redrawOperationalMap(); renderActiveOrders();
@@ -35767,7 +35876,8 @@ function executeMoveOrder(unit, order) {
     const assaultObjective = assaultObjectiveParts.length === 2 && assaultObjectiveParts.every(Number.isFinite)
         ? { col: assaultObjectiveParts[0], row: assaultObjectiveParts[1] } : null;
     const assaultZoneRadius = Math.max(0, Number(order.assaultZoneRadius) || 2);
-    const cautious = order.behavior && order.behavior !== 'assault' && order.behavior !== 'ignore' && order.behavior !== 'skirmish';
+    const cautious = order.behavior && order.behavior !== 'assault' && order.behavior !== 'ignore' &&
+        order.behavior !== 'skirmish' && order.behavior !== 'avoid';
     // враги, которые были в 3 гексах уже В НАЧАЛЕ движения, — не «новая встреча»
     // (иначе юнит рядом с известным врагом вообще не смог бы переместиться)
     const contactRadius = order.contactRadius != null && Number.isFinite(Number(order.contactRadius))
@@ -35775,9 +35885,20 @@ function executeMoveOrder(unit, order) {
     const nearAtStart = new Set((appData.campaign.enemyOpUnits || []).filter(e => knownEnemy(e) &&
         getOpHexDistance(unit.col, unit.row, e.col, e.row) <= contactRadius));
     let stoppedByEnemy = false;
+    let avoidReroutes = 0; // ⚡ v13.211 (п.8): лимит перепланирований обхода за ход
     // ⚡ v13.100 (п.10): конечная точка занята видимым врагом — «закрепиться»
     //    останавливается перед ней (на гекс врага без «штурма» не входим).
     let destinationBlockedByEnemy = false;
+    // ⚡ v13.211 (п.8): «не вступать в бой» — после незапланированного боя отряд
+    //    сначала отходит к своему исходному маршруту, затем продолжает обход.
+    if (order.behavior === 'avoid' && order.avoidCaughtInBattle && !unit.isDestroyed && !unit.isInBattle) {
+        if (opAvoidDisengageToRoute(unit, order)) {
+            saveData();
+            redrawOperationalMap();
+            renderActiveOrders();
+            return; // марш продолжится с маршрута в следующем ходу
+        }
+    }
    for (let i = 0; i < fullRoute.length; i++) {
         const next = fullRoute[i];
 
@@ -35788,6 +35909,21 @@ function executeMoveOrder(unit, order) {
                 order.status = 'cancelled';
                 log(`❌ [${unit.name}] Приказ отменён: маршрут невалиден.`);
             }
+            break;
+        }
+        // ⚡ v13.211 (п.8): «не вступать в бой» — враг на шаге или рядом (1 гекс):
+        //    пробуем обойти, иначе останавливаемся и ждём следующего хода.
+        if (order.behavior === 'avoid' && opAvoidEnemyNearNext(unit, next.col, next.row)) {
+            avoidReroutes = (avoidReroutes || 0) + 1;
+            const bypass = avoidReroutes <= 3 ? findAvoidBypassRoute(unit, targetCol, targetRow) : null;
+            if (bypass && bypass.length) {
+                log(`↪️ [${unit.name}] не вступает в бой: обходит противника через (${bypass[0].col},${bypass[0].row}).`);
+                fullRoute.splice(i, fullRoute.length - i, ...bypass);
+                i--; // пересматриваем этот же индекс с новым маршрутом
+                continue;
+            }
+            stoppedByEnemy = true;
+            log(`🛑 [${unit.name}] не может обойти противника — марш остановлен у (${unit.col},${unit.row}), продолжит в следующем ходу.`);
             break;
         }
         if (cautious) {
@@ -49114,6 +49250,10 @@ function checkEnemyEncounter(unit, behavior, order) {
             log(`🚶 ${unit.name} игнорирует врага — приказ продолжается.`);
             return false;
 
+        case 'avoid': // ⚡ v13.211 (п.8): «Не вступать в бой» — стоит, обход продолжится в следующем ходу
+            log(`🛡️ ${unit.name} не вступает в бой: противник рядом, обход продолжится в следующем ходу.`);
+            return false;
+
         case 'assault': // Штурмовать — сближаться для тактического боя
             // ⚡ v13.020: берём из приказа (зафиксировано в момент отдачи),
             //    DOM-галочка — только как запасной вариант для старых приказов.
@@ -50752,6 +50892,7 @@ function onlineOnSnapshotSync() {
          «отступить»/«перехват» в старых сохранениях продолжают работать. -->
     <select id="orderBehavior" style="background:#444; color:#fff;">
       <option value="ignore">🚶 Продолжить (игнорировать врага)</option>
+      <option value="avoid">🛡️ Не вступать в бой (обходить)</option>
       <option value="engage">⚔️ Атаковать ближайшего</option>
       <option value="assault">⚡ Штурм цели</option>
       <option value="hold">🛡️ Ждать (закрепиться на точке)</option>

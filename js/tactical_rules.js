@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.210
+// ⚡ BUILD-МАРКЕР: v13.211
 // Shared rule helpers: placement geometry, meeting entries, directional sight.
 function tacticalRuleNeighbors(key, size) {
   const [c,r] = String(key).split(',').map(Number);
