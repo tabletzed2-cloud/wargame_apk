@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.207 — операция</title>
+  <title>Боевой модуль v13.208 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -19,7 +19,7 @@
 
    <!-- Главное меню -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.207</h1>
+    <h1>⚔️ Боевой модуль v13.208</h1>
     <button class="menu-btn" onclick="quickStartCampaign()" style="background:#27ae60; font-weight:700;">⚡ Быстрый старт</button>
     <button class="menu-btn" onclick="openBattle()">⚡ Бой</button>
     <button class="menu-btn" onclick="openCampaign()">🎖️ Компания</button>
@@ -32,7 +32,7 @@
     <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить данные</button>
     <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
     <!-- ⚡ v13.041 / v13.059: версия + рабочее принудительное обновление сервис-воркера -->
-    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.207</p>
+    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.208</p>
     <button class="menu-btn" onclick="forceAppUpdate()" style="background:#8e44ad;">🔄 Обновить игру (свежая версия)</button>
     <p id="appUpdateStatus" role="status" aria-live="polite" style="display:none; color:#aaa; font-size:0.85rem; margin:4px 0;"></p>
     <p style="color:#aaa; margin-top:30px;">Если кнопка «Выход» не работает – просто закройте вкладку.</p>
@@ -75,7 +75,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.207 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.208 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -731,7 +731,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.207';
+var APP_VERSION = 'v13.208';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -11727,8 +11727,14 @@ function battleEnsureParticipantSquads(battle) {
         battleRecordParticipantUnits(battle, side).forEach(unit => {
             if (!unit || !battleRecordLivingUnitOnHex(unit, battle.hexKey)) return;
             const before = added;
+            // ⚡ v13.208 (п.13): взвод снабжения возвращается в бой ТОЛЬКО
+            //    консолидированным составом (охрана склада + обоз) — иначе
+            //    battleEnsureParticipantSquads добавлял поверх всех носильщиков,
+            //    лам и грузовиков как дубли отдельных отделений.
+            const supplyForce = (typeof supplyBattleForceSquads === 'function') ? supplyBattleForceSquads(unit) : null;
             const candidates = unit.isGroup && Array.isArray(unit.vehicleList)
                 ? unit.vehicleList.map(v=>battleVehicleReinforcementSquad(v,unit,battle)).filter(Boolean)
+                : supplyForce && supplyForce.length ? supplyForce.filter(s => s && (s.fighters || []).some(f => f && Number(f.hp) > 0))
                 : (unit.squads || []).filter(s => s && !s.onReconMission && !s.isDestroyed && !s.isSurrendered && (s.fighters || []).some(f => f && Number(f.hp) > 0));
             if (!candidates.length) return;
             candidates.forEach(src => {
@@ -12084,6 +12090,10 @@ function startTacticalBattle(playerUnits, enemyUnits, opts) {
             // ⚡ v13.157: техника снабжения сохраняет свою иконку
             s.icon = supplySquadIcon(s.name, s.faction);
         }
+        // ⚡ v13.208 (п.14): расчёты бутылкомёта/ампуломёта без иконки (старые
+        //    сохранения) получают штатные иконки расчётов.
+        if (/Расч[её]т бутылком[её]та/i.test(s.name || '')) s.icon = 'images/AIRF/Бутылкомет расчет.jpg';
+        if (/Расч[её]т ампулом[её]та/i.test(s.name || '')) s.icon = 'images/AIRF/Ампуломет расчет.jpg';
         (s.fighters || []).forEach(f => { if (f.hasIPP === undefined) f.hasIPP = false; });
         // This is a fresh tactical copy, not a resumed battle. Never expose the
         // old specialist/roster scale (5/100) during card selection/deployment.
@@ -12425,11 +12435,21 @@ function startTacticalBattle(playerUnits, enemyUnits, opts) {
                 ((ps.opUnitName || null) === (s.opUnitName || null)));
             if (!exists) { existingBattle.playerSquads.push(s); joiningDefenders.push(s); }
         });
-        enemySquads.forEach(s => {
-            const exists = existingBattle.enemySquads.some(es => es.name === s.name &&
-                ((es.opUnitName || null) === (s.opUnitName || null)));
-            if (!exists) existingBattle.enemySquads.push(s);
-        });
+        {
+            const joinedEnemy = [];
+            enemySquads.forEach(s => {
+                const exists = existingBattle.enemySquads.some(es => es.name === s.name &&
+                    ((es.opUnitName || null) === (s.opUnitName || null)));
+                if (!exists) { existingBattle.enemySquads.push(s); joinedEnemy.push(s); }
+            });
+            // ⚡ v13.208 (п.10): вражеские отряды (в т.ч. бронеавтомобили), вступившие
+            //    в ИДУЩИЙ бой, раньше не попадали ни в живой список карты, ни на
+            //    сетку — не участвовали и оставались на оперативном гексе после боя.
+            if (joinedEnemy.length && appData.campaign && !appData.campaign.online &&
+                typeof operationalAIPlaceJoinedEnemySquads === 'function') {
+                try { operationalAIPlaceJoinedEnemySquads(existingBattle, joinedEnemy); } catch (e) { console.warn('joined enemy placement:', e && e.message); }
+            }
+        }
         // ⚡ v13.099 (п.18): подкрепление ОБОРОНЯЮЩЕГОСЯ приходит со стороны,
         //    откуда оно вошло на гекс боя: зона размещения — полоса у того края.
         try {
@@ -12499,7 +12519,20 @@ function startTacticalBattle(playerUnits, enemyUnits, opts) {
                 });
                 if (appData.map && Array.isArray(appData.map.enemySquads)) {
                     existingBattle.enemySquads.forEach(es => {
-                        if (!appData.map.enemySquads.some(x => x && x.name === es.name)) appData.map.enemySquads.push(JSON.parse(JSON.stringify(es)));
+                        if (appData.map.enemySquads.some(x => x && x.name === es.name &&
+                            (x.opUnitName || null) === (es.opUnitName || null))) return;
+                        const clone = JSON.parse(JSON.stringify(es));
+                        const idx = appData.map.enemySquads.push(clone) - 1;
+                        // ⚡ v13.208 (п.10): размещённое подкрепление регистрируется
+                        //    и на сетке живой карты, иначе оно не рисуется и не действует
+                        if (clone.hexPos && Array.isArray(clone.hexPos)) {
+                            const key = `${clone.hexPos[0]},${clone.hexPos[1]}`;
+                            const cell = appData.map.grid && appData.map.grid[key];
+                            if (cell) {
+                                if (!Array.isArray(cell.enemySquadIds)) cell.enemySquadIds = [];
+                                if (!cell.enemySquadIds.includes(idx)) cell.enemySquadIds.push(idx);
+                            }
+                        }
                     });
                 }
                 try { renderSquadSelector(); updateUI(); refreshSquadToPlaceDropdown(); } catch (e) {}
@@ -12674,7 +12707,8 @@ function startTacticalBattle(playerUnits, enemyUnits, opts) {
         });
     }
     if (ambushTriggered && typeof placementRandomizeAmbushEnemies === 'function') {
-        const ambushPositions = placementRandomizeAmbushEnemies(tacticalMap);
+        // ⚡ v13.208 (п.15): враг разворачивается у края карты на стороне входа
+        const ambushPositions = placementRandomizeAmbushEnemies(tacticalMap, battleEntry && battleEntry.entryDir);
         enemySquads.forEach((squad, i) => {
             if (squad) squad.detected = true;
             if (squad && ambushPositions[i]) squad.hexPos = ambushPositions[i].split(',').map(Number);
@@ -13216,9 +13250,14 @@ function showTacticalBattleResult() {
     const escape = value => typeof escapeCardHtml === 'function' ? escapeCardHtml(String(value || '')) : String(value || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const sideMarkup = (side, label) => {
         const group = report.sides[side];
-        const rows = group.squads.map(row => `<div style="display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-bottom:1px solid #39434d"><span>${escape(row.name)}</span><b>после боя: ${row.remaining} уцелело · потери ${row.losses}</b></div>`).join('');
-        return `<section style="min-width:260px;flex:1"><h3>${label}: потери ${group.losses} из ${group.initial}</h3>${rows || '<div>Нет данных по отрядам.</div>'}</section>`;
+        // ⚡ v13.208 (п.2): в окне итогов — только отряды, понёсшие потери;
+        //    слияние подбитых отделений доступно прямо здесь (перегруппировка).
+        const lossRows = group.squads.filter(row => row.losses > 0);
+        const rows = lossRows.map(row => `<div style="display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-bottom:1px solid #39434d"><span>${escape(row.name)}</span><b>после боя: ${row.remaining} уцелело · потери ${row.losses}</b></div>`).join('');
+        const noLossNote = lossRows.length ? '' : '<div style="color:#82e0aa">Потерь нет.</div>';
+        return `<section style="min-width:260px;flex:1"><h3>${label}: потери ${group.losses} из ${group.initial}</h3>${rows}${noLossNote}</section>`;
     };
+    const resultLabel = report.result === 'victory' ? '🏆 Победа' : report.result === 'defeat' ? '💀 Поражение' : '🟰 Ничья';
     const options = tacticalPostBattleRegroupOptions(report);
     const regroupButtons = options.map(option => `<button type="button" onclick="regroupTacticalBattleSurvivors(${option.unitIdx},${option.donorIdx},${option.receiverIdx})" style="margin:3px">Перенести ${option.count} из «${escape(option.donor)}» в «${escape(option.receiver)}»</button>`).join('');
     const regroupHistory = (report.regroupments || []).map(item => `<div style="color:#82e0aa">✅ Перенесено ${item.count}: «${escape(item.donor)}» → «${escape(item.receiver)}»</div>`).join('');
@@ -13227,7 +13266,7 @@ function showTacticalBattleResult() {
     overlay.id = 'tacticalBattleResultOverlay';
     overlay.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:12px;';
     overlay.innerHTML = `<div role="dialog" aria-modal="true" style="max-width:920px;max-height:90vh;overflow:auto;background:#202830;color:#f1f1f1;border:1px solid #8493a0;border-radius:12px;padding:18px;box-shadow:0 12px 48px #000">`+
-      `<h2 style="margin:0 0 12px">Итоги тактического боя</h2><div style="display:flex;flex-wrap:wrap;gap:18px">${sideMarkup('player','Свои')}${sideMarkup('enemy','Противник')}</div>${regroupHtml}`+
+      `<h2 style="margin:0 0 12px">Итоги тактического боя — ${resultLabel}</h2><div style="display:flex;flex-wrap:wrap;gap:18px">${sideMarkup('player','Свои')}${sideMarkup('enemy','Противник')}</div>${regroupHtml}`+
       `<div style="text-align:right;margin-top:14px"><button type="button" onclick="closeTacticalBattleResult()">Закрыть</button></div></div>`;
     document.body.appendChild(overlay);
     return true;
@@ -13332,6 +13371,8 @@ function finishBattle() {
   updateOperationalTimeDisplay();
   renderActiveBattlesList();
   saveData();
+  // ⚡ v13.208 (п.1): после боя открываем отложенные расстановки засад
+  try { if (typeof drainPendingAmbushDeployments === 'function') drainPendingAmbushDeployments(); } catch (e) {}
   // ⚡ v13.051 (R36#5): онлайн — бои оппонента, отложенные пока я был в этом бою
   if (typeof onlineBattlesRecheck === 'function') { try { onlineBattlesRecheck(); } catch (e) {} }
   try { showTacticalBattleResult(); } catch (e) { console.warn('tactical battle result UI:', e); }
@@ -15387,6 +15428,14 @@ function syncBattleLossesToCampaign(battleId) {
             }
         });
 
+        // ⚡ v13.208 (п.19): итоги боя взвода снабжения — консолидированный состав
+        appData.campaign.opUnits.forEach(unit => {
+            if (!unit || unit.isDestroyed || !isSupplyOperationalUnit(unit) || !Array.isArray(unit.squads)) return;
+            const supplyBattleSquads = (battle.playerSquads || []).filter(sq => sq && sq.opUnitName === unit.name &&
+                /— (охрана склада|обоз и носильщики)$/.test(String(sq.name || '')));
+            if (supplyBattleSquads.length) syncSupplyBattleForceLossesToCampaign(unit, supplyBattleSquads, battle);
+        });
+
         // ⚡ v13.054 (R39#2): уничтоженные юниты НЕ удаляются из батальона —
         //    остаются во вкладке «👥 Батальон» (красным, 0/24) и учитываются
         //    в общем личном составе (576/600). С карты операции они снимаются
@@ -15527,6 +15576,20 @@ function syncBattleLossesToCampaign(battleId) {
             return true;
         });
     }
+
+    // ⚡ v13.208 (п.18): после КАЖДОГО тактического боя отделения обеих сторон
+    //    пополняют патроны/снаряды из общего резерва своего взвода (до штатной
+    //    выкладки) — следующий бой начинается с полным боекомплектом. Если
+    //    резерв взвода исчерпан, отделения сохраняют текущий запас до подхода
+    //    снабжения (🚚) или пополнения склада.
+    const refillUnitAmmo = unit => {
+        if (!unit || unit.isDestroyed || unit.isSurrendered || unit.reconMissionId) return;
+        if (typeof operationalAmmoSquads === 'function' && operationalAmmoSquads(unit).length === 0) return;
+        if (typeof platoonAmmoTopUpFromReserve !== 'function') return;
+        ['small', 'ordnance'].forEach(kind => { try { platoonAmmoTopUpFromReserve(unit, kind); } catch (e) {} });
+    };
+    (appData.campaign.opUnits || []).forEach(refillUnitAmmo);
+    (appData.campaign.enemyOpUnits || []).forEach(refillUnitAmmo);
 
     try { refreshSignalLosses(); } catch (e) {}
     saveData();
@@ -15973,9 +16036,14 @@ function updateTacticalRoundUI(battle) {
     if (phaseEl) phaseEl.innerText = phaseSuffix;
     const mapCounterEl = document.getElementById('turnCounterMap');
     if (mapCounterEl) {
+      // ⚡ v13.208 (п.5): в меню тактического боя всегда виден оперативный гекс,
+      //    на котором происходит бой (взводам «гекс (c,r)» вместо догадок).
+      const battleHexKey = battle && battle.hexKey ? String(battle.hexKey) :
+        (appData && appData.map && appData.map.hexKey ? String(appData.map.hexKey) : null);
+      const hexSuffix = battleHexKey ? ` · гекс (${battleHexKey})` : '';
       mapCounterEl.textContent = progress.windowComplete
-        ? `Сыграно раундов: ${progress.roundsPerTurn}/${progress.roundsPerTurn} — завершите оперативный ход`
-        : `Сыграно раундов: ${playedRounds}/${progress.roundsPerTurn} · идёт раунд ${Math.min(progress.roundsPerTurn, progress.roundsDone + 1)}${phaseSuffix ? ' ' + phaseSuffix : ''}`;
+        ? `Сыграно раундов: ${progress.roundsPerTurn}/${progress.roundsPerTurn} — завершите оперативный ход${hexSuffix}`
+        : `Сыграно раундов: ${playedRounds}/${progress.roundsPerTurn} · идёт раунд ${Math.min(progress.roundsPerTurn, progress.roundsDone + 1)}${phaseSuffix ? ' ' + phaseSuffix : ''}${hexSuffix}`;
     }
   }
   const bar = document.getElementById('tacticalRoundBar');
@@ -16731,7 +16799,7 @@ function tacticalMapEdgeHexKeys(map) {
       (col === 0 || row === 0 || col >= size - 1 || row >= size - 1);
   });
 }
-// v13.207: the retreat sector is fixed by the opponent's approach, not by
+// v13.208: the retreat sector is fixed by the opponent's approach, not by
 // whichever enemy happens to be nearest this phase. Map state survives saves.
 function tacticalRoutExitDirection(side) {
   const map = appData && appData.map;
@@ -17253,6 +17321,15 @@ function tacticalSurrenderUnit(squad, side, index, reason) {
   if (!squad || squad.isDestroyed || squad.isSurrendered || squad.isRetreated || squad.status === 'retreated' || squad.status === 'surrendered') return false;
   const exitCutOff = reason === 'rout_exit_occupied' && tacticalRoutExitIsOccupied(squad,side);
   if (!exitCutOff && !tacticalSurrenderEligible(tacticalSideSquads(side),tacticalSideSquads(side==='player'?'enemy':'player'))) return false;
+  // ⚡ v13.208 (п.9): бронетехника не сдаётся только потому, что путь отхода
+  //    перекрыт. Машина продолжает отход (isRouting сохраняется) и выйдет,
+  //    как только гекс выхода освободится; сдаваться ей позволяют лишь дух
+  //    и боеприпасы (morale_ammo_proximity / retreat_blocked).
+  if (reason === 'rout_exit_occupied' && typeof isArmoredTacticalSquad === 'function' && isArmoredTacticalSquad(squad)) {
+    squad.isRouting = true;
+    try { log(`🛡️ «${squad.name || 'отряд'}» (техника) не сдаётся: выход занят, продолжает отход.`); } catch (e) {}
+    return false;
+  }
   if (reason === 'retreat_blocked' && tacticalMoralePercent(squad) > 10) {
     squad.isRouting = false;
     try { log(`🛡️ «${squad.name || 'отряд'}» не сдаётся: дух выше 10%, остаётся на позиции.`); } catch (e) {}
@@ -29778,6 +29855,12 @@ function setupTacticalMapPanning() {
     function tacticalShouldShowEnemyAt(hexKey) {
       return typeof tacticalVisibleHexes === 'undefined' || !tacticalVisibleHexes || tacticalVisibleHexes.has(String(hexKey));
     }
+    // ⚡ v13.208 (п.16): глобальная перепроверка тумана войны «на месте» —
+    //    для списков целей (fillModalTargets / mapActionEnemyTargetable),
+    //    чтобы устаревший флаг detected не рисовал круги по невидимым врагам.
+    window.tacticalEnemyHexVisibleNow = function (hexKey) {
+      try { const v = buildTacticalVisibleHexes(); return !v || v.has(String(hexKey)); } catch (e) { return true; }
+    };
 
     // ⚡ v13.147 (п.8): размер холста тактической карты пересчитывается при КАЖДОЙ
     //    отрисовке под текущий зум. Раньше css-размер задавался только в initMap,
@@ -43978,6 +44061,63 @@ function supplyBattleForceSquads(unit) {
   if (guards.length) force.push(makeSquad(`${unit.name} — охрана склада`, guards));
   if (support.length) force.push(makeSquad(`${unit.name} — обоз и носильщики`, support));
   return force.length ? force : null;
+}
+
+// ⚡ v13.208 (п.19): итоги тактического боя для взвода снабжения. Его боевой
+//    состав («— охрана склада», «— обоз и носильщики») не совпадает по именам
+//    с оперативными отделениями, поэтому общий перенос потерь пропускал этот
+//    юнит (`if (!targetSquad) return;`) — и уничтоженный в бою склад оставался
+//    живым на оперативной карте. Теперь потери распределяются по исходным
+//    отделениям, а судьба юнита решается по итогу консолидированных отрядов.
+function syncSupplyBattleForceLossesToCampaign(unit, battleSquads, battle) {
+    if (!unit || !Array.isArray(unit.squads) || !Array.isArray(battleSquads) || !battleSquads.length) return;
+    const sideOf = squad => /— охрана склада$/.test(String(squad && squad.name || '')) ? 'guard' : 'support';
+    const groupFighters = side => {
+        const out = [];
+        (unit.squads || []).forEach(sq => {
+            if (!sq || !Array.isArray(sq.fighters)) return;
+            sq.fighters.forEach(f => {
+                if (!f || Number(f.hp) <= 0) return;
+                if (f.isAway || f.isOnMission || f.onMission || f.isOnAmmoRun) return; // в пути за боеприпасами
+                const s = /охран/i.test(String(f.name || '')) ? 'guard' : 'support';
+                if (s === side) out.push(f);
+            });
+        });
+        return out;
+    };
+    let anyAlive = false, allSurrendered = true;
+    battleSquads.forEach(bs => {
+        if (!bs) return;
+        const initial = ((battle && battle.awardInitialPlayerSquads) || []).filter(sq => sq && sq.opUnitName === unit.name && sq.name === bs.name);
+        const initialAlive = initial.reduce((n, sq) => n + (sq.fighters || []).filter(f => f && Number(f.hp) > 0).length, 0);
+        const nowAlive = (bs.fighters || []).filter(f => f && Number(f.hp) > 0).length;
+        const dead = Math.max(0, initialAlive - nowAlive);
+        const pool = groupFighters(sideOf(bs));
+        for (let i = 0; i < dead && pool.length; i++) {
+            const idx = Math.floor(Math.random() * pool.length);
+            pool[idx].hp = 0;
+            pool.splice(idx, 1);
+        }
+        const surrendered = bs.isSurrendered || bs.status === 'surrendered';
+        if (nowAlive > 0) { anyAlive = true; if (!surrendered) allSurrendered = false; }
+        else if (!surrendered) allSurrendered = false;
+    });
+    if (allSurrendered) {
+        unit.isSurrendered = true;
+        if (typeof markOpUnitSurrendered === 'function') markOpUnitSurrendered(unit, 'surrenderedFriendly');
+        log(`🏳️‍⚧️ Юнит «${unit.name}» сдался в тактическом бою.`);
+    } else if (!anyAlive && typeof isOpUnitWipedOut === 'function' && isOpUnitWipedOut(unit) && !unit.isDestroyed) {
+        unit.isDestroyed = true;
+        log(`💀 Юнит "${unit.name}" полностью уничтожен в тактическом бою!`);
+    }
+    const moraleWeight = sq => Math.max(1, Number(sq.tacticalOriginalRosterSize) || (sq.fighters || []).length || 1);
+    const totalMoraleWeight = battleSquads.reduce((sum, sq) => sum + moraleWeight(sq), 0);
+    if (totalMoraleWeight > 0 && typeof changeOperationalMorale === 'function' &&
+        typeof tacticalMoraleCurrent === 'function' && typeof getOperationalMorale === 'function') {
+        const mergedMorale = battleSquads.reduce((sum, sq) =>
+            sum + tacticalMoraleCurrent(sq) * moraleWeight(sq), 0) / totalMoraleWeight;
+        changeOperationalMorale(unit, mergedMorale - getOperationalMorale(unit), 'итог тактического боя');
+    }
 }
 
 // ⚡ v13.047 (R32#3): число выстрелов батареи миномётов — пропорционально

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.207
+// ⚡ BUILD-МАРКЕР: v13.208
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -166,7 +166,23 @@ function mapActionEnemyAlive(enemy) {
     return (enemy.fighters || []).filter(f => f && f.hp > 0).length;
 }
 function mapActionEnemyTargetable(enemy) {
-    return !!enemy && !enemy.camouflaged && enemy.hidden !== true && !!enemy.detected && !enemy.isRetreated && enemy.status !== 'retreated' && mapActionEnemyAlive(enemy) > 0;
+    return !!enemy && !enemy.camouflaged && enemy.hidden !== true && !!enemy.detected && !enemy.isRetreated && enemy.status !== 'retreated' && mapActionEnemyAlive(enemy) > 0 &&
+        // ⚡ v13.208 (п.16): устаревший «detected» (видели раньше, сейчас вне зоны
+        //    видимости) больше не делает врага целью — перепроверяем туман войны.
+        (typeof mapActionEnemyHexInPlayerVision !== 'function' || !!mapActionEnemyHexInPlayerVision(enemy));
+}
+function mapActionEnemyHexInPlayerVision(enemy) {
+    if (typeof tacticalEnemyHexVisibleNow !== 'function') return true;
+    let key = null;
+    try {
+        const map = appData && appData.map;
+        if (map && map.grid) {
+            const pos = getBattleSquadHex(map.grid, (map.enemySquads || []).indexOf(enemy), true);
+            if (pos) key = pos.key;
+        }
+        if (!key && Array.isArray(enemy && enemy.hexPos)) key = enemy.hexPos.join(',');
+    } catch (e) { return true; }
+    return !key || tacticalEnemyHexVisibleNow(key);
 }
 function mapActionEnemyIsVehicle(enemy) {
     return !!(enemy && (enemy.isVehicle || enemy.armor));
@@ -989,10 +1005,15 @@ function mapActionUseBinocularsForSide(idx, key, side) {
         : (typeof spendAP === 'function' && spendAP(Number(idx), 2, 'utility'));
     if (!paid) return false;
     found.forEach(target => { target.hidden = false; target.detected = true; target.noiseMarker = false; if (typeof tacticalClearArmoredNoise==='function') tacticalClearArmoredNoise(target); target.binocularsDetectedTurn = (typeof currentTurn !== 'undefined') ? currentTurn : 1; });
-    map.reconRevealedHexes = Array.isArray(map.reconRevealedHexes) ? map.reconRevealedHexes : [];
-    const turn = (typeof currentTurn !== 'undefined' ? Number(currentTurn) : 1) || 1;
-    map.reconRevealedHexes = map.reconRevealedHexes.filter(item => item && Number(item.expiresTurn) >= turn && String(item.key) !== String(key));
-    map.reconRevealedHexes.push({ key: String(key), expiresTurn: turn + 1 });
+    // ⚡ v13.208 (п.4): бинокль ИИ (эта функция вызывается только со стороной
+    //    'enemy') больше не пишет в общий reconRevealedHexes — те же гексы
+    //    рисовались игроку жёлтой подсветкой «разведано игроком».
+    if (side !== 'enemy') {
+        map.reconRevealedHexes = Array.isArray(map.reconRevealedHexes) ? map.reconRevealedHexes : [];
+        const turn = (typeof currentTurn !== 'undefined' ? Number(currentTurn) : 1) || 1;
+        map.reconRevealedHexes = map.reconRevealedHexes.filter(item => item && Number(item.expiresTurn) >= turn && String(item.key) !== String(key));
+        map.reconRevealedHexes.push({ key: String(key), expiresTurn: turn + 1 });
+    }
     try { log(`🔭 Бинокль «${squad.name || 'отряд'}»: ${found.length ? `обнаружены ${found.map(x => x.name).join(', ')}` : `проверен гекс ${key}, скрытых целей нет`}.`); } catch (e) {}
     return true;
 }

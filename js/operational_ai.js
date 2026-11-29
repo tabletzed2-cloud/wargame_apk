@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.207
+// ⚡ BUILD-МАРКЕР: v13.208
 /* Single-player campaign AI. This script intentionally does nothing in online games. */
 function isOfflineCampaignAIEnabled() {
     const campaign = (typeof appData !== 'undefined' && appData) ? appData.campaign : null;
@@ -1091,4 +1091,57 @@ function operationalAISupplyRoute(probe,target) {
         const [col,row]=key.split(',').map(Number);route.unshift({col,row});
     }
     return route;
+}
+
+// ⚡ v13.208 (п.10): вражеские отряды, вступившие в ИДУЩИЙ бой (подкрепление),
+// раньше не попадали на тактическую сетку — они не рисовались и не участвовали
+// в бою, а после боя оставались на оперативном гексе. Размещаем их по правилам
+// зон стороны и местности (техника — вне леса и непроходимых гексов, п.12).
+function operationalAIPlaceJoinedEnemySquads(battle, squads) {
+    if (!battle || !battle.tacticalMap || !battle.tacticalMap.grid || !Array.isArray(squads) || !squads.length) return 0;
+    const map = battle.tacticalMap;
+    const grid = map.grid;
+    if (!Array.isArray(map.enemySquads)) map.enemySquads = [];
+    let placed = 0;
+    squads.forEach(squad => {
+        if (!squad || squad.isDestroyed || squad.isSurrendered ||
+            !(squad.fighters || []).some(f => f && Number(f.hp) > 0)) return;
+        if (!Number.isFinite(Number(squad.tacticalAP))) squad.tacticalAP = 2;
+        squad.movedThisTurn = false;
+        if (!map.enemySquads.includes(squad)) map.enemySquads.push(squad);
+        const idx = map.enemySquads.indexOf(squad);
+        const already = Object.keys(grid).some(key => (grid[key].enemySquadIds || []).includes(idx));
+        if (already) return;
+        const empty = Object.keys(grid).filter(key => grid[key] && /^\d+,\d+$/.test(key) &&
+            !(grid[key].squadIds || []).length && !(grid[key].enemySquadIds || []).length &&
+            (typeof placementSideAllowed !== 'function' || placementSideAllowed(battle, 'enemy', key, squad)));
+        const stackable = Object.keys(grid).filter(key => grid[key] && /^\d+,\d+$/.test(key) &&
+            !(grid[key].squadIds || []).length &&
+            (typeof placementSideAllowed !== 'function' || placementSideAllowed(battle, 'enemy', key, squad)));
+        const pick = list => {
+            if (!list.length) return null;
+            // ближе к центру зоны противника — плотнее к своей стороне
+            const size = Number(map.mapSize) || (typeof TACTICAL_MAP_SIZE !== 'undefined' ? TACTICAL_MAP_SIZE : 20) || 20;
+            return list.sort((a, b) => {
+                const pa = String(a).split(',').map(Number), pb = String(b).split(',').map(Number);
+                const da = Math.abs(pa[0] - (size - 1) / 2) + Math.abs(pa[1] - (size - 1) / 2);
+                const db = Math.abs(pb[0] - (size - 1) / 2) + Math.abs(pb[1] - (size - 1) / 2);
+                return da - db || String(a).localeCompare(String(b));
+            })[0];
+        };
+        const key = pick(empty) || pick(stackable) ||
+            Object.keys(grid).find(k => grid[k] && /^\d+,\d+$/.test(k) && !(grid[k].squadIds || []).length);
+        if (!key) return;
+        const cell = grid[key];
+        if (!Array.isArray(cell.enemySquadIds)) cell.enemySquadIds = [];
+        if (!cell.enemySquadIds.includes(idx)) cell.enemySquadIds.push(idx);
+        const [col, row] = key.split(',').map(Number);
+        squad.hexPos = [col, row];
+        squad.detected = false; // появится на карте после обнаружения (туман войны)
+        placed++;
+    });
+    if (placed) {
+        try { log(`🧠 Противник ввёл в бой ${placed} новых отрядов — они развернуты на карте.`); } catch (e) {}
+    }
+    return placed;
 }
