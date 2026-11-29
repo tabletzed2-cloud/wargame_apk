@@ -109,22 +109,39 @@ test('Veloblitz card chosen after initial deployment reopens only the opening de
   equal(s.evalCtx('battle.placement.playerReady'), false, 'the player must confirm the special placement');
 });
 
-// #12: an eligible Anarchist squad gets an actual small-arms attack instead of
-// the former resource-only placeholder; the canonical morale bonus migrates too.
-test('Anarchists perform a random visible infantry shot and old saves get morale +2', () => {
+// #12: ⚡ v13.213 (переработка «Анархистов»): автономный отряд в начале фазы
+// игрока сам открывает огонь по видимой цели (стрельба как у ИИ); моральный
+// бонус +20 остаётся в каталоге.
+test('Anarchists act autonomously: visible target gets shot; old saves get morale +2', () => {
   const s = createSandbox(freshAppData());
-  ['resolveAnarchistWildFire', 'resolveAnarchistsAtTurnStart'].forEach(name => s.run(sliceFunction(HTML, name)));
+  ['tacticalSquadIsAnarchist', 'anarchistPlatoonTookCommissar', 'anarchistActionOptions',
+   'anarchistActionScore', 'anarchistSatchelExtra', 'runAnarchistAction',
+   'runAnarchistSquadTurn', 'resolveAnarchistsAtTurnStart'].forEach(name => s.run(sliceFunction(HTML, name)));
   s.run(`
     var currentSquadIndex=0, currentSquad=null, actionPoints=[{ap:6}], shots=[];
-    var rolls=[0.1,0.9,0.2]; Math.random=()=>rolls.length ? rolls.shift() : 0.2;
+    var morale=50, moraleSourceIdx=-1, __tacticalAIActionContext=null, __tacticalActionRefusal=null;
     var documentTarget={value:'1'};
     document.getElementById=function(){return documentTarget;};
     var MAP_ACTION_DEFS=[{id:'smallArms'}];
+    function mapActionAvailableTargetsForSide(idx, actionId, extra, side){
+      return side==='player' ? [{squad:appData.map.enemySquads[0], idx:0, evaluation:{ok:true,dist:2,cover:{mod:0}}}] : [];
+    }
+    function mapActionDefById(){return {id:'smallArms'};}
     function mapActionEvalTarget(){return {ok:true,dist:2,cover:{mod:0}};}
     function getBattleSquadHex(grid,index,isEnemy){return isEnemy?{key:'2,0',col:2,row:0}:{key:'0,0',col:0,row:0};}
+    function getTacticalActiveSide(){return 'player';}
+    function getTacticalSideAP(squad, side){ return 6; }
+    function tacticalActionAllowed(){return true;}
+    function runAnarchistMovement(){return false;}
+    function getAP(){return 6;}
     function selectSquad(idx){currentSquadIndex=idx;currentSquad=appData.squads[idx];}
     function log(){}
-    function attackSmallArms(){shots.push({idx:currentSquadIndex,target:appData.map.attackTargetEnemyIdx});}
+    function updateUI(){}
+    function saveData(){}
+    function mapRunAttack(actionId, extra){
+      appData.map.lastAttackOutcome={kind:'smallArms', target:'Видимая пехота'};
+      shots.push({idx:currentSquadIndex,target:appData.map.attackTargetEnemyIdx,action:actionId});
+    }
     appData.map={grid:{'0,0':{squadIds:[0]},'2,0':{enemySquadIds:[0]}},enemySquads:[
       {name:'Видимая пехота',detected:true,fighters:[{hp:3}],armor:null}
     ]};
@@ -132,9 +149,10 @@ test('Anarchists perform a random visible infantry shot and old saves get morale
       fighters:[{hp:3}],actionsThisTurn:{}}];
     resolveAnarchistsAtTurnStart();
   `);
-  equal(s.evalCtx('shots.length'), 1, 'хаотическая фаза действительно вызывает стрельбу');
-  equal(s.evalCtx('shots[0].idx'), 0, 'стреляет именно отряд с дебаффом');
+  equal(s.evalCtx('shots.length') >= 1, true, 'автономный ход действительно вызывает стрельбу');
+  equal(s.evalCtx('shots[0].idx'), 0, 'стреляет именно отряд с эффектом анархистов');
   equal(s.evalCtx('shots[0].target'), 0, 'выбирается доступная видимая пехотная цель');
+  equal(s.evalCtx('shots[0].action'), 'smallArms', 'огонь ведётся штатным стрелковым действием');
   const cards = fs.readFileSync(path.join(ROOT, 'js/cards.js'), 'utf8');
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   // ⚡ v13.144: шкала духа карточек переведена на 0–100 (+1 → +10), поэтому

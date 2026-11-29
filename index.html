@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.212 — операция</title>
+  <title>Боевой модуль v13.213 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -19,7 +19,7 @@
 
    <!-- Главное меню -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.212</h1>
+    <h1>⚔️ Боевой модуль v13.213</h1>
     <button class="menu-btn" onclick="quickStartCampaign()" style="background:#27ae60; font-weight:700;">⚡ Быстрый старт</button>
     <button class="menu-btn" onclick="openBattle()">⚡ Бой</button>
     <button class="menu-btn" onclick="openCampaign()">🎖️ Компания</button>
@@ -32,7 +32,7 @@
     <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить данные</button>
     <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
     <!-- ⚡ v13.041 / v13.059: версия + рабочее принудительное обновление сервис-воркера -->
-    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.212</p>
+    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.213</p>
     <button class="menu-btn" onclick="forceAppUpdate()" style="background:#8e44ad;">🔄 Обновить игру (свежая версия)</button>
     <p id="appUpdateStatus" role="status" aria-live="polite" style="display:none; color:#aaa; font-size:0.85rem; margin:4px 0;"></p>
     <p style="color:#aaa; margin-top:30px;">Если кнопка «Выход» не работает – просто закройте вкладку.</p>
@@ -75,7 +75,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.212 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.213 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -177,8 +177,8 @@
       <b style="color:#2ecc71;">⚔️ Начало тактического боя!</b> Обычно доступно до <b>2 выбранных бонусных карточек</b>,
       а при полном выборе выдаётся <b>одна случайная карта фракции игрока — бонус или дебафф</b>.
       Карта «Комиссар» (АИРФ) разрешает третью выбранную карту и добавляет ещё одну случайную
-      (выпавшие «Мародёрство» и «Анархисты» не разыгрываются); «Торговый дух» BeVe даёт +2 к выбору
-      (всего 4 бонуса) без случайной карты.<br>
+      (выпавшее «Мародёрство» не разыгрывается, а «Анархисты» делают 1–2 отряда автономными);
+      «Торговый дух» BeVe даёт +2 к выбору (всего 4 бонуса) без случайной карты.<br>
       Карточка, дающая отряд (например, снайпер), прикрепляется к выбранному взводу
       и <b>остаётся с ним после завершения боя</b>.
     </div>
@@ -731,7 +731,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.212';
+var APP_VERSION = 'v13.213';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -2688,7 +2688,7 @@ function initialCardBriefingHtml() {
     <ul>
       <li>Карты распределяются отдельно между пехотными, сапёрными и разведывательными взводами.</li>
       <li>Обычно можно выбрать до 2 бонусных карт на взвод, сапёрному — 3; при полном выборе добавляется случайная карта — бонус или дебафф.</li>
-      <li>«Комиссар» даёт +1 выбранную карту и добавляет ещё одну случайную («Мародёрство» и «Анархисты» при этом не разыгрываются). «Торговый дух» для BeVe — +2 к выбору (всего 4) без случайной карты.</li>
+      <li>«Комиссар» даёт +1 выбранную карту и добавляет ещё одну случайную («Мародёрство» при этом не разыгрывается; «Анархисты» делают 1–2 отряда взвода автономными). «Торговый дух» для BeVe — +2 к выбору (всего 4) без случайной карты.</li>
       <li>На батальон допускается не более 3 копий одной бонусной карты. Выбор можно свернуть, не теряя черновик.</li>
     </ul>
     <div class="initial-card-actions">
@@ -18096,6 +18096,20 @@ function tacticalActionAllowed(squad, action, quiet, options) {
       ['move', 'shoot', 'attack', 'melee', 'special', 'utility'].includes(String(action))) {
     return deny('🔥 Бронетехника ослеплена пожаром: в этот ход она не двигается и не стреляет.');
   }
+  // ⚡ v13.213 (Анархисты): отряд-анархист не подчиняется приказам игрока —
+  //    движение, огонь и рукопашная ему не командуются; игроку доступны только
+  //    спецдействия (гранаты, ПТ-гранаты, дымы, огнемёт, термит). Своя
+  //    автономия (ИИ-ход анархиста и его движение по локу) не ограничивается.
+  const __anxManual = squad && squad.effects && squad.effects.anarchists && !options.ai;
+  if (__anxManual && (['move', 'shoot', 'melee'].includes(String(action)) ||
+      (String(action) === 'attack' && (squad.armor || squad.isVehicle)))) {
+    const autoMoveLock = typeof __tacticalMovement !== 'undefined' && __tacticalMovement &&
+      appData && Array.isArray(appData.squads) &&
+      appData.squads[Number(__tacticalMovement.squadIndex)] === squad;
+    if (!autoMoveLock) {
+      return deny('🌀 Анархисты не подчиняются приказам: движение и огонь — самовольно. Доступны только спецдействия (гранаты, дымы).');
+    }
+  }
   if (action === 'melee' && tacticalMoraleIsSuppressed(squad)) {
     return deny('Дух ниже 30%: отряд подавлен и не может начинать рукопашную. Стрелять можно со штрафом к меткости.');
   }
@@ -18632,74 +18646,300 @@ function canShoot(squad) {
   return getShotsUsed(squad) < getMaxShots(squad);
 }
 
-function resolveAnarchistWildFire(squad, squadIndex) {
-  const map = appData && appData.map;
-  if (!squad || !map || !map.grid || !Array.isArray(map.enemySquads)) return false;
-  const smallArmsDef = typeof MAP_ACTION_DEFS !== 'undefined' && Array.isArray(MAP_ACTION_DEFS)
-    ? MAP_ACTION_DEFS.find(def => def.id === 'smallArms') : null;
-  const candidates = map.enemySquads.map((enemy, enemyIndex) => {
-    if (!enemy || enemy.hidden || enemy.isDestroyed || enemy.isRetreated || enemy.isSurrendered || enemy.armor ||
-        !(enemy.fighters || []).some(f => f && Number(f.hp) > 0)) return null;
-    if (typeof getBattleSquadHex !== 'function' || !getBattleSquadHex(map.grid, enemyIndex, true)) return null;
-    if (smallArmsDef && typeof mapActionEvalTarget === 'function') {
-      const evalResult = mapActionEvalTarget(smallArmsDef, squadIndex, enemyIndex);
-      return evalResult && evalResult.ok ? { enemyIndex, evalResult } : null;
-    }
-    return { enemyIndex, evalResult: null };
-  }).filter(Boolean);
-  if (!candidates.length) {
-    log(`🌀 «${squad.name}» (Анархисты) открывает беспорядочный огонь, но подходящей видимой цели нет.`);
-    return false;
-  }
-  const chosen = candidates[Math.floor(Math.random() * candidates.length)];
-  const oldSquadIndex = currentSquadIndex;
-  const oldTarget = map.attackTargetEnemyIdx;
-  const oldTargetDistance = document.getElementById('targetDistance');
-  const oldCover = document.getElementById('coverTarget');
-  const savedDistance = oldTargetDistance ? oldTargetDistance.value : null;
-  const savedCover = oldCover ? oldCover.value : null;
-  try {
-    if (typeof selectSquad === 'function') selectSquad(squadIndex);
-    else { currentSquadIndex = squadIndex; currentSquad = squad; }
-    map.attackTargetEnemyIdx = chosen.enemyIndex;
-    if (chosen.evalResult) {
-      const distance = Math.max(1, Number(chosen.evalResult.dist) || 1);
-      const cover = Math.min(10, 6 + Number(chosen.evalResult.cover && chosen.evalResult.cover.mod || 0));
-      ['targetDistance', 'modalDistance'].forEach(id => { const el = document.getElementById(id); if (el) el.value = distance; });
-      ['coverTarget', 'modalCover'].forEach(id => { const el = document.getElementById(id); if (el) el.value = cover; });
-    }
-    log(`🌀 «${squad.name}» (Анархисты) беспорядочно открывает огонь по «${map.enemySquads[chosen.enemyIndex].name}».`);
-    if (typeof attackSmallArms === 'function') attackSmallArms();
-    else return false;
-    return true;
-  } catch (e) {
-    console.warn('anarchist wild fire:', e);
-    log(`⚠️ Беспорядочный огонь «${squad.name}» не удался: ${e.message}`);
-    return false;
-  } finally {
-    map.attackTargetEnemyIdx = oldTarget;
-    if (oldTargetDistance && savedDistance !== null) oldTargetDistance.value = savedDistance;
-    if (oldCover && savedCover !== null) oldCover.value = savedCover;
-    if (typeof selectSquad === 'function' && Number.isInteger(oldSquadIndex) && oldSquadIndex >= 0 && oldSquadIndex !== squadIndex) {
-      try { selectSquad(oldSquadIndex); } catch (e) {}
-    }
-  }
+// ═══════════════════════════════════════════════════════════════════════════
+// ⚡ v13.213: ПЕРЕРАБОТКА КАРТЫ «АНАРХИСТЫ».
+//    Отряд с эффектом «Анархисты» (и без «Комиссара» во взводе) действует
+//    САМ, как тактический ИИ: в начале фазы игрока он сам стреляет и сам
+//    двигается. Приказы игрока этому отряду не подчиняются — движение и
+//    огонь игроком не командуются, но СПЕЦДЕЙСТВИЯ игрок прожимать может
+//    (гранаты, связка, ПТ-гранаты, дымы, огнемёт, термит).
+// ═══════════════════════════════════════════════════════════════════════════
+function tacticalSquadIsAnarchist(squad) {
+  return !!(squad && squad.effects && squad.effects.anarchists);
 }
+
+// Взвод взял «Комиссар» → автономия анархистов отключается (карта отменяется).
+function anarchistPlatoonTookCommissar(squad) {
+  const hasCard = (u) => !!u && (
+    (u.cardSelection && Array.isArray(u.cardSelection.cards) &&
+      u.cardSelection.cards.some(c => c && (c === 'Комиссар' || c.name === 'Комиссар'))) ||
+    ((u.appliedCards || []).includes('Комиссар')) ||
+    ((u.squads || []).some(s => s && (s.appliedCards || []).includes('Комиссар'))));
+  const camp = appData && appData.campaign;
+  const owner = (camp && squad && squad.opUnitName)
+    ? (camp.opUnits || []).find(u => u && u.name === squad.opUnitName) : null;
+  return hasCard(owner) || hasCard(squad);
+}
+
+// Доступные автономному отряду действия (зеркало actionOptions тактического ИИ).
+function anarchistActionOptions(squad) {
+  const out = [];
+  if (!squad.armor) {
+    if (Number(squad.grenades) > 0) { out.push({ id: 'satchel' }); out.push({ id: 'grenades' }); }
+    if (Number(squad.atRifleGrenades) > 0) out.push({ id: 'atGrenade' });
+    if (Number(squad.ammoSmall) > 0) { out.push({ id: 'smallArms' }); out.push({ id: 'suppressiveFire' }); }
+    if (Number(squad.ammoOrdnance) > 0) out.push({ id: 'ordnance' });
+    if (typeof mapActionHasSniper === 'function' && mapActionHasSniper(squad) && Number(squad.ammoSmall) > 0) out.push({ id: 'sniper' });
+    out.push({ id: 'melee' });
+  } else {
+    const lib = (typeof getFactionCrewWeapons === 'function') ? (getFactionCrewWeapons(squad.faction) || []) : [];
+    (squad.crewInstances || []).forEach(ci => {
+      const weapon = ci && lib.find(w => w && w.name === ci.weaponName);
+      if (!ci || ci.active === false || ci.deployed === false || ci.status === 'destroyed' || ci.status === 'blinded' || !weapon) return;
+      if (!(ci.fighterIndices || []).some(i => squad.fighters[i] && squad.fighters[i].hp > 0 && !squad.fighters[i].isAway)) return;
+      if (weapon.type === 'mg' && Number(squad.ammoSmall) > 0 &&
+          (typeof tacticalBtrCanFire !== 'function' || tacticalBtrCanFire(squad))) {
+        out.push({ id: 'smallArms', extra: { vehicleWeaponKey: ci.uniqueKey } });
+      }
+      if (['at_gun', 'tank_gun'].includes(weapon.type) && Number(squad.ammoOrdnance) > 0) {
+        out.push({ id: 'vehicle', extra: { vehicleWeaponKey: ci.uniqueKey } });
+      }
+      if (['at_gun', 'tank_gun', 'mortar'].includes(weapon.type) && Number(squad.ammoOrdnance) > 0) {
+        out.push({ id: 'ordnance', extra: { vehicleWeaponKey: ci.uniqueKey } });
+      }
+    });
+  }
+  const lib2 = (typeof getFactionCrewWeapons === 'function') ? (getFactionCrewWeapons(squad.faction) || []) : [];
+  const molotov = lib2.find(w => w && w.type === 'mortar' && w.isMolotov);
+  if (molotov && (squad.crewInstances || []).some(ci => ci && ci.weaponName === molotov.name &&
+      ci.active !== false && Number(squad.ammoOrdnance) > 0)) out.push({ id: 'molotovCrew' });
+  const amp = lib2.find(w => w && w.type === 'mortar' && w.isAmpulomet);
+  if (amp && (squad.crewInstances || []).some(ci => ci && ci.weaponName === amp.name &&
+      ci.active !== false && Number(squad.ammoOrdnance) > 0)) out.push({ id: 'ampulomet' });
+  if (Number(squad.thermiteCharges) > 0) out.push({ id: 'thermite' });
+  if (squad.effects && squad.effects.flamethrower && squad.effects.flamethrower.charges > 0) out.push({ id: 'flamethrower' });
+  return out;
+}
+
+// Приоритет цели: против техники — ПТ-действия, против пехоты — общий огонь.
+function anarchistActionScore(squad, item, actionId) {
+  const target = item.squad;
+  const dist = Number(item.evaluation && item.evaluation.dist) || 0;
+  const vehicle = !!(target.armor || target.isVehicle);
+  const remaining = (target.fighters || []).filter(f => f && Number(f.hp) > 0).length;
+  const antiArmor = ['satchel', 'atGrenade', 'molotovCrew', 'ampulomet', 'vehicle', 'ordnance'].includes(actionId);
+  let score = 5 + Math.min(remaining, 10) * 0.25 + (vehicle === antiArmor ? 2.5 : (vehicle ? -3 : 0)) - dist * 0.2;
+  if (actionId === 'satchel') score += 2.5;   // связка гранат — главный ПТ инструмент
+  if (actionId === 'grenades' && vehicle) score -= 5;
+  if (actionId === 'melee' && vehicle) score -= 6;
+  return score;
+}
+
+// Сколько гранат в связке — как у тактического ИИ (по броне цели).
+function anarchistSatchelExtra(squad, target) {
+  const armor = (target && target.armor) || {};
+  const estimate = Number(armor.side ?? armor.front ?? armor.rear) || 10;
+  return Math.min(Number(squad.grenades) || 1, Math.max(1, Math.ceil(estimate / 7) + 1));
+}
+
+// Автономное действие отряда игрока: тот же общий диспетчер (mapRunAttack),
+// но стрелок — из appData.squads, цель — из enemySquads.
+function runAnarchistAction(squad, squadIndex, targetIndex, actionId, extra) {
+  if (!appData || !appData.map || !appData.map.grid || (appData.campaign && appData.campaign.online) ||
+      getTacticalActiveSide() !== 'player' || !Array.isArray(appData.squads)) {
+    return { ok: false, reason: 'Автономное действие анархистов доступно только в офлайн-фазе игрока.' };
+  }
+  const allowed = ['smallArms', 'ordnance', 'vehicle', 'sniper', 'suppressiveFire', 'grenades', 'satchel',
+    'atGrenade', 'melee', 'molotovCrew', 'ampulomet', 'thermite', 'flamethrower'];
+  if (!Number.isInteger(targetIndex) || !allowed.includes(String(actionId))) {
+    return { ok: false, reason: 'Недопустимое действие анархистов.' };
+  }
+  if (typeof mapActionDefById !== 'function' || typeof mapActionEvalTarget !== 'function' || typeof mapRunAttack !== 'function') {
+    return { ok: false, reason: 'Общий диспетчер тактических действий не загружен.' };
+  }
+  const target = (appData.map.enemySquads || [])[targetIndex];
+  const def = mapActionDefById(actionId);
+  if (!target || !def) return { ok: false, reason: 'Цель отсутствует.' };
+  const evalResult = mapActionEvalTarget(def, squadIndex, targetIndex, extra, 'player');
+  if (!evalResult.ok) return { ok: false, reason: evalResult.reason || 'Цель недопустима.' };
+  const action = actionId === 'melee' ? 'melee' : 'attack';
+  const context = { side: 'player', ai: true, anarchist: true, squad, index: squadIndex, targetIndex, targetSquad: target, extra };
+  if (!tacticalActionAllowed(squad, action, true, context)) {
+    return { ok: false, reason: __tacticalActionRefusal || 'Действие запрещено.' };
+  }
+  const oldSquad = currentSquad, oldIndex = currentSquadIndex;
+  const oldTarget = appData.map.attackTargetEnemyIdx;
+  const oldAreaMode = appData.map.tacticalAreaFireMode;
+  const oldVehicleWeapon = appData.map.selectedVehicleFireWeaponKey;
+  const oldMorale = morale, oldMoraleSource = moraleSourceIdx;
+  const inputs = ['targetDistance', 'modalDistance', 'coverTarget', 'modalCover'].map(id => {
+    const el = document.getElementById(id);
+    return { el, value: el ? el.value : undefined };
+  });
+  const oldContext = __tacticalAIActionContext;
+  const apBefore = getTacticalSideAP(squad, 'player');
+  let thrownError = null;
+  try {
+    currentSquad = squad;
+    currentSquadIndex = squadIndex;
+    __tacticalAIActionContext = context;
+    appData.map.attackTargetEnemyIdx = targetIndex;
+    appData.map.tacticalAreaFireMode = false;
+    appData.map.selectedVehicleFireWeaponKey = extra && typeof extra === 'object' ? extra.vehicleWeaponKey || null : null;
+    appData.map.lastAttackOutcome = null;
+    const coverValue = Math.min(10, 6 + ((evalResult.cover && evalResult.cover.mod) || 0));
+    inputs.forEach((item, index) => {
+      if (!item.el) return;
+      if (index < 2) item.el.value = Math.max(1, evalResult.dist);
+      else item.el.value = coverValue;
+    });
+    mapRunAttack(actionId, extra);
+  } catch (error) {
+    thrownError = error;
+    try { console.warn('runAnarchistAction:', error); } catch (e) {}
+  } finally {
+    currentSquad = oldSquad;
+    currentSquadIndex = oldIndex;
+    __tacticalAIActionContext = oldContext;
+    appData.map.attackTargetEnemyIdx = oldTarget;
+    appData.map.tacticalAreaFireMode = oldAreaMode;
+    appData.map.selectedVehicleFireWeaponKey = oldVehicleWeapon;
+    morale = oldMorale;
+    moraleSourceIdx = oldMoraleSource;
+    inputs.forEach(item => { if (item.el && item.value !== undefined) item.el.value = item.value; });
+    try { updateUI(); } catch (e) {}
+    try { saveData(); } catch (e) {}
+  }
+  const apAfter = getTacticalSideAP(squad, 'player');
+  const outcome = appData.map.lastAttackOutcome || null;
+  const spent = apBefore - apAfter;
+  if (thrownError) return { ok: false, reason: thrownError.message || 'Ошибка при выполнении атаки.', spentAP: spent, outcome };
+  if (actionId === 'melee' && typeof tacticalIsMeleeEngaged === 'function' && tacticalIsMeleeEngaged(squad)) {
+    return { ok: true, spentAP: spent, outcome: outcome || { kind: 'meleeEngagement', target: target.name } };
+  }
+  if (spent <= 0 && !outcome) return { ok: false, reason: 'Действие не прошло проверку оружия, боеприпасов или ОД.', spentAP: 0, outcome: null };
+  return { ok: true, spentAP: spent, outcome };
+}
+
+// Самовольное движение анархистов: ближе к видимому врагу, предпочитая укрытия.
+function runAnarchistMovement(squad, squadIndex) {
+  const map = appData && appData.map;
+  if (!map || !map.grid || typeof getMovementCost !== 'function' || typeof getHexNeighbors !== 'function') return false;
+  const start = (typeof getBattleSquadHex === 'function') ? getBattleSquadHex(map.grid, squadIndex, false) : null;
+  if (!start) return false;
+  const ap = (typeof getAP === 'function') ? getAP(squadIndex) : 0;
+  if (!(ap > 0)) return false;
+  const targets = (map.enemySquads || []).map((e, i) => ({ e, pos: getBattleSquadHex(map.grid, i, true) }))
+    .filter(x => x.pos && x.e && !x.e.isDestroyed && !x.e.isRetreated && !x.e.isSurrendered &&
+      x.e.detected && !x.e.hidden && !x.e.camouflaged);
+  const occupiedOwn = new Set();
+  (appData.squads || []).forEach((s, i) => {
+    if (i !== squadIndex && s && !s.isDestroyed && !s.isRetreated) {
+      const p = getBattleSquadHex(map.grid, i, false);
+      if (p) occupiedOwn.add(p.key);
+    }
+  });
+  const occupiedEnemy = new Set();
+  (map.enemySquads || []).forEach((e, i) => {
+    const p = getBattleSquadHex(map.grid, i, true);
+    if (p) occupiedEnemy.add(p.key);
+  });
+  const best = new Map([[start.key, 0]]);
+  const previous = new Map();
+  const queue = [{ key: start.key, cost: 0 }];
+  while (queue.length) {
+    queue.sort((a, b) => a.cost - b.cost);
+    const cur = queue.shift();
+    if (cur.cost !== best.get(cur.key)) continue;
+    for (const next of getHexNeighbors(cur.key)) {
+      if (!map.grid[next] || occupiedOwn.has(next) || occupiedEnemy.has(next)) continue;
+      const remaining = Math.max(0, ap - cur.cost);
+      const cost = getMovementCost(squad, cur.key, next, false, remaining);
+      if (!Number.isFinite(cost)) continue;
+      const total = cur.cost + cost;
+      if (total > ap || total >= (best.get(next) ?? Infinity)) continue;
+      best.set(next, total);
+      previous.set(next, cur.key);
+      queue.push({ key: next, cost: total });
+    }
+  }
+  let chosen = null;
+  best.forEach((spent, key) => {
+    if (key === start.key) return;
+    const [col, row] = key.split(',').map(Number);
+    const cell = map.grid[key] || {};
+    const cover = (typeof getTacticalCoverMod === 'function') ? getTacticalCoverMod(cell.type) : 0;
+    const height = Math.min(2, Number(cell.level) || 0);
+    let score = cover * 0.55 + height * 0.2 - spent * 0.06;
+    if (targets.length) {
+      const nearest = Math.min(...targets.map(x => hexGridDistance(col, row, x.pos.col, x.pos.row)));
+      const before = Math.min(...targets.map(x => hexGridDistance(start.col, start.row, x.pos.col, x.pos.row)));
+      if (nearest >= before) return;
+      score += (before - nearest) * 1.2;
+    } else {
+      score -= 0.3; // без видимого врага анархисты держатся места (укрытие ценно)
+    }
+    if (!chosen || score > chosen.score) chosen = { key, score, spent };
+  });
+  if (!chosen || !previous.has(chosen.key)) return false;
+  const path = [];
+  for (let key = chosen.key; key !== start.key; key = previous.get(key)) {
+    if (!previous.has(key)) return false;
+    path.unshift(key);
+  }
+  log(`🌀 Анархисты: «${squad.name}» двигается самовольно — к (${chosen.key}).`);
+  const oldContext = __tacticalAIActionContext;
+  let moved = false;
+  try {
+    __tacticalAIActionContext = { side: 'player', ai: true, anarchist: true, squad, index: squadIndex };
+    moved = !!tacticalMoveAlongPath(squadIndex, path, chosen.key);
+  } finally {
+    __tacticalAIActionContext = oldContext;
+  }
+  return moved;
+}
+
+// Ход автономного анархиста: огонь → движение → огонь.
+function runAnarchistSquadTurn(squad, squadIndex) {
+  const map = appData && appData.map;
+  if (!map || !map.grid) return;
+  let fired = 0;
+  const tryFire = () => {
+    if (fired >= 3) return false;
+    const options = anarchistActionOptions(squad);
+    const candidates = [];
+    options.forEach(action => {
+      let available = [];
+      try { available = mapActionAvailableTargetsForSide(squadIndex, action.id, action.extra, 'player'); } catch (e) {}
+      available.forEach(item => {
+        if (!item || !item.squad) return;
+        const dist = Number(item.evaluation && item.evaluation.dist);
+        if (!Number.isFinite(dist)) return;
+        const extra = action.id === 'satchel' ? anarchistSatchelExtra(squad, item.squad) : action.extra;
+        candidates.push({ id: action.id, extra, targetIndex: item.idx, score: anarchistActionScore(squad, item, action.id) });
+      });
+    });
+    candidates.sort((a, b) => b.score - a.score);
+    const best = candidates[0];
+    if (!best) return false;
+    const result = runAnarchistAction(squad, squadIndex, best.targetIndex, best.id, best.extra);
+    if (!result || !result.ok) return false;
+    fired++;
+    return true;
+  };
+  const ap = () => ((typeof getAP === 'function') ? getAP(squadIndex) : 0);
+  while (getTacticalActiveSide() === 'player' && ap() > 0 && !squad.isDestroyed && tryFire()) { /* ещё выстрел */ }
+  if (typeof tacticalIsMeleeEngaged === 'function' && tacticalIsMeleeEngaged(squad)) {
+    while (fired < 5 && ap() > 0 && !squad.isDestroyed && tryFire()) { /* рукопашная */ }
+    return;
+  }
+  runAnarchistMovement(squad, squadIndex);
+  while (fired < 5 && getTacticalActiveSide() === 'player' && ap() > 0 && !squad.isDestroyed && tryFire()) { /* добор */ }
+}
+
+// ⚡ v13.213: в начале фазы игрока отряды-анархисты (без «Комиссара» во взводе)
+//    действуют автономно — сами стреляют и сами двигаются.
 function resolveAnarchistsAtTurnStart() {
+  if (appData && appData.campaign && appData.campaign.online) return; // сетевой бой: без автономии
   (appData && appData.squads || []).forEach(squad => {
-    if (!squad || !squad.effects || !squad.effects.anarchists || squad.isDestroyed || squad.isRetreated || squad.isSurrendered) return;
-    if (Math.random() >= 0.5) return; // половина ходов проходит без хаоса
+    if (!tacticalSquadIsAnarchist(squad) || squad.isDestroyed || squad.isRetreated || squad.isSurrendered || squad.isRouting) return;
+    if (anarchistPlatoonTookCommissar(squad)) return;
     const idx = appData.squads.indexOf(squad);
-    if (Math.random() < 0.5) {
-      if (actionPoints[idx]) actionPoints[idx].ap = Math.max(0, actionPoints[idx].ap - 4);
-      log(`Отряд «${squad.name}» (Анархисты) теряет 2 ОД на хаос.`);
-      return;
+    if (!(typeof getAP === 'function' && getAP(idx) > 0)) return;
+    log(`🌀 Анархисты: «${squad.name}» не подчиняется приказам и действует сам.`);
+    try { runAnarchistSquadTurn(squad, idx); } catch (error) {
+      try { console.warn('anarchist autonomous turn:', error); } catch (e) {}
     }
-    if (!actionPoints[idx] || actionPoints[idx].ap < 2 || !(Number(squad.ammoSmall) > 0)) {
-      log(`Отряд «${squad.name}» (Анархисты) пытается стрелять, но нет патронов или ОД.`);
-      return;
-    }
-    resolveAnarchistWildFire(squad, idx);
   });
 }
 
@@ -27715,9 +27955,16 @@ function applyCardToPlatoon(card, faction, unit, squads, targetNames, options) {
             }
         });
     } else if (card.name === 'Анархисты') {
-        const candidates = living.filter(s => s.faction === 'A.I.R.F.');
-        const count = Math.ceil(candidates.length * 0.2);
-        candidates.sort(() => Math.random() - 0.5).slice(0, count).forEach(s => { s.effects = s.effects || {}; s.effects.anarchists = true; });
+        // ⚡ v13.213 (переработка): автономные анархисты — 1–2 отряда взвода
+        //    (кроме штабов); «Комиссар» в том же взводе отменяет карту.
+        const candidates = living.filter(s => s.faction === 'A.I.R.F.' &&
+            !/штаб|командир|управлен/i.test(String(s.name || '')));
+        const count = Math.min(candidates.length, 1 + (candidates.length > 1 && Math.random() < 0.5 ? 1 : 0));
+        candidates.sort(() => Math.random() - 0.5).slice(0, count).forEach(s => {
+            s.effects = s.effects || {};
+            s.effects.anarchists = true;
+            s.anarchistAutonomous = true;
+        });
     } else if (card.name === 'Дополнительный паек') {
         // Бонус морали учитывается scoped-картой; текущее значение не накапливаем.
     } else if (card.name === 'Дымовые гранаты') {
@@ -29007,14 +29254,17 @@ case 'Оружие солидарности': {
       }
 
       case 'Анархисты': {
-        const allAIRF = appData.squads.filter(s => s.faction === 'A.I.R.F.' && !s.hidden);
-        const count = Math.ceil(allAIRF.length * 0.2);
+        // ⚡ v13.213 (переработка): 1–2 автономных отряда (кроме штаба)
+        const allAIRF = appData.squads.filter(s => s.faction === 'A.I.R.F.' && !s.hidden &&
+          !/штаб|командир|управлен/i.test(String(s.name || '')));
+        const count = Math.min(allAIRF.length, 1 + (allAIRF.length > 1 && Math.random() < 0.5 ? 1 : 0));
         if (count === 0) break;
         const shuffled = [...allAIRF].sort(() => Math.random() - 0.5);
         const selected = shuffled.slice(0, count);
         selected.forEach(s => {
           if (!s.effects) s.effects = {};
           s.effects.anarchists = true;
+          s.anarchistAutonomous = true;
           if (!s.appliedCards) s.appliedCards = [];
           s.appliedCards.push(card.name);
         });
