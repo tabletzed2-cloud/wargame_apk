@@ -162,4 +162,85 @@ const ok = (cond, label) => { assert.ok(cond, label); passed++; console.log(`✓
     'бейдж: с «Комиссаром» во взводе помечено «отменено комиссаром»');
 }
 
+// ───────────── клик по гексу боя vs выбор цели приказа ─────────────
+// Проверяем, что «клик по гексу боя открывает бой» (v13.214) НЕ перебивает
+// режимы, где клик означает выбор цели: планирование маршрута, выбор целевого
+// гекса, перемещение юнита; бой открывается только «пустым» кликом просмотра.
+{
+  // статический порядок: все потребители клика — до проверки боя
+  const fn = sliceFunction(HTML, 'handleOpMapClick');
+  const battlePos = fn.indexOf('Открываем бой на гексе');
+  ok(fn.indexOf('addOrderWaypoint(col, row)') < battlePos &&
+     fn.indexOf('tryMoveSelectedOpUnitToHex(clickX, clickY)') < battlePos &&
+     fn.indexOf('if (pickingTargetHex && closestKey)') < battlePos,
+    'клик/приказ: маршрут, перемещение и выбор целевого гекса перехватываются до открытия боя');
+  const ui = fs.readFileSync(ROOT + '/js/operational_ui.js', 'utf8');
+  ok(ui.indexOf('if (state.mapPick && handleQuickMapPick(event)) return;') < ui.indexOf('original.apply(this, arguments)'),
+    'клик/приказ: компактное меню (mapPick route/target/…) потребляет клик до handleOpMapClick');
+
+  // живой вызов handleOpMapClick с минимальным окружением
+  const battle = { id: 77, hexKey: '3,4' };
+  const makeCtx = (mode, flags) => {
+    const els = {};
+    const mk = (id, extra) => (els[id] = Object.assign({ id, style: {}, value: '', textContent: '', innerHTML: '', color: '' }, extra));
+    const clicks = { waypoints: [], switched: [] };
+    const ctx = {
+      console: { log: () => {}, warn: () => {} },
+      document: { getElementById: id => {
+        // как настоящий DOM: один и тот же узел на каждый id
+        if (els[id]) return els[id];
+        if (id === 'opMapCanvas') return mk('opMapCanvas', { width: 2000, height: 1500, getBoundingClientRect: () => ({ left: 0, top: 0, width: 2000, height: 1500 }) });
+        if (id === 'hardModePanel') return mk('hardModePanel', { style: { display: flags.panelOpen ? 'block' : 'none' } });
+        return mk(id);
+      } },
+      window: {},
+      appData: { campaign: { online: false, opZoomLevel: 1, scenario: null, opMapMode: mode,
+        opCenters: [{ key: '3,4', x: 100, y: 100 }], activeBattles: [battle], opUnits: [], selectedOpUnit: null } },
+      OP_HEX_SIZE: 45,
+      canvasBackingScale: () => 1,
+      hardMode: { enabled: false },
+      isPlanningRoute: !!flags.isPlanningRoute,
+      pickingTargetHex: !!flags.pickingTargetHex,
+      handlePhoneRouteDraftClick: () => false,
+      tryMoveSelectedOpUnitToHex: () => false,
+      isHexInPlayableArea: () => true,
+      operationalUnitAtPoint: () => null,
+      redrawOperationalMap: () => {},
+      addOrderWaypoint: (col, row) => clicks.waypoints.push(`${col},${row}`),
+      switchToBattle: id => clicks.switched.push(id),
+    };
+    ctx.__clicks = clicks;
+    vm.createContext(ctx);
+    vm.runInContext(sliceFunction(HTML, 'handleOpMapClick'), ctx);
+    return ctx;
+  };
+  const click = (ctx, x = 100, y = 100) =>
+    vm.runInContext(`handleOpMapClick({ clientX: ${x}, clientY: ${y} })`, ctx);
+
+  // (A) планирование маршрута приказа: клик по гексу боя = точка маршрута
+  {
+    const ctx = makeCtx('view', { panelOpen: true, isPlanningRoute: true });
+    click(ctx);
+    ok(ctx.__clicks.waypoints.includes('3,4') && ctx.__clicks.switched.length === 0,
+      'клик/приказ: гекс боя выбран ТОЧКОЙ МАРШРУТА — бой не открылся');
+  }
+  // (B) «📍 Выбрать на карте» (pickTargetHex): клик по гексу боя = целевой гекс
+  {
+    const ctx = makeCtx('view', { pickingTargetHex: true });
+    click(ctx);
+    ok(els_get(ctx, 'orderTargetHex').value === '3,4' && ctx.__clicks.switched.length === 0,
+      'клик/приказ: гекс боя выбран ЦЕЛЕВЫМ ГЕКСОМ приказа — бой не открылся');
+  }
+  // (C) пустой клик в режиме просмотра: бой открывается
+  {
+    const ctx = makeCtx('view', {});
+    click(ctx);
+    ok(ctx.__clicks.switched.length === 1 && ctx.__clicks.switched[0] === 77 &&
+       ctx.__clicks.waypoints.length === 0,
+      'клик/приказ: обычный клик по гексу боя открывает бой (switchToBattle(77))');
+  }
+}
+
+function els_get(ctx, id) { return ctx.document.getElementById(id); }
+
 console.log(`\nv13.214 battle auto-open + badge regressions: ${passed} passed`);
