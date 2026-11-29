@@ -368,7 +368,8 @@ test('v13.088 (п.10): endOperationalTurn блокирует ход только
   // в соло ход сдвигается сразу
   const solo = sliceFunction(HTML, 'endOperationalTurn');
   assert.match(solo, /opTurnStartTime \+= 10/);
-  assert.match(src, /processOrders\(/);
+  // ⚡ v13.215: процесс приказов обёрнут в processOrdersWithNotifications (уведомление о выполнении)
+  assert.match(src, /processOrders(WithNotifications)?\(/);
 });
 
 test('v13.088 (п.10): новая кампания отсоединяет прежний онлайн-матч', () => {

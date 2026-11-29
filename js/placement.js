@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.214
+// ⚡ BUILD-МАРКЕР: v13.215
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
@@ -531,6 +531,11 @@ function placementTrayUnplacedSquads(battle, includePlaced) {
         ? appData.squads : ((battle && battle.playerSquads) || []);
     return source.map((s, i) => ({ s, i })).filter(x =>
         x.s && !x.s.hidden && !x.s.isDestroyed &&
+        // ⚡ v13.215 (п.3): отряды, отступившие за край карты (и сдавшиеся),
+        //    покинули бой — они НЕ подкрепление и не должны ждать размещения,
+        //    блокируя завершение фазы и отступление.
+        !x.s.isRetreated && !x.s.isSurrendered && !x.s.isRouting &&
+        x.s.status !== 'retreated' && x.s.status !== 'surrendered' &&
         (x.s.fighters || []).some(f => f && f.hp > 0) &&
         (canReposition || !placedIdx.has(x.i)));
 }

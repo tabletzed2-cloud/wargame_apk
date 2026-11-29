@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.214
+// ⚡ BUILD-МАРКЕР: v13.215
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -289,7 +289,11 @@ function mapActionEvalTarget(def, shooterIdx, enemyIdx, extra, shooterSide) {
         // законно делить один гекс, и игрок выбирает каждую по отдельному ID.
         const ownTargets = shooterIsEnemy ? (appData.map.enemySquads || []) : (appData.squads || []);
         const friend = ownTargets.find((squad, index) => {
-            if (!squad || squad.isDestroyed || squad.isRetreated || squad.status === 'retreated') return false;
+            // ⚡ v13.215 (п.9): уничтоженный отряд («труп» на гексе) НЕ мешает огню —
+            //    раньше отряд без флага isDestroyed, но с полностью выбитым составом,
+            //    блокировал гранаты/стрельбу по гексу, где он лежал рядом с врагом.
+            if (!squad || squad.isDestroyed || squad.isRetreated || squad.status === 'retreated' || squad.status === 'destroyed') return false;
+            if (!(squad.fighters || []).some(f => f && Number(f.hp) > 0)) return false;
             const pos = getBattleSquadHex(grid, index, shooterIsEnemy);
             return !!pos && pos.key === tPos.key;
         });
@@ -804,6 +808,9 @@ function mapCancelAction() {
         appData.map.pendingAmpulometSmoke = null;
         appData.map.pendingArtilleryCall = null;
         appData.map.pendingTargetHex = null;
+        // ⚡ v13.215 (п.7): режим струи РОКС-3 тоже отменяется — раньше кнопка
+        //    «✖ Отмена» не сбрасывала pendingFlamethrower, и режим «залипал».
+        appData.map.pendingFlamethrower = null;
     }
     mapActionInfo('Действие отменено.', '#aaa');
     renderMapActionPanel();
@@ -1156,9 +1163,15 @@ function mapHexClickDuringAttack(key) {
 function mapActionLastLogLine() {
     try {
         const d = document.getElementById('log');
-        if (!d || !d.innerHTML) return '';
-        const parts = String(d.innerHTML).split('<br>').filter(x => x && x.trim());
-        return parts.length ? parts[parts.length - 1] : '';
+        if (!d) return '';
+        // ⚡ v13.215 (п.8): log() пишет каждую запись отдельным <div> (старый
+        //    формат «строки через <br>» давно умер). Прежний split('<br>') ничего
+        //    не делил и возвращал ВЕСЬ innerHTML журнала — тот целиком попадал в
+        //    «Действие не выполнено: …» и ломал панель действия.
+        const last = d.lastElementChild;
+        const text = last ? (last.textContent || '') : String(d.textContent || '');
+        const line = String(text).replace(/\s+/g, ' ').trim();
+        return line ? line.slice(-300) : '';
     } catch (e) { return ''; }
 }
 
@@ -1240,7 +1253,9 @@ function mapPickTarget(enemyIdx) {
     appData.map.pendingMapAttack = null;
     appData.map.attackTargetEnemyIdx = null;
     if (!appData.map.lastAttackOutcome) {
-        const why = err ? err.message : (mapActionLastLogLine() || 'см. лог во вкладке «⚡ Бой»');
+        const whyRaw = err ? err.message : (mapActionLastLogLine() || 'см. лог во вкладке «⚡ Бой»');
+        // ⚡ v13.215 (п.8): подстраховка — в панель действия попадает только текст
+        const why = String(whyRaw).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() || 'см. лог во вкладке «⚡ Бой»';
         appData.map.lastAttackOutcome = { text: `⚠️ Действие «${def.label || pa.type}» не выполнено: ${why}` };
         mapActionInfo(appData.map.lastAttackOutcome.text, '#e74c3c');
     }
@@ -1349,6 +1364,12 @@ function applyDamagePointsToEnemy(enemy, points, res, options) {
     }
     if (typeof tacticalResolvePtoCrewLosses === 'function') {
         try { tacticalResolvePtoCrewLosses(enemy); } catch (e) {}
+    }
+    // ⚡ v13.215 (п.11): расчёт взаимозаменяем — при гибели наводчика через ЛЮБОЙ
+    //    путь урона заряжающий (или другой живой номер) принимает орудие/миномёт/
+    //    бутылкомет/ампуломёт на себя (иначе замена срабатывала не на всех путях).
+    if (typeof syncTacticalCrewSuccession === 'function' && enemy && enemy.crewInstances) {
+        try { syncTacticalCrewSuccession(enemy); } catch (e) {}
     }
     res.damage += applied;
     if (mapActionEnemyAlive(enemy) === 0 && (enemy.fighters || []).length > 0) {

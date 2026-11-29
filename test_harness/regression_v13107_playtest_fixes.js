@@ -55,8 +55,9 @@ test('2: Функция подавления недоступна против �
     'tacticalIsDotSquad', 'tacticalEnemyIsNeutralized', 'tacticalDotMeleeImmune', 'tacticalIsMeleeEngaged',
     'tacticalMoraleScale', 'tacticalMoraleCurrent', 'tacticalEffectiveMoraleForSquad',
     'tacticalMoraleIsSuppressed', 'tacticalSquadIsSuppressed', 'tacticalSuppressionRoundStamp',
-    'markTacticalSuppressed', 'toggleSuppression', 'suppressiveFire'
+    'markTacticalSuppressed', 'suppressiveFire'
   ]) {
+    // ⚡ v13.215 (п.6): toggleSuppression удалён — подавление только по правилам игры
     s.run(sliceFunction(HTML, fn));
   }
   const hexmapsCode = fs.readFileSync(path.join(ROOT, 'js/hexmaps.js'), 'utf8');
@@ -94,8 +95,10 @@ test('2: Функция подавления недоступна против �
   assert.equal(s.evalCtx('tacticalMoraleIsSuppressed(dotEnemy)'), false, 'ДОТ не подавляется низким духом');
   assert.equal(s.evalCtx('tacticalSquadIsSuppressed(dotEnemy)'), false, 'tacticalSquadIsSuppressed возвращает false для ДОТа');
 
-  s.run('currentSquad = dotEnemy; toggleSuppression();');
-  assert.equal(s.evalCtx('Boolean(dotEnemy.suppressed)'), false, 'ручной переключатель подавления не включает подавление на ДОТе');
+  // ⚡ v13.215 (п.6): ручной переключатель подавления не существует вовсе —
+  //    состояние «подавлен» выставляется и снимается только правилами (огонь, дух).
+  assert.equal(s.evalCtx('Boolean(dotEnemy.suppressed)'), false, 'ДОТ не подавлен');
+  assert.doesNotMatch(HTML, /onclick="toggleSuppression\(\)"/, 'кнопок ручного подавления/снятия в интерфейсе нет');
 });
 
 // ─── 3. Счётчик раундов тактического боя ───
