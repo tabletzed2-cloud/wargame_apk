@@ -166,10 +166,18 @@ function makeGrid(ctx, size = 7, type = 'grass') {
   ctx.armor = { name: 'Танк', armor: { front: 40 } };
   ctx.inf = { name: 'Стрелковое отделение' };
   ok(ctx.run("placementSideAllowed(battle, 'player', '0,3', armor)") === false, 'п.12: техника не разворачивается на камнях');
-  ok(ctx.run("placementSideAllowed(battle, 'enemy', '1,3', armor)") === false, 'п.12: ИИ не разворачивает бронетехнику в лесу');
+  // ⚡ v13.209 (уточнение): лес разрешён той технике, которая может по нему перемещаться.
+  ok(ctx.run("placementSideAllowed(battle, 'enemy', '1,3', armor)") === true, 'п.12: ИИ разворачивает в лесу технику, способную ехать по лесу');
   ok(ctx.run("placementSideAllowed(battle, 'player', '1,3', armor)") === true, 'п.12: игрок по-прежнему может поставить технику в лес');
   ok(ctx.run("placementSideAllowed(battle, 'enemy', '1,3', inf)") === true, 'п.12: пехота в лесу размещается как раньше');
   ok(ctx.run("placementSideAllowed(battle, 'enemy', '6,3', armor)") === true, 'п.12: техника на траве размещается');
+  // Правило движения машины (getMovementCost) приоритетнее списка, когда сетка живая.
+  ctx.appData = { map: ctx.battle.tacticalMap };
+  ctx.battle.tacticalMap.grid['6,3'] = { type: 'grass', squadIds: [], enemySquadIds: [], markers: [] };
+  ctx.getMovementCost = () => Infinity;
+  ok(ctx.run("placementSideAllowed(battle, 'enemy', '6,3', armor)") === false, 'п.12: правило движения машины запрещает гекс (getMovementCost → Infinity)');
+  ctx.getMovementCost = () => 3;
+  ok(ctx.run("placementSideAllowed(battle, 'enemy', '6,3', armor)") === true, 'п.12: проходимый по правилам движения гекс разрешён');
 }
 
 // ───────────────────────── п.15: засадный вождь у края входа ─────────────────────────
@@ -198,8 +206,8 @@ function makeGrid(ctx, size = 7, type = 'grass') {
   ok(keys.every(k => Number(k.split(',')[0]) >= 5),
     'п.15: вошедший с востока враг развёрнут у восточного края карты', JSON.stringify(keys));
   const tankKey = result[0];
-  ok(tankKey && !['forest'].includes(grid[tankKey].type) && !['rocks', 'water'].includes(grid[tankKey].type),
-    'п.15+12: техника засады не стоит в лесу/на непроходимой местности', tankKey);
+  ok(tankKey && !['rocks', 'water', 'swamp_passable', 'swamp_impassable', 'craters'].includes(grid[tankKey].type),
+    'п.15+12: техника засады не стоит на непроходимой местности (лес разрешён проходимым машинам)', tankKey);
 }
 
 // ───────────────────────── п.16: устаревший detected не даёт целей ─────────────────────────

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.208
+// ⚡ BUILD-МАРКЕР: v13.209
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
@@ -280,13 +280,23 @@ function placementNeedsMyAction(battle) {
     return !!(p && p.phase !== 'done' && !p.playerReady);
 }
 
-// ⚡ v13.208 (п.12): клетка местности, куда техника не может заехать вовсе
-//    (как в getMovementCost: вода, болото, камни, воронки → Infinity).
-function placementVehicleTerrainBlocked(squad, cell) {
+// ⚡ v13.208 (п.12), v13.209 (уточнение): клетка, куда ЭТА машина не может
+//    заехать по правилам движения (getMovementCost → Infinity: вода, болото,
+//    камни, воронки). Лес разрешён той технике, которая умеет по нему ехать.
+function placementVehicleTerrainBlocked(squad, cell, key) {
     if (!squad || !cell) return false;
     const isVehicle = !!(squad.armor || squad.isVehicle || squad.mobilityType === 'vehicle' || squad.mobility === 'vehicle' ||
         (typeof vehicleFamilyFor === 'function' && vehicleFamilyFor(squad)));
     if (!isVehicle) return false;
+    // Правило движения самой машины — если сетка размещения совпадает с живой
+    // (иначе getMovementCost прочитал бы чужую карту и запретил всё подряд).
+    try {
+        const am = (typeof appData !== 'undefined' && appData) ? appData.map : null;
+        if (typeof getMovementCost === 'function' && am && am.grid && am.grid[String(key)] === cell) {
+            const probe = Object.assign({}, squad, { isImmobilized: false });
+            if (!Number.isFinite(Number(getMovementCost(probe, String(key), String(key), false, 99)))) return true;
+        }
+    } catch (e) {}
     return ['water', 'swamp_passable', 'swamp_impassable', 'rocks', 'craters'].includes(String(cell.type || 'grass'));
 }
 
@@ -307,14 +317,12 @@ function placementSideAllowed(battle, side, key, squad) {
     if (squad && squad.fixedTacticalPosition && squad.fixedTacticalPosition.key === key && squad.fixedTacticalPosition.hexKey === battle.hexKey) return true;
     if (!squad && squads.some(s => s.fixedTacticalPosition && s.fixedTacticalPosition.key === key && s.fixedTacticalPosition.hexKey === battle.hexKey)) return true;
     if (squad) {
-        // ⚡ v13.208 (п.12): техника не разворачивается на непроходимой для неё
-        //    местности (вода, болото, камни, воронки) — ни своей, ни вражеской.
+        // ⚡ v13.208 (п.12) / v13.209: техника не разворачивается на гексах,
+        //    куда не может заехать по своим правилам движения. Лес разрешён
+        //    той технике, которая может по нему перемещаться (обе стороны).
         const map = (battle && battle.tacticalMap) || ((typeof appData !== 'undefined' && appData) ? appData.map : null);
         const cell = map && map.grid ? map.grid[key] : null;
-        if (typeof placementVehicleTerrainBlocked === 'function' && placementVehicleTerrainBlocked(squad, cell)) return false;
-        // ⚡ v13.208 (п.12): ИИ не разворачивает бронетехнику в лесу.
-        if (side === 'enemy' && typeof isForestHexType === 'function' && cell && isForestHexType(cell.type) &&
-            !!(squad.armor || squad.isVehicle || (typeof vehicleFamilyFor === 'function' && vehicleFamilyFor(squad)))) return false;
+        if (typeof placementVehicleTerrainBlocked === 'function' && placementVehicleTerrainBlocked(squad, cell, key)) return false;
     }
     if (!p) return true;
     if (p.ambush) return true;
@@ -434,18 +442,14 @@ function placementRandomizeAmbushEnemies(tacticalMap, entryDir) {
         return true;
     };
     const entryStrip = stripKeys.size ? passable.filter(key => stripKeys.has(key) && suit(key)) : [];
-    const entryStripVehicles = entryStrip.filter(key => {
-        const cell = grid[key];
-        return !isVehicleImpassablePlacement(cell) && !isVehicleForestPlacement(cell);
-    });
+    // v13.209: техника засады — только вне непроходимых для неё гексов; лес
+    // разрешён тем машинам, которые умеют по нему двигаться (п.12).
+    const entryStripVehicles = entryStrip.filter(key => !isVehicleImpassablePlacement(grid[key]));
     const available = entryStrip.filter(key => !(grid[key].enemySquadIds || []).length);
     const availableVehicles = entryStripVehicles.filter(key => !(grid[key].enemySquadIds || []).length);
     // Fallback: прежнее поведение (вся карта) — если полоса входа забита.
     const wholeMap = passable.filter(suit);
-    const wholeMapVehicles = wholeMap.filter(key => {
-        const cell = grid[key];
-        return !isVehicleImpassablePlacement(cell) && !isVehicleForestPlacement(cell);
-    });
+    const wholeMapVehicles = wholeMap.filter(key => !isVehicleImpassablePlacement(grid[key]));
     const shuffle = arr => {
         for (let i = arr.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
@@ -484,15 +488,11 @@ function placementRandomizeAmbushEnemies(tacticalMap, entryDir) {
     });
     return result;
 }
-// Локальные предикаты местности для техники при расстановке засады (п.12):
-// непроходимые типы и лес — по тем же правилам, что и getMovementCost.
+// Локальный предикат местности для техники при расстановке засады (п.12):
+// непроходимые типы — по тем же правилам, что и getMovementCost. Лес техники
+// не запрещается: ограничение — только реальная проходимость самой машины.
 function isVehicleImpassablePlacement(cell) {
     return !cell || ['water', 'swamp_passable', 'swamp_impassable', 'rocks', 'craters'].includes(String(cell.type || 'grass'));
-}
-function isVehicleForestPlacement(cell) {
-    if (!cell) return false;
-    if (typeof isForestHexType === 'function') return isForestHexType(cell.type);
-    return ['forest', 'shelled_forest'].includes(String(cell.type || 'grass'));
 }
 
 function placementSideStatus(battle, side) {

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.208
+// ⚡ BUILD-МАРКЕР: v13.209
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -390,6 +390,36 @@
             targetIndex: target.index, goalKey: goal && goal.key || null };
         });
       }
+      // ⚡ v13.209 (п.6): ИИ охраняет свои ПТО, миномёты и ДОТы. Когда обнаруженный
+      //    противник подходит к охраняемому активу ближе 4 гексов, до двух ближайших
+      //    свободных пехотных отрядов выдвигаются навстречу (doctrine 'guard'),
+      //    вставая между угрозой и активом в 2 гексах от неё.
+      if (!attacking && targets.length) {
+        const guardAssetRoles = new Set(['mortar', 'antiArmor', 'fortification']);
+        const assets = units.filter(x => guardAssetRoles.has(x.role) && x.pos);
+        const usedGuards = new Set();
+        assets.forEach(asset => {
+          const assetThreats = targets.filter(t => hexGridDistance(asset.pos.col, asset.pos.row, t.pos.col, t.pos.row) <= 4);
+          if (!assetThreats.length) return;
+          const guards = units
+            .filter(u => u.pos && !guardAssetRoles.has(u.role) && !usedGuards.has(u.index) &&
+              assignments[u.index] && assignments[u.index].doctrine === 'hold')
+            .sort((a, b) => hexGridDistance(a.pos.col, a.pos.row, asset.pos.col, asset.pos.row) -
+              hexGridDistance(b.pos.col, b.pos.row, asset.pos.col, asset.pos.row))
+            .slice(0, Math.min(2, assetThreats.length));
+          guards.forEach(guard => {
+            usedGuards.add(guard.index);
+            const threat = assetThreats
+              .map(t => ({ ...t, d: hexGridDistance(guard.pos.col, guard.pos.row, t.pos.col, t.pos.row) }))
+              .sort((a, b) => a.d - b.d)[0];
+            const goal = phasePlanApproachCells(threat.squad, 2, 'player')
+              .map(cell => ({ ...cell, assetDist: hexGridDistance(cell.col, cell.row, asset.pos.col, asset.pos.row) }))
+              .sort((a, b) => (a.assetDist - a.terrainScore * 0.3) - (b.assetDist - b.terrainScore * 0.3))[0] || null;
+            assignments[guard.index] = { doctrine: 'guard', targetIndex: threat.index,
+              goalKey: goal && goal.key || null, guardFor: asset.squad.name || 'огневая позиция' };
+          });
+        });
+      }
     }
     const mobileCount = units.filter(x => !supportRoles.has(x.role)).length;
     const plan = { attacking, focusTargetIndex: focus ? focus.index : null,
@@ -515,13 +545,15 @@
         const exitDistance = hexGridDistance(col, row, exitCol, exitRow);
         const clearance = allThreats.length ? Math.min(...allThreats.map(x => hexGridDistance(col, row, x.pos.col, x.pos.row))) : 99;
         score = -exitDistance * 2 + clearance * 0.25 + cover * 0.1 - spent * 0.04;
-      } else if (!fortified.length && assignment && assignment.goalKey && ['assault', 'encircle', 'counterattack'].includes(doctrine)) {
+      } else if (!fortified.length && assignment && assignment.goalKey && ['assault', 'encircle', 'counterattack', 'guard'].includes(doctrine)) {
         const [goalCol, goalRow] = assignment.goalKey.split(',').map(Number);
         const startDistance = hexGridDistance(start.col, start.row, goalCol, goalRow);
         const goalDistance = hexGridDistance(col, row, goalCol, goalRow);
         if (goalDistance >= startDistance) return;
         const nearestThreat = allThreats.length ? Math.min(...allThreats.map(x => hexGridDistance(col, row, x.pos.col, x.pos.row))) : 99;
         if (doctrine === 'counterattack' && nearestThreat < 2) return;
+        // ⚡ v13.209 (п.6): охрана держит кордон — не подходит к угрозе ближе 2 гексов.
+        if (doctrine === 'guard' && nearestThreat < 2) return;
         const exposure = allThreats.filter(x => hexGridDistance(col, row, x.pos.col, x.pos.row) <= 2).length;
         score = -goalDistance * 1.8 - exposure * (doctrine === 'encircle' ? 0.5 : 0.25) + cover * 0.42 + height * 0.16 - spent * 0.06;
       } else {
@@ -529,6 +561,7 @@
         const nearest = Math.min(...targetDistances.map(x => x.dist));
         const before = Math.min(...targetList.map(x => hexGridDistance(start.col, start.row, x.pos.col, x.pos.row)));
         if (doctrine === 'counterattack' && (nearest < 2 || nearest >= before)) return;
+        if (doctrine === 'guard' && nearest < 2) return;
         if (nearest >= before) return;
         const nearbyDefenders = allThreats.filter(x => hexGridDistance(col, row, x.pos.col, x.pos.row) <= 2).length;
         // Flank/encirclement seeks an approach lane with fewer supporting defenders,
@@ -546,7 +579,8 @@
       path.unshift(key);
     }
     return { start: start.key, path, destination: chosen.key, apCost: chosen.cost, doctrine,
-      exitKey: doctrine === 'breakthrough' ? exitKey : null };
+      exitKey: doctrine === 'breakthrough' ? exitKey : null,
+      guardFor: doctrine === 'guard' && assignment ? assignment.guardFor : null };
   }
   function aiShouldUseVehicleManeuvering(squad) {
     if (!squad || !squad.armor) return false;
@@ -639,7 +673,9 @@
       if ((fieldResult && fieldResult.maraudingTriggered) || !alive(squad) || tacticalIsMeleeEngaged(squad)) break;
     }
     if (moved) {
-      log(`🚶 Тактический ИИ: «${squad.name}» переместился на ${moved} гекс(а), осталось ${getTacticalSideAP(squad, 'enemy')} ОД.`);
+      log(plan.doctrine === 'guard' && plan.guardFor
+        ? `🛡️ Тактический ИИ: «${squad.name}» выдвинулся на охрану «${plan.guardFor}», осталось ${getTacticalSideAP(squad, 'enemy')} ОД.`
+        : `🚶 Тактический ИИ: «${squad.name}» переместился на ${moved} гекс(а), осталось ${getTacticalSideAP(squad, 'enemy')} ОД.`);
       return true;
     }
     return false;

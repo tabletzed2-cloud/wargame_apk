@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.208
+// ⚡ BUILD-МАРКЕР: v13.209
 /* Single-player campaign AI. This script intentionally does nothing in online games. */
 function isOfflineCampaignAIEnabled() {
     const campaign = (typeof appData !== 'undefined' && appData) ? appData.campaign : null;
@@ -758,7 +758,6 @@ function operationalAIMove(unit, route) {
             Number(player.col) === Number(unit.col) && Number(player.row) === Number(unit.row));
         if (contact) {
             try {
-                log(`⚔️ Противник (${unit.name}) вступил в бой с ${contact.name}.`);
                 startTacticalBattle([contact], [unit], operationalAIBattleEntry(unit));
             } catch (e) { console.warn('Operational enemy AI contact:', e && e.message); }
             break;
@@ -903,8 +902,10 @@ function operationalAIPlaceEnemyBattleSquads(battle) {
     battle.placement.aiDeploymentDone = true;
     battle.placement.aiDeployment = placed;
     battle.placement.enemyReady = true;
+    // ⚡ v13.209 (п.3): развёртывание ИИ больше не пишет в журнал —
+    //    начало боя сопровождается одной строкой announceBattleStart.
     if (placed.length) {
-        try { log(`🧠 Противник автоматически разместил ${placed.length} тактических отрядов; ДОТы закреплены и ориентированы на зону подхода.`); } catch (e) {}
+        try { console.log(`AI deployed ${placed.length} squads`); } catch (e) {}
     }
     return placed.length;
 }
@@ -925,7 +926,6 @@ function processOfflineCampaignAI() {
             Number(player.col) === Number(unit.col) && Number(player.row) === Number(unit.row));
         if (sameHexContact) {
             try {
-                log(`⚔️ Противник (${unit.name}) вступил в бой с ${sameHexContact.name}.`);
                 startTacticalBattle([sameHexContact], [unit], operationalAIBattleEntry(unit));
             } catch (e) { console.warn('Operational enemy AI contact:', e && e.message); }
             return;
