@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.207 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.213 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ⚡ v13.066: start fortifications are DOT-only (trenches are standard on the
 //    maps), DOTs are placed as real units with their own icons, and every
 //    platoon HQ hex gets an ammo point marker.
@@ -1102,6 +1102,26 @@ function tacticalForestDepth(grid, sc, sr, tc, tr) {
     return depth;
 }
 
+// ⚡ v13.208 (п.11): считаем и ЛЕС ПО ПУТИ (не только глубину леса вокруг цели):
+//    цель на открытом месте за тремя лесовыми гексами больше не простреливается.
+function tacticalForestOnPathCount(grid, sc, sr, tc, tr) {
+    const steps = hexGridDistance(sc, sr, tc, tr);
+    if (steps <= 0) return 0;
+    const a = _hexCubeCoords(sc, sr), b = _hexCubeCoords(tc, tr);
+    let count = 0;
+    for (let i = 0; i <= steps; i++) {
+        if (i >= steps) break;   // свой гекс стрелка не считаем
+        const t = i / steps;
+        const x = Math.round(b.x + (a.x - b.x) * t);
+        const y = Math.round(b.y + (a.y - b.y) * t);
+        const z = Math.round(b.z + (a.z - b.z) * t);
+        const col = x + (z - (z & 1)) / 2, row = z;
+        const cell = grid[col + ',' + row];
+        if (cell && isForestHexType(cell.type)) { count++; if (count > 2) return count; }
+    }
+    return count;
+}
+
 // Стрельба из стрелкового оружия по цели в лесу глубже 2 гексов — запрещена
 function smallArmsBlockedByForest(grid, shooterIdx, targetIdx, shooterSide) {
     if (!grid) return null;
@@ -1113,7 +1133,10 @@ function smallArmsBlockedByForest(grid, shooterIdx, targetIdx, shooterSide) {
     const t = getBattleSquadHex(grid, targetIdx, !shooterIsEnemy);
     if (!s || !t) return null;
     const d = tacticalForestDepth(grid, s.col, s.row, t.col, t.row);
-    if (d > 2) return { depth: d, from: s, to: t };
+    // ⚡ v13.208 (п.11): лес ПО ЛИНИИ огня тоже блокирует стрелковый огонь
+    const through = tacticalForestOnPathCount(grid, s.col, s.row, t.col, t.row);
+    const worst = Math.max(d, through);
+    if (worst > 2) return { depth: worst, from: s, to: t };
     return null;
 }
 
@@ -2417,6 +2440,9 @@ function closeHexEditor() {
         if (typeof TACTICAL_MAP_SIZE !== 'undefined') { try { TACTICAL_MAP_SIZE = st.prevSize; } catch (e) {} }
         appData.currentBattleId = null;
         appData.map = st.prevMap;
+        // ⚡ v13.208 (п.1): после закрытия редактора (любой кнопкой) открываем
+        //    следующее отложенное размещение засады, если оно ждёт.
+        try { if (st.kind === 'ambush' && typeof drainPendingAmbushDeployments === 'function') setTimeout(() => drainPendingAmbushDeployments(), 0); } catch (e) {}
         if (appData.map && appData.map.mode === 'hexEdit') appData.map.mode = 'view';
     }
     // ⚡ v13.053 (R38#3): открывали из боя — возвращаемся в ТОТ ЖЕ бой (состояние
@@ -2667,6 +2693,9 @@ function fillModalTargets(attackType) {
         const d = hexGridDistance(shooterPos.col, shooterPos.row, pos.col, pos.row);
         const cov = getTacticalCoverInfoForEnemy(appData.map.grid, idx);
         if (!e.detected) return;
+        // ⚡ v13.208 (п.16): цель, видимая раньше, но сейчас вне зоны видимости,
+        //    не попадает в список (нет красного круга по туману войны).
+        if (typeof tacticalEnemyHexVisibleNow === 'function' && !tacticalEnemyHexVisibleNow(pos.key)) return;
         if (currentSquad.armor && appData.map.selectedVehicleFireWeaponKey &&
             typeof tacticalVehicleWeaponCanTarget === 'function' && ['smallArms', 'ordnance', 'vehicle'].includes(attackType)) {
             const selectedCrew = (currentSquad.crewInstances || []).find(ci => ci && ci.uniqueKey === appData.map.selectedVehicleFireWeaponKey);
@@ -3253,10 +3282,9 @@ function supplyPointVisibleToPlayer(mapLike, key) {
         return !!pos && String(pos) === String(key);
     });
     if (revealed) return true;
-    try {
-        const battle = (typeof appData !== 'undefined' && appData) ? appData.map : null;
-        if (battle && battle.hexKey && String(battle.hexKey) === String(key) && appData.currentBattleId) return true;
-    } catch (e) {}
+    // ⚡ v13.208 (п.3): утечка устранена — раньше гекс ТЕКУЩЕГО боя всегда
+    //    показывал вражеский 📦 («key === appData.map.hexKey»), теперь пункт
+    //    боепитания противника виден только после обнаружения его штаба.
     return false;
 }
 // Метки гекса тактической карты, видимые игроку (с учётом скрытых пунктов боепитания)
@@ -3360,13 +3388,25 @@ function syncLiveMapSupplyPoints() {
 // Ambush setup is an editor, NOT a battle: no fake enemy, turn or battle record.
 function openAmbushDeployment(unit) {
     if (!unit || !unit.isAmbush || (appData.campaign.enemyOpUnits || []).includes(unit)) return false;
-    if (unit.ambushDeployment?.hexKey === unit.ambushHex && unit.ambushDeployment.ready) return false;
+    if (unit.ambushDeployment?.hexKey === unit.ambushHex && unit.ambushDeployment.ready) { unit.ambushDeploymentPending = false; return false; }
     if (hexEditorState || appData.currentBattleId) {
         unit.ambushDeploymentPending=true;saveData();return false;
     }
     unit.ambushDeploymentPending=false;
     openHexEditorForBattle(unit.ambushHex,'ambush',unit.name);
     return true;
+}
+// ⚡ v13.208 (п.1): очередная расстановка засады не должна теряться, если
+//    редактор был занят (второй взвод вошёл в засаду тем же ходом) или бой
+//    начался посреди расстановки. Вызывается при закрытии редактора и по
+//    завершении боя — открывает следующее отложенное размещение.
+function drainPendingAmbushDeployments() {
+    if (typeof appData === 'undefined' || !appData || !appData.campaign) return 0;
+    if (hexEditorState || appData.currentBattleId) return 0;
+    const next = (appData.campaign.opUnits || []).find(u => u && u.isAmbush && u.ambushDeploymentPending && !u.isDestroyed);
+    if (!next) return 0;
+    if (!openAmbushDeployment(next)) next.ambushDeploymentPending = false;
+    return 1;
 }
 function ambushEditorUnit(st) {
     return (appData.campaign.opUnits || []).find(u=>u && u.name===st.ownerUnitName);

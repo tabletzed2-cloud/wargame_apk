@@ -205,7 +205,9 @@ function makeContext({ attackerSide = 'player', own, players, grid, extra = {} }
   assert.equal(target.detected, true);
   assert.equal(target.hidden, false);
   assert.equal(observer.tacticalAP, 0);
-  assert.ok(context.appData.map.reconRevealedHexes.some(x => x.key === '2,1'));
+  // ⚡ v13.208 (п.4): бинокль ИИ больше не пишет в общий reconRevealedHexes —
+  // раньше те же гексы рисовались игроку жёлтой подсветкой «разведано игроком».
+  assert.equal(context.appData.map.reconRevealedHexes, undefined);
 }
 
 // Night illumination is opportunistic, but withheld when the AI has a hidden

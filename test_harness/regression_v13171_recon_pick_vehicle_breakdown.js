@@ -230,12 +230,19 @@ console.log('— 6. восстановление: вытащили / почин�
     ok(s.evalCtx('String(getOpMoveCost(appData.campaign.opUnits[0], 4, 4, 5, 4))') !== 'Infinity',
         'и снова может ехать');
 
-    // сломалась: 30 % за ход
+    // сломалась: ремонт теперь идёт 30–40 минут (3–4 хода) — v13.209 (п.5)
     const s2 = baseSandbox([{ name: 'Танк CL/39 №1', mobility: 'vehicle', col: 4, row: 4, movedThisTurn: false, brokenDown: true }]);
     loadVehicleCode(s2);
     out = JSON.parse(J(s2, '(function(){ __rng = [0.2]; return opVehicleBreakdownTurnCheck(__roll); })()'));
+    ok(out.repaired.length === 0 && s2.evalCtx('appData.campaign.opUnits[0].brokenDown') === true &&
+        s2.evalCtx('Number(appData.campaign.opUnits[0].vehicleRepairTurns)') === 2,
+        'бросок 20 % — таймер 3 хода, после 1-го хода осталось 2 (ещё не починили)', JSON.stringify(out));
+    out = JSON.parse(J(s2, '(function(){ __rng = [0.2]; appData.campaign.currentTurn = 2; return opVehicleBreakdownTurnCheck(__roll); })()'));
+    ok(out.repaired.length === 0 && s2.evalCtx('Number(appData.campaign.opUnits[0].vehicleRepairTurns)') === 1,
+        'после 2-го хода осталось 1 — ремонт ещё идёт');
+    out = JSON.parse(J(s2, '(function(){ __rng = [0.2]; appData.campaign.currentTurn = 3; return opVehicleBreakdownTurnCheck(__roll); })()'));
     ok(out.repaired.length === 1 && !s2.evalCtx('appData.campaign.opUnits[0].brokenDown'),
-        'бросок 20 % (< 30 %) — починили', JSON.stringify(out));
+        'через 3 хода (~30 мин) — починили', JSON.stringify(out));
     const s3 = baseSandbox([{ name: 'Танк CL/39 №1', mobility: 'vehicle', col: 4, row: 4, movedThisTurn: false, brokenDown: true }]);
     loadVehicleCode(s3);
     out = JSON.parse(J(s3, '(function(){ __rng = [0.5]; return opVehicleBreakdownTurnCheck(__roll); })()'));

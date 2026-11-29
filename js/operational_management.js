@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.207
+// ⚡ BUILD-МАРКЕР: v13.213
 // v13.185 — automatic logistics, platoon consolidation and read-only order ETA.
 'use strict';
 const AUTO_SUPPLY_KINDS = ['ammoSmall', 'grenades', 'ammoOrdnance'];
@@ -58,7 +58,10 @@ function platoonMergeReason(receiver, donor) {
     if (!types.includes(receiver.type) || receiver.type!==donor.type) return 'Объединяются взводы одного типа.';
     if (receiver.faction && donor.faction && receiver.faction!==donor.faction) return 'Взводы должны принадлежать одной фракции.';
     if (receiver.col==null || receiver.row==null || receiver.col!==donor.col || receiver.row!==donor.row) return 'Взводы должны находиться в одном гексе.';
-    if ([receiver,donor].some(u=>u.isDestroyed || u.isSurrendered || u.embarkedInBtr || u.reconMissionId || u.operationalRouted || u.operationalAmmoRouted || operationalUnitInTacticalBattle(u))) return 'Нельзя объединяться в бою, на разведке, в транспорте или при отходе.';
+    // ⚡ v13.210 (п.2): разгромленные (отходящие к штабу) взводы объединяются
+    //    ТОЛЬКО у своего штаба (operationalAtHQ — отошёл и ждёт перегруппировки).
+    if ([receiver,donor].some(u=>u.isDestroyed || u.isSurrendered || u.embarkedInBtr || u.reconMissionId || u.operationalAmmoRouted || operationalUnitInTacticalBattle(u))) return 'Нельзя объединяться в бою, на разведке, в транспорте или при отходе за БК.';
+    if ([receiver,donor].some(u=>u.operationalRouted && u.operationalAtHQ !== true)) return 'Разгромленный взвод объединяется только у своего штаба — дождитесь, пока он отойдёт.';
     if ([receiver,donor].some(u=>(u.squads || []).some(s=>s.onReconMission))) return 'Сначала верните отделения из разведки.';
     if (!(receiver.squads || []).some(s=>/штаб/i.test(s.name || '') && (s.fighters || []).some(f=>f.hp>0))) return 'У принимающего взвода должен быть живой штаб.';
     if (!(donor.squads || []).some(s=>(s.fighters || []).some(f=>f.hp>0))) return 'В передаваемом взводе нет живых бойцов.';
@@ -132,6 +135,54 @@ function mergeOperationalPlatoons(receiverId, donorId, confirmed) {
     resetSupplyPanelSelection();
     log(`🔗 «${donor.name}» влит в «${receiver.name}»; бойцы и боеприпасы сохранены.`);
     saveData();closeOpUnitInfoPopup();renderBattalionRoster();renderActiveOrders();redrawOperationalMap();
+    return true;
+}
+
+// ⚡ v13.210 (п.2): пополнение БК разгромленного взвода у штаба — напрямую из
+//    запаса склада снабжения (без колонны). Доступно только отошедшему к штабу
+//    взводу (operationalRouted + operationalAtHQ); склад должен быть наш.
+function replenishRoutedUnitFromDepot(unitId) {
+    const c=appData.campaign;
+    const unit=(c.opUnits || [])[unitId];
+    if (!unit) { log('❌ Взвод не найден.'); return false; }
+    if (unit.isDestroyed || unit.isSurrendered) { log(`❌ «${unit.name}» не может принимать боезапас.`); return false; }
+    if (!unit.operationalRouted || unit.operationalAtHQ !== true) { log(`❌ «${unit.name}» не у своего штаба: пополнить разгромленный взвод можно только после отхода к штабу.`); return false; }
+    const st=(typeof ensureSupplyState==='function') ? ensureSupplyState() : (c.supply || null);
+    if (!st) { log('❌ Склад снабжения не найден.'); return false; }
+    if (typeof syncSupplyDepotStatus==='function') { try { syncSupplyDepotStatus(); } catch (e) {} }
+    if (typeof supplyDepotCaptured==='function' && supplyDepotCaptured()) { log('❌ Склад захвачен противником — снабжение батальона нарушено.'); return false; }
+    const deficits=(typeof supplyUnitAmmoDeficits==='function') ? supplyUnitAmmoDeficits(unit, c.opUnits.indexOf(unit)) : null;
+    if (!deficits) { log('❌ Не удалось рассчитать потребность в боезапасе.'); return false; }
+    const take={
+        ammoSmall: Math.min(Math.max(0, Number(deficits.ammoSmall)||0), Math.max(0, Number(st.stock.ammoSmall)||0)),
+        grenades: Math.min(Math.max(0, Number(deficits.grenades)||0), Math.max(0, Number(st.stock.grenades)||0)),
+        ammoOrdnance: Math.min(Math.max(0, Number(deficits.ammoOrdnance)||0), Math.max(0, Number(st.stock.ammoOrdnance)||0)),
+    };
+    if (!take.ammoSmall && !take.grenades && !take.ammoOrdnance) {
+        const noNeed=(Number(deficits.ammoSmall)||0)+(Number(deficits.grenades)||0)+(Number(deficits.ammoOrdnance)||0) <= 0;
+        log(noNeed ? `📦 «${unit.name}»: боезапас уже полон — пополнение не требуется.`
+                   : `📦 «${unit.name}»: на складе снабжения нет нужных боеприпасов.`);
+        return false;
+    }
+    const left=(typeof supplyDistributeCargo==='function') ? supplyDistributeCargo(unit, take) : {...take};
+    const given={
+        ammoSmall: take.ammoSmall - Math.max(0, Number(left.ammoSmall)||0),
+        grenades: take.grenades - Math.max(0, Number(left.grenades)||0),
+        ammoOrdnance: take.ammoOrdnance - Math.max(0, Number(left.ammoOrdnance)||0),
+    };
+    st.stock.ammoSmall=Math.max(0, (Number(st.stock.ammoSmall)||0) - given.ammoSmall);
+    st.stock.grenades=Math.max(0, (Number(st.stock.grenades)||0) - given.grenades);
+    st.stock.ammoOrdnance=Math.max(0, (Number(st.stock.ammoOrdnance)||0) - given.ammoOrdnance);
+    const parts=[];
+    if (given.ammoSmall > 0) parts.push(`${given.ammoSmall} патронов`);
+    if (given.grenades > 0) parts.push(`${given.grenades} гранат`);
+    if (given.ammoOrdnance > 0) parts.push(`${given.ammoOrdnance} снарядов`);
+    log(parts.length ? `📦 «${unit.name}» пополнил боезапас у штаба из запаса склада: ${parts.join(', ')}.`
+                     : `📦 «${unit.name}»: боезапас уже полон — склад не тронут.`);
+    saveData();
+    if (typeof renderSupplyPanel==='function') { try { renderSupplyPanel(); } catch (e) {} }
+    if (typeof showOpUnitInfoPopup==='function') { try { showOpUnitInfoPopup(unit); } catch (e) {} }
+    if (typeof redrawOperationalMap==='function') { try { redrawOperationalMap(); } catch (e) {} }
     return true;
 }
 
