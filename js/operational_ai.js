@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.215
+// ⚡ BUILD-МАРКЕР: v13.216
 /* Single-player campaign AI. This script intentionally does nothing in online games. */
 function isOfflineCampaignAIEnabled() {
     const campaign = (typeof appData !== 'undefined' && appData) ? appData.campaign : null;
@@ -762,6 +762,21 @@ function operationalAIMove(unit, route) {
             } catch (e) { console.warn('Operational enemy AI contact:', e && e.message); }
             break;
         }
+        // ⚡ v13.216 (п.8): на гексе уже идёт бой (предыдущие взводы вступили,
+        //    защитник числится в бою) — этот взвод вступает в ТОТ ЖЕ бой как
+        //    подкрепление со стороны своего подхода, а не остаётся стоять рядом.
+        const battleHere = ((appData.campaign || {}).activeBattles || []).find(b => b &&
+            String(b.hexKey || '') === `${Number(unit.col)},${Number(unit.row)}`);
+        if (battleHere) {
+            const defenders = (appData.campaign.opUnits || []).filter(pl => pl && !pl.isDestroyed &&
+                Number(pl.col) === Number(unit.col) && Number(pl.row) === Number(unit.row));
+            if (defenders.length) {
+                try {
+                    startTacticalBattle(defenders, [unit], { battleHexKey: `${Number(unit.col)},${Number(unit.row)}` });
+                } catch (e) { console.warn('Operational enemy AI join battle:', e && e.message); }
+                break;
+            }
+        }
     }
     return moved;
 }
@@ -929,6 +944,20 @@ function processOfflineCampaignAI() {
                 startTacticalBattle([sameHexContact], [unit], operationalAIBattleEntry(unit));
             } catch (e) { console.warn('Operational enemy AI contact:', e && e.message); }
             return;
+        }
+        // ⚡ v13.216 (п.8): взвод, стоящий на гексе идущего боя (защитник уже
+        //    в бою), вступает в тот же бой как подкрепление.
+        const battleHere = ((campaign.activeBattles) || []).find(b => b &&
+            String(b.hexKey || '') === `${Number(unit.col)},${Number(unit.row)}`);
+        if (battleHere) {
+            const defenders = (campaign.opUnits || []).filter(pl => pl && !pl.isDestroyed &&
+                Number(pl.col) === Number(unit.col) && Number(pl.row) === Number(unit.row));
+            if (defenders.length) {
+                try {
+                    startTacticalBattle(defenders, [unit], { battleHexKey: `${Number(unit.col)},${Number(unit.row)}` });
+                } catch (e) { console.warn('Operational enemy AI join battle:', e && e.message); }
+                return;
+            }
         }
         const doctrine = campaign.enemyAIDoctrine || null;
         if (doctrine && doctrine.mode==='recon_prepare' &&

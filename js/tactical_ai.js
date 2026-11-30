@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.215
+// ⚡ BUILD-МАРКЕР: v13.216
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -773,6 +773,8 @@
       activePhasePlan = null;
     }
     log(`🤖 Фаза тактического ИИ завершена: действий огня ${stats.attacks}, перемещений ${stats.moves}, разведывательных действий ${stats.recon}, отправок за БК ${stats.supply}, дымовых завес ${stats.smoke}, осветительных ракет ${stats.flares}.`);
+    // ⚡ v13.216 (п.9): учёт бездействия — патовые бои завершаются отходом врага.
+    try { if (typeof tacticalEnemyStalemateUpdate === 'function') tacticalEnemyStalemateUpdate(stats); } catch (e) { console.warn('stalemate update:', e && e.message); }
     try { saveData(); } catch (e) {}
     try { updateUI(); redrawMap(); } catch (e) {}
     return stats;

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.215
+// ⚡ BUILD-МАРКЕР: v13.216
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1327,6 +1327,16 @@ function applyDamagePointsToEnemy(enemy, points, res, options) {
     options = options || {};
     let applied = 0;
     const side = mapActionTacticalSide(enemy);
+    // ⚡ v13.216 (п.12): расчёт ДОТа не получает урон от стрелкового оружия и
+    //    артиллерии — бетон укрывает расчёт. Потери расчёту наносят только
+    //    действия после подрыва двери (рукопашная, гранаты, связка) — для них
+    //    вызывающий код передаёт options.dotCrewVulnerable.
+    const dotCrewShielded = (typeof mapActionEnemyIsDot === 'function') &&
+        mapActionEnemyIsDot(enemy) && !enemy.dotDoorDestroyed && !options.dotCrewVulnerable;
+    if (dotCrewShielded) {
+        if (!options.silent) { try { log(`🏰 «${enemy.name}»: расчёт укрыт за бетоном — огонь не наносит потерь расчёту.`); } catch (e) {} }
+        return 0;
+    }
     for (let i = 0; i < points; i++) {
         const alive = (enemy.fighters || []).filter(f => f && f.hp > 0);
         if (alive.length === 0) break;

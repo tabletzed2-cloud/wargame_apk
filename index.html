@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.215 — операция</title>
+  <title>Боевой модуль v13.216 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -19,7 +19,7 @@
 
    <!-- Главное меню -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.215</h1>
+    <h1>⚔️ Боевой модуль v13.216</h1>
     <button class="menu-btn" onclick="quickStartCampaign()" style="background:#27ae60; font-weight:700;">⚡ Быстрый старт</button>
     <button class="menu-btn" onclick="openBattle()">⚡ Бой</button>
     <button class="menu-btn" onclick="openCampaign()">🎖️ Компания</button>
@@ -32,7 +32,7 @@
     <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить данные</button>
     <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
     <!-- ⚡ v13.041 / v13.059: версия + рабочее принудительное обновление сервис-воркера -->
-    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.215</p>
+    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.216</p>
     <button class="menu-btn" onclick="forceAppUpdate()" style="background:#8e44ad;">🔄 Обновить игру (свежая версия)</button>
     <p id="appUpdateStatus" role="status" aria-live="polite" style="display:none; color:#aaa; font-size:0.85rem; margin:4px 0;"></p>
     <p style="color:#aaa; margin-top:30px;">Если кнопка «Выход» не работает – просто закройте вкладку.</p>
@@ -75,7 +75,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.215 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.216 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -324,6 +324,9 @@
       <button onclick="removeSelectedEnemyByHighlight()" style="background:#c0392b;">🗑️ Удалить выбранного</button>
       <button onclick="removeSelectedEnemy()" style="background:#555;">❌ Удалить врага</button>
     </div>
+    <!-- ⚡ v13.216 (п.7): настройка одиночного боя — кто атакует, стороны входа
+         атакующего (несколько), автосстановка противника ИИ и старт боя -->
+    <div id="standaloneSetupPanel" style="display:none; margin-top:8px; padding:8px; background:#1d2340; border:1px solid #5dade2; border-radius:8px; font-size:.9rem;"></div>
   </div>
   <div id="saveTab" class="tabcontent"><h3>Шаблоны отрядов</h3><div><label>Фильтр по фракции: <select id="templateFactionFilter" onchange="renderTemplates()"><option value="">Все</option></select></label><button onclick="saveCurrentAsTemplate()">💾 Сохранить отряд как шаблон</button></div><div id="templatesList"></div><hr><button onclick="exportAllData()">📤 Экспорт всех данных</button><input type="file" id="importFile" onchange="importAllData(event)" style="display:none"><button onclick="document.getElementById('importFile').click()">📥 Импорт данных</button></div>
     <div id="mapTemplatesTab" class="tabcontent">
@@ -731,7 +734,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.215';
+var APP_VERSION = 'v13.216';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -996,6 +999,8 @@ updateUI();
   document.getElementById('btnReturnToCampaign').style.display = 'none';
   appData.currentBattleId = null;
   syncCampaignBattleTabVisibility();
+  // ⚡ v13.216 (п.7): панель настройки одиночного боя (роли/стороны входа/автосстановка).
+  try { renderStandaloneSetupPanel(); } catch (e) { console.warn('standalone setup panel:', e && e.message); }
 }
       function openBattle() {
         console.log('openBattle вызвана');
@@ -2483,6 +2488,9 @@ function refreshSquadToPlaceDropdown() {
     //    embarkedSquadIndex, и updateUI падал
     if (copy.embarkedSquadIndex === undefined) copy.embarkedSquadIndex = null;
     if (copy.armor === undefined) copy.armor = null;
+    // ⚡ v13.216 (п.1): машина без расчётов получает их из шаблона —
+    //    кнопки огня из пулемётов/орудий на месте в любом старом бою.
+    try { repairVehicleCrewInstances(copy, ((appData.campaign && appData.campaign.battalions && appData.campaign.battalions.player || {}).faction)); } catch (e) {}
     return copy;
   });
   // ⚡ v13.108: связь «машина ↔ десант» по имени (индексы в сохранении могли съехать)
@@ -9067,6 +9075,11 @@ function signalInfantryMover() {
 }
 function normalizePhoneRoutePoints(route) {
     if (!Array.isArray(route)) return [];
+    // ⚡ v13.216 (п.11/п.12): точки вне карты отбрасываются — повреждённая
+    //    трасса кабеля больше не рисуется диагональной голубой полосой за
+    //    краем карты и не может «резать» линию в несуществующем гексе.
+    const maxCols = (typeof OP_MAP_COLS === 'number') ? OP_MAP_COLS : ((appData.map && appData.map.mapSize) || 9999);
+    const maxRows = (typeof OP_MAP_ROWS === 'number') ? OP_MAP_ROWS : ((appData.map && appData.map.mapSize) || 9999);
     return route.map(point => {
         if (typeof point === 'string') {
             const parts = point.split(',').map(Number);
@@ -9074,7 +9087,24 @@ function normalizePhoneRoutePoints(route) {
         }
         return point && Number.isFinite(Number(point.col)) && Number.isFinite(Number(point.row))
             ? { col: Number(point.col), row: Number(point.row) } : null;
-    }).filter(point => point && Number.isFinite(point.col) && Number.isFinite(point.row));
+    }).filter(point => point && Number.isFinite(point.col) && Number.isFinite(point.row) &&
+        point.col >= 0 && point.col < maxCols && point.row >= 0 && point.row < maxRows);
+}
+// ⚡ v13.216 (п.3): гексы КОНЦОВ линии (штаб и абонент). Враг, вступающий в бой
+//    с юнитом-абонентом, стоит на конце кабеля, но сам кабель не режет — линия
+//    обрывается только на участке ОТ абонента ДО штаба (пересечение трассы).
+function phoneLineEndpointHexKeys(line, fromUnit, toUnit) {
+    const keys = new Set();
+    if (line) {
+        if (line.fromHex) keys.add(String(line.fromHex));
+        if (line.toHex) keys.add(String(line.toHex));
+    }
+    [fromUnit, toUnit].forEach(u => {
+        if (u && Number.isFinite(Number(u.col)) && Number.isFinite(Number(u.row))) {
+            keys.add(`${Number(u.col)},${Number(u.row)}`);
+        }
+    });
+    return keys;
 }
 function phoneLinePathHexKeys(line) {
     return normalizePhoneRoutePoints(line && line.path).map(point => `${point.col},${point.row}`);
@@ -12226,7 +12256,28 @@ function startTacticalBattle(playerUnits, enemyUnits, opts) {
 
     const collectBattleSquads = (units, side) => {
         const out = [];
+        // ⚡ v13.216 (п.4): юнит ЧУЖОЙ фракции не воюет за эту сторону — защита
+        //    от повреждённых сохранений/багов группировки (у игрока за BeVe
+        //    появлялся «Легкий танк CL/39» A.I.R.F. под его контролем).
+        //    Исключаем юнит ТОЛЬКО когда фракции ОБОИХ сторон известны (battalions),
+        //    фракция юнита совпадает с противоположной стороной и отличается от
+        //    своей. Сценарии без battalions (игрок за A.I.R.F. через
+        //    campaign.playerFaction) законные отряды не отсекают.
+        const campB = (appData.campaign && appData.campaign.battalions) || {};
+        const sideFactions = {
+            player: (appData.campaign && appData.campaign.playerFaction) || (campB.player || {}).faction || '',
+            enemy: (appData.campaign && appData.campaign.enemyFaction) || (campB.enemy || {}).faction || ''
+        };
         units.forEach(u => {
+            if (u) {
+                const uf = u.faction || ((u.squads || []).find(s => s && s.faction) || {}).faction;
+                const ownF = sideFactions[side];
+                const otherF = side === 'player' ? sideFactions.enemy : sideFactions.player;
+                if (uf && ownF && otherF && uf === otherF && uf !== ownF) {
+                    console.warn(`v13.216 (п.4): юнит «${u.name}» (фракция ${uf}) не вступает в бой за сторону ${side} (${ownF}).`);
+                    return;
+                }
+            }
             // ⚡ v13.133 (п.3): физическое присутствие юнита на гексе боя.
             //    Десант в БТР считается находящимся вместе со своей машиной.
             const unitOnAnchorHex = !!(u && (u.embarkedInBtr ||
@@ -12284,12 +12335,29 @@ function startTacticalBattle(playerUnits, enemyUnits, opts) {
                     battleSquad.opUnitType = u.type || null;
                     // Tactical morale is independent of the operational battalion morale; do not carry a route/withdraw modifier into this battle.
                     tacticalApplyOperationalMobilityToBattleSquad(battleSquad, u);
+                    // ⚡ v13.216 (п.1): машина без расчётов — кнопки огня восстанавливаются.
+                    try { repairVehicleCrewInstances(battleSquad, u.faction || (side === 'player' ? ((appData.campaign.battalions.player || {}).faction) : ((appData.campaign.battalions.enemy || {}).faction))); } catch (e) {}
                     const exists = out.some(ps => ps.name === battleSquad.name && ps.opUnitName === u.name);
                     if (!exists) out.push(battleSquad);
                 });
                 return;
             }
-            // ⚡ Если у юнита нет squads - создаем временный отряд
+            // ⚡ v13.216 (п.4): юнит-ТЕХНИКА без squads (разбитая группа, старый сейв)
+            //    становится полноценным боевым отрядом по шаблону — с бронёй,
+            //    орудиями и экипажем, а не одноразовым стрелковым «временным» отрядом.
+            const looksLikeVehicleUnit = !!u && (!!u.isVehicle || !!u.vehicleList ||
+                /БТР|Танк|CL\/39|САУ|Brugge|Бронеавтомобиль|Landsverk/i.test(String(u.name || '')) ||
+                /btr|tank|sau|armored|vehicle/i.test(String(u.type || '')));
+            if (looksLikeVehicleUnit) {
+                if (!unitOnAnchorHex) return;
+                console.warn(`v13.216 (п.4): юнит «${u.name}» без squads собран как техника (броня/орудия из шаблона).`);
+                const vehSquad = makeVehicleBattleSquad(u, u, side);
+                repairVehicleCrewInstances(vehSquad, u.faction || sideFactions[side]);
+                const existsVeh = out.some(ps => ps.name === vehSquad.name && ps.opUnitName === u.name);
+                if (!existsVeh) out.push(vehSquad);
+                return;
+            }
+            // ⚡ Если у юнита нет squads - создаем временный отряд (повреждённое сохранение)
             console.warn(`Юнит ${u.name} не имеет отрядов (squads), создаем временный.`);
             out.push({
                 name: u.name,
@@ -13341,7 +13409,46 @@ function showTacticalBattleResult() {
     return true;
 }
 
+// ⚡ v13.216 (п.8): живые взводы на гексе боя, НЕ участвовавшие в бою
+//    (подошедшие позже, не вошедшие из-за занятого гекса), вступают в ЭТОТ ЖЕ
+//    бой как подкрепление через штатный join-путь startTacticalBattle — бой не
+//    завершается, пока на гексе есть обе стороны. Раньше такой «хвост»
+//    оставался стоять на гексе и порождал странный второй бой через ход.
+function joinHexLeftoversIntoBattle(battle) {
+    if (!battle || !battle.hexKey) return false;
+    if (battle.forcedDraw || battle.onlineMirror) return false;
+    if (typeof inStandaloneBattle !== 'undefined' && inStandaloneBattle) return false;
+    const [bc, br] = String(battle.hexKey).split(',').map(Number);
+    if (!Number.isFinite(bc) || !Number.isFinite(br)) return false;
+    const playerNames = battleUnitNamesForSide(battle, 'player');
+    const enemyNames = battleUnitNamesForSide(battle, 'enemy');
+    const pickLeftovers = (pool, taken) => (pool || []).filter(u => u && !u.isDestroyed && !u.isSurrendered &&
+        !u.isRetreated && Number(u.col) === bc && Number(u.row) === br && !taken.includes(u.name));
+    const enemyLeftovers = pickLeftovers((appData.campaign.enemyOpUnits || []), enemyNames);
+    const playerLeftovers = pickLeftovers((appData.campaign.opUnits || []), playerNames);
+    if (!enemyLeftovers.length && !playerLeftovers.length) return false;
+    const seedPlayers = (appData.campaign.opUnits || []).filter(u => u && !u.isDestroyed && playerNames.includes(u.name));
+    const seedEnemies = (appData.campaign.enemyOpUnits || []).filter(u => u && !u.isDestroyed && enemyNames.includes(u.name));
+    const players = [...seedPlayers, ...playerLeftovers];
+    const enemies = [...seedEnemies, ...enemyLeftovers];
+    if (!players.length || !enemies.length) return false;
+    try {
+        log(`⚔️ На гексе боя остались взводы, не участвовавшие в бою: ${[...playerLeftovers, ...enemyLeftovers].map(u => u.name).join(', ')} — они вступают в этот же бой как подкрепление.`);
+        startTacticalBattle(players, enemies, { battleHexKey: battle.hexKey });
+    } catch (e) { console.warn('leftover join battle:', e && e.message); return false; }
+    return true;
+}
+
 function finishBattle() {
+    // ⚡ v13.216 (п.8): перед завершением проверяем «хвост» — живые взводы на
+    //    гексе, не участвовавшие в бою. Есть — бой продолжается с ними.
+    try {
+        const battlePre = (appData.campaign.activeBattles || []).find(b => b && b.id === appData.currentBattleId);
+        if (battlePre && joinHexLeftoversIntoBattle(battlePre)) {
+            try { updateUI(); redrawMap(); renderActiveBattlesList(); } catch (e) {}
+            return false;
+        }
+    } catch (e) { console.warn('leftover join at finish:', e && e.message); }
     const battleId = appData.currentBattleId;
     if (!battleId) return;
 
@@ -21460,16 +21567,32 @@ function tacticalArtilleryResolveCall(call, battle) {
       log(`   💨 Снаряд ${i + 1}: d10=${roll}, ${direct ? 'попадание в заданный гекс' : `снос в ${finalHex}`} — гекс пуст.`);
       continue;
     }
-    // ДОТы сохраняют прежнюю невосприимчивость к артиллерии. Все остальные
-    // живые отряды (обе стороны и бронетехника) участвуют в общем распределении.
+    // ДОТы: расчёт укрыт (v13.216 п.12 — урона бойцам нет ни от стрелкового
+    //    оружия, ни от артиллерии), но снаряды могут повредить АМБРАЗУРЫ.
+    //    Все остальные живые отряды (обе стороны и бронетехника) участвуют в
+    //    общем распределении урона.
+    const trenches = tacticalArtilleryHexHasTrenches(finalHex, map);
+    const hitChance = tacticalArtillerySquadHitChance(trenches);
     const damageable = occupants.filter(entry =>
       !(typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(entry.squad))
     );
     if (!damageable.length) {
-      log(`   🏰 Снаряд ${i + 1}: в гексе ${finalHex} только ДОТы — урона нет.`);
+      // ⚡ v13.216 (п.12): артогонь по гексу с ДОТом — только амбразуры.
+      let embHits = 0;
+      occupants.forEach(entry => {
+        const dot = entry.squad;
+        if (!dot || !(typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(dot))) return;
+        const maxEmb = (typeof dotEmbrasureCount === 'function') ? dotEmbrasureCount(dot) : 3;
+        const disabled = Math.max(0, Math.min(maxEmb, Math.floor(Number(dot.embrasuresDisabled) || 0)));
+        if (disabled >= maxEmb) return;
+        if (Math.random() >= hitChance) return;
+        dot.embrasuresDisabled = disabled + 1;
+        embHits++;
+        log(`   🏰 «${dot.name}»: снаряд повредил амбразуру (${disabled + 1}/${maxEmb} выведено).`);
+      });
+      if (!embHits) log(`   🏰 Снаряд ${i + 1}: в гексе ${finalHex} только ДОТы — амбразуры целы.`);
       continue;
     }
-    const trenches = tacticalArtilleryHexHasTrenches(finalHex, map);
     // Каждая машина в гексе попадания получает собственную независимую
     // проверку 5% за этот снаряд; результат обычного распределения урона
     // между отрядами на эту проверку не влияет. Миномёт остаётся исключением.
@@ -21483,7 +21606,6 @@ function tacticalArtilleryResolveCall(call, battle) {
     }
     // ⚡ v13.153 (п.23): снаряд накрывает весь гекс, но по каждому отряду —
     //    своя случайная проверка; внутрь попадает 1–3 бойца.
-    const hitChance = tacticalArtillerySquadHitChance(trenches);
     let shellDamage = 0, shellSquads = 0;
     damageable.forEach(entry => {
       const squad = entry.squad;
@@ -21538,6 +21660,46 @@ function tacticalArtilleryResolveCall(call, battle) {
     }
   } catch (e) {}
   return { ok: true, hex: call.targetHex, hits: directHits, drifted, damage: totalDamage, killed, retreats };
+}
+
+// ⚡ v13.216 (п.9): патовой ситуации больше нет. Если в бою несколько фаз
+//    подряд не происходит НИЧЕГО (ни огня, ни движения, ни разведки/дымов),
+//    безынициативные отряды противника (не ДОТы, не подавленные, не в
+//    рукопашной) считаются бездействующими и через TACTICAL_STALEMATE_PHASES
+//    фаз отступают с карты штатной логикой бегства. Раньше потрёпанный враг
+//    мог «зависнуть» у края карты на несколько оперативных ходов.
+const TACTICAL_STALEMATE_PHASES = 4;
+function tacticalEnemyStalemateUpdate(stats) {
+    const battle = (typeof getTacticalBattleRecord === 'function') ? getTacticalBattleRecord() : null;
+    const holder = battle || appData.map;
+    const anyAction = !!stats && (Number(stats.attacks) > 0 || Number(stats.moves) > 0 ||
+        Number(stats.recon) > 0 || Number(stats.smoke) > 0 || Number(stats.flares) > 0 ||
+        Number(stats.supply) > 0);
+    if (anyAction) {
+        holder.tacticalStalematePhases = 0;
+        (appData.map.enemySquads || []).forEach(s => { if (s) delete s.tacticalIdlePhases; });
+        return 0;
+    }
+    holder.tacticalStalematePhases = (Number(holder.tacticalStalematePhases) || 0) + 1;
+    let routed = 0;
+    (appData.map.enemySquads || []).forEach(s => {
+        if (!s || (typeof tacticalEnemyIsNeutralized === 'function' && tacticalEnemyIsNeutralized(s))) return;
+        if (typeof tacticalIsMeleeEngaged === 'function' && tacticalIsMeleeEngaged(s)) return;
+        if (typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(s)) return;
+        const suppressed = (typeof tacticalMoraleIsSuppressed === 'function') ? tacticalMoraleIsSuppressed(s) : !!s.tacticalMoraleIsSuppressed;
+        if (suppressed) return;
+        s.tacticalIdlePhases = (Number(s.tacticalIdlePhases) || 0) + 1;
+        if (s.tacticalIdlePhases >= TACTICAL_STALEMATE_PHASES) {
+            log(`🏳️ «${s.name}»: ${TACTICAL_STALEMATE_PHASES} фаз бездействия — противник не атакует и не отступает сам, отряд отходит с карты боя.`);
+            s.isRouting = true;
+            s.retreatReason = 'stalemate';
+            routed++;
+        }
+    });
+    if (routed > 0 && typeof processTacticalRouts === 'function') {
+        try { processTacticalRouts('enemy'); } catch (e) { console.warn('stalemate rout:', e && e.message); }
+    }
+    return holder.tacticalStalematePhases;
 }
 
 // Вызывается в начале хода ИГРОКА: пришедшие налёты разбираются по очереди.
@@ -36201,6 +36363,30 @@ function executeMoveOrder(unit, order) {
             }
             break;
         }
+        // ⚡ v13.216 (п.6/п.10): гекс с ИДУЩИМ боем — движение туда возможно:
+        //    отряд вступает в тот же бой как подкрепление со стороны подхода
+        //    (в т.ч. «отступить в гекс, где идёт бой»). «Не вступать в бой» —
+        //    исключение: этот режим по-прежнему обходит такие гексы.
+        if (order.behavior !== 'avoid') {
+            const battleNextKey = `${next.col},${next.row}`;
+            const battleNext = (appData.campaign.activeBattles || []).find(b => b && String(b.hexKey || '') === battleNextKey);
+            if (battleNext && !unit.isInBattle) {
+                const enemiesAtBattle = (appData.campaign.enemyOpUnits || []).filter(e => e && !e.isDestroyed &&
+                    (String(battleNextKey) === `${e.col},${e.row}` || (battleNext.enemyUnitNames || []).includes(e.name)));
+                const moveCostBattle = getOpMoveCost(unit, unit.col, unit.row, next.col, next.row);
+                if (Number.isFinite(moveCostBattle) && unit.ap >= moveCostBattle && enemiesAtBattle.length) {
+                    unit.ap -= moveCostBattle;
+                    opRecordPrevPos(unit);
+                    unit.col = next.col;
+                    unit.row = next.row;
+                    unit.movedThisTurn = true;
+                    if (unit.col === targetCol && unit.row === targetRow) order.status = 'completed';
+                    log(`⚔️ [${unit.name}] вступает в идущий бой на гексе (${battleNextKey}) как подкрепление.`);
+                    startTacticalBattle([unit], enemiesAtBattle, { battleHexKey: battleNextKey });
+                    break;
+                }
+            }
+        }
         // ⚡ v13.211 (п.8): «не вступать в бой» — враг на шаге или рядом (1 гекс):
         //    пробуем обойти, иначе останавливаемся и ждём следующего хода.
         if (order.behavior === 'avoid' && opAvoidEnemyNearNext(unit, next.col, next.row)) {
@@ -36661,15 +36847,21 @@ function checkPhoneLineCrossing(unit, fromCol, fromRow, toCol, toRow) {
 
         // Фактический кабель проходит по сохранённой трассе; старые линии без
         // path проверяются по прежней прямой между конечными точками.
+        // ⚡ v13.216 (п.3): конец линии (сам абонент) НЕ режет кабель — вражеский
+        //    юнит, вступивший в бой с абонентом, обрывает связь только если стоит
+        //    на трассе МЕЖДУ абонентом и штабом.
         const routeHexes = phoneLinePathHexKeys(line);
-        const crossed = routeHexes.length
-            ? routeHexes.includes(`${toCol},${toRow}`)
+        const endpointKeys = phoneLineEndpointHexKeys(line, fromUnit, toUnit);
+        const destKey = `${toCol},${toRow}`;
+        const onRoute = routeHexes.length
+            ? routeHexes.includes(destKey)
             : isHexOnLine(toCol, toRow, fromUnit.col, fromUnit.row, toUnit.col, toUnit.row);
+        const crossed = onRoute && !endpointKeys.has(destKey);
 
         if (crossed) {
             line.intact = false; line.cutHex = `${toCol},${toRow}`; line.cutReason='enemy';
             line.cutTurn = Number(appData.campaign.currentTurn) || 1;
-            log(`📞 Телефонная линия оборвана! Юнит ${unit.name} пересек линию связи.`);
+            log(`📞 Телефонная линия оборвана! Юнит ${unit.name} пересек линию связи у гекса (${destKey}).`);
         }
     });
 }
@@ -36787,11 +36979,13 @@ function checkPhoneLinesIntact() {
             Number.isFinite(Number(e.prevCol)) && Number.isFinite(Number(e.prevRow)) &&
             (Number(e.prevCol) !== Number(e.col) || Number(e.prevRow) !== Number(e.row))
         );
+        const endpointKeys = phoneLineEndpointHexKeys(line, fromUnit, toUnit);
         enemies.forEach(enemy => {
             if (!line.intact) return;
-            const onLine = routeHexes.length
-                ? routeHexes.includes(`${enemy.col},${enemy.row}`)
-                : isHexOnLine(enemy.col, enemy.row, fromUnit.col, fromUnit.row, toUnit.col, toUnit.row);
+            const enemyKey = `${enemy.col},${enemy.row}`;
+            const onLine = !endpointKeys.has(enemyKey) && (routeHexes.length
+                ? routeHexes.includes(enemyKey)
+                : isHexOnLine(enemy.col, enemy.row, fromUnit.col, fromUnit.row, toUnit.col, toUnit.row));
             if (onLine) {
                 line.intact = false;
                 line.cutHex = `${enemy.col},${enemy.row}`;
@@ -42915,10 +43109,11 @@ function openRetreatZoneChoice() {
         const enemyOccupies = enemies.some(e => e.col === hex.col && e.row === hex.row);
         const battleBlocks = operationalHexHasActiveBattle(hex.col, hex.row);
         const btn = document.createElement('button');
+        // ⚡ v13.216 (п.6): отступать в гекс с идущим боем МОЖНО — отступающие
+        //    вступают в тот бой как подкрепление со стороны подхода.
         btn.textContent = (RETREAT_ZONE_LABELS[dir] || dir) + ` → гекс ${hex.col},${hex.row}` +
-            (enemyOccupies ? ' ⚠ занят противником' : battleBlocks ? ' — другой бой' : '');
-        btn.disabled = battleBlocks;
-        btn.style.cssText = `display:block;width:100%;margin:6px 0;padding:8px;${enemyOccupies ? 'background:#a93226;' : ''}`;
+            (enemyOccupies ? ' ⚠ занят противником' : battleBlocks ? ' — идёт бой: вступите как подкрепление' : '');
+        btn.style.cssText = `display:block;width:100%;margin:6px 0;padding:8px;${enemyOccupies ? 'background:#a93226;' : battleBlocks ? 'background:#7d6608;' : ''}`;
         btn.onclick = () => {
             if (enemyOccupies && !confirm(`Гекс (${hex.col},${hex.row}) занят противником. Отступление туда может привести к немедленному новому бою и потерям. Всё равно выбрать эту зону?`)) return;
             overlay.remove();
@@ -43033,6 +43228,17 @@ function retreatFromBattle(automatic, exitDir, allowEnemyOccupiedExit) {
                     const enemyOccupiesRetreatHex = (appData.campaign.enemyOpUnits || []).some(e => e && !e.isDestroyed && e.col === retreatHex.col && e.row === retreatHex.row);
                     if (enemyOccupiesRetreatHex) unit.cantMoveThisTurn = true;
                     log(`🏃 Отряд "${unit.name}" отступил на гекс (${retreatHex.col},${retreatHex.row})${enemyOccupiesRetreatHex ? ' ⚠️ Гекс занят противником; возможен новый бой.' : ''}`);
+                    // ⚡ v13.216 (п.6): в гексе отступления уже идёт бой — отступивший
+                    //    юнит появляется в нём как подкрепление со стороны подхода.
+                    try {
+                        const retreatBattle = (appData.campaign.activeBattles || []).find(b => b &&
+                            String(b.hexKey || '') === `${retreatHex.col},${retreatHex.row}`);
+                        const enemiesAtRetreat = (appData.campaign.enemyOpUnits || []).filter(e => e && !e.isDestroyed &&
+                            e.col === retreatHex.col && e.row === retreatHex.row);
+                        if (retreatBattle && enemiesAtRetreat.length && typeof startTacticalBattle === 'function') {
+                            startTacticalBattle([unit], enemiesAtRetreat, { battleHexKey: `${retreatHex.col},${retreatHex.row}` });
+                        }
+                    } catch (e) { console.warn('retreat join battle:', e && e.message); }
                 } else {
                     markOpUnitSurrendered(unit, 'surrenderedFriendly', 'retreat_blocked');
                     log(`🏳️‍⚧️ ${unit.name}: безопасный путь отхода с гекса боя перекрыт — отряд сдался.`);
@@ -43551,6 +43757,139 @@ function updateBtrPanel() {
     embarkBtn.textContent = '🚌 Посадить в БТР';
 }
 
+// ⚡ v13.216 (п.7): ОДИНОЧНЫЙ БОЙ ПО ПРАВИЛАМ ИГРОКА — выставляет свои отряды,
+//    затем противника (вручную или «расставит ИИ»), выбирает, кто в атаке и с
+//    каких сторон карты входит атакующий (можно с нескольких).
+function standaloneSetupState() {
+    if (!appData._standaloneSetup) {
+        appData._standaloneSetup = { attackerSide: 'player', entryDirs: ['W'] };
+    }
+    if (!Array.isArray(appData._standaloneSetup.entryDirs) || !appData._standaloneSetup.entryDirs.length) {
+        appData._standaloneSetup.entryDirs = ['W'];
+    }
+    return appData._standaloneSetup;
+}
+function renderStandaloneSetupPanel() {
+    const panel = document.getElementById('standaloneSetupPanel');
+    if (!panel) return;
+    if (typeof inStandaloneBattle === 'undefined' || !inStandaloneBattle) { panel.style.display = 'none'; return; }
+    const setup = standaloneSetupState();
+    const dirs = ['E', 'NE', 'NW', 'W', 'SW', 'SE'];
+    const dirLabels = { E: 'Восток', NE: 'СВ', NW: 'СЗ', W: 'Запад', SW: 'ЮЗ', SE: 'ЮВ' };
+    panel.innerHTML = `
+        <b style="color:#5dade2;">⚙️ Настройка боя</b>
+        <div style="margin-top:6px; display:flex; gap:14px; flex-wrap:wrap; align-items:center;">
+            <span>Кто атакует:</span>
+            <button onclick="standaloneSetAttacker('player')" style="background:${setup.attackerSide !== 'enemy' ? '#27ae60' : '#555'}; font-size:.78rem; padding:2px 8px;">⚔️ Я</button>
+            <button onclick="standaloneSetAttacker('enemy')" style="background:${setup.attackerSide === 'enemy' ? '#c0392b' : '#555'}; font-size:.78rem; padding:2px 8px;">⚔️ Противник</button>
+        </div>
+        <div style="margin-top:6px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <span>Стороны входа атакующего (можно несколько):</span>
+            ${dirs.map(d => `<button onclick="standaloneToggleEntryDir('${d}')" style="background:${setup.entryDirs.includes(d) ? '#2980b9' : '#555'}; font-size:.72rem; padding:2px 7px;">${dirLabels[d]}</button>`).join('')}
+        </div>
+        <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
+            <button onclick="standaloneAutoPlaceEnemy()" style="background:#8e44ad;">🤖 Противника расставит ИИ</button>
+            <button onclick="standaloneAutoPlacePlayer()" style="background:#27ae60;">🤖 Мои неразмещённые — автоматически</button>
+            <button onclick="standaloneStartBattle()" style="background:#f39c12; font-weight:700;">⚔️ Начать бой</button>
+        </div>
+        <div style="color:#888; font-size:.75rem; margin-top:4px;">Отряды противника: выберите фракцию/шаблон выше и «📌 Разместить врага (клик)», либо доверитесь ИИ. Атакующая сторона ходит первой.</div>`;
+    panel.style.display = 'block';
+}
+function standaloneSetAttacker(side) {
+    const setup = standaloneSetupState();
+    setup.attackerSide = side === 'enemy' ? 'enemy' : 'player';
+    renderStandaloneSetupPanel();
+}
+function standaloneToggleEntryDir(dir) {
+    const setup = standaloneSetupState();
+    const idx = setup.entryDirs.indexOf(dir);
+    if (idx >= 0) {
+        if (setup.entryDirs.length > 1) setup.entryDirs.splice(idx, 1);
+    } else {
+        setup.entryDirs.push(dir);
+    }
+    renderStandaloneSetupPanel();
+}
+function standaloneEdgeHexes(dir) {
+    const N = TACTICAL_MAP_SIZE;
+    const mid = Math.floor(N / 2);
+    const out = [];
+    const push = (c, r) => { const key = `${c},${r}`; if (appData.map.grid && appData.map.grid[key]) out.push({ col: c, row: r, key }); };
+    const colStrip = (c, r0, r1) => { for (let r = r0; r <= r1; r++) push(c, r); };
+    const rowStrip = (r, c0, c1) => { for (let c = c0; c <= c1; c++) push(c, r); };
+    if (dir === 'W') colStrip(0, 0, N - 1);
+    else if (dir === 'E') colStrip(N - 1, 0, N - 1);
+    else if (dir === 'N') rowStrip(0, 0, N - 1);
+    else if (dir === 'S') rowStrip(N - 1, 0, N - 1);
+    else if (dir === 'NW') { colStrip(0, 0, mid); rowStrip(0, 0, mid); }
+    else if (dir === 'NE') { colStrip(N - 1, 0, mid); rowStrip(0, mid, N - 1); }
+    else if (dir === 'SW') { colStrip(0, mid, N - 1); rowStrip(N - 1, 0, mid); }
+    else if (dir === 'SE') { colStrip(N - 1, mid, N - 1); rowStrip(N - 1, mid, N - 1); }
+    return out;
+}
+function standaloneOppositeDir(dir) {
+    return ({ E: 'W', W: 'E', N: 'S', S: 'N', NW: 'SE', SE: 'NW', NE: 'SW', SW: 'NE' })[dir] || 'E';
+}
+function standaloneHexFree(key) {
+    const cell = appData.map.grid && appData.map.grid[key];
+    if (!cell) return false;
+    if ((cell.squadIds || []).length || (cell.enemySquadIds || []).length) return false;
+    return !/water|impassable|абисс/i.test(String(cell.type || ''));
+}
+function standalonePlaceUnplaced(list, side, dirs) {
+    const grid = appData.map.grid || {};
+    const strips = (dirs && dirs.length ? dirs : ['E']).flatMap(standaloneEdgeHexes);
+    let placed = 0;
+    list.forEach((squad, idx) => {
+        if (!squad) return;
+        const already = squad.hexPos && Array.isArray(squad.hexPos) &&
+            grid[`${squad.hexPos[0]},${squad.hexPos[1]}`] &&
+            ((side === 'enemy' ? grid[`${squad.hexPos[0]},${squad.hexPos[1]}`].enemySquadIds : grid[`${squad.hexPos[0]},${squad.hexPos[1]}`].squadIds) || []).includes(idx);
+        if (already) return;
+        const spot = strips.find(h => standaloneHexFree(h.key));
+        if (!spot) return;
+        squad.hexPos = [spot.col, spot.row];
+        grid[spot.key][side === 'enemy' ? 'enemySquadIds' : 'squadIds'].push(idx);
+        placed++;
+    });
+    return placed;
+}
+function standaloneAutoPlaceEnemy() {
+    const setup = standaloneSetupState();
+    const dirs = setup.attackerSide === 'enemy' ? setup.entryDirs : setup.entryDirs.map(standaloneOppositeDir);
+    const placed = standalonePlaceUnplaced(appData.map.enemySquads || [], 'enemy', dirs);
+    log(`🤖 ИИ расставил противника: ${placed} отряд(а/ов) со сторон(ы) ${dirs.join(', ')}.`);
+    updateEnemySquadDropdown();
+    saveData(); redrawMap();
+    return placed;
+}
+function standaloneAutoPlacePlayer() {
+    const setup = standaloneSetupState();
+    const dirs = setup.attackerSide === 'enemy' ? setup.entryDirs.map(standaloneOppositeDir) : setup.entryDirs;
+    const placed = standalonePlaceUnplaced(appData.squads || [], 'player', dirs);
+    log(`🤖 Автосстановка своих отрядов: ${placed} шт. со сторон(ы) ${dirs.join(', ')}.`);
+    saveData(); redrawMap();
+    return placed;
+}
+function standaloneStartBattle() {
+    const setup = standaloneSetupState();
+    standaloneAutoPlaceEnemy();
+    standaloneAutoPlacePlayer();
+    const firstSide = setup.attackerSide === 'enemy' ? 'enemy' : 'player';
+    appData.map.attackerSide = setup.attackerSide;
+    try { setTacticalActiveSide(firstSide); } catch (e) {}
+    currentTurn = 1;
+    appData.currentTurn = 1;
+    const panel = document.getElementById('standaloneSetupPanel');
+    if (panel) panel.style.display = 'none';
+    log(`⚔️ Одиночный бой начат: ${firstSide === 'enemy' ? 'атакует противник' : 'атакуете вы'}; вход атакующего со сторон(ы): ${(setup.entryDirs || []).join(', ')}.`);
+    if (firstSide === 'enemy' && window.tacticalEnemyAI && typeof window.tacticalEnemyAI.schedulePhase === 'function') {
+        try { window.tacticalEnemyAI.schedulePhase(); } catch (e) { console.warn('enemy first phase:', e && e.message); }
+    }
+    saveData(); updateUI(); updateTacticalTurnUI(); redrawMap();
+    return true;
+}
+
 // ==================== СИСТЕМА ГРУППИРОВКИ ТЕХНИКИ ====================
 
 function getAvailableVehicles() {
@@ -43934,20 +44273,29 @@ function splitVehicleGroup(group) {
         });
     } else {
         // Запасной вариант (если vehicleList пуст)
-        let baseName = group.name.replace(/\(.*\)/, '').trim();
-        if (baseName.includes('Отряд')) {
-            if (baseName.includes('БТР')) baseName = 'БТР Llanero';
-            else if (baseName.includes('Танк')) baseName = 'Легкий танк CL/39';
-            else if (baseName.includes('САУ')) baseName = 'САУ Brugge';
-            else if (baseName.includes('БА') || baseName.includes('Бронеавтомобиль')) baseName = 'Бронеавтомобиль Landsverk 183';
-            else baseName = 'Техника';
+        // ⚡ v13.216 (п.4): имена машин берём из ИМЕНИ группы (фракция игрока),
+        //    а не из шаблонов A.I.R.F. — у игрока за BeVe при разбивке появлялись
+        //    «Легкий танк CL/39» чужой фракции без экипажа. Экипаж/броню
+        //    восстанавливаем по шаблону СВОЕЙ фракции.
+        let baseName = String(group.name || '').replace(/^\s*Отряд\s*/i, '').replace(/\s*\(\d+шт\)\s*/i, '').trim();
+        baseName = baseName.replace(/\s*№\d+\s*$/, '').trim();
+        if (!baseName || /^Отряд\b/i.test(baseName)) {
+            baseName = ({ btr: 'БТР', tank: 'Танк', sau: 'САУ', landsverk: 'БА' })[vehicleType] || 'Машина';
         }
+        const factionForCrew = faction || ((appData.campaign.battalions || {}).player || {}).faction || '';
+        const typeKeywords = { btr: /БТР/, tank: /Танк|CL\/39/, sau: /САУ|Brugge/, landsverk: /Бронеавтомобиль|Landsverk/ }[vehicleType] || null;
+        const crewTmpl = (appData.templates || []).find(t => t && t.faction === factionForCrew && t.armor &&
+                (!typeKeywords || typeKeywords.test(String(t.name || '')))) ||
+            (appData.templates || []).find(t => t && t.faction === factionForCrew && t.armor);
+        const crewSquad = crewTmpl ? JSON.parse(JSON.stringify(crewTmpl)) : null;
 
         for (let i = 0; i < groupSize; i++) {
             const newVehicle = {
                 name: `${baseName} №${i+1}`,
                 type: vehicleType,
-                squads: [],
+                squads: crewSquad ? [JSON.parse(JSON.stringify(crewSquad))] : [],
+                isVehicle: true,
+                armor: crewTmpl ? JSON.parse(JSON.stringify(crewTmpl.armor)) : null,
                 col: groupCol,
                 row: groupRow,
                 side: 'player',
@@ -45406,19 +45754,17 @@ function applyDamageToOpUnit(unit, damage) {
         return { damage: 0, killed: 0 };
     }
 
-    // ⚡ v13.043 (R28#1): урон распределяется по бойцам ЛЮБОЙ стрельбой.
-    //    ОДИНОЧНАЯ игра — отряды противника НЕУЯЗВИМЫ (урон только в ЛОГ,
-    //    как и раньше). ОНЛАЙН — урон ПРИМЕНЯЕТСЯ к локальной копии врага
-    //    (случайные отряды/бойцы) и ДОХОДИТ до защитника через
-    //    inflictedOnOpponent (потери видны в его вкладке «Батальон»).
+    // ⚡ v13.043 (R28#1) → ⚡ v13.216 (п.5): урон распределяется по бойцам ЛЮБОЙ
+    //    стрельбой, включая отряды противника: в одиночной игре обстрел САУ/
+    //    миномётами теперь тоже наносит врагу ПОТЕРИ бойцов (раньше учитывался
+    //    только «урон» в логе, бойцы оставались невредимыми). ОНЛАЙН — как
+    //    раньше: урон ПРИМЕНЯЕТСЯ к локальной копии врага и ДОХОДИТ до
+    //    защитника через inflictedOnOpponent (потери в его «Батальоне»).
     const isEnemyUnit = !!(appData.campaign && appData.campaign.enemyOpUnits &&
         appData.campaign.enemyOpUnits.includes(unit));
     const isOnline = !!(appData.campaign && appData.campaign.online &&
         typeof ONLINE !== 'undefined' && ONLINE && ONLINE.started &&
         ONLINE.match && (ONLINE.match.status === 'playing' || ONLINE.match.status === 'placing'));
-    if (isEnemyUnit && !isOnline) {
-        return { damage: damage, killed: 0 };
-    }
 
     let remainingDamage = damage;
     let killed = 0;
@@ -45433,6 +45779,15 @@ function applyDamageToOpUnit(unit, damage) {
             if (alive.length > 0) {
                 aliveSquads.push({ squad, idx, alive });
             }
+        });
+    }
+    // ⚡ v13.216 (п.5): группы техники без squads (экипажи в vehicleList) тоже
+    //    несут потери от обстрела — раньше такой юнит сразу помечался уничтоженным.
+    if (aliveSquads.length === 0 && Array.isArray(unit.vehicleList)) {
+        unit.vehicleList.forEach(v => {
+            if (!v || v.isDestroyed || v.destroyed) return;
+            const alive = (v.fighters || []).filter(f => f && f.hp > 0);
+            if (alive.length > 0) aliveSquads.push({ squad: v, idx: -1, alive, isVehicleEntry: true });
         });
     }
 
@@ -49193,6 +49548,54 @@ function toggleCrewStatus(vehicleIdx, fighterIdx, status) {
 
     log(`💀 ${vehicle.name}: ${fighter.name} → ${status === 'alive' ? 'жив' : 'погиб'}`);
 }
+// ⚡ v13.216 (п.1): техника без crewInstances (старые сохранения, разбивка
+//    групп в ранних версиях) не имела кнопок огня из пулемётов и орудий.
+//    Восстанавливаем расчёты по шаблону фракции — кнопки «37-мм Bofors»,
+//    «Пулемёт Schwarzlose танковый» и т.п. появляются у всех машин.
+function repairVehicleCrewInstances(squad, fallbackFaction) {
+    if (!squad || typeof squad !== 'object') return false;
+    const name = String(squad.name || '');
+    const isVehicle = !!(squad.armor || squad.isVehicle ||
+        /БТР|Танк|CL\/39|САУ|Brugge|Бронеавтомобиль|Landsverk/i.test(name));
+    if (!isVehicle || /ДОТ|дзот|бункер/i.test(name)) return false;
+    if (Array.isArray(squad.crewInstances) && squad.crewInstances.length > 0) return false;
+    const faction = squad.faction || fallbackFaction ||
+        ((appData.campaign && appData.campaign.battalions && appData.campaign.battalions.player || {}).faction) || '';
+    const templates = appData.templates || [];
+    let tmpl = templates.find(t => t && t.name === name) ||
+        templates.find(t => t && name && name.includes(t.name)) ||
+        templates.find(t => t && t.faction === faction && t.armor && name && name.split(' ')[0] && name.split(' ')[0] === String(t.name || '').split(' ')[0]) ||
+        templates.find(t => t && t.faction === faction && t.armor);
+    if (!tmpl || !(tmpl.crewInstances || []).length) return false;
+    squad.crewInstances = JSON.parse(JSON.stringify(tmpl.crewInstances));
+    if (!(squad.fighters || []).some(f => f && f.hp > 0) && (tmpl.fighters || []).length) {
+        squad.fighters = JSON.parse(JSON.stringify(tmpl.fighters));
+    }
+    if (squad.armor == null && tmpl.armor) squad.armor = JSON.parse(JSON.stringify(tmpl.armor));
+    if (typeof assignUniqueCrewKeys === 'function') assignUniqueCrewKeys(squad);
+    return true;
+}
+function repairVehicleCrewInstancesDeep(data) {
+    let fixed = 0;
+    const camp = data && data.campaign;
+    const playerFaction = ((camp && camp.battalions && camp.battalions.player || {}).faction) || '';
+    const enemyFaction = ((camp && camp.battalions && camp.battalions.enemy || {}).faction) || '';
+    const walk = (sq, fallbackFaction) => { if (sq && repairVehicleCrewInstances(sq, fallbackFaction)) fixed++; };
+    ((data && data.squads) || []).forEach(sq => walk(sq, playerFaction));
+    ['opUnits', 'enemyOpUnits'].forEach(list => ((camp && camp[list]) || []).forEach(u => {
+        if (!u) return;
+        const sideFaction = list === 'opUnits' ? playerFaction : enemyFaction;
+        (u.squads || []).forEach(sq => walk(sq, u.faction || sideFaction));
+        (u.vehicleList || []).forEach(v => {
+            if (!v) return;
+            walk(v, u.faction || sideFaction);
+            (v.squads || []).forEach(sq => walk(sq, u.faction || sideFaction));
+        });
+    }));
+    if (fixed > 0) console.log(`🔧 v13.216 (п.1): восстановлены расчёты/орудия у ${fixed} отряд(а/ов) техники без crewInstances.`);
+    return fixed;
+}
+
 // ==================== ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ ====================
 
 document.addEventListener('DOMContentLoaded', function() {
@@ -49210,6 +49613,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Rename saved vehicle MG instances while preserving their original sectors.
     try { migrateVehicleMountedWeaponNames(appData); } catch (e) { console.warn('vehicle MG rename migration:', e.message); }
+    // ⚡ v13.216 (п.1): техника без расчётов (crewInstances) получает их из
+    //    шаблона фракции — иначе у машин не было кнопок огня из пулемётов/орудий.
+    try { repairVehicleCrewInstancesDeep(appData); } catch (e) { console.warn('vehicle crew repair:', e.message); }
     // ⚡ v13.067: штаты штабов (рота 9 / батальон 15) и связисты — и без Hard Mode
     try { migrateHQPersonnelOnLoad(); } catch (e) { console.warn('migrateHQPersonnelOnLoad:', e.message); }
 

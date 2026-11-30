@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.215 — разведывательные миссии и приказ «Наблюдение»
+// ⚡ BUILD-МАРКЕР: v13.216 — разведывательные миссии и приказ «Наблюдение»
 // ═══════════════════════════════════════════════════════════════════════
 // ⚡ v13.157: НОВАЯ РАЗВЕДКА (заменяет подсветку радиуса v13.018…v13.099)
 //
@@ -1593,7 +1593,8 @@ function showReconPanel(force) {
     if (!reconDraft) {
         reconDraft = {
             assetKey: null, unitId: null, squadName: null, sourceIndex: null, route: [],
-            observeMode: 'stationary', reportMethod: 'radio', missionId: null, pickingRoute: false
+            observeMode: 'stationary', reportMethod: 'radio', missionId: null, pickingRoute: false,
+            pickMode: 'route'
         };
     }
     renderReconPanel();
@@ -1664,6 +1665,21 @@ function reconResumeRoutePicking() {
     renderReconPanel();
     return true;
 }
+// ⚡ v13.216 (п.2): раздельный набор — «🗺️ Маршрут» (только движение, без глаз)
+//    и «🔍 Точки разведки» (глазки в этих гексах). Раньше КАЖДАЯ точка маршрута
+//    автоматически становилась точкой наблюдения — глазки «сами ставились»
+//    вдоль всего маршрута после завершения выбора задач.
+function reconSetPickMode(mode) {
+    if (!reconDraft) showReconPanel();
+    if (!reconDraft) return false;
+    reconDraft.pickMode = mode === 'spots' ? 'spots' : 'route';
+    reconDraft.pickingRoute = true;
+    renderReconPanel();
+    return true;
+}
+function reconIsPickingSpots() {
+    return !!(reconDraft && reconDraft.pickingRoute && reconDraft.pickMode === 'spots');
+}
 function reconIsPickingRoute() {
     return !!(reconDraft && reconDraft.pickingRoute);
 }
@@ -1686,7 +1702,9 @@ function handleReconRouteDraftClick(clickX, clickY, size) {
     }
     const last = reconDraft.route[reconDraft.route.length - 1];
     if (last && Number(last.col) === hex.col && Number(last.row) === hex.row) return true;
-    reconDraft.route.push({ ...hex, observe: true });
+    // ⚡ v13.216 (п.2): точки маршрута — только движение; глазки ставятся
+    //    отдельным режимом «🔍 Точки разведки» (или галочками в панели).
+    reconDraft.route.push({ ...hex, observe: reconDraft.pickMode === 'spots' });
     renderReconPanel();
     if (typeof redrawOperationalMap === 'function') { try { redrawOperationalMap(); } catch (e) {} }
     return true;
@@ -1817,7 +1835,8 @@ function renderReconPanel() {
     if (!reconDraft) {
         reconDraft = {
             assetKey: null, unitId: null, squadName: null, sourceIndex: null, route: [],
-            observeMode: 'stationary', reportMethod: 'radio', missionId: null, pickingRoute: false
+            observeMode: 'stationary', reportMethod: 'radio', missionId: null, pickingRoute: false,
+            pickMode: 'route'
         };
     }
     const assets = getReconAssetList();
@@ -1893,8 +1912,15 @@ function renderReconPanel() {
             ${reconDraft.pickingRoute
                 ? `<button onclick="reconPauseRoutePicking()" style="background:#7f6a2b; font-size:.7rem; padding:1px 6px; margin-left:4px;" title="Клики по карте снова выбирают отряды, маршрут сохраняется">✋ Закончить набор</button>`
                 : `<button onclick="reconResumeRoutePicking()" style="background:#2980b9; font-size:.7rem; padding:1px 6px; margin-left:4px;" title="Клики по гексам снова добавляют точки маршрута">➕ Добавить точки</button>`}
+            <div style="margin-top:4px; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                <span style="color:#ddd; font-size:.78rem;">Клик добавляет:</span>
+                <button onclick="reconSetPickMode('route')" style="background:${(reconDraft.pickMode || 'route') === 'route' ? '#2980b9' : '#555'}; font-size:.72rem; padding:2px 8px;" title="Точка маршрута — только движение, без глазка">🗺️ Маршрут (движение)</button>
+                <button onclick="reconSetPickMode('spots')" style="background:${reconDraft.pickMode === 'spots' ? '#27ae60' : '#555'}; font-size:.72rem; padding:2px 8px;" title="Точка маршрута с наблюдением — на карте появится 👁️">🔍 Точку разведки</button>
+            </div>
             <div style="color:#888; font-size:.75rem;">${reconDraft.pickingRoute
-                ? `Клик задаёт изгиб маршрута (до ${RECON_ROUTE_MAX_POINTS}). Между ними строится проходимый путь. Галочками отметьте, где провести разведку; остальные гексы — только движение. Клик по своему отряду прерывает набор и выбирает отряд.`
+                ? ((reconDraft.pickMode === 'spots')
+                    ? `Клик ставит ТОЧКУ РАЗВЕДКИ (👁️): наблюдение ведётся в этих гексах. Маршрут пройдёт через них (до ${RECON_ROUTE_MAX_POINTS} точек).`
+                    : `Клик задаёт МАРШРУТ (до ${RECON_ROUTE_MAX_POINTS}) — только движение, без глазков. Глазки добавьте кнопкой «🔍 Точку разведки» или галочками ниже. Клик по своему отряду прерывает набор и выбирает отряд.`)
                 : 'Набор точек приостановлен — клики по карте выбирают отряды. Маршрут сохранён.'}</div>
         </div>
         <div style="margin-top:6px; font-size:.82rem; color:#ddd;">3. Наблюдение: ${modeRadio}</div>
@@ -2046,14 +2072,22 @@ function drawReconMissionOverlay(ctx, size) {
         x: Number(hex.col) * Math.sqrt(3) * size + (Number(hex.row) % 2) * Math.sqrt(3) * size / 2 + Math.sqrt(3) * size / 2,
         y: Number(hex.row) * 1.5 * size + size
     });
+    // ⚡ v13.216 (п.11): в отрисовку маршрута попадают только корректные точки
+    //    на карте — раньше «хвостовые»/повреждённые точки маршрута рисовались
+    //    голубыми диагональными полосами за краем карты.
+    const reconPointOnMap = (point) => point && Number.isFinite(Number(point.col)) && Number.isFinite(Number(point.row)) &&
+        Number(point.col) >= 0 && Number(point.col) < (typeof OP_MAP_COLS !== 'undefined' ? OP_MAP_COLS : 9999) &&
+        Number(point.row) >= 0 && Number(point.row) < (typeof OP_MAP_ROWS !== 'undefined' ? OP_MAP_ROWS : 9999);
     const drawRoute = (points, color) => {
         if (!points || points.length < 1) return;
+        const safePoints = points.filter(reconPointOnMap);
+        if (!safePoints.length) return;
         ctx.save();
         ctx.strokeStyle = color;
         ctx.lineWidth = Math.max(2, size * 0.06);
         ctx.setLineDash([Math.max(6, size * 0.18), Math.max(5, size * 0.12)]);
         ctx.beginPath();
-        points.forEach((point, index) => {
+        safePoints.forEach((point, index) => {
             const p = center(point);
             if (index === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
         });
@@ -2129,7 +2163,7 @@ function drawReconMissionOverlay(ctx, size) {
         // маркер точки наблюдения (глаз) на конечной точке
         const observationPoints = mission.routeVersion === 2 ? route.filter(point => point.observe) : route.slice(-1);
         observationPoints.forEach(point => {
-          if (mission.status !== 'returning') {
+          if (mission.status !== 'returning' && reconPointOnMap(point)) {
             const p = center(point);
             ctx.save();
             ctx.fillStyle = '#f1c40f';
