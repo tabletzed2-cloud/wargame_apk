@@ -33,7 +33,8 @@ const PL = fs.readFileSync(ROOT + '/js/placement.js', 'utf8');
 // ── (2) явный battleHexKey на точках контакта ──
 {
   const count = (HTML.match(/startTacticalBattle\(\[unit\], enemies[A-Za-z]*, \{ battleHexKey: `\$\{[^}]+\},\$\{[^}]+\}` \}\);/g) || []).length;
-  ok(count === 10, `п.2: все точки контакта передают battleHexKey (9 новых + 1 прежняя, найдено ${count})`);
+  // v13.216: +1 легитимная точка — отступившие вступают в бой на гексе отступления (п.6).
+  ok(count === 11, `п.2: все точки контакта передают battleHexKey (10 прежних + 1 вход отступивших v13.216, найдено ${count})`);
   ok(!/startTacticalBattle\(\[unit\], enemies[A-Za-z]*\);/.test(HTML),
     'п.2: не осталось контактов без явного гекса');
   const anchor = sliceFunction(HTML, 'getTacticalBattleAnchor');

@@ -176,7 +176,17 @@ test('8: телефонная линия теряется только на ша
     hardMode: { phoneLines: [{intact:true,fromUnitId:0,toUnitId:1,fromHex:'0,0',toHex:'2,0',path:[{col:0,row:0},{col:1,row:0},{col:2,row:0}]}] },
     appData: { squads:[], map:{grid:{},enemySquads:[]}, campaign:{ opUnits:[{name:'HQ',col:0,row:0},{name:'unit',col:2,row:0}], enemyOpUnits:[{name:'enemy',col:1,row:0,prevCol:1,prevRow:0}], currentTurn:1 } },
     refreshSignalLosses() {}, hasActivePhoneAt: () => true, renderCommunicationPanel() {},
-    phoneLinePathHexKeys: line => line.path.map(p => `${p.col},${p.row}`)
+    phoneLinePathHexKeys: line => line.path.map(p => `${p.col},${p.row}`),
+    // v13.216 (п.3): концы линии (штаб/абонент) кабель не режут — режет только
+    // трасса МЕЖДУ ними; мок повторяет семантику phoneLineEndpointHexKeys.
+    phoneLineEndpointHexKeys: (line, fromUnit, toUnit) => {
+      const keys = new Set();
+      if (line) { if (line.fromHex) keys.add(String(line.fromHex)); if (line.toHex) keys.add(String(line.toHex)); }
+      [fromUnit, toUnit].forEach(u => {
+        if (u && Number.isFinite(Number(u.col)) && Number.isFinite(Number(u.row))) keys.add(`${Number(u.col)},${Number(u.row)}`);
+      });
+      return keys;
+    }
   });
   vm.runInContext(crossing, ctx);
   vm.runInContext(integrity + '\ncheckPhoneLinesIntact();', ctx);
