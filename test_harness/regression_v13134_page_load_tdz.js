@@ -20,7 +20,7 @@ function makeEl(id) {
     id: id || '', value: '', innerHTML: '', textContent: '', style: {}, disabled: false,
     options: [], className: '', children: [], childNodes: [], dataset: {},
     classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
-    addEventListener() {}, removeEventListener() {}, appendChild() {}, removeChild() {},
+    addEventListener() {}, removeEventListener() {}, appendChild() {}, prepend() {}, removeChild() {},
     insertBefore() {}, remove() {}, focus() {}, blur() {}, click() {},
     setAttribute() {}, getAttribute() { return null; }, removeAttribute() {}, hasAttribute() { return false; },
     closest() { return null; }, querySelector() { return null; }, querySelectorAll() { return []; },
@@ -64,7 +64,7 @@ const sandbox = {
   crypto: { getRandomValues: (a) => a },
   Event: function () {}, CustomEvent: function () {},
   MutationObserver: function () { return { observe() {}, disconnect() {} }; },
-  innerWidth: 1280, innerHeight: 800,
+  innerWidth: 1280, innerHeight: 800, scrollTo() {},
   getComputedStyle: () => ({ getPropertyValue: () => '' }),
   HTMLElement: function () {}, Node: function () {},
   XMLHttpRequest: function () { this.open = () => {}; this.send = () => {}; }

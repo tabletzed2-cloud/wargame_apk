@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.216
+// ⚡ BUILD-МАРКЕР: v13.218
 // Shared operational playtest rules. No timers or hidden mission entities.
 function reconRouteCheckpoint(unit, order) {
     if (!unit || !order || !order.reconRoute || unit.isInBattle) return false;

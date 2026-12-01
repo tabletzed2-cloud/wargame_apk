@@ -1,0 +1,216 @@
+// ⚡ BUILD-МАРКЕР: v13.218
+// Read-only presentation of known consequences. Never roll dice or simulate combat.
+function attackPreviewCost(squad, type) {
+    if (['smallArms', 'sniper', 'dotmg'].includes(type)) return 2;
+    if (type === 'suppressiveFire') return tacticalSuppressiveFireCost(squad);
+    if (['grenades', 'satchel', 'atGrenade'].includes(type)) return getActionCost(squad, 'special');
+    if (type === 'ordnance' && /ДОТ|САУ/.test(squad.name || '')) return 4;
+    if (type === 'vehicle' && /ДОТ/.test(squad.name || '')) return 4;
+    if (['ordnance', 'vehicle', 'molotovCrew', 'ampulomet'].includes(type)) return getActionCost(squad, 'shoot');
+    if (['melee', 'coordinatedSuppressiveFollowup'].includes(type)) return 0;
+    return null;
+}
+
+function buildMapAttackPreview(shooterIdx, enemyIdx, type, extra) {
+    const model = { ok: false, title: 'Предпросмотр атаки', facts: [], warnings: [], reasons: [], cost: null };
+    const map = appData && appData.map;
+    const squad = appData && (appData.squads || [])[shooterIdx];
+    const target = map && (map.enemySquads || [])[enemyIdx];
+    const def = mapActionDefById(type);
+    // Check FoW BEFORE reading names, cover, occupants or target stats. No hidden stack count.
+    if (!map || !squad || !def || def.aiOnly || !mapActionEnemyTargetable(target)) {
+        model.reasons.push('Цель больше недоступна. Выберите видимую цель заново.'); return model;
+    }
+    const ev = mapActionEvalTarget(def, shooterIdx, enemyIdx, extra);
+    if (!ev.ok) { model.reasons.push(ev.reason || 'Атака недоступна.'); return model; }
+    const battle = getTacticalBattleRecord();
+    // getTacticalActiveSide initializes legacy state; preview must not do that.
+    const activeSide = (battle && battle.activeSide) || map.activeSide ||
+        (battle && battle.placement && (battle.placement.firstSide || battle.placement.attackerSide)) || map.attackerSide || 'player';
+    const pending = placementPendingReason(battle);
+    if (pending) model.reasons.push(pending);
+    if (activeSide !== 'player') model.reasons.push('Сейчас фаза противника — дождитесь своей очереди.');
+    if (battle && battle.pausedForOrders) model.reasons.push('Бой приостановлен до завершения оперативного хода.');
+    if (squad.isDestroyed || squad.isRetreated || squad.isRouting || squad.isSurrendered ||
+        !(squad.fighters || []).some(f => f && f.hp > 0 && !f.isAway)) model.reasons.push('Нет доступного боеспособного отряда.');
+    if (squad.retreatToHQ) model.reasons.push('Отряд отходит к штабу и не атакует.');
+    if (tacticalIsMeleeEngaged(squad) && type !== 'melee') model.reasons.push('Отряд связан рукопашной: огонь недоступен.');
+    if ((isBicycleTacticalSquad(squad) || isMotorcycleTacticalSquad(squad)) && !squad.dismounted) model.reasons.push('Перед атакой необходимо спешиться.');
+    if (type === 'suppressiveFire' && squad.suppressed) model.reasons.push('Подавленный отряд не может вести огонь на подавление.');
+    if (type === 'melee' && ((mapActionEnemyIsDot(target) && !target.dotDoorDestroyed) || (mapActionEnemyIsDot(squad) && !squad.dotDoorDestroyed))) model.reasons.push('Дверь ДОТа цела: сначала её нужно подорвать.');
+    if (type === 'smallArms' && !(squad.crewInstances || []).length &&
+        (Number(squad.actionsThisTurn && squad.actionsThisTurn.shots) || 0) >= getMaxShots(squad)) model.reasons.push('Лимит выстрелов отряда исчерпан.');
+    if (['ordnance', 'vehicle', 'dotmg'].includes(type) || (type === 'smallArms' && (squad.crewInstances || []).length)) {
+        const cws = mapActionCrewWeapons(squad);
+        const types = ['smallArms', 'dotmg'].includes(type) ? ['mg'] : type === 'vehicle' ? ['at_gun', 'tank_gun'] : ['at_gun', 'tank_gun', 'mortar'];
+        const usable = (squad.crewInstances || []).some((ci, ciIndex) => {
+            if (!ci || ci.active === false || ['destroyed', 'blinded'].includes(ci.status)) return false;
+            if (type === 'dotmg' && ciIndex !== Number(extra)) return false;
+            if (squad.armor && map.selectedVehicleFireWeaponKey && ci.uniqueKey !== map.selectedVehicleFireWeaponKey) return false;
+            const cw = cws.find(w => w.name === ci.weaponName);
+            if (!cw || !types.includes(cw.type)) return false;
+            if (type === 'ordnance' && (ci.deployed === false || ev.dist > getTacticalCrewWeaponRange(cw))) return false;
+            if (!(ci.fighterIndices || []).some(i => squad.fighters[i] && squad.fighters[i].hp > 0 && !squad.fighters[i].isAway)) return false;
+            const used = Number(squad.actionsThisTurn && squad.actionsThisTurn.shotCounts && squad.actionsThisTurn.shotCounts[ci.uniqueKey]) || 0;
+            return used < getWeaponMaxShots(cw);
+        });
+        if (!usable) model.reasons.push('Нет доступного оружия: проверьте расчёт, развёртывание, дальность и лимит выстрелов.');
+    }
+    model.title = def.label; // Plain text, unlike the map button label which may contain card-icon HTML.
+    model.facts.push(`${squad.name} → ${target.name}`, `Гекс ${ev.hexKey} · дистанция ${ev.dist} гекс(ов)`);
+    if (['smallArms', 'sniper', 'dotmg', 'ordnance', 'suppressiveFire'].includes(type)) {
+        model.facts.push(`Укрытие: ${ev.cover && ev.cover.label || 'нет'} · сложность ${Math.min(10, 6 + (Number(ev.cover && ev.cover.mod) || 0))}`);
+        if (['sniper', 'ordnance'].includes(type)) model.warnings.push('Дальность и свойства конкретного оружия могут дополнительно ухудшать результат.');
+    }
+    model.cost = attackPreviewCost(squad, type);
+    const ap = getAP(shooterIdx);
+    if (model.cost != null) {
+        model.facts.push(`Стоимость: ${formatTacticalAP(model.cost)} ОД · сейчас ${formatTacticalAP(ap)} · после ${ap >= model.cost ? formatTacticalAP(ap - model.cost) : '—'}`);
+        if (ap < model.cost) model.reasons.push('Недостаточно ОД для этого действия.');
+    }
+    const smallAmmo = ['smallArms', 'sniper', 'dotmg', 'suppressiveFire'].includes(type);
+    const ordnanceAmmo = ['ordnance', 'vehicle', 'molotovCrew', 'ampulomet'].includes(type);
+    if (smallAmmo || ordnanceAmmo) {
+        const available = Number(squad[smallAmmo ? 'ammoSmall' : 'ammoOrdnance']) || 0;
+        model.facts.push(`Запас: ${available} ${smallAmmo ? 'патронов' : 'снарядов'}; ${type === 'sniper' ? 'базовый расход 1 патрон (до карточной экономии)' : 'расход зависит от действующего оружия и бросков'}.`);
+        if (available <= 0 && !(type === 'smallArms' && squad.effects && squad.effects.desperateSalvo)) model.reasons.push('Нет боеприпасов.');
+    }
+    if (type === 'grenades') {
+        const count = Math.min(Number(squad.grenades) || 0, (squad.fighters || []).filter(f => f && f.hp !== 0).length);
+        model.facts.push(`Расход: до ${Math.max(0, count)} гранат (по одной на бросающего).`);
+        if (count <= 0) model.reasons.push('Нет гранат.');
+        if (squad.effects && squad.effects.dynamic && squad.effects.dynamic.active) model.warnings.push('Динамит может ранить и убить собственного бойца.');
+    }
+    if (type === 'satchel') {
+        const count = extra == null ? 1 : Number(extra);
+        if (!Number.isInteger(count) || count < 1 || count > (Number(squad.grenades) || 0)) model.reasons.push('Укажите доступное целое число гранат в связке.');
+        else model.facts.push(`Базовый расход: ${count} гранат (до карточной экономии) · ${mapActionEnemyIsDot(target) ? count >= 3 ? 'подрыв двери ДОТа' : 'вывод амбразуры ДОТа' : `пробитие ${count * 7} мм при попадании`}.`);
+    }
+    if (type === 'atGrenade') {
+        model.facts.push('Расход: 1 кумулятивная винтовочная граната.');
+        if (!(Number(squad.atRifleGrenades) > 0)) model.reasons.push('Нет кумулятивных винтовочных гранат.');
+    }
+    const effects = {
+        smallArms: 'Попадания наносят урон пехоте; итог зависит от бросков, оружия и модификаторов.',
+        sniper: 'Попадание: 3 урона одному бойцу; промах не наносит урона.',
+        suppressiveFire: 'Огонь на подавление: результат и потери определяются действующими правилами атаки.',
+        coordinatedSuppressiveFollowup: 'Вторая цель подавляется без дополнительных затрат ОД и патронов.',
+        melee: 'Вступление в рукопашную. Потери обеих сторон рассчитываются в конце хода.',
+        ordnance: 'Урон от орудий/миномётов определяется оружием, бросками и типом цели.',
+        vehicle: 'Попадание не гарантирует пробитие: учитываются локация, броня и оружие.'
+    };
+    if (effects[type]) model.facts.push(effects[type]);
+    if (mapActionIsHexAreaAttackType(type)) model.warnings.push('Площадное действие может затронуть несколько отрядов в целевом гексе; скрытый состав не показывается.');
+    if (mapActionEnemyIsDot(target)) model.warnings.push('Бетон защищает расчёт ДОТа. Результат зависит от амбразур, двери и выбранного средства атаки.');
+    if (squad.camouflaged || squad.hidden) model.warnings.push('Атака может раскрыть вашу позицию.');
+    if (squad.suppressed) model.warnings.push('Подавление/низкий дух ухудшают атаку.');
+    if (smallAmmo || ordnanceAmmo) model.warnings.push('Лимиты выстрелов, состояние расчёта, дух и карточки повторно проверяются при выполнении.');
+    model.warnings.push('Броски не выполнены. Точные попадания, потери и вероятность уничтожения здесь не рассчитываются.');
+    model.ok = model.reasons.length === 0;
+    return model;
+}
+
+// All preview-only state stays outside appData/saves and AI dispatch.
+var playerAttackPreview = null;
+function closeMapAttackPreview() {
+    const dialog = document.getElementById('attackPreviewDialog');
+    const old = playerAttackPreview; playerAttackPreview = null;
+    if (dialog && dialog.open) dialog.close();
+    if (old && old.returnFocus && old.returnFocus.isConnected) old.returnFocus.focus({ preventScroll: true });
+}
+function mapPreviewTarget(enemyIdx) {
+    const map = appData && appData.map;
+    const pa = map && map.pendingMapAttack;
+    const idx = mapActionSelectedIdx();
+    if (!pa || idx < 0) return;
+    closeMapAttackPreview();
+    playerAttackPreview = { map, pending: pa, shooter: appData.squads[idx], target: (map.enemySquads || [])[enemyIdx],
+        pendingKey: JSON.stringify({type:pa.type,extra:pa.extra}), battleId: appData.currentBattleId, turn: typeof currentTurn !== 'undefined' ? currentTurn : null,
+        weapon: map.selectedVehicleFireWeaponKey, idx, enemyIdx, extra: pa.type === 'satchel' && pa.extra == null ? 1 : pa.extra, returnFocus: document.activeElement };
+    renderMapAttackPreview();
+}
+function renderMapAttackPreview(notice) {
+    const state = playerAttackPreview; if (!state) return;
+    let dialog = document.getElementById('attackPreviewDialog');
+    if (!dialog) {
+        dialog = document.createElement('dialog'); dialog.id = 'attackPreviewDialog';
+        dialog.setAttribute('aria-labelledby', 'attackPreviewTitle');
+        dialog.addEventListener('close', () => {
+            if (dialog.open) return; // A previous close event can arrive after a new preview opened.
+            const old = playerAttackPreview; playerAttackPreview = null;
+            if (old && old.returnFocus && old.returnFocus.isConnected) old.returnFocus.focus({ preventScroll: true });
+        });
+        document.body.appendChild(dialog);
+    }
+    const model = buildMapAttackPreview(state.idx, state.enemyIdx, state.pending.type, state.extra);
+    state.signature = JSON.stringify({ model, own: state.shooter, modifiers: appData.modifiers });
+    const add = (tag, text, parent = dialog) => { const el = document.createElement(tag); el.textContent = text; parent.appendChild(el); return el; };
+    // Keep focused form controls alive: removing a number input during its change/
+    // blur handler can synchronously re-enter rendering in Chromium/WebView.
+    if (dialog.previewState !== state) {
+        dialog.previewState = state; dialog.replaceChildren();
+        add('h2', 'Перед атакой').id = 'attackPreviewTitle';
+        add('h3', '').id = 'attackPreviewAction';
+        add('p', '').id = 'attackPreviewNotice';
+        add('ul', '').id = 'attackPreviewFacts';
+        if (state.pending.type === 'satchel') {
+            const label = add('label', 'Гранат в связке: ');
+            const input = document.createElement('input'); input.type = 'number'; input.min = '1'; input.max = String(state.shooter.grenades || 0); input.value = String(state.extra);
+            input.id = 'attackPreviewGrenades'; label.htmlFor = input.id; label.append(input);
+            input.addEventListener('change', () => {
+                if (playerAttackPreview !== state) return;
+                state.extra = Number(input.value); renderMapAttackPreview();
+            });
+        }
+        const warnings = add('ul', ''); warnings.id = 'attackPreviewWarnings'; warnings.className = 'attack-preview-warnings';
+        const blocked = add('div', ''); blocked.id = 'attackPreviewReasons'; blocked.setAttribute('role', 'status');
+        const actions = add('div', ''); actions.className = 'attack-preview-actions';
+        const cancel = add('button', 'Назад к выбору цели', actions); cancel.type = 'button'; cancel.id = 'attackPreviewCancel'; cancel.addEventListener('click', closeMapAttackPreview);
+        const confirm = add('button', 'Подтвердить атаку', actions); confirm.type = 'button'; confirm.id = 'attackPreviewConfirm';
+        confirm.addEventListener('click', confirmMapAttackPreview);
+    }
+    dialog.querySelector('#attackPreviewAction').textContent = model.title;
+    const note = dialog.querySelector('#attackPreviewNotice'); note.textContent = notice || ''; note.hidden = !notice; note.setAttribute('role', 'status');
+    [['attackPreviewFacts', model.facts], ['attackPreviewWarnings', model.warnings], ['attackPreviewReasons', model.reasons]].forEach(([id, lines]) => {
+        const parent = dialog.querySelector('#' + id); parent.replaceChildren();
+        lines.forEach(line => add(id === 'attackPreviewReasons' ? 'p' : 'li', line, parent));
+    });
+    dialog.querySelector('#attackPreviewConfirm').disabled = !model.ok;
+    if (!dialog.open) { dialog.showModal(); dialog.querySelector('#attackPreviewCancel').focus(); }
+}
+function confirmMapAttackPreview() {
+    const state = playerAttackPreview; if (!state) return;
+    const map = appData && appData.map;
+    // Identity checks prevent a stale preview from applying to a new battle/selection.
+    if (map !== state.map || map.pendingMapAttack !== state.pending || JSON.stringify({type:state.pending.type,extra:state.pending.extra}) !== state.pendingKey || mapActionSelectedIdx() !== state.idx ||
+        appData.squads[state.idx] !== state.shooter || map.enemySquads[state.enemyIdx] !== state.target ||
+        map.selectedVehicleFireWeaponKey !== state.weapon || appData.currentBattleId !== state.battleId || (typeof currentTurn !== 'undefined' ? currentTurn : null) !== state.turn) {
+        closeMapAttackPreview(); mapActionInfo('Обстановка изменилась. Выберите действие и цель заново.', '#e67e22'); return;
+    }
+    const fresh = buildMapAttackPreview(state.idx, state.enemyIdx, state.pending.type, state.extra);
+    if (!fresh.ok || JSON.stringify({ model: fresh, own: state.shooter, modifiers: appData.modifiers }) !== state.signature) {
+        renderMapAttackPreview('Обстановка изменилась — проверьте обновлённые данные перед подтверждением.'); return;
+    }
+    if (state.pending.type === 'satchel') state.pending.extra = state.extra;
+    closeMapAttackPreview();
+    // Existing execution path performs all gameplay/resource checks again.
+    mapPickTarget(state.enemyIdx);
+}
+
+function operationalOrderConsequenceLines(unit, type, options) {
+    const lines = [];
+    if (options.targetHex) lines.push(`Целевой гекс: ${options.targetHex}.`);
+    if (options.waypoints && options.waypoints.length) {
+        lines.push(`Контрольных точек: ${options.waypoints.length}. Маршрут может измениться при новых препятствиях.`);
+    }
+    const behavior = { hold: 'закрепиться и ждать, огонь с 1 гекса', ignore: 'игнорировать', retreat: 'отойти на 3 гекса', engage: 'обстрелять', assault: 'штурмовать', skirmish: 'обходить, держать около 2 гексов' };
+    if (options.behavior) lines.push(`При контакте: ${behavior[options.behavior] || options.behavior}.`);
+    if (options.stealth) lines.push('Скрытное движение: темп ниже; незаметность не гарантирована.');
+    if (options.startTimeMin != null) lines.push(`Назначенное время: ${formatOrderTime(options.startTimeMin)}. Выполнение начнётся не раньше доставки приказа.`);
+    if (unit.embarkedInBtr && type !== 'disembark') lines.push('Выполнение ждёт отдельной высадки; приказ не высаживает десант автоматически.');
+    if (['shoot', 'shoot_enemy', 'shoot_at', 'sector_fire', 'fire_at_will', 'attack', 'moving_fire'].includes(type)) lines.push('Дальность, видимость цели и боеприпасы проверяются при исполнении. Успех атаки не гарантирован.');
+    if (type === 'artillery') lines.push('Обстрел расходует резерв артиллерийской поддержки; фактические попадания определяются при исполнении.');
+    if (['dig_in', 'prep_positions', 'ambush'].includes(type)) lines.push('Подготовка позиций/размещение выполняются по действующим правилам после получения приказа.');
+    lines.push('Оценка не учитывает скрытых противников, будущие бои и изменения связи. Отправка не означает немедленное исполнение.');
+    return lines;
+}
