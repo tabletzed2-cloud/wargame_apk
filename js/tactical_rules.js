@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.218
+// ⚡ BUILD-МАРКЕР: v13.219
 // Shared rule helpers: placement geometry, meeting entries, directional sight.
 function tacticalRuleNeighbors(key, size) {
   const [c,r] = String(key).split(',').map(Number);
@@ -130,4 +130,29 @@ function tacticalFortifiedTarget(squad) {
 function tacticalEngineerCardPriority(card) {
   const name=String(card && card.name || '');
   return /Термит/.test(name)?100:/РОКС/.test(name)?90:/Дымовые гранаты|Двойной БК/i.test(name)?20:0;
+}
+
+// Наведение раскрывает только наблюдаемую часть подсвеченной зоны. LOS/дым и
+// маскировка остаются обязательными, как для обычного зрительного контакта.
+function tacticalRevealVehicleAimZone(squad) {
+  const map = appData && appData.map, pos = squad && tacticalSquadHexPosition(squad);
+  if (!map || !pos || !(appData.squads || []).includes(squad)) return [];
+  const night = typeof isNightTime === 'function' && isNightTime() &&
+    !(typeof tacticalIlluminationActive === 'function' && tacticalIlluminationActive());
+  const keys = tacticalAimZoneKeys(squad,pos.key,night,map.grid,TACTICAL_MAP_SIZE)
+    .filter(key => tacticalObserverCanSeeHex(squad,pos.key,key,night,map));
+  const turn = (typeof currentTurn === 'number' && currentTurn) || 1;
+  map.reconRevealedHexes = (map.reconRevealedHexes || []).filter(item => item && Number(item.expiresTurn) >= turn && !keys.includes(String(item.key)));
+  keys.forEach(key => map.reconRevealedHexes.push({key,expiresTurn:turn+1}));
+  const found = [];
+  (map.enemySquads || []).forEach((enemy,index) => {
+    if (!enemy || enemy.camouflaged || enemy.isDestroyed || enemy.isRetreated || enemy.isSurrendered ||
+        ['destroyed','retreated','surrendered'].includes(enemy.status) || !(enemy.fighters || []).some(f => f && Number(f.hp)>0)) return;
+    const target = getBattleSquadHex(map.grid,index,true);
+    if (!target || !keys.includes(target.key)) return;
+    enemy.hidden = false; enemy.detected = true; enemy.noiseMarker = false;
+    if (typeof tacticalClearArmoredNoise === 'function') tacticalClearArmoredNoise(enemy);
+    enemy.binocularsDetectedTurn = turn; found.push(index);
+  });
+  return found;
 }

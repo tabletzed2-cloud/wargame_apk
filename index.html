@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.218 — операция</title>
+  <title>Боевой модуль v13.219 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -20,7 +20,7 @@
 
    <!-- Главное меню -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.218</h1>
+    <h1>⚔️ Боевой модуль v13.219</h1>
     <button class="menu-btn" onclick="quickStartCampaign()" style="background:#27ae60; font-weight:700;">⚡ Быстрый старт</button>
     <button class="menu-btn" onclick="openBattle()">⚡ Бой</button>
     <button class="menu-btn" onclick="openCampaign()">🎖️ Кампания</button>
@@ -33,7 +33,7 @@
     <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить данные</button>
     <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
     <!-- ⚡ v13.041 / v13.059: версия + рабочее принудительное обновление сервис-воркера -->
-    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.218</p>
+    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.219</p>
     <button class="menu-btn" onclick="forceAppUpdate()" style="background:#8e44ad;">🔄 Обновить игру (свежая версия)</button>
     <p id="appUpdateStatus" role="status" aria-live="polite" style="display:none; color:#aaa; font-size:0.85rem; margin:4px 0;"></p>
     <p style="color:#aaa; margin-top:30px;">Если кнопка «Выход» не работает – просто закройте вкладку.</p>
@@ -76,7 +76,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.218 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.219 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -735,7 +735,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.218';
+var APP_VERSION = 'v13.219';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -5210,8 +5210,7 @@ function shellNoticeCardHtml(n, solo) {
     const when = `Ход ${shellNoticeEsc(n.turn)}${n.time ? ' · ' + shellNoticeEsc(n.time) : ''}`;
     const victims = (n.victims || []).map(v => {
         const killed = v.killed > 0 ? `, убито ${v.killed}` : '';
-        const soloNote = (solo && v.enemy) ? ' <span style="color:#95a5a6;">(в одиночной игре отряд противника не теряет бойцов — учтён только урон)</span>' : '';
-        return `<div>• <b>${shellNoticeEsc(v.name)}</b>: попаданий ${v.hits}, урон ${v.damage}${killed}${soloNote}</div>`;
+        return `<div>• <b>${shellNoticeEsc(v.name)}</b>: попаданий ${v.hits}, урон ${v.damage}${killed}</div>`;
     }).join('');
     const trench = n.trench ? '<div style="color:#7fb3d5;">Окопы на гексе: урон снижен (÷1,5, минимум 1).</div>' : '';
     const note = n.note ? `<div style="color:#bdc3c7;">${shellNoticeEsc(n.note)}</div>` : '';
@@ -13311,7 +13310,7 @@ function tacticalPostBattleRegroupOptions(report) {
     const opUnits = campaign.opUnits || [];
     const options = [];
     opUnits.forEach((unit, unitIdx) => {
-        if (!unit || unit.isDestroyed || !Array.isArray(unit.squads)) return;
+        if (!unit || unit.isDestroyed || unit.isSurrendered || unit.isInBattle || !Array.isArray(unit.squads)) return;
         const participants = unit.squads.map((squad, squadIdx) => ({ squad, squadIdx }))
             .filter(item => item.squad && report.sides.player.squads.some(row => row.name === item.squad.name &&
                 (!row.opUnitName || row.opUnitName === unit.name)));
@@ -13394,7 +13393,7 @@ function showTacticalBattleResult() {
     const options = tacticalPostBattleRegroupOptions(report);
     const regroupButtons = options.map(option => `<button type="button" onclick="regroupTacticalBattleSurvivors(${option.unitIdx},${option.donorIdx},${option.receiverIdx})" style="margin:3px">Перенести ${option.count} из «${escape(option.donor)}» в «${escape(option.receiver)}»</button>`).join('');
     const regroupHistory = (report.regroupments || []).map(item => `<div style="color:#82e0aa">✅ Перенесено ${item.count}: «${escape(item.donor)}» → «${escape(item.receiver)}»</div>`).join('');
-    const regroupHtml = options.length || regroupHistory ? `<section style="margin-top:14px;padding-top:10px;border-top:1px solid #59636e"><h3>Перегруппировка (потери не менее половины)</h3>${regroupButtons}${regroupHistory}</section>` : '';
+    const regroupHtml = `<section style="margin-top:14px;padding-top:10px;border-top:1px solid #59636e"><h3>Перегруппировка (потери не менее половины)</h3>${regroupButtons || '<p>Нет подходящих пар: нужны однотипные отделения одного взвода из последнего боя, донор с потерями не менее половины и достаточно свободных мест у получателя. В бою объединение недоступно.</p>'}${regroupHistory}</section>`;
     const overlay = document.createElement('div');
     overlay.id = 'tacticalBattleResultOverlay';
     overlay.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:12px;';
@@ -13703,7 +13702,7 @@ function findTacticalDefeatRetreatHex(unit, battleCol, battleRow, opponents, pre
     candidates.sort((a, b) => (b.safety - a.safety) || (b.distFromBattle - a.distFromBattle) || (b.steps - a.steps));
     return candidates[0];
 }
-function applyTacticalRetreatConsequences(battle) {
+function applyTacticalRetreatConsequences(battle, filter) {
     if (!battle || !appData.campaign) return;
     const [battleCol, battleRow] = String(battle.hexKey || '').split(',').map(Number);
     if (!Number.isFinite(battleCol) || !Number.isFinite(battleRow)) return;
@@ -13712,14 +13711,19 @@ function applyTacticalRetreatConsequences(battle) {
         { units: appData.campaign.enemyOpUnits || [], squads: battle.enemySquads || [], opponents: appData.campaign.opUnits || [], isEnemySide: true }
     ];
     sides.forEach(({ units, squads, opponents, isEnemySide }) => {
+        if (filter && filter.side !== (isEnemySide ? 'enemy' : 'player')) return;
+        if (appData.currentBattleId === battle.id && appData.map) squads = isEnemySide ? (appData.map.enemySquads || []) : (appData.squads || []);
         units.forEach(unit => {
+            if (filter && unit && unit.name !== filter.unitName) return;
             if (!unit || unit.isDestroyed || unit.isSurrendered || unit.hidden) return;
             if (typeof isStaticOpUnit === 'function' && isStaticOpUnit(unit)) return; // ДОТы не отступают
             if (unit._tacticalRetreatHandled === battle.id) return;
-            const retreated = squads.some(bs => bs && (bs.isRetreated || bs.status === 'retreated' || bs.retreated) &&
-                (bs.opUnitName === unit.name || (unit.squads || []).some(sq => sq && sq.name === bs.name)));
-            if (!retreated) return;
-            unit._tacticalRetreatHandled = battle.id;
+            const participants = squads.filter(bs => bs && (bs.opUnitName ? bs.opUnitName === unit.name :
+                (unit.squads || []).some(sq => sq && sq.name === bs.name)));
+            const retreated = participants.some(bs => bs.isRetreated || bs.status === 'retreated' || bs.retreated);
+            const stillFighting = participants.some(bs => !bs.isDestroyed && !bs.isSurrendered && !bs.isRetreated && !bs.retreated &&
+                !['destroyed','surrendered','retreated'].includes(bs.status) && (bs.fighters || []).some(f => f && Number(f.hp) > 0));
+            if (!retreated || stillFighting) return;
             cancelAllOrdersAfterTacticalRetreat(unit, isEnemySide);
             unit.firedThisTurn = false;
             // ⚡ v13.105 (п.3): добровольное отступление игрока — в выбранную зону
@@ -13727,7 +13731,10 @@ function applyTacticalRetreatConsequences(battle) {
             if (hex) {
                 opRecordPrevPos(unit);
                 unit.col = hex.col; unit.row = hex.row;
-                log(`🏃 ${isEnemySide ? 'Вражеский отряд' : 'Отряд'} «${unit.name}» после поражения в тактическом бою отступил на 3 гекса — на гекс (${hex.col},${hex.row}); все его последующие приказы отменены.`);
+                unit._tacticalRetreatHandled = battle.id;
+                unit.isInBattle = false; unit.inBattleId = null;
+                unit.ap = 0; unit.cantMoveThisTurn = true;
+                log(`🏃 ${isEnemySide ? 'Вражеский отряд' : 'Отряд'} «${unit.name}» вышел из тактического боя и отступил на гекс (${hex.col},${hex.row}); все его последующие приказы отменены.`);
             } else {
                 log(`🏃 Отряд «${unit.name}» потерпел поражение и отступил в тактическом бою: все его последующие приказы отменены (путь отхода на 3 гекса не найден).`);
             }
@@ -17455,6 +17462,8 @@ function tacticalRetreatUnit(squad, side, index, reason) {
   }
   tacticalRemoveUnitFromMap(squad, side, index);
   tacticalClearMeleeEngagement(squad);
+  const battle = typeof getTacticalBattleRecord === 'function' ? getTacticalBattleRecord() : null;
+  if (battle && squad.opUnitName) applyTacticalRetreatConsequences(battle, {side, unitName:squad.opUnitName});
   try { log(`🏳️ Отряд «${squad.name || 'без названия'}» отступил${reason === 'morale' ? ' из-за низкого боевого духа' : ''}.`); } catch (e) {}
   try { saveData(); } catch (e) {}
   try { updateTacticalTurnUI(); } catch (e) {}
@@ -17661,6 +17670,62 @@ function tacticalSquadLeaveBattle(squadIndex) {
 //    пока он ещё НЕ бежит, может передохнуть у живого штаба: дух восстанавливается до
 //    половины, подавление снимается, остаток хода уходит на отдых — со следующей
 //    фазы отряд снова может вести бой. Из боя отряд при этом НЕ выходит.
+// Отход к штабу — только по проходимому пути и за оставшиеся полу-ОД.
+// Недошедший подавленный отряд не получает отдых/мораль и не телепортируется.
+function tacticalAdvanceSquadToHQ(squad, idx, hqKey) {
+  const map = appData.map, grid = map && map.grid;
+  const pos = grid && getBattleSquadHex(grid, idx, false);
+  if (!pos || !grid[hqKey]) return false;
+  const enemyAt = key => (grid[key].enemySquadIds || []).some(i => {
+    const e = (map.enemySquads || [])[i];
+    return e && !e.isDestroyed && !e.isSurrendered && !e.isRetreated &&
+      !['destroyed','surrendered','retreated'].includes(e.status) &&
+      (e.fighters || []).some(f => f && Number(f.hp) > 0);
+  });
+  const best = new Map([[pos.key, 0]]), previous = new Map(), queue = [{key:pos.key,cost:0}];
+  while (queue.length) {
+    queue.sort((a,b) => a.cost-b.cost);
+    const cur = queue.shift();
+    if (best.get(cur.key) !== cur.cost) continue;
+    if (cur.key === hqKey) break;
+    getHexNeighbors(cur.key).forEach(key => {
+      if (!grid[key] || enemyAt(key)) return;
+      const cost = getMovementCost(squad, cur.key, key, false);
+      if (!Number.isFinite(cost) || cost <= 0) return;
+      const total = cur.cost + cost;
+      if (total < (best.get(key) ?? Infinity)) {
+        best.set(key,total); previous.set(key,cur.key); queue.push({key,cost:total});
+      }
+    });
+  }
+  if (!best.has(hqKey)) { log('⛔ Путь к штабу перекрыт — отдых недоступен.'); return false; }
+  const path = [];
+  for (let key = hqKey; key !== pos.key; key = previous.get(key)) path.unshift(key);
+  let from = pos.key, steps = 0;
+  for (const next of path) {
+    const ap = getAP(idx), cost = getMovementCost(squad, from, next, false, ap);
+    if (!Number.isFinite(cost) || cost <= 0 || cost > ap || enemyAt(next)) break;
+    actionPoints[idx].ap -= cost;
+    grid[from].squadIds = (grid[from].squadIds || []).filter(i => i !== idx);
+    if (!Array.isArray(grid[next].squadIds)) grid[next].squadIds = [];
+    if (!grid[next].squadIds.includes(idx)) grid[next].squadIds.push(idx);
+    const enteredFrom = from;
+    from = next; steps++;
+    squad.hexPos = next.split(',').map(Number);
+    if (typeof tacticalMarkSquadMoved === 'function') tacticalMarkSquadMoved(squad); else squad.movedThisTurn = true;
+    if (typeof tacticalBreakCamouflage === 'function') tacticalBreakCamouflage(squad, 'движение');
+    if (typeof tacticalUpdateVehicleFacingOnMove === 'function') tacticalUpdateVehicleFacingOnMove(squad, enteredFrom, next);
+    if (typeof tacticalMaybeTriggerFireField === 'function') tacticalMaybeTriggerFireField(squad, 'player', enteredFrom, next);
+    if (typeof tacticalMarkTacticalHexOccupied === 'function') tacticalMarkTacticalHexOccupied(next, 'player', map);
+    if (typeof tacticalMovementContactChecks === 'function') tacticalMovementContactChecks(squad);
+    if (squad.isDestroyed || squad.isSurrendered || squad.isRetreated || squad.isRouting || (typeof tacticalIsMeleeEngaged === 'function' && tacticalIsMeleeEngaged(squad))) break;
+  }
+  if (typeof recalcReachable === 'function') recalcReachable(squad, from);
+  const apLabel = typeof tacticalOdLabel === 'function' ? tacticalOdLabel(getAP(idx)) : `${getAP(idx) / 2} ОД`;
+  log(`↩️ «${squad.name}»: отход к штабу — ${steps} гекс., осталось ${apLabel}.${from === hqKey ? '' : ' До штаба не дошёл: отдых и снятие подавления недоступны.'}`);
+  saveData(); updateUI(); redrawMap();
+  return from === hqKey;
+}
 function tacticalRegroupSquadAtHQ(squadIndex) {
   const idx = (squadIndex === undefined || squadIndex === null) ? currentSquadIndex : squadIndex;
   const squad = (appData.squads || [])[idx];
@@ -17701,13 +17766,8 @@ function tacticalRegroupSquadAtHQ(squadIndex) {
   if (enemyAtHQ) { log('⛔ Гекс штаба под врагом — передохнуть рядом нельзя.'); return false; }
   const pos = (typeof getBattleSquadHex === 'function') ? getBattleSquadHex(grid, idx, false) : null;
   if (!pos) { log('⛔ Отряд не размещён на карте боя.'); return false; }
-  if (pos.key !== hqKey) {
-    const fromCell = grid[pos.key];
-    if (fromCell && Array.isArray(fromCell.squadIds)) fromCell.squadIds = fromCell.squadIds.filter(id => id !== idx);
-    if (!Array.isArray(hqCell.squadIds)) hqCell.squadIds = [];
-    if (!hqCell.squadIds.includes(idx)) hqCell.squadIds.push(idx);
-    squad.hexPos = hqKey.split(',').map(Number);
-  }
+  if (pos.key !== hqKey && !tacticalAdvanceSquadToHQ(squad, idx, hqKey)) return false;
+  if (squad.isDestroyed || squad.isSurrendered || squad.isRetreated || squad.isRouting) return false;
   if (typeof tacticalClearMeleeEngagement === 'function') tacticalClearMeleeEngagement(squad);
   if (typeof actionPoints !== 'undefined') {
     if (!actionPoints[idx]) actionPoints[idx] = { ap: 0, maxAp: (typeof getMaxAP === 'function') ? getMaxAP(squad) : 4 };
@@ -18551,6 +18611,11 @@ function spendAP(squadIndex, cost, action = 'ap', options) {
   if (squad && !tacticalActionAllowed(squad, action, true, options)) return false;
   if (actionPoints[squadIndex].ap < cost) return false;
   actionPoints[squadIndex].ap -= cost;
+  const map = appData && appData.map;
+  if (!internalMove && squad && map && map.selectedMoveSquadIdx === squadIndex && typeof recalcReachable === 'function') {
+    const pos = typeof getBattleSquadHex === 'function' && getBattleSquadHex(map.grid, squadIndex, false);
+    if (pos) recalcReachable(squad, pos.key);
+  }
   if (squad && (action === 'shoot' || action === 'attack' || action === 'melee')) squad.detected = true;
   if (!internalMove && options.updateUI !== false) updateUI();
   return true;
@@ -24290,10 +24355,10 @@ function tacticalSameHexContactDetect(squad) {
   }
   return found;
 }
-// ⚡ v13.140: единая шкала обнаружения (тактика и оперативная карта):
-//    итог >= 8 — обнаружен, 6–7 — маркер «шум», <= 5 — не обнаружен.
+// v13.219: тактическая шкала: итог >= 8 — обнаружен, 5–7 — шум, <= 4 — скрыт.
+// Оперативная шкала не меняется.
 const TACTICAL_DETECT_THRESHOLD = 8;
-const TACTICAL_NOISE_THRESHOLD = 6;
+const TACTICAL_NOISE_THRESHOLD = 5;
 function autoTacticalDetectionMod(squad, observer) {
   if (!squad) return 0;
   let mod = 0;
@@ -24499,7 +24564,7 @@ function autoDetectOneSquad(squad, label) {
   // Пороги читаем через typeof: функция используется и в изолированных
   // проверках, где объявления констант нет.
   const DETECT = (typeof TACTICAL_DETECT_THRESHOLD === 'number') ? TACTICAL_DETECT_THRESHOLD : 8;
-  const NOISE = (typeof TACTICAL_NOISE_THRESHOLD === 'number') ? TACTICAL_NOISE_THRESHOLD : 6;
+  const NOISE = (typeof TACTICAL_NOISE_THRESHOLD === 'number') ? TACTICAL_NOISE_THRESHOLD : 5;
   if (!squad || squad.camouflaged || squad.isDestroyed || squad.isRetreated || squad.status === 'retreated') return;
   if (typeof isArmoredTacticalSquad === 'function' && isArmoredTacticalSquad(squad)) squad.hidden = false;
   // ⚡ v13.140: АВТОобнаружение осталось только для ОДНОГО гекса (контакт в упор).
@@ -24537,7 +24602,7 @@ function autoDetectOneSquad(squad, label) {
   const roll = (typeof rollD10 === 'function') ? rollD10() : (1 + Math.floor(Math.random()*10));
   const result = roll + mod;
   try { log('🔍 Обнаружение ' + (squad.name||label) + ': d10=' + roll + ' + мод=' + mod + ' = ' + result); } catch (e) {}
-  // ⚡ v13.140: единые пороги с оперативной картой — 8+ обнаружен, 6–7 шум.
+  // v13.219: тактика — 8+ обнаружен, 5–7 шум; оперативные пороги не меняются.
   if (result >= DETECT) {
     squad.detected = true;
     squad.hidden = false;
@@ -24854,6 +24919,7 @@ function vehicleAimClickHex(hexKey) {
     squad.vehicleAim = {hexKey:String(hexKey), fromKey:pos.key, bonus:1};
     squad.turretFacing = tacticalHexDirectionFromTo(pos.key, hexKey) || vehicleFacingDir(squad);
     appData.map.vehicleAimPick = null;
+    if (typeof tacticalRevealVehicleAimZone === 'function') tacticalRevealVehicleAimZone(squad);
     log('🎯 Наведение: зона обзора расширена; башенное орудие и спаренный пулемёт получают +1 по целям в ней. Курсовой и кормовой — без бонуса.');
     saveData(); updateUI(); redrawMap(); return true;
 }
@@ -30557,6 +30623,7 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
       try { if (typeof renderMapActionPanel === 'function') renderMapActionPanel(); } catch (e) {}
       // ⚡ v13.055 (R39#3): зона размещения атакующего + панель фазы размещения
       try { if (typeof drawPlacementZone === 'function') drawPlacementZone(ctx, size); if (typeof drawAmbushDeployment==='function') drawAmbushDeployment(ctx,size); drawTacticalAimOverlay(ctx,size); } catch (e) {}
+      try { if (typeof drawTacticalAmmoRunners === 'function') drawTacticalAmmoRunners(ctx, size); } catch (e) {}
       try { if (typeof renderPlacementPanel === 'function') renderPlacementPanel(); } catch (e) {}
       // v13.096: секторы выбора амбразуры — поверх ВСЕЙ карты, не под иконкой.
       if (appData.map.mode === 'hexEdit' && typeof hexEditorState !== 'undefined' && hexEditorState &&
@@ -32352,7 +32419,9 @@ function updateEnemySquadDropdown() {
   const squadSelect = document.getElementById('enemySquadToPlace');
   if (!squadSelect) return;
   const enemies = appData.map.enemySquads || [];
-  squadSelect.innerHTML = enemies.map((e, idx) => `<option value="${idx}">${e.name}</option>`).join('');
+  squadSelect.replaceChildren(...enemies.map((e, idx) => {
+    const option = document.createElement('option'); option.value = idx; option.textContent = e.name; return option;
+  }));
   if (enemies.length === 0) squadSelect.innerHTML = '<option value="-1">Нет врагов</option>';
 }
 
@@ -43769,6 +43838,7 @@ function renderStandaloneSetupPanel() {
     const panel = document.getElementById('standaloneSetupPanel');
     if (!panel) return;
     if (typeof inStandaloneBattle === 'undefined' || !inStandaloneBattle) { panel.style.display = 'none'; return; }
+    if (appData.currentBattleId || (appData.campaign && appData.campaign.online)) { panel.style.display = 'none'; return; }
     const setup = standaloneSetupState();
     const dirs = ['E', 'NE', 'NW', 'W', 'SW', 'SE'];
     const dirLabels = { E: 'Восток', NE: 'СВ', NW: 'СЗ', W: 'Запад', SW: 'ЮЗ', SE: 'ЮВ' };
@@ -43788,8 +43858,54 @@ function renderStandaloneSetupPanel() {
             <button onclick="standaloneAutoPlacePlayer()" style="background:#27ae60;">🤖 Мои неразмещённые — автоматически</button>
             <button onclick="standaloneStartBattle()" style="background:#f39c12; font-weight:700;">⚔️ Начать бой</button>
         </div>
-        <div style="color:#888; font-size:.75rem; margin-top:4px;">Отряды противника: выберите фракцию/шаблон выше и «📌 Разместить врага (клик)», либо доверитесь ИИ. Атакующая сторона ходит первой.</div>`;
+        <div id="standaloneEnemyRoster"></div>
+        <div style="color:#aaa; font-size:.75rem; margin-top:4px;">Добавьте противника из шаблонов ниже, затем расставьте вручную или кнопкой ИИ. Атакующая сторона ходит первой.</div>`;
     panel.style.display = 'block';
+    renderStandaloneEnemyRoster();
+}
+function standaloneRosterEditable() {
+    const panel = document.getElementById('standaloneSetupPanel');
+    return typeof inStandaloneBattle !== 'undefined' && inStandaloneBattle && !appData.currentBattleId &&
+        !(appData.campaign && appData.campaign.online) && panel && panel.style.display !== 'none';
+}
+function renderStandaloneEnemyRoster() {
+    const panel = document.getElementById('standaloneEnemyRoster');
+    if (!panel || !standaloneRosterEditable()) return;
+    panel.replaceChildren();
+    const title = document.createElement('h4'); title.textContent = 'Состав противника'; panel.append(title);
+    const select = document.createElement('select'); select.id = 'standaloneEnemyTemplate'; select.setAttribute('aria-label','Шаблон отряда противника');
+    (appData.templates || []).forEach((template, index) => {
+        const option = document.createElement('option'); option.value = index;
+        option.textContent = `${template.faction || '—'} · ${template.name}`; select.append(option);
+    });
+    const add = document.createElement('button'); add.type = 'button'; add.textContent = '➕ Добавить врага';
+    add.disabled = !select.options.length;
+    add.addEventListener('click', () => standaloneAddEnemyTemplate(Number(select.value)));
+    panel.append(select,add);
+    (appData.map.enemySquads || []).forEach((enemy, index) => {
+        const row = document.createElement('div'); row.textContent = `${index+1}. ${enemy.name} · ${enemy.faction || '—'} `;
+        const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Убрать';
+        remove.addEventListener('click', () => standaloneRemoveEnemy(index)); row.append(remove); panel.append(row);
+    });
+}
+function standaloneAddEnemyTemplate(templateIndex) {
+    if (!standaloneRosterEditable() || !Number.isInteger(templateIndex)) return false;
+    const template = (appData.templates || [])[templateIndex]; if (!template) return false;
+    const enemy = JSON.parse(JSON.stringify(template));
+    delete enemy.hexPos;
+    if (typeof assignUniqueCrewKeys === 'function') assignUniqueCrewKeys(enemy);
+    appData.map.enemySquads = appData.map.enemySquads || [];
+    appData.map.enemySquads.push(enemy);
+    renderStandaloneEnemyRoster(); updateEnemySquadDropdown(); saveData(); redrawMap(); return true;
+}
+function standaloneRemoveEnemy(index) {
+    if (!standaloneRosterEditable() || !Number.isInteger(index) || index < 0 || index >= (appData.map.enemySquads || []).length) return false;
+    appData.map.enemySquads.splice(index,1);
+    Object.values(appData.map.grid || {}).forEach(cell => {
+        cell.enemySquadIds = (cell.enemySquadIds || []).filter(i => i !== index).map(i => i > index ? i-1 : i);
+    });
+    appData.map.selectedEnemyMoveIdx = null;
+    renderStandaloneEnemyRoster(); updateEnemySquadDropdown(); saveData(); redrawMap(); return true;
 }
 function standaloneSetAttacker(side) {
     const setup = standaloneSetupState();

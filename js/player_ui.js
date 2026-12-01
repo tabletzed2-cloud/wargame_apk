@@ -1,11 +1,11 @@
-// ⚡ BUILD-МАРКЕР: v13.218
+// ⚡ BUILD-МАРКЕР: v13.219
 // Map-first presentation. Reuses live controls; never copies game state or combat handlers.
 (function () {
   'use strict';
   const byId = id => document.getElementById(id);
   const visible = el => !!el && el.style.display !== 'none' && !el.hidden;
   const state = { screen: '', drawer: null, returnFocus: null, sandbox: false, frame: 0, unitSignature: '', tacticalSelection: null, seenToasts: new WeakSet(), notifications: [] };
-  const titles = { setup: 'Подготовка операции', units: 'Ваши подразделения', briefing: 'Задачи и обстановка', battles: 'Текущие бои', events: 'Уведомления', tools: 'Управление и настройки' };
+  const titles = { setup: 'Подготовка операции', units: 'Ваши подразделения', briefing: 'Задачи и обстановка', battles: 'Текущие бои', orders: 'Приказы выбранного подразделения', events: 'Уведомления', tools: 'Управление и настройки' };
   const stageNames = { placement: '1/5 · Размещение', fortifications: '2/5 · Укрепления', communications: '3/5 · Связь', cards: '4/5 · Карты', orders: 'Операция · Приказы' };
   let observer;
 
@@ -49,6 +49,10 @@
     document.querySelectorAll('[data-player-panel]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.playerPanel === kind)));
     if (kind === 'units') renderUnits();
     if (kind === 'events') renderNotifications();
+    if (kind === 'orders') {
+      invoke('renderActiveOrders');
+      const orders = byId('activeOrdersList'); if (orders) orders.style.display = 'block';
+    }
     byId('playerOpDrawerClose').focus({ preventScroll: true });
   }
   function panelButton(label, kind, id) {
@@ -74,14 +78,14 @@
     screen.append(drawer);
     const nav = node('nav', 'playerOpNav', 'player-nav'); nav.setAttribute('aria-label', 'Панели операции');
     nav.append(panelButton('Подготовка', 'setup', 'playerSetupButton'), panelButton('Отряды', 'units'),
-      panelButton('Задачи', 'briefing'), panelButton('Бои', 'battles', 'playerBattlesButton'), panelButton('Ещё', 'tools'), panelButton('События', 'events', 'playerEventsButton'));
+      panelButton('Задачи', 'briefing'), panelButton('Бои', 'battles', 'playerBattlesButton'), panelButton('Приказы', 'orders', 'playerOrdersButton'), panelButton('Ещё', 'tools'), panelButton('События', 'events', 'playerEventsButton'));
     const time = byId('opTimeDisplay'); time.after(nav);
     // Legacy markup nests parts of the map in an anonymous settings wrapper.
     // Lift the live workspace out before moving that wrapper into the drawer.
     const workspace = byId('opMapWorkspace');
     if (workspace) screen.insertBefore(workspace, drawer);
     const footer = node('div', 'playerOpFooter', 'player-footer');
-    const stage = panelButton('Подготовка', 'setup', 'playerStageButton');
+    const stage = button('Подготовка', () => openPanel(campaign().opSetupStage === 'orders' ? 'orders' : 'setup', stage), 'playerStageButton');
     const advance = button('Продолжить', () => {
       const original = byId('btnFinishPlacement');
       if (original && !original.disabled) original.click();
@@ -93,7 +97,14 @@
     move('opSetupWizard', sections.setup); move('opOnboardingPanel', sections.setup);
     move('opStageDock', sections.setup);
     move('campaignObjectivesPanel', sections.briefing); move('opCampaignFieldStatus', sections.briefing);
-    move('activeBattlesPanel', sections.battles); move('activeOrdersList', sections.battles);
+    move('activeBattlesPanel', sections.battles); move('activeOrdersList', sections.orders);
+    const report = button('Итоги боя / объединение', () => { closeDrawer(false); invoke('showTacticalBattleResult'); }, 'playerLastBattleReport');
+    nav.append(report);
+    const ready = node('details', 'playerReadyWork');
+    ready.append(node('summary', 'playerReadyWorkTitle', '', 'Готовые работы'), node('div', 'playerReadyWorkContent'));
+    footer.append(ready);
+    move('opHexEditsPanel', byId('playerReadyWorkContent'));
+    byId('playerReadyWorkContent').append(node('div', 'playerReadyAmbushes'));
     move('opMapLegend', sections.tools);
     // The old top-level panels stay available, but not in the map's scrolling path.
     const keep = new Set([time, byId('opMapWorkspace'), byId('opMapContainer'), byId('opZoomBar')]);
@@ -158,7 +169,8 @@
     }, 'playerTacticalSidebarToggle');
     toggle.setAttribute('aria-expanded', 'true'); toggle.setAttribute('aria-controls', 'playerTacticalActions');
     const actions = node('div', 'playerTacticalActions'); sidebar.append(toggle, actions); tab.append(sidebar);
-    ['battlePlacementTray', 'battlePlacementPanel', 'battleMapActionPanel', 'fieldVehiclePanel', 'battleMapInfoSlot', 'battleHexEditsPanel'].forEach(id => move(id, actions));
+    ['standaloneSetupPanel', 'battlePlacementTray', 'battlePlacementPanel', 'battleMapActionPanel', 'fieldVehiclePanel', 'battleMapInfoSlot', 'battleHexEditsPanel'].forEach(id => move(id, actions));
+    actions.append(node('div', 'playerAmmoRunners', 'player-runner-status'));
     const details = node('aside', 'playerTacticalDrawer', 'player-drawer');
     details.hidden = true; details.setAttribute('role', 'region'); details.setAttribute('aria-label', 'Сводка и инструменты боя');
     const head = node('div', '', 'player-drawer-head');
@@ -256,6 +268,28 @@
       const dock = byId('opStageDock');
       if (dock && dock.parentNode !== byId('playerOpSection-setup')) move('opStageDock', byId('playerOpSection-setup'));
       const c = campaign(), stage = c.opSetupStage || 'placement';
+      const report = c.lastTacticalBattleReport;
+      byId('playerLastBattleReport').hidden = !report;
+      const mergeCount = report ? (invoke('tacticalPostBattleRegroupOptions', report) || []).length : 0;
+      text(byId('playerLastBattleReport'), 'Итоги / объединение' + (mergeCount ? ' · ' + mergeCount : ''));
+      const readyPanel = byId('opHexEditsPanel');
+      const ambushes = (c.opUnits || []).filter(unit => unit && !unit.isDestroyed && !unit.isInBattle && unit.isAmbush &&
+        (!unit.ambushDeployment || !unit.ambushDeployment.ready || unit.ambushDeployment.hexKey !== unit.ambushHex));
+      const ambushSig = JSON.stringify(ambushes.map(u => [u.name, u.ambushHex]));
+      const ambushBox = byId('playerReadyAmbushes');
+      if (ambushBox.dataset.signature !== ambushSig) {
+        ambushBox.dataset.signature = ambushSig;
+        ambushBox.replaceChildren(...ambushes.map(unit => button('🥷 Расставить засаду · ' + unit.name, () => {
+          closeDrawer(false); invoke('openAmbushDeployment', unit);
+        })));
+      }
+      const workCount = (readyPanel && visible(readyPanel) ? readyPanel.querySelectorAll('button').length : 0) + ambushes.length;
+      byId('playerReadyWork').hidden = !workCount;
+      text(byId('playerReadyWorkTitle'), '🛠️ Готовые работы / засады · ' + workCount);
+      const runnerBox = byId('playerAmmoRunners');
+      const runners = typeof tacticalPlayerAmmoRunnerEntries === 'function' ? tacticalPlayerAmmoRunnerEntries() : [];
+      const runnerSummary = runners.map(r => `${r.squadName}: 🏃 (${r.hex}) · ${r.blocked ? 'путь перекрыт — срок неизвестен' : r.stage === 'returning' ? 'назад' : 'за БК'}${r.blocked ? '' : ' · ≈' + r.eta + ' своих фаз'}`).join('\n');
+      text(runnerBox, runnerSummary); runnerBox.hidden = !runners.length;
       text(byId('playerStageButton'), stageNames[stage] || 'Подготовка');
       const advance = byId('playerSetupAdvance'), original = byId('btnFinishPlacement');
       advance.hidden = stage === 'orders';

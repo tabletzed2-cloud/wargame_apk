@@ -15,11 +15,11 @@ function assertEqual(a, b, m) {
 }
 
 // ─── 1. Статические пороги ───
-test('пороги: 8+ обнаружен, 6–7 шум на обеих картах', () => {
+test('пороги: 8+ обнаружен на обеих картах; шум 6–7 оперативно и 5–7 тактически (v13.219)', () => {
   assert(/const OP_DETECT_THRESHOLD = 8;/.test(HTML), 'оперативный порог 8');
   assert(/const OP_NOISE_THRESHOLD = 6;/.test(HTML), 'оперативный шум 6');
   assert(/const TACTICAL_DETECT_THRESHOLD = 8;/.test(HTML), 'тактический порог 8');
-  assert(/const TACTICAL_NOISE_THRESHOLD = 6;/.test(HTML), 'тактический шум 6');
+  assert(/const TACTICAL_NOISE_THRESHOLD = 5;/.test(HTML), 'тактический шум 5 (v13.219)');
   assert(!/result >= 9\b/.test(HTML), 'старый порог 9+ больше не используется');
 });
 

@@ -239,14 +239,14 @@
 .order-consequence-preview .op-arrival-preview { color: #a5dcff; margin-bottom: 0; }
 /* Order forms have a stable scrollable area, independent of the map icon anchor. */
 .player-op #opCommandMenu {
-  position: fixed; left: auto !important; right: 12px; top: 120px !important; bottom: 90px;
-  width: min(430px, calc(100vw - 24px)) !important; height: auto; max-height: none !important;
+  position: fixed; left: auto !important; right: 12px; top: auto !important; bottom: 90px;
+  width: min(430px, calc(100vw - 24px)) !important; height: auto; max-height: min(48dvh, 430px) !important;
   box-sizing: border-box; padding: 14px; background: #16232dfc; overflow: auto; overscroll-behavior: contain;
 }
 .player-op #opCommandMenu button { min-height: 40px; }
 .player-ui.player-command-open #toastContainer { display: none; }
 @media (max-width:760px) {
-  .player-op #opCommandMenu { right: 5px; top: 119px !important; bottom: 80px; width: calc(100vw - 10px) !important; }
+  .player-op #opCommandMenu { right: 5px; top: auto !important; bottom: 80px; max-height: 40dvh !important; width: calc(100vw - 10px) !important; }
   .player-op #opCommandMenu button { min-height: 44px; }
 }
 #attackPreviewCancel { background: #304f65; }
@@ -255,3 +255,15 @@
 .player-op #opCommandMenu button[data-cmd="pick-map"] { background: #304f65; }
 .player-op #opCommandMenu button[data-cmd="back"] { background: #3b4b58; }
 .player-op #opCommandMenu button[data-cmd="submit"] { background: #23734f; }
+
+/* Persistent work access stays compact until explicitly expanded. */
+#playerReadyWork { position: relative; color: #8ff0ad; font-size: .85rem; }
+#playerReadyWork summary { cursor: pointer; padding: 8px; border: 1px solid #329d65; border-radius: 6px; }
+#playerReadyWorkContent { position: absolute; bottom: 100%; right: 0; z-index: 1900; width: min(380px, 85vw); max-height: 40dvh; overflow: auto; background: #162b22; padding: 8px; border: 1px solid #329d65; }
+#playerReadyAmbushes button { background: #7846a1; }
+#playerLastBattleReport { background: #674a88; }
+.player-runner-status { white-space: pre-line; color: #8de2ff; font-size: .8rem; padding: 6px; border: 1px solid #39738b; }
+#playerTacticalActions #standaloneSetupPanel { max-height: 46dvh; overflow: auto; }
+
+.player-nav { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+.player-nav > button { flex: 0 0 auto; }

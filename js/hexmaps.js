@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.218 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.219 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ⚡ v13.066: start fortifications are DOT-only (trenches are standard on the
 //    maps), DOTs are placed as real units with their own icons, and every
 //    platoon HQ hex gets an ammo point marker.
@@ -3473,4 +3473,37 @@ function applySavedAmbushDeployment(map,squads,units) {
         s.camouflaged=true;s.detected=false;s.camouflagedAt={turn:1,hex:key};placed++;
     });
     return placed;
+}
+
+// Only friendly runners are exposed: never inspect the enemy roster for this overlay.
+function tacticalPlayerAmmoRunnerEntries() {
+    const entries = [], map = appData && appData.map;
+    if (!map || !map.grid) return entries;
+    (appData.squads || []).forEach((squad, squadIndex) => {
+        if (!squad || squad.isDestroyed || squad.isRetreated || squad.isSurrendered || ['destroyed','retreated','surrendered'].includes(squad.status)) return;
+        (squad.fighters || []).forEach((fighter, fighterIndex) => {
+            if (!fighter || Number(fighter.hp) <= 0 || !fighter.isAway || !fighter.ammoRun || !map.grid[fighter.ammoRun.hex]) return;
+            const run = fighter.ammoRun;
+            entries.push({squadIndex, fighterIndex, squadName:squad.name || 'Отряд', hex:String(run.hex),
+                stage:run.stage, blocked:!!run.blocked, eta:Math.max(1,Number(fighter.turnsToReturn)||1)});
+        });
+    });
+    return entries;
+}
+function drawTacticalAmmoRunners(ctx, size) {
+    const centers = new Map((appData.map.centers || []).map(c => [c.key,c]));
+    const counts = new Map();
+    ctx.save();
+    ctx.font = `bold ${Math.max(10, Math.round(size * .38))}px sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    tacticalPlayerAmmoRunnerEntries().forEach(run => {
+        const center = centers.get(run.hex);
+        if (!center) return;
+        const n = counts.get(run.hex) || 0; counts.set(run.hex,n+1);
+        const x = center.x, y = center.y - size * .55 + n * size * .38;
+        const label = run.blocked ? '🏃 ×' : `🏃 ${run.eta}`;
+        ctx.fillStyle = '#102632'; ctx.fillRect(x-size*.6,y-size*.2,size*1.2,size*.4);
+        ctx.fillStyle = run.blocked ? '#ffb55e' : '#8de2ff'; ctx.fillText(label,x,y);
+    });
+    ctx.restore();
 }
