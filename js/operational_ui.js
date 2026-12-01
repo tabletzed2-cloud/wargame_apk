@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.216 — offline enemy visibility follows detection rules.
+// ⚡ BUILD-МАРКЕР: v13.218 — offline enemy visibility follows detection rules.
 (function () {
   'use strict';
 
@@ -181,7 +181,7 @@
     let detail = '';
     if (stage === 'placement') {
       const count = (typeof getUnplacedOpUnits === 'function') ? getUnplacedOpUnits().length : 0;
-      copy = 'Перетащите карточки отрядов на гексы своей зелёной зоны. Если перетаскивание неудобно, выберите отряд в списке и щёлкните по гексу. Список остаётся открытым.';
+      copy = 'Выберите отряд в списке: панель закроется, затем нажмите на гекс своей зелёной зоны. Чтобы выбрать следующий отряд, снова откройте «Подготовка». На широком экране можно перетаскивать карточки на видимую часть карты.';
       detail = count ? `Осталось разместить: ${count}.` : (c.playerFaction === 'BeVe'
         ? 'Все отряды на карте. После проверки переходите к расстановке ДОТов.'
         : 'Все отряды на карте. После проверки переходите к этапу укреплений.');
@@ -1319,25 +1319,46 @@
       if (state.mapPick === 'target') body += mapPickHint();
     }
 
-    let arrivalPreview='';
-    if (typeof previewOperationalArrival==='function' && draft.category!=='artillery') {
-      try {
-        const parsed=parseDraftOptions(draft,unit);
-        const options={...parsed.options};
-        if (!options.waypoints.length && options.targetHex && ['attack','retreat','dig_in','prep_positions','disembark','ambush'].includes(parsed.type)) {
-          const [col,row]=options.targetHex.split(',').map(Number);options.waypoints=[{col,row}];
-        }
-        if (options.waypoints.length) {
-          const estimate=previewOperationalArrival(unit,options,typeof getCommandingHQUnit==='function' ? getCommandingHQUnit() : units()[findBattalionHq()]);
-          arrivalPreview=`<div class="op-cmd-note op-arrival-preview" role="status">🕓 ${esc(estimate.message)}</div>`;
-        }
-      } catch (error) { /* incomplete drafts are validated on submit */ }
-    }
+    const arrivalPreview = renderDraftConsequences(unit, draft);
     const submitText = draft.category === 'move' ? '✅ Отдать приказ' :
       draft.category === 'artillery' ? '💣 Назначить обстрел' : '✅ Отдать приказ';
     return head + back + `<div class="op-cmd-form">${body}</div>` + arrivalPreview +
       (state.error ? `<div class="op-cmd-error">${esc(state.error)}</div>` : '') +
       `<div class="op-cmd-buttons"><button type="button" class="op-cmd-wide" data-cmd="submit">${submitText}</button></div>`;
+  }
+
+  function renderDraftConsequences(unit, draft) {
+    // Preview uses the same parser as submission, but never issues an order.
+    try {
+      const isArtillery = draft.category === 'artillery';
+      let parsed;
+      if (isArtillery) {
+        if (!draft.targetHex) throw new Error('Выберите гекс артиллерийского обстрела.');
+        const hasTime = String(draft.time || '').trim() !== '';
+        const time = hasTime ? parseMinuteInput(draft.time) : null;
+        if (hasTime && time == null) throw new Error('Укажите корректное время с шагом 10 минут (ЧЧ:ММ).');
+        parsed = { type: 'artillery', options: { targetHex: draft.targetHex, startTimeMin: time } };
+      } else parsed = parseDraftOptions(draft, unit);
+      const options = { ...parsed.options, waypoints: (parsed.options.waypoints || []).map(p => ({ ...p })) };
+      if (!options.waypoints.length && options.targetHex && ['attack', 'retreat', 'dig_in', 'prep_positions', 'disembark', 'ambush', 'cut_paths'].includes(parsed.type)) {
+        const [col, row] = options.targetHex.split(',').map(Number); options.waypoints = [{ col, row }];
+      }
+      const lines = typeof operationalOrderConsequenceLines === 'function' ? operationalOrderConsequenceLines(unit, parsed.type, options) : [];
+      if (isArtillery) {
+        const cost = (Number(draft.duration) || 20) / 10 - 1;
+        lines.unshift(`Длительность: ${Number(draft.duration) || 20} мин. · расход ${cost} из 4 единиц поддержки (уже использовано ${Number(campaign().artilleryStrikesUsed) || 0}).`);
+        if (cost + (Number(campaign().artilleryStrikesUsed) || 0) > 4) lines.unshift('Недостаточно единиц артиллерийской поддержки для выбранной длительности.');
+      }
+      let eta = '';
+      if (!isArtillery && options.waypoints.length && typeof previewOperationalArrival === 'function') {
+        const estimate = previewOperationalArrival(unit, options, typeof getCommandingHQUnit === 'function' ? getCommandingHQUnit() : units()[findBattalionHq()]);
+        eta = `<p class="op-arrival-preview">${esc(estimate.message)}</p>`;
+      }
+      return `<section class="order-consequence-preview" aria-label="Последствия приказа"><b>Перед отправкой: ${esc(unit.name)}</b>` +
+        `<ul>${lines.map(line => `<li>${esc(line)}</li>`).join('')}</ul>${eta}</section>`;
+    } catch (error) {
+      return `<section class="order-consequence-preview" aria-label="Последствия приказа"><b>Приказ ещё не готов</b><p>${esc(error.message)}</p></section>`;
+    }
   }
 
   function renderCommandMenu() {
@@ -1391,7 +1412,7 @@
       const dh = dockHeight();
       bar.style.left = '50%'; bar.style.top = 'auto'; bar.style.bottom = dh ? `${dh + 8}px` : 'max(8px, env(safe-area-inset-bottom))';
       bar.style.transform = 'translateX(-50%)';
-      if (menu && menu.style.display === 'block') menu.style.display = 'none';
+      if (menu) menu.style.display = state.menuOpen && !state.mapPick && document.body.classList.contains('player-ui') ? 'block' : 'none';
       return;
     }
     const width = Math.min(bar.offsetWidth || 290, window.innerWidth - 16);

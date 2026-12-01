@@ -3,10 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.216 — операция</title>
+  <title>Боевой модуль v13.218 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
+<link rel="stylesheet" href="css/player_ui.css">
   <!-- ⚡ v13.031: Firebase (онлайн-матчи). Конфиг — в блоке ONLINE_CONFIG ниже. -->
 <!-- Local SDK: online lobby also opens in installed/offline builds without a CDN. -->
 <script src="js/firebase-offline.js"></script>
@@ -19,12 +20,12 @@
 
    <!-- Главное меню -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.216</h1>
+    <h1>⚔️ Боевой модуль v13.218</h1>
     <button class="menu-btn" onclick="quickStartCampaign()" style="background:#27ae60; font-weight:700;">⚡ Быстрый старт</button>
     <button class="menu-btn" onclick="openBattle()">⚡ Бой</button>
-    <button class="menu-btn" onclick="openCampaign()">🎖️ Компания</button>
+    <button class="menu-btn" onclick="openCampaign()">🎖️ Кампания</button>
     <button class="menu-btn" onclick="openOnlineMenu()" style="background:#16a085;">⚔️ Играть онлайн</button>
-    <button class="menu-btn" id="hardModeBtn" onclick="toggleHardMode()" style="background:#555;">🎯 Hard Mode: ВЫКЛ</button>
+    <button class="menu-btn" id="hardModeBtn" onclick="toggleHardMode()" style="background:#555;">📡 Командный режим: ВЫКЛ</button>
     <button class="menu-btn" id="btnReturnToCampaignMenu" style="display:none;" onclick="returnToCampaignFromMenu()">↩️ Вернуться к кампании</button>
     <button class="menu-btn" onclick="openInfo('rules')">📖 Правила</button>
     <button class="menu-btn" onclick="openInfo('history')">📜 История</button>
@@ -32,7 +33,7 @@
     <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить данные</button>
     <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
     <!-- ⚡ v13.041 / v13.059: версия + рабочее принудительное обновление сервис-воркера -->
-    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.216</p>
+    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.218</p>
     <button class="menu-btn" onclick="forceAppUpdate()" style="background:#8e44ad;">🔄 Обновить игру (свежая версия)</button>
     <p id="appUpdateStatus" role="status" aria-live="polite" style="display:none; color:#aaa; font-size:0.85rem; margin:4px 0;"></p>
     <p style="color:#aaa; margin-top:30px;">Если кнопка «Выход» не работает – просто закройте вкладку.</p>
@@ -75,7 +76,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.216 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.218 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -734,7 +735,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.216';
+var APP_VERSION = 'v13.218';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -860,12 +861,7 @@ function showCampaignTutorialStage(stage, force) {
   modal.innerHTML = `<section style="width:min(760px,96vw);max-height:90vh;overflow:auto;background:#17212b;color:#ecf0f1;border:1px solid #4fc3f7;border-radius:12px;padding:18px;box-shadow:0 12px 40px #000;">
     <div style="font-size:.85rem;color:#8fd3ff;">Подсказка · этап ${number} из ${stageOrder.length}</div>
     <h2 style="margin:6px 0 12px;color:#f1c40f;">${data.title}</h2>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;align-items:start;">
-      <div style="min-height:190px;border:1px dashed #72808d;border-radius:8px;background:#10171d;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;color:#aab7c4;">
-        <div>🖼️<br><b>Скриншот этого этапа</b><br><small>Добавим сюда после загрузки изображения</small></div>
-      </div>
-      <p style="margin:0;line-height:1.55;">${data.text}</p>
-    </div>
+    <p style="margin:0;line-height:1.55;">${data.text}</p>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
       <button type="button" onclick="document.getElementById('campaignTutorialModal').style.display='none'" style="background:#2980b9;">Понятно, перейти к этапу</button>
     </div>
@@ -1017,7 +1013,7 @@ function refreshCampaignResumeButton() {
   if (!btn) return;
   btn.style.display = campaignCanResume() ? 'inline-block' : 'none';
 }
-// ⚡ v13.088: «🎖️ Компания» из меню — это ОДИНОЧНАЯ игра: живого оппонента нет,
+// ⚡ v13.088: «🎖️ Кампания» из меню — это ОДИНОЧНАЯ игра: живого оппонента нет,
 //    поэтому «Завершить ход» не должен ждать чужого хода. Комната прежнего
 //    онлайн-матча запоминается отдельно (appData.onlineRoom) и показывается в
 //    онлайн-меню, но на соло-кампанию онлайн-состояние больше не влияет.
@@ -8651,7 +8647,7 @@ function applyHardModeUI() {
     const online = !!(appData && appData.campaign && appData.campaign.online);
     const btn = document.getElementById('hardModeBtn');
     if (btn) {
-        btn.textContent = on ? '🎯 Hard Mode: ВКЛ' : '🎯 Hard Mode: ВЫКЛ';
+        btn.textContent = on ? '📡 Командный режим: ВКЛ' : '📡 Командный режим: ВЫКЛ';
         btn.style.background = on ? '#c0392b' : '#555';
     }
     const supplyPanel = document.getElementById('supplyPanel');
@@ -8660,7 +8656,7 @@ function applyHardModeUI() {
     if (reconPanel && !on) reconPanel.style.display = 'none';
     const opBtn = document.getElementById('opHardModeBtn');
     if (opBtn) {
-        opBtn.textContent = on ? (online ? '🎯 Hard Mode: ВКЛ (онлайн — всегда)' : '🎯 Hard Mode: ВКЛ') : '🎯 Включить Hard Mode (приказы, связь)';
+        opBtn.textContent = on ? (online ? '📡 Командный режим: ВКЛ (онлайн — всегда)' : '📡 Командный режим: ВКЛ') : '📡 Включить приказы и связь';
         opBtn.style.background = on ? '#c0392b' : '#e67e22';
         opBtn.disabled = on && online;
     }
@@ -19888,8 +19884,8 @@ currentSquad.fighters.forEach((f, index) => {
       document.getElementById('moraleContainer').innerHTML = `<div>Дух: ${current}/${base} ${mod !== 0 ? `(эфф. ${eff.toFixed(1)})` : ''}</div><div class="morale-bar" style="width:${pct}%; background:${eff <= 0 ? '#c0392b' : eff <= base/2 ? '#f39c12' : '#27ae60'}"></div>`;
 
       // Обновляем отображение ОД и хода
-      document.getElementById('apDisplay').innerText = getAP(currentSquadIndex);
-      document.getElementById('maxApDisplay').innerText = actionPoints[currentSquadIndex] ? actionPoints[currentSquadIndex].maxAp : 0;
+      document.getElementById('apDisplay').innerText = formatTacticalAP(getAP(currentSquadIndex));
+      document.getElementById('maxApDisplay').innerText = formatTacticalAP(actionPoints[currentSquadIndex] ? actionPoints[currentSquadIndex].maxAp : 0);
       updateActiveCardsBattle();
       const maxShots = getMaxShots(currentSquad);
       const shotsUsed = getShotsUsed(currentSquad);
@@ -51457,7 +51453,7 @@ function onlineOnSnapshotSync() {
   <h2>Карта операции</h2>
       <div id="opTimeDisplay" style="font-weight:bold; margin-bottom:10px;">
         <span id="opTimeText">Время: --:--</span>
-        <button id="opEndTurnBtn" onclick="endOperationalTurn()" style="background:#2980b9;">⏭️ Завершить ход</button>
+        <button id="opEndTurnBtn" onclick="endOperationalTurn()" style="background:#2980b9;">Завершить оперативный ход</button>
       </div>
   <div id="campaignObjectivesPanel" style="display:none; margin:8px 0 12px; padding:10px; background:#1a1a2e; border:1px solid #555; border-radius:8px; color:#ddd; font-size:.88rem;"></div>
   <div style="display:flex; gap:10px; margin-bottom:10px;">
@@ -51711,8 +51707,8 @@ function onlineOnSnapshotSync() {
     📜 Журнал приказов
   </button>
   <!-- ⚡ v13.052 (R37#2): Hard Mode включается прямо с карты (раньше — только в главном меню) -->
-  <button id="opHardModeBtn" onclick="toggleHardMode()" style="background:#e67e22;">🎯 Включить Hard Mode (приказы, связь)</button>
-  <div id="opHardModeHint" style="display:none; color:#95a5a6; font-size:0.8rem; margin-top:2px;">Hard Mode: юниты действуют по приказам (связь, посыльные). Без него — ручное перемещение и обстрел.</div>
+  <button id="opHardModeBtn" onclick="toggleHardMode()" style="background:#e67e22;">📡 Включить приказы и связь</button>
+  <div id="opHardModeHint" style="display:none; color:#95a5a6; font-size:0.8rem; margin-top:2px;">Командный режим: юниты действуют по приказам (связь, посыльные). Без него — ручное перемещение и обстрел.</div>
 </div>
 
 <!-- Список активных приказов -->
@@ -51978,7 +51974,7 @@ function quickStartEnterMap() {
   try { if (typeof autoPlaceUnplacedUnits === 'function') autoPlaceUnplacedUnits({ manual: false }); } catch(e) { console.warn('qs own:', e); }
   try { if (typeof autoPlaceEnemyUnits === 'function') autoPlaceEnemyUnits(); } catch(e) { console.warn('qs enemy:', e); }
   const mi = document.getElementById('mapInfo');
-  if (mi) mi.innerHTML = '⚡ Быстрый старт готов! Двигайте отряды и начинайте бой.';
+  if (mi) mi.innerHTML = 'Отряды расставлены. Проверьте подготовку и завершите этап размещения.';
   try { toast('⚡ Быстрый старт: отряды и враг расставлены', 'success'); } catch (e) {}
   if (typeof applyUxPhase === 'function') applyUxPhase();
 }
@@ -52931,5 +52927,7 @@ window.uxGatesRefresh = function () { uxApplyGates(); uxRenderActionBar(); };
   initOperationalSidePanels();
 })();
 </script>
+<script src="js/action_preview.js"></script>
+<script src="js/player_ui.js"></script>
 </body>
 </html>

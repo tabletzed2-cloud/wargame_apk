@@ -1,0 +1,257 @@
+/* Map-first player interface. Scoped overrides leave editors and other app screens intact. */
+.player-ui { --player-border: #344b5b; --player-panel: #17232d; --player-muted: #a6b8c5; }
+.player-ui [hidden] { display: none !important; }
+.player-ui button:focus-visible, .player-ui summary:focus-visible, .player-ui input:focus-visible {
+  outline: 3px solid #72c8ff; outline-offset: 2px;
+}
+.player-ui .player-button, .player-ui .player-nav button {
+  border: 1px solid var(--player-border); background: #243746; color: #edf5fa;
+  border-radius: 8px; min-height: 38px; padding: 7px 12px; margin: 0; font-size: .88rem;
+}
+.player-ui button[aria-expanded="true"] { border-color: #61baf5; background: #1d4965; }
+.player-ui:not(.player-sandbox) .player-editor-only { display: none !important; }
+/* Selecting the opposing army is legitimate during an explicitly configured standalone battle. */
+.player-ui.player-standalone-setup #tacticalEnemyPlacementPanel { display: flex !important; }
+.player-legacy-title { display: none !important; }
+.player-muted { color: var(--player-muted); font-size: .85rem; line-height: 1.5; }
+.player-op, .player-tactical { overflow: hidden; margin: 0; }
+.player-op #campaignMapScreen, .player-tactical #battleApp {
+  position: fixed; inset: 0; box-sizing: border-box; overflow: hidden;
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)) !important;
+  background: #0f1820; display: flex !important; flex-direction: column; gap: 8px;
+}
+.player-op #opTimeDisplay {
+  position: static !important; transform: none !important; width: auto !important;
+  flex: 0 0 auto; margin: 0 !important; padding: 8px 12px; border: 1px solid var(--player-border);
+  border-left: 3px solid #50b4f0; border-radius: 9px; background: #17232d; box-shadow: none;
+  display: flex; align-items: center; gap: 8px; min-height: 42px; box-sizing: border-box;
+}
+.player-op #opTimeDisplay #opEndTurnBtn { margin-left: auto; min-height: 36px; }
+.player-nav { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; flex: 0 0 auto; }
+.player-op #opMapWorkspace {
+  position: relative; display: flex; flex-direction: row; flex: 1 1 0; align-items: stretch;
+  min-height: 0; min-width: 0; width: 100% !important; margin: 0 !important; gap: 8px;
+}
+.player-op #opMapWorkspace > #opMapContainer {
+  order: 0; width: 100% !important; height: 100% !important; max-height: none;
+  min-height: 0; flex: 1 1 0; margin: 0 !important; border-radius: 10px; box-sizing: border-box;
+  border: 1px solid #496173; background: #1e3040; overscroll-behavior: contain;
+}
+.player-op .op-side-panel {
+  order: 1 !important; flex: 0 0 350px; max-width: 38vw; min-width: 0; width: auto;
+  height: 100%; max-height: 100%; background: var(--player-panel);
+}
+.player-op #opRightPanelContent #opLogContainer { max-height: none !important; }
+.player-op .player-support-tabs {
+  position: static !important; inset: auto; transform: none; width: auto; min-height: 0; max-height: none; margin-left: auto;
+  display: flex; align-items: center; gap: 6px; pointer-events: auto;
+}
+.player-op .player-support-tabs > div { flex-direction: row; overflow: visible; gap: 6px; }
+.player-op #opPanelTabs.player-support-tabs button {
+  writing-mode: horizontal-tb !important; text-orientation: mixed !important; height: auto; width: auto; min-height: 38px !important; padding: 7px 10px;
+  box-shadow: none; white-space: nowrap;
+}
+.player-op #opZoomBar {
+  position: absolute; top: 8px; left: 8px; z-index: 4; width: auto; padding: 4px;
+  margin: 0 !important; border: 1px solid var(--player-border); border-radius: 8px;
+  background: #14222eeb; gap: 3px;
+}
+.player-op #opZoomBar > span { display: none; }
+.player-op #opZoomBar button { min-height: 34px; margin: 0; }
+.player-footer {
+  flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  padding: 8px; border: 1px solid var(--player-border); border-radius: 9px; background: var(--player-panel);
+}
+#playerOpSelection { flex: 1 1 200px; color: #d3e0e8; font-size: .85rem; overflow-wrap: anywhere; }
+.player-op #playerSetupAdvance { background: #1a714e; }
+.player-op #opQuickActions {
+  position: static !important; transform: none !important; left: auto !important; top: auto !important;
+  bottom: auto !important; max-width: 100%; width: auto !important; box-shadow: none; border: 0;
+  padding: 0; background: transparent; flex-wrap: wrap;
+}
+.player-op #opQuickActions button { min-height: 36px; }
+.player-drawer {
+  position: absolute; z-index: 1950; top: 108px; bottom: 12px; right: 12px;
+  display: flex; flex-direction: column; width: min(430px, calc(100% - 24px)); box-sizing: border-box;
+  color: #edf5fa; background: #16232dfc; border: 1px solid #638094; border-radius: 12px;
+  box-shadow: 0 12px 40px #0009; overflow: hidden;
+}
+.player-drawer-head { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 12px; border-bottom: 1px solid var(--player-border); }
+.player-drawer-head h3 { margin: 0; font-size: 1.1rem; }
+.player-drawer-head button { flex: 0 0 auto; min-width: 40px; min-height: 40px; background: #304758; }
+.player-drawer-content { min-height: 0; overflow: auto; padding: 12px; overscroll-behavior: contain; overflow-wrap: anywhere; }
+.player-drawer-content button, .player-drawer-content select { max-width: 100%; white-space: normal; }
+.player-sandbox-switch { display: flex; gap: 8px; align-items: center; padding: 10px; border: 1px solid #86682f; border-radius: 8px; color: #f3d99d; margin-bottom: 10px; font-size: .85rem; }
+.player-sandbox-switch input { width: 22px; height: 22px; flex: 0 0 auto; }
+.player-ui #opStageDock {
+  position: static !important; width: 100% !important; max-width: 100%; max-height: none !important;
+  height: auto; transform: none; padding: 0; margin: 8px 0 0; border: 0; box-shadow: none; background: none;
+}
+.player-ui #opStageDock #opPhaseDeploy { max-height: none; overflow: visible; }
+.player-ui #opPlacementTray .op-placement-units { max-height: none; }
+.player-ui #opPlacementTray .op-placement-row { display: flex; flex-direction: column; }
+.player-ui #opPlacementTray .op-placement-row-title { flex-basis: auto; }
+.player-ui #opPlacementTray .op-placement-unit { max-width: 100%; }
+.player-ui #opSetupWizard { margin-top: 0; padding: 10px; }
+.player-ui #opOnboardingPanel { display: none !important; }
+#playerUnitSearch { box-sizing: border-box; width: 100%; min-height: 42px; margin: 0 0 10px; }
+#playerUnitList { display: flex; flex-direction: column; gap: 6px; }
+#playerUnitList button { text-align: left; line-height: 1.5; }
+.player-ui:not(.player-op) #opStageDock, .player-ui:not(.player-op) #opQuickActions,
+.player-ui:not(.player-op) .op-panel-tabs { display: none !important; }
+.player-ui #opUnitInfoPopup { z-index: 1900; top: 115px; bottom: 90px; max-height: none; width: min(360px, calc(100vw - 24px)); }
+.player-ui:not(.player-op) #opUnitInfoPopup { display: none !important; }
+/* Tactical map and selected squad share one viewport. No duplicate state or canvas. */
+.player-tactical #battleModuleTitle { display: none; }
+.player-tactical #battleApp > .tab { flex: 0 0 auto; margin: 0; display: flex; flex-wrap: nowrap; overflow-x: auto; border-bottom: 1px solid var(--player-border); }
+.player-tactical #battleApp > .tab button { float: none; flex: 0 0 auto; white-space: nowrap; padding: 7px 12px; }
+.player-tactical #tacticalRoundBar {
+  position: static !important; flex: 0 0 auto; transform: none !important; width: auto !important;
+  margin: 0; padding: 8px; min-height: 44px; gap: 8px; border: 1px solid var(--player-border);
+  border-radius: 9px; box-sizing: border-box; box-shadow: none; background: var(--player-panel);
+}
+.player-tactical #tacticalRoundBar > button { margin: 0; min-height: 36px; }
+.player-tactical #tacticalRoundBar > button[onclick="nextTurn()"] { margin-left: auto; }
+.player-tactical #tacticalRoundProgress { font-size: .75rem; color: #adbfcb; }
+.player-tactical #mapTab {
+  position: relative; flex: 1 1 0; min-height: 0; display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: 'tools tools' 'map actions'; gap: 8px; padding: 0;
+}
+.player-tactical #playerTacticalTools { grid-area: tools; margin: 0 !important; gap: 4px; }
+.player-tactical #playerTacticalTools > button { min-height: 34px; }
+.player-tactical #timeDisplayMap, .player-tactical #turnCounterMap { display: none; }
+.player-tactical #mapContainer {
+  grid-area: map; min-width: 0; width: 100% !important; height: 100% !important; min-height: 0;
+  box-sizing: border-box; border-radius: 10px; overscroll-behavior: contain;
+}
+#playerTacticalSidebar { grid-area: actions; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 9px; border: 1px solid var(--player-border); background: var(--player-panel); }
+#playerTacticalSidebarToggle { width: 100%; text-align: left; border-radius: 0; flex: 0 0 auto; }
+#playerTacticalActions { min-height: 0; overflow: auto; padding: 8px; overscroll-behavior: contain; overflow-wrap: anywhere; }
+#playerTacticalSidebar.is-collapsed #playerTacticalActions { display: none; }
+#playerTacticalActions > div { margin: 0 0 8px !important; }
+#playerTacticalActions button { max-width: 100%; white-space: normal; min-height: 36px; }
+.player-ui #battleMapActionPanel > div:first-child { padding-bottom: 8px; border-bottom: 1px solid var(--player-border); }
+.player-ui #battleMapActionPanel { border: 0 !important; background: transparent !important; padding: 0 !important; }
+.player-ui #playerTacticalDrawer { top: 0; bottom: 0; right: 0; }
+.player-ui #playerTacticalDrawer #campaignMiniMapPanel { position: static !important; max-width: 100% !important; margin-top: 8px; }
+.player-ui #playerTacticalDrawer #tacticalRoundActions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.player-ui #playerBattleRecovery { border: 1px solid #715742; padding: 8px; margin-top: 12px; }
+.player-ui #playerBattleRecovery summary { cursor: pointer; }
+.player-ui #toastContainer { top: auto; bottom: max(14px, env(safe-area-inset-bottom)); right: 14px; max-width: min(360px, calc(100vw - 28px)); pointer-events: none; }
+.player-ui #toastContainer > * { pointer-events: auto; max-height: 150px; overflow: auto; }
+@media (max-width: 760px) {
+  .player-op #campaignMapScreen, .player-tactical #battleApp { padding: max(5px, env(safe-area-inset-top)) max(5px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(5px, env(safe-area-inset-left)) !important; gap: 5px; }
+  .player-ui .player-nav { flex-wrap: nowrap; overflow-x: auto; min-height: 44px; padding-bottom: 2px; }
+  .player-ui .player-nav > button, .player-ui .player-nav .player-support-tabs button { flex: 0 0 auto; min-height: 42px; font-size: .8rem; padding: 7px 10px; white-space: nowrap; }
+  .player-op .player-support-tabs { margin-left: 0; overflow: visible; flex: 0 0 auto; }
+  .player-op #opTimeDisplay { padding: 5px 8px; min-height: 48px; font-size: .8rem; }
+  .player-op #opTimeDisplay #opEndTurnBtn { min-height: 42px; font-size: .75rem; max-width: 50%; white-space: normal; }
+  .player-op .op-side-panel { position: absolute; z-index: 1880; top: 0; right: 0; bottom: 0; max-width: none; width: min(350px, 92%); height: auto; max-height: none; box-shadow: 0 8px 30px #0009; }
+  .player-op #opMapWorkspace > #opMapContainer { flex: 1 1 0 !important; height: 100% !important; }
+  .player-footer { padding: 5px; gap: 5px; }
+  .player-footer > button { font-size: .75rem; min-height: 40px; padding: 5px 8px; }
+  #playerOpSelection { flex-basis: 100%; font-size: .75rem; max-height: 36px; overflow: hidden; }
+  .player-op #opQuickActions button { min-height: 40px; font-size: .78rem; }
+  .player-drawer { top: 105px; bottom: 8px; right: 5px; width: calc(100% - 10px); }
+  .player-drawer-content { padding: 10px; }
+  .player-drawer-content button { min-height: 42px; }
+  .player-ui #opUnitInfoPopup { top: auto; bottom: 112px; right: 6px; width: calc(100vw - 12px); max-height: 45dvh; }
+  .player-tactical #tacticalRoundBar { padding: 5px; gap: 5px; font-size: .8rem; }
+  .player-tactical #tacticalRoundProgress { display: none; }
+  .player-tactical #tacticalRoundBar > button { min-height: 40px; font-size: .75rem; }
+  .player-tactical #tacticalRoundBar > button[onclick="nextTurn()"] { max-width: 55%; }
+  .player-tactical #battleApp > .tab button { min-height: 40px; font-size: .8rem; }
+  .player-tactical #mapTab { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(140px, 1fr) auto; grid-template-areas: 'tools' 'map' 'actions'; gap: 5px; }
+  .player-tactical #playerTacticalTools { flex-wrap: nowrap !important; overflow-x: auto; min-height: 42px; align-items: center; }
+  .player-tactical #playerTacticalTools > * { flex-shrink: 0; }
+  .player-tactical #playerTacticalTools > button { min-height: 40px; font-size: .78rem; white-space: nowrap; }
+  .player-tactical #playerTacticalTools #squadToPlaceToolbarSlot { max-width: 170px; overflow: hidden; }
+  #playerTacticalSidebar { max-height: 32dvh; }
+  #playerTacticalSidebarToggle { min-height: 40px; font-size: .8rem; }
+  #playerTacticalActions { padding: 6px; }
+  #playerTacticalActions button { min-height: 44px; }
+  .player-ui #toastContainer { bottom: 9px; max-width: min(310px, calc(100vw - 20px)); }
+  .player-ui #toastContainer > * { max-height: 92px; font-size: .78rem; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .player-tactical #mapTab { grid-template-columns: minmax(0, 1fr) 260px; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: 'tools tools' 'map actions'; }
+  #playerTacticalSidebar { max-height: none; }
+}
+@media (prefers-reduced-motion: reduce) { .player-ui * { scroll-behavior: auto !important; animation: none !important; } }
+
+/* Construction is a gameplay editor, not the optional sandbox. */
+.player-tactical #battleApp.hex-editor-mode #mapTab {
+  grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); grid-template-areas: 'tools' 'map';
+}
+.player-tactical #battleApp.hex-editor-mode #hexEditorBanner { grid-area: tools; max-height: 35dvh; }
+.player-tactical #battleApp.hex-editor-mode #mapContainer { grid-area: map; height: 100% !important; }
+
+.player-op #globalMainMenuBtn, .player-tactical #globalMainMenuBtn {
+  position: static !important; opacity: 1 !important; transform: none !important; flex: 0 0 34px;
+  width: 34px !important; height: 34px !important; min-height: 34px !important; margin: 0; box-shadow: none !important;
+}
+.player-op #opTimeDisplay { flex-wrap: nowrap; }
+.player-op #opTimeText { min-width: 0; }
+.player-ui #toastContainer > .ux-toast:nth-last-child(n+3) { display: none; }
+.player-notification { border-left: 3px solid #5aa8ce; padding: 8px 10px; background: #213340; font-size: .85rem; }
+.player-ui #playerTacticalTools button[onclick="zoomMap(1.2)"],
+.player-ui #playerTacticalTools button[onclick="zoomMap(0.8)"],
+.player-ui #playerTacticalTools button[onclick="resetMapZoom()"] { background: #304f65; }
+@media (max-width:760px) {
+  .player-ui #toastContainer > .ux-toast:not(:last-child) { display: none; }
+  .player-op #opTimeText { font-size: .72rem; }
+  .player-op #opTimeDisplay #opEndTurnBtn { max-width: 47%; font-size: .72rem; }
+  .player-tactical #tacticalRoundLabel { font-size: .9rem; }
+}
+/* Keep transient messages away from phase/setup controls and the action tray. */
+.player-op #toastContainer { bottom: 96px; }
+.player-tactical #toastContainer { left: 14px; right: auto; }
+.player-ui #toastContainer > .ux-toast { box-sizing: border-box; max-height: 100px; }
+#playerTacticalHistory { margin-top: 12px; }
+#playerTacticalHistory > summary { cursor: pointer; padding: 8px 0; }
+@media (max-width:760px) {
+  .player-tactical #toastContainer { bottom: calc(32dvh + 18px); left: 10px; }
+  .player-ui #toastContainer > .ux-toast { max-height: 78px; }
+}
+
+/* Consequences are shown before the existing attack dispatcher is invoked. */
+#attackPreviewDialog {
+  box-sizing: border-box; width: min(540px, calc(100vw - 20px)); max-height: 88vh; max-height: 88dvh;
+  overflow: auto; padding: 20px; color: #edf5fa; background: #17232d;
+  border: 2px solid #638094; border-radius: 12px; box-shadow: 0 12px 50px #000b;
+}
+#attackPreviewDialog::backdrop { background: #050c14bb; }
+#attackPreviewDialog h2 { margin: 0 0 10px; font-size: 1.2rem; }
+#attackPreviewDialog h3 { font-size: 1rem; color: #f2cf72; }
+#attackPreviewDialog li { margin: 7px 0; overflow-wrap: anywhere; }
+#attackPreviewDialog ul { padding-left: 22px; font-size: .9rem; line-height: 1.4; }
+#attackPreviewDialog .attack-preview-warnings { color: #d8c699; }
+#attackPreviewReasons { color: #ffae9b; }
+.attack-preview-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.attack-preview-actions button { min-height: 44px; flex: 1 1 180px; margin: 0; white-space: normal; }
+#attackPreviewConfirm { background: #23734f; }
+#attackPreviewConfirm:disabled { background: #48525b; opacity: .6; }
+#attackPreviewGrenades { width: 70px; min-height: 36px; margin-left: 8px; }
+.order-consequence-preview { border: 1px solid #638094; border-left: 3px solid #69b9eb; border-radius: 8px; padding: 10px; margin-top: 10px; font-size: .82rem; line-height: 1.45; background: #172b3a; }
+.order-consequence-preview ul { padding-left: 18px; }
+.order-consequence-preview li { margin: 6px 0; }
+.order-consequence-preview .op-arrival-preview { color: #a5dcff; margin-bottom: 0; }
+/* Order forms have a stable scrollable area, independent of the map icon anchor. */
+.player-op #opCommandMenu {
+  position: fixed; left: auto !important; right: 12px; top: 120px !important; bottom: 90px;
+  width: min(430px, calc(100vw - 24px)) !important; height: auto; max-height: none !important;
+  box-sizing: border-box; padding: 14px; background: #16232dfc; overflow: auto; overscroll-behavior: contain;
+}
+.player-op #opCommandMenu button { min-height: 40px; }
+.player-ui.player-command-open #toastContainer { display: none; }
+@media (max-width:760px) {
+  .player-op #opCommandMenu { right: 5px; top: 119px !important; bottom: 80px; width: calc(100vw - 10px) !important; }
+  .player-op #opCommandMenu button { min-height: 44px; }
+}
+#attackPreviewCancel { background: #304f65; }
+.player-op #opCommandMenu .op-cmd-field { display: flex; flex-direction: column; align-items: stretch; gap: 5px; margin-bottom: 10px; }
+.player-op #opCommandMenu .op-cmd-field select, .player-op #opCommandMenu .op-cmd-field input { min-height: 38px; width: 100%; }
+.player-op #opCommandMenu button[data-cmd="pick-map"] { background: #304f65; }
+.player-op #opCommandMenu button[data-cmd="back"] { background: #3b4b58; }
+.player-op #opCommandMenu button[data-cmd="submit"] { background: #23734f; }

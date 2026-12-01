@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.216
+// ⚡ BUILD-МАРКЕР: v13.218
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -22,6 +22,12 @@
 //   Если цель НЕ выбрана (старый порядок — модалка с ручной дистанцией), всё
 //   работает как раньше: результат только в лог, урон оппонент вносит сам.
 // ═══════════════════════════════════════════════════════════════════════════
+
+// Internal AP remain half-points. Preserve quarter-point road movement in the UI.
+function formatTacticalAP(value) {
+    const number = Number(value);
+    return (Number.isFinite(number) ? Math.max(0, Math.round(number * 50) / 100) : 0).toString().replace('.', ',');
+}
 
 var MAP_ACTION_LOC_NAMES = ['Рикошет', 'Корпус', 'Гусеницы', 'Башня', 'Двигатель', 'Укладка/бак'];
 var MAP_ACTION_LOC_KEYS = ['ricochet', 'hull', 'suspension', 'turret', 'engine', 'ammo'];
@@ -393,14 +399,19 @@ function renderMapActionPanel() {
     const total = (squad.fighters || []).length;
     const pos = getBattleSquadHex(appData.map.grid, idx, false);
     const morale = (squad.currentMorale !== undefined && squad.currentMorale !== null) ? squad.currentMorale : squad.baseMorale;
-    const fmtAp = v => (Math.round(v) / 2).toString().replace('.5', ',5');
+    const fmtAp = formatTacticalAP;
+    const extrasExpanded = !!(panel.querySelector('details') && panel.querySelector('details').open);
+    const esc = value => escapeCardHtml(String(value == null ? '' : value));
 
     let html = `<div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:6px;">` +
-        (squad.icon ? `<img src="${squad.icon}" style="height:32px; border-radius:4px;">` : '') +
-        `<b style="color:#f1c40f;">${squad.name}</b>` +
+        (squad.icon ? `<img src="${esc(safeImageUrl(squad.icon))}" alt="" style="height:32px; border-radius:4px;">` : '') +
+        `<b style="color:#f1c40f;">${esc(squad.name)}</b>` +
         `<span>ОД: <b>${fmtAp(ap)}</b>/${fmtAp(maxAp)}</span>` +
         `<span>Бойцов: <b>${alive}</b>/${total}</span>` +
         `<span>Дух: ${morale}/${squad.baseMorale}</span>` +
+        `<span>${squad.detected ? 'Позиция раскрыта' : 'Не обнаружен'}</span>` +
+        (typeof getMaxShots === 'function' && typeof getShotsUsed === 'function'
+            ? `<span>Атак осталось: ${Math.max(0, getMaxShots(squad) - getShotsUsed(squad))}</span>` : '') +
         (squad.armor ? '' : `<span>Патроны: ${squad.ammoSmall || 0} · Гранаты: ${squad.grenades || 0}</span>`) +
         (squad.ammoOrdnance ? `<span>Снаряды: ${squad.ammoOrdnance}</span>` : '') +
         (squad.suppressed ? `<span style="color:#f39c12;">💫 подавлен огнём: без движения, стрельба −2</span>` :
@@ -432,7 +443,7 @@ function renderMapActionPanel() {
         const enemies = appData.map.enemySquads || [];
         const hexFilter = appData.map.pendingTargetHex;
         const evals = enemies.map((e, i) => mapActionEvalTarget(def || { targets: 'any' }, idx, i, pa.extra))
-            .filter(ev => ev.enemy && ev.enemy.hidden !== true && ev.enemy.detected && ev.dist !== null)
+            .filter(ev => ev.enemy && mapActionEnemyTargetable(ev.enemy) && ev.dist !== null)
             .filter(ev => {
                 if (!hexFilter) return true;
                 const pos = (typeof getBattleSquadHex === 'function') ? getBattleSquadHex(appData.map.grid, ev.idx, true) : null;
@@ -458,9 +469,9 @@ function renderMapActionPanel() {
                     const cov = (first.cover && first.cover.mod) ? `, укрытие ${first.cover.label} +${first.cover.mod}` : '';
                     const title = `📍 Гекс ${key} (${names}) — ${first.dist} гекс(ов)${cov}, бойцов ${totalAl}/${totalCap}`;
                     if (okGroup.length > 0) {
-                        html += `<button onclick="mapPickTarget(${first.idx})" style="background:#c0392b;">${title}</button>`;
+                        html += `<button onclick="mapPreviewTarget(${first.idx})" style="background:#c0392b;">${esc(title)}</button>`;
                     } else {
-                        html += `<button disabled title="${first.reason}" style="background:#555; opacity:0.7;">${title} — ${first.reason}</button>`;
+                        html += `<button disabled title="${esc(first.reason)}" style="background:#555; opacity:0.7;">${esc(title)} — ${esc(first.reason)}</button>`;
                     }
                     return;
                 }
@@ -471,9 +482,9 @@ function renderMapActionPanel() {
                 const title = `${e.name} — ${ev.dist} гекс(ов)${cov}, бойцов ${al}/${(e.fighters || []).length}` +
                     ((typeof tacticalSquadIsSuppressed === 'function' ? tacticalSquadIsSuppressed(e) : e.suppressed) ? ', подавлен' : '');
                 if (ev.ok) {
-                    html += `<button onclick="mapPickTarget(${ev.idx})" style="background:#c0392b;">${title}</button>`;
+                    html += `<button onclick="mapPreviewTarget(${ev.idx})" style="background:#c0392b;">${esc(title)}</button>`;
                 } else {
-                    html += `<button disabled title="${ev.reason}" style="background:#555; opacity:0.7;">${title} — ${ev.reason}</button>`;
+                    html += `<button disabled title="${esc(ev.reason)}" style="background:#555; opacity:0.7;">${esc(title)} — ${esc(ev.reason)}</button>`;
                 }
             });
         } else {
@@ -484,9 +495,9 @@ function renderMapActionPanel() {
                 const title = `${e.name} — ${ev.dist} гекс(ов)${cov}, бойцов ${al}/${(e.fighters || []).length}` +
                     ((typeof tacticalSquadIsSuppressed === 'function' ? tacticalSquadIsSuppressed(e) : e.suppressed) ? ', подавлен' : '');
                 if (ev.ok) {
-                    html += `<button onclick="mapPickTarget(${ev.idx})" style="background:#c0392b;">${title}</button>`;
+                    html += `<button onclick="mapPreviewTarget(${ev.idx})" style="background:#c0392b;">${esc(title)}</button>`;
                 } else {
-                    html += `<button disabled title="${ev.reason}" style="background:#555; opacity:0.7;">${title} — ${ev.reason}</button>`;
+                    html += `<button disabled title="${esc(ev.reason)}" style="background:#555; opacity:0.7;">${esc(title)} — ${esc(ev.reason)}</button>`;
                 }
             });
         }
@@ -625,7 +636,7 @@ function renderMapActionPanel() {
             });
             if (extras.length) {
                 const group = document.createElement('details');
-                group.open = true;
+                group.open = extrasExpanded;
                 group.style.cssText = 'margin-top:8px;padding:6px;border:1px solid #566573;border-radius:7px;';
                 const title = document.createElement('summary');
                 title.textContent = 'Дополнительные действия и способности карт';
@@ -671,7 +682,7 @@ function mapShowQuickActionMenu(idx, hexKey, clientX, clientY) {
         `<button type="button" data-map-quick-action="${id}" ${disabled ? 'disabled' : ''} ${title ? `title="${esc(title)}"` : ''} ` +
         `style="width:100%; padding:7px 9px; text-align:left; border:1px solid #52616b; border-radius:6px; background:${disabled ? '#444' : '#263743'}; color:#f2f4f5; opacity:${disabled ? '.58' : '1'};">${label}</button>`;
     let html = `<div style="font-weight:700; color:#f1c40f; margin-bottom:6px;">${esc(squad.name)}</div>`;
-    html += `<div style="font-size:.78rem; color:#aeb9bf; margin-bottom:6px;">Гекс ${esc(hexKey || (pos && pos.key) || '')} · ОД ${typeof getAP === 'function' ? (getAP(idx) / 2) : 0}</div>`;
+    html += `<div style="font-size:.78rem; color:#aeb9bf; margin-bottom:6px;">Гекс ${esc(hexKey || (pos && pos.key) || '')} · ОД ${typeof getAP === 'function' ? formatTacticalAP(getAP(idx)) : 0}</div>`;
     html += '<div style="display:grid; gap:4px; max-height:50vh; overflow-y:auto;">';
     let actionCount = 0;
     MAP_ACTION_DEFS.forEach(def => {
@@ -1146,12 +1157,12 @@ function mapHexClickDuringAttack(key) {
         mapActionInfo('На этом гексе нет отрядов противника. Кликните по врагу или нажмите «✖ Отмена».', '#e74c3c');
         return true;
     }
-    if (ids.length === 1) { mapPickTarget(ids[0]); return true; }
+    if (ids.length === 1) { mapPreviewTarget(ids[0]); return true; }
     if (mapActionIsHexAreaAttackType(pa.type)) {
         const idx = mapActionSelectedIdx();
         const def = mapActionDefById(pa.type);
         const validId = ids.find(i => def && idx >= 0 && mapActionEvalTarget(def, idx, i, pa.extra).ok);
-        mapPickTarget(validId !== undefined ? validId : ids[0]);
+        mapPreviewTarget(validId !== undefined ? validId : ids[0]);
         return true;
     }
     appData.map.pendingTargetHex = key;
