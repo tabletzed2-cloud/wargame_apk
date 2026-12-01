@@ -21,6 +21,7 @@ function makeEl(id) {
     options: [], className: '', children: [], childNodes: [], dataset: {},
     classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
     addEventListener() {}, removeEventListener() {}, appendChild() {}, prepend() {}, removeChild() {},
+    replaceChildren(...nodes) { this.children = nodes; this.childNodes = nodes; },
     insertBefore() {}, remove() {}, focus() {}, blur() {}, click() {},
     setAttribute() {}, getAttribute() { return null; }, removeAttribute() {}, hasAttribute() { return false; },
     closest() { return null; }, querySelector() { return null; }, querySelectorAll() { return []; },

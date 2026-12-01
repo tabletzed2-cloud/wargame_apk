@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.218 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.219 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // v13.062: AIRF reconnaissance platoon HQ icon.
 // ⚡ v13.059: current release squad templates.
 // ==================== ШАБЛОНЫ ОТРЯДОВ ====================
@@ -154,7 +154,7 @@ const SQUAD_TEMPLATES = [
           {"name":"Минометный расчёт 82-мм №1","faction":"A.I.R.F.","baseMorale":5,"currentMorale":5,"icon":"images/штаб1.jpg","fighters":[{"name":"Командир","weapon":"Винтовка Vz.24","hp":3,"maxHp":3,"isCommander":true},{"name":"Наводчик","weapon":"Винтовка Vz.24","hp":3,"maxHp":3},{"name":"Заряжающий","weapon":"Винтовка Vz.24","hp":3,"maxHp":3},{"name":"Подносчик №1","weapon":"Винтовка Vz.24","hp":3,"maxHp":3},{"name":"Подносчик №2","weapon":"Винтовка Vz.24","hp":3,"maxHp":3}],"crewInstances":[{"weaponName":"Минометный расчёт 82мм","fighterIndices":[0,1,2,3,4],"active":true}],"ammoSmall":32,"ammoOrdnance":12,"grenades":6},
           {"name":"Минометный расчёт 82-мм №2","faction":"A.I.R.F.","baseMorale":5,"currentMorale":5,"icon":"images/штаб1.jpg","fighters":[{"name":"Командир","weapon":"Винтовка Vz.24","hp":3,"maxHp":3,"isCommander":true},{"name":"Наводчик","weapon":"Винтовка Vz.24","hp":3,"maxHp":3},{"name":"Заряжающий","weapon":"Винтовка Vz.24","hp":3,"maxHp":3},{"name":"Подносчик №1","weapon":"Винтовка Vz.24","hp":3,"maxHp":3},{"name":"Подносчик №2","weapon":"Винтовка Vz.24","hp":3,"maxHp":3}],"crewInstances":[{"weaponName":"Минометный расчёт 82мм","fighterIndices":[0,1,2,3,4],"active":true}],"ammoSmall":32,"ammoOrdnance":12,"grenades":6},
           {"name":"Минометный расчёт 82-мм №3","faction":"A.I.R.F.","baseMorale":5,"currentMorale":5,"icon":"images/штаб1.jpg","fighters":[{"name":"Командир","weapon":"Винтовка Vz.24","hp":3,"maxHp":3,"isCommander":true},{"name":"Наводчик","weapon":"Винтовка Vz.24","hp":3,"maxHp":3},{"name":"Заряжающий","weapon":"Винтовка Vz.24","hp":3,"maxHp":3},{"name":"Подносчик №1","weapon":"Винтовка Vz.24","hp":3,"maxHp":3},{"name":"Подносчик №2","weapon":"Винтовка Vz.24","hp":3,"maxHp":3}],"crewInstances":[{"weaponName":"Минометный расчёт 82мм","fighterIndices":[0,1,2,3,4],"active":true}],"ammoSmall":32,"ammoOrdnance":12,"grenades":6},
-            {"name":"ДОТ Bosh","faction":"BeVe","baseMorale":10,"currentMorale":10,"icon":"images/BeVe/ДОТ Bosh.png","ammoSmall":120,"ammoOrdnance":50,"grenades":0,"fighters":[
+            {"name":"ДОТ Bosh","faction":"BeVe","baseMorale":10,"currentMorale":10,"icon":"images/BeVe/ДОТ Bosh.png","ammoSmall":350,"ammoOrdnance":100,"grenades":0,"fighters":[
             {"name":"Лейтенант","weapon":"Пистолет Browning Hi-Power","hp":3,"maxHp":3,"isCommander":true},
             {"name":"Адьютант","weapon":"Винтовка FN model 24/30","hp":3,"maxHp":3},
             {"name":"Подносчик","weapon":"Винтовка FN model 24/30","hp":3,"maxHp":3},
@@ -173,7 +173,7 @@ const SQUAD_TEMPLATES = [
           ]},
           // ⚡ v13.026: ДОТ Van Hees — 1 ПТО-пушка + 1 пулемёт, обслуга 7 человек
           //    (Лейтенант, Заместитель, расчёт ПТО 3 человека, расчёт пулемёта 2 человека)
-          {"name":"ДОТ Van Hees","faction":"BeVe","baseMorale":10,"currentMorale":10,"icon":"images/BeVe/ДОТ Van Hees.png","ammoSmall":120,"ammoOrdnance":50,"grenades":0,"fighters":[
+          {"name":"ДОТ Van Hees","faction":"BeVe","baseMorale":10,"currentMorale":10,"icon":"images/BeVe/ДОТ Van Hees.png","ammoSmall":350,"ammoOrdnance":100,"grenades":0,"fighters":[
             {"name":"Лейтенант","weapon":"Пистолет Browning Hi-Power","hp":3,"maxHp":3,"isCommander":true},
             {"name":"Заместитель","weapon":"Винтовка FN model 24/30","hp":3,"maxHp":3},
             {"name":"Сержант (ПТО)","weapon":"Винтовка FN model 24/30","hp":3,"maxHp":3},

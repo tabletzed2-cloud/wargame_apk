@@ -106,7 +106,8 @@ assert(HTML.includes("/tacticalRegroupSquadAtHQ/.test(handler) ? 'regroup'"));
 // an unplaced/occupied first HQ no longer hides another available HQ.
 {
  const c=context({tacticalSquadsDistance:()=>1,tacticalMoraleScale:()=>100});
- c.load(HTML,['tacticalActionAllowed','tacticalRegroupSquadAtHQ']);
+ c.getAP=i=>c.actionPoints[i].ap; c.getHexNeighbors=k=>k==='0,0'?['1,0']:['0,0']; c.getMovementCost=()=>2;
+ c.load(HTML,['tacticalActionAllowed','tacticalAdvanceSquadToHQ','tacticalRegroupSquadAtHQ']);
  c.run("var s={name:'inf',faction:'BeVe',opUnitName:'P',isRouting:true,currentMorale:5,suppressed:true,fighters:[{hp:3}]};var h0={name:'unplaced',hq:true,faction:'BeVe',fighters:[{hp:3}]};var h1={name:'HQ',hq:true,faction:'BeVe',opUnitName:'P',fighters:[{hp:3}]};appData.squads=[s,h0,h1];appData.map.grid={'0,0':{squadIds:[0]},'1,0':{squadIds:[2]}};");
  assert.equal(c.run("tacticalActionAllowed(s,'utility',true)"),false);
  assert.equal(c.run("tacticalActionAllowed(s,'regroup',true)"),false);

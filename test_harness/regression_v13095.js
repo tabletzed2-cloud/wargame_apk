@@ -139,7 +139,7 @@ test('3b: applyTacticalRetreatConsequences вызывается при заве�
   includes(finish, 'applyTacticalRetreatConsequences(battle)', 'finishBattle не применяет последствия отступления');
   const occurrences = (HTML.match(/applyTacticalRetreatConsequences\(battle\)/g) || []).length;
   assert(occurrences >= 2, 'нужен вызов и в retreatFromBattle');
-  includes(HTML, 'function applyTacticalRetreatConsequences(battle)', 'нет функции последствий отступления');
+  includes(HTML, 'function applyTacticalRetreatConsequences(battle, filter)', 'нет функции последствий отступления с фильтром вышедшего взвода');
   includes(HTML, 'function findTacticalDefeatRetreatHex(', 'нет поиска гекса отхода на 3 гекса');
 });
 
