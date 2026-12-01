@@ -24,7 +24,7 @@ function sandbox(extra) {
   }, extra || {});
   ctx.globalThis = ctx; ctx.window = ctx;
   const context=vm.createContext(ctx);
-  vm.runInContext(sliceFunction(fs.readFileSync(path.join(ROOT,'js/playtest_rules.js'),'utf8'),'tacticalBtrCanFire'),context);
+  for (const name of ['tacticalBtrPassengerIndices','tacticalBtrCanFire']) vm.runInContext(sliceFunction(fs.readFileSync(path.join(ROOT,'js/playtest_rules.js'),'utf8'),name),context);
   return context;
 }
 
@@ -73,7 +73,7 @@ test('3: въезд бронетехники уничтожает орудие/�
 test('4: tactical AI unloads a linked BTR passenger near player forces', () => {
   assert.match(TACTICAL_AI, /function disembarkBtrPassengerWhenUseful/);
   assert.match(TACTICAL_AI, /disembarkBtrPassengerWhenUseful\(squad\)/);
-  assert.match(TACTICAL_AI, /passenger\.hidden = false/);
+  assert.match(TACTICAL_AI, /squad\.hidden=false/);
   assert.match(TACTICAL_AI, /spendTacticalSideAP\(carrier, cost, 'utility', context\)/);
   assert.match(TACTICAL_AI, /carrier\.embarkedSquadIndex = null/);
 });

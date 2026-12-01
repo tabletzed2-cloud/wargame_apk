@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.219
+// ⚡ BUILD-МАРКЕР: v13.220
 // Map-first presentation. Reuses live controls; never copies game state or combat handlers.
 (function () {
   'use strict';
@@ -199,7 +199,7 @@
     if (turn) header.append(turn);
     const battleActions = byId('tacticalRoundActions');
     const ret = byId('btnReturnToCampaign'); if (ret) header.append(ret);
-    if (battleActions) content.prepend(battleActions);
+    if (battleActions) header.append(battleActions);
     const emergency = byId('btnForceFinishBattleAsDraw');
     if (emergency) {
       const recovery = node('details', 'playerBattleRecovery');

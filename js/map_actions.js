@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.219
+// ⚡ BUILD-МАРКЕР: v13.220
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -282,6 +282,17 @@ function mapActionEvalTarget(def, shooterIdx, enemyIdx, extra, shooterSide) {
         ? getTacticalCoverInfoForSquad(grid, enemyIdx, shooterIsEnemy ? 'player' : 'enemy')
         : getTacticalCoverInfoForEnemy(grid, enemyIdx);
     const shooterSquad = shooters[shooterIdx];
+    if (shooterSquad && (shooterSquad.armor || shooterSquad.isVehicle) && ['smallArms','ordnance','vehicle'].includes(def.id)) {
+        if (typeof tacticalHasLineOfSight === 'function' && !tacticalHasLineOfSight(sPos,tPos)) { out.reason = 'нет линии обстрела (лес или высота)'; return out; }
+        const key = extra && extra.vehicleWeaponKey || appData.map.selectedVehicleFireWeaponKey;
+        const lib = typeof getFactionCrewWeapons === 'function' ? getFactionCrewWeapons(shooterSquad.faction) || [] : [];
+        const entries = (shooterSquad.crewInstances || []).filter(ci => ci && (!key || ci.uniqueKey === key));
+        if (key && !entries.length) { out.reason = 'выбранное оружие отсутствует'; return out; }
+        if (entries.length && !entries.some(ci => {
+            const cw = lib.find(w => w.name === ci.weaponName);
+            return cw && tacticalVehicleWeaponCanTarget(shooterSquad,cw.name,cw.type,tPos.key,ci);
+        })) { out.reason = 'цель вне сектора выбранного оружия'; return out; }
+    }
     if (shooterSquad && !tacticalBtrCanFire(shooterSquad) && ['smallArms','vehicle','ordnance'].includes(def.id)) {out.reason='Без десанта БТР не стреляет.';return out;}
     if (['thermite','flamethrower'].includes(def.id)) {
         if (!def.show(shooterSquad)) {out.reason='Нет зарядов';return out;}
@@ -1296,7 +1307,19 @@ function mapPickTarget(enemyIdx) {
     if (typeof redrawMap === 'function') redrawMap();
 }
 
+function mapResolvedAttackType(type, squad, target, extra) {
+    if (type !== 'ordnance' || !squad || !squad.armor || !target || !(target.armor || target.isVehicle)) return type;
+    const lib = getFactionCrewWeapons(squad.faction) || [];
+    const key = extra && extra.vehicleWeaponKey || appData.map.selectedVehicleFireWeaponKey;
+    const gun = (squad.crewInstances || []).some(ci => ci && (!key || ci.uniqueKey === key) &&
+        lib.some(w => w.name === ci.weaponName && ['at_gun','tank_gun'].includes(w.type)));
+    return gun ? 'vehicle' : type;
+}
 function mapRunAttack(type, extra) {
+    if (currentSquad && currentSquad.armor && extra && extra.vehicleWeaponKey) appData.map.selectedVehicleFireWeaponKey = extra.vehicleWeaponKey;
+    const side = mapActionSideOfSquad(currentSquad);
+    const targets = side === 'enemy' ? appData.squads : appData.map.enemySquads;
+    type = mapResolvedAttackType(type,currentSquad,targets[appData.map.attackTargetEnemyIdx],extra);
     switch (type) {
         case 'thermite': {
             const target = thermiteEligibleTargets(currentSquad).find(item => item.index === appData.map.attackTargetEnemyIdx);

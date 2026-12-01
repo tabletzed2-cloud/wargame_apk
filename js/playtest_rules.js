@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.219
+// ⚡ BUILD-МАРКЕР: v13.220
 // Shared operational playtest rules. No timers or hidden mission entities.
 function reconRouteCheckpoint(unit, order) {
     if (!unit || !order || !order.reconRoute || unit.isInBattle) return false;
@@ -179,9 +179,10 @@ function tacticalOperationalPassengerOnHex(passenger, units, anchor) {
 function tacticalBtrCanFire(squad) {
     if (!squad || !squad.armor || !/БТР|BTR|Llanero/i.test(squad.name || '')) return true;
     const list = (appData.map?.enemySquads || []).includes(squad) ? appData.map.enemySquads : appData.squads;
-    const passenger = (list || [])[squad.embarkedSquadIndex];
-    return squad.embarkedSquadIndex != null && !!(passenger && passenger.hidden && !passenger.isDestroyed &&
-        !passenger.isRetreated && (passenger.fighters || []).some(f => f && f.hp > 0));
+    return tacticalBtrPassengerIndices(squad).some(index => {
+        const passenger = (list || [])[index];
+        return passenger && passenger.hidden && !passenger.isDestroyed && !passenger.isRetreated && (passenger.fighters || []).some(f => f && f.hp > 0);
+    });
 }
 function operationalEscortStealth(leader) {
     const id = (appData.campaign.opUnits || []).indexOf(leader);
@@ -508,4 +509,76 @@ function operationalAIReceiveSupply(unit,cargo) {
         unit.ammoReserve[kind]=have+take;left[field]-=take;
     }
     return left;
+}
+
+// One-time issue of the requested DOT loadout to existing saves as well as the
+// catalog. HP, casualties and reserve stock never change; the marker survives
+// saves/imports so spending ammunition cannot cause repeated free refills.
+function migrateDotAmmoLoadout(data) {
+    const seen = new WeakSet(); let changed = 0;
+    function visit(node) {
+        if (!node || typeof node !== 'object' || seen.has(node)) return;
+        seen.add(node);
+        const dot = !Array.isArray(node) && /^ДОТ(?:\s|$)/i.test(String(node.name || ''));
+        if (dot && (Number(node.dotAmmoLoadoutVersion) || 0) < 220 && ('ammoSmall' in node || 'ammoOrdnance' in node)) {
+            if (!node.isDestroyed && !node.destroyed && !node.isSurrendered && !['destroyed','surrendered'].includes(node.status)) {
+                node.ammoSmall = Math.max(350, Number(node.ammoSmall) || 0);
+                node.ammoOrdnance = Math.max(100, Number(node.ammoOrdnance) || 0);
+            }
+            if ('ammoSmallFull' in node) node.ammoSmallFull = Math.max(350, Number(node.ammoSmallFull) || 0);
+            if ('ammoOrdnanceFull' in node) node.ammoOrdnanceFull = Math.max(100, Number(node.ammoOrdnanceFull) || 0);
+            node.dotAmmoLoadoutVersion = 220; changed++;
+        }
+        if (node.caps && typeof node.caps === 'object') Object.entries(node.caps).forEach(([name,cap]) => {
+            if (/^ДОТ(?:\s|$)/i.test(name) && cap && typeof cap === 'object') {
+                cap.small = Math.max(350,Number(cap.small)||0); cap.ordnance = Math.max(100,Number(cap.ordnance)||0);
+            }
+        });
+        Object.values(node).forEach(visit);
+    }
+    visit(data); return changed;
+}
+
+// Preserve independent squads while sharing a ten-seat carrier (e.g. 4 HQ + 5 MG).
+// Returns null when the whole platoon cannot fit; never silently drops a squad.
+function tacticalPackBtrPassengers(squads, count) {
+    const bins = Array.from({length:Math.max(0,Math.floor(count))},()=>({used:0,indices:[]}));
+    const entries = (squads || []).map((s,index)=>({index,size:(s.fighters || []).filter(f=>f && Number(f.hp)>0).length}))
+        .filter(x=>x.size>0).sort((a,b)=>b.size-a.size || a.index-b.index);
+    for (const entry of entries) {
+        const bin = bins.find(b=>b.used===0 && entry.size<=10) || bins.find(b=>b.used+entry.size<=10);
+        if (!bin) return null;
+        bin.used += entry.size; bin.indices.push(entry.index);
+    }
+    return bins.map(b=>b.indices);
+}
+function tacticalBtrPassengerIndices(carrier) {
+    if (!carrier || carrier.embarkedSquadIndex == null) return [];
+    return [...new Set([Number(carrier.embarkedSquadIndex), ...(carrier.embarkedAdditionalPassengers || []).map(p=>Number(p.index))])]
+        .filter(i=>Number.isInteger(i) && i>=0);
+}
+
+// Resolve a platoon's operational transport link only when its battle is closed.
+// During combat it must remain linked to include all passengers on resume.
+function tacticalFinalizeOperationalBtrPassengers(battle) {
+    const campaign=appData && appData.campaign;
+    if (!campaign || campaign.online || !battle) return 0;
+    let changed=0;
+    for (const [roster,squads] of [[campaign.opUnits,battle.playerSquads],[campaign.enemyOpUnits,battle.enemySquads]]) {
+        (roster || []).forEach(carrier=>{
+            if (!carrier || !carrier.embarkedUnit) return;
+            const passenger=(roster || []).find(u=>u && u.name===carrier.embarkedUnit);
+            const participants=(squads || []).filter(s=>s && passenger && s.opUnitName===passenger.name);
+            if (!passenger || !participants.length || !participants.some(s=>!s.hidden) && !carrier.isDestroyed) return;
+            passenger.embarkedInBtr=false;passenger.hidden=false;passenger.btrIds=[];
+            if (passenger.col == null || passenger.row == null) {
+                const [col,row]=String(battle.hexKey || '').split(',').map(Number);
+                passenger.col=Number.isFinite(col)?col:carrier.col;
+                passenger.row=Number.isFinite(row)?row:carrier.row;
+            }
+            delete carrier.embarkedUnit;delete carrier.embarkedUnitId;
+            changed++;
+        });
+    }
+    return changed;
 }

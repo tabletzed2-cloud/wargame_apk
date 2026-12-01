@@ -267,3 +267,11 @@
 
 .player-nav { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
 .player-nav > button { flex: 0 0 auto; }
+
+.player-tactical #tacticalRoundBar #tacticalRoundActions { display:flex; flex-wrap:wrap; gap:5px; flex-basis:100%; margin:0; }
+.player-tactical #tacticalRoundBar #tacticalRoundActions button { min-height:36px; }
+@media (max-width:760px) {
+  .player-tactical #tacticalRoundBar #tacticalRoundActions { flex-basis:auto; flex:1 1 auto; }
+  .player-tactical #tacticalRoundBar #tacticalRoundActions button { min-height:34px; padding:4px 6px; font-size:.72rem; }
+  .player-tactical #playerTacticalSidebar { max-height:26dvh; }
+}

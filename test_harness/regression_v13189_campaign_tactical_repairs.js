@@ -79,7 +79,8 @@ function loadFunction(source, name, context) {
 {
   const battle = { id: 5, placement: { phase: 'done', ambush: false },
     playerSquads: [{ name: 'player', detected: false }],
-    enemySquads: [{ name: 'enemy', detected: false }, { name: 'passenger', hidden: true, embarkedSquadIndex: 0 }],
+    // Carrier owns the link; the passenger does not point back to the carrier.
+    enemySquads: [{ name: 'enemy BTR', detected: false, embarkedSquadIndex: 1 }, { name: 'passenger', hidden: true }],
     tacticalMap: { enemySquads: [{ name: 'enemy', detected: false }] } };
   const ctx = { appData: { campaign: { online: false }, currentBattleId: 5,
     squads: [{ name: 'player-live', detected: false }], map: { enemySquads: [{ name: 'enemy-live', detected: false }] } } };

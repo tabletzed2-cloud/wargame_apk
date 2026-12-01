@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.219 — операция</title>
+  <title>Боевой модуль v13.220 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -20,7 +20,7 @@
 
    <!-- Главное меню -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.219</h1>
+    <h1>⚔️ Боевой модуль v13.220</h1>
     <button class="menu-btn" onclick="quickStartCampaign()" style="background:#27ae60; font-weight:700;">⚡ Быстрый старт</button>
     <button class="menu-btn" onclick="openBattle()">⚡ Бой</button>
     <button class="menu-btn" onclick="openCampaign()">🎖️ Кампания</button>
@@ -33,7 +33,7 @@
     <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить данные</button>
     <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
     <!-- ⚡ v13.041 / v13.059: версия + рабочее принудительное обновление сервис-воркера -->
-    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.219</p>
+    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.220</p>
     <button class="menu-btn" onclick="forceAppUpdate()" style="background:#8e44ad;">🔄 Обновить игру (свежая версия)</button>
     <p id="appUpdateStatus" role="status" aria-live="polite" style="display:none; color:#aaa; font-size:0.85rem; margin:4px 0;"></p>
     <p style="color:#aaa; margin-top:30px;">Если кнопка «Выход» не работает – просто закройте вкладку.</p>
@@ -76,7 +76,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.219 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.220 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -735,7 +735,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.219';
+var APP_VERSION = 'v13.220';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -6872,13 +6872,9 @@ function handleOpMapClick(e) {
       document.getElementById('mapInfo').innerHTML = '❌ Юнит не найден.';
       return;
     }
-    // ⚡ v13.156 (п.6): В ОНЛАЙНЕ клик по карте переносит отряд только после
-    //    явного выделения (карточка в панели размещения, список «Юнит» или
-    //    перетаскивание). Простой клик по карте больше не «тянет» за собой
-    //    ранее выбранный штаб батальона.
-    const onlinePlacementClick = !!(appData.campaign.online &&
-      (typeof ONLINE === 'undefined' || !ONLINE || !ONLINE.match || ONLINE.match.status === 'placing' || ONLINE.match.status === 'playing'));
-    if (onlinePlacementClick && Number(appData.campaign.opPlacementExplicitIndex) !== idx) {
+    // Placement is a one-shot, explicit action in both solo and online.
+    // A default select value (including index zero/HQ) is not user intent.
+    if (!Number.isInteger(appData.campaign.opPlacementExplicitIndex) || appData.campaign.opPlacementExplicitIndex !== idx) {
       const hint = `👆 Сначала выделите отряд в панели размещения (или перетащите его на гекс): простой клик по карте не переносит «${targetUnit.name}».`;
       const hintBox = document.getElementById('mapInfo');
       if (hintBox) { hintBox.textContent = hint; hintBox.style.color = '#f1c40f'; }
@@ -11753,6 +11749,7 @@ function battlePrepareReinforcementSquad(source, unit, battle) {
     for (const field of ['isRouting','isRetreated','retreatReason','retreatTurn','retreatToHQ','suppressed','suppressedTurn','suppressedBySide','suppressedRound','suppressedPhases','regroupedTurn','tacticalMoraleInitializedBattleId']) delete copy[field];
     if (['retreated','surrendered'].includes(copy.status)) delete copy.status;
     copy.embarkedSquadIndex=null;
+    delete copy.embarkedAdditionalPassengers; delete copy.embarkedSquadName; delete copy.embarkedSquadOwner;
     if (copy.armor===undefined) copy.armor=null;
     copy.tacticalOriginalRosterSize=Math.max(Number(copy.tacticalOriginalRosterSize)||0,(copy.fighters || []).length);
     copy.tacticalMoraleMax=100;copy.baseMorale=100;copy.currentMorale=100;copy.tacticalMoraleScaleVersion=1;
@@ -11974,6 +11971,12 @@ function relinkBattlePassengers(squads) {
         host.embarkedSquadName = passenger.name;
         host.embarkedSquadOwner = passenger.opUnitName || null;
         passenger.hidden = true;
+        host.embarkedAdditionalPassengers = (host.embarkedAdditionalPassengers || []).map(ref => {
+            const extraIdx = squads.findIndex(s => s && s.name === ref.name && (s.opUnitName || null) === (ref.owner || null));
+            if (extraIdx < 0 || extraIdx === idx) return null;
+            squads[extraIdx].hidden = true;
+            return {index:extraIdx,name:ref.name,owner:ref.owner || null};
+        }).filter(Boolean);
     });
     return fixed;
 }
@@ -12001,7 +12004,10 @@ function reconcileOwnDestroyedOperationalVehicles(squads, map) {
 
 function tacticalLinkInitialBtrPassengers(squads, units, roster) {
     const assigned = new Set();
-    squads.forEach(host => { if (host && host.embarkedSquadIndex != null) assigned.add(Number(host.embarkedSquadIndex)); });
+    squads.forEach(host => { if (host && host.embarkedSquadIndex != null) {
+        assigned.add(Number(host.embarkedSquadIndex));
+        (host.embarkedAdditionalPassengers || []).forEach(ref=>assigned.add(Number(ref.index)));
+    } });
     (units || []).forEach(unit => {
         if (!unit || !(unit.type === 'btr_platoon' || /БТР|BTR/i.test(unit.name || ''))) return;
         const hosts = squads.filter(s => s && s.opUnitName === unit.name && !s.isDestroyed && s.embarkedSquadIndex == null);
@@ -12012,11 +12018,18 @@ function tacticalLinkInitialBtrPassengers(squads, units, roster) {
             Array.isArray(s.fighters) && s.fighters.length <= 10 && s.fighters.some(f=>f && Number(f.hp)>0) &&
             (explicit ? s.opUnitName === explicit.name : (units || []).some(u => u && u.name === s.opUnitName &&
                 Number(u.col) === Number(unit.col) && Number(u.row) === Number(unit.row))));
-        candidates.slice(0,hosts.length).forEach(({s,idx},i) => {
-            const host=hosts[i];
-            host.embarkedSquadIndex=idx; host.embarkedSquadName=s.name;
-            host.embarkedSquadOwner=s.opUnitName || null;
-            s.hidden=true; assigned.add(idx);
+        const packed = typeof tacticalPackBtrPassengers === 'function' ? tacticalPackBtrPassengers(candidates.map(x=>x.s),hosts.length) : null;
+        // Legacy callers without packing support keep the original single-squad attachment.
+        const loads = packed || candidates.slice(0,hosts.length).map((_,i)=>[i]);
+        loads.forEach((load,i) => {
+            const host=hosts[i]; if (!host || !load.length) return;
+            host.embarkedAdditionalPassengers = [];
+            load.forEach((candidateIndex,j) => {
+                const {s,idx}=candidates[candidateIndex];
+                if (!j) { host.embarkedSquadIndex=idx; host.embarkedSquadName=s.name; host.embarkedSquadOwner=s.opUnitName || null; }
+                else host.embarkedAdditionalPassengers.push({index:idx,name:s.name,owner:s.opUnitName || null});
+                s.hidden=true; assigned.add(idx);
+            });
         });
     });
 }
@@ -12805,6 +12818,9 @@ function startTacticalBattle(playerUnits, enemyUnits, opts) {
             hidden: !!squad.hidden,
             hexPos: Array.isArray(squad.hexPos) ? squad.hexPos.slice() : null,
             embarkedSquadIndex: squad.embarkedSquadIndex == null ? null : squad.embarkedSquadIndex,
+            embarkedSquadName: squad.embarkedSquadName || null,
+            embarkedSquadOwner: squad.embarkedSquadOwner || null,
+            embarkedAdditionalPassengers: deepCloneGameData(squad.embarkedAdditionalPassengers || []),
             currentMorale: (squad.currentMorale !== undefined && squad.currentMorale !== null) ? squad.currentMorale : (squad.baseMorale || 5),
             baseMorale: squad.baseMorale || 5,
             tacticalMoraleMax: squad.tacticalMoraleMax || squad.baseMorale || (squad.fighters || []).length || 5,
@@ -13488,6 +13504,7 @@ function finishBattle() {
     syncBattleLossesToCampaign(battleId);
     // ⚡ v13.095 (п.3): последствия отступления отрядов в тактическом бою
     try { applyTacticalRetreatConsequences(battle); } catch (e) { console.warn('tactical retreat consequences:', e); }
+    try { if (typeof tacticalFinalizeOperationalBtrPassengers === 'function') tacticalFinalizeOperationalBtrPassengers(battle); } catch (e) { console.warn('BTR finalization:', e); }
     try { appData.campaign.lastTacticalBattleReport = buildTacticalBattleResultReport(battle); } catch (e) { console.warn('tactical battle report:', e); }
 
     // ⚡ v13.051 (R36#5): онлайн — сообщаем оппоненту, что бой с моей стороны завершён
@@ -18450,8 +18467,9 @@ function tacticalAttackTargetMoved() {
   } catch (e) { return false; }
 }
 // ⚡ v13.091: дальность 82-мм миномётов сокращена до четырёх гексов во всех режимах.
-function getTacticalCrewWeaponRange(crewWeapon) {
+function getTacticalCrewWeaponRange(crewWeapon, squad) {
   if (!crewWeapon) return Infinity;
+  if (squad && (squad.armor || squad.isVehicle) && ['at_gun','tank_gun'].includes(crewWeapon.type)) return Infinity;
   const name = String(crewWeapon.name || '');
   if (crewWeapon.type === 'mortar' && /(?:^|\D)82\s*-?\s*(?:мм|mm)/i.test(name)) return 4;
   const range = Number(crewWeapon.effectiveRange);
@@ -19751,21 +19769,19 @@ function disembarkSquad() {
     return;
   }
 
-  // 2. Высаживаем пассажира в тот же гекс, что и БТР.
-  // Удаляем возможную устаревшую позицию скрытого пассажира перед привязкой.
-  Object.keys(grid).forEach(key => {
-    const cell = grid[key];
-    if (cell && Array.isArray(cell.squadIds)) cell.squadIds = cell.squadIds.filter(id => id !== embIdx);
+  const indices = typeof tacticalBtrPassengerIndices === 'function' ? tacticalBtrPassengerIndices(currentSquad) : [embIdx];
+  indices.forEach(index => {
+    const passenger = appData.squads[index]; if (!passenger) return;
+    Object.values(grid).forEach(cell => { if (Array.isArray(cell.squadIds)) cell.squadIds = cell.squadIds.filter(id=>id!==index); });
+    const cell = grid[carrierPos.key];
+    if (!Array.isArray(cell.squadIds)) cell.squadIds=[];
+    if (!cell.squadIds.includes(index)) cell.squadIds.push(index);
+    passenger.hexPos=[carrierPos.col,carrierPos.row]; passenger.hidden=false;
+    log(`Отряд "${passenger.name}" высадился из ${currentSquad.name} в гекс ${carrierPos.key}.`);
   });
-  const carrierHex = grid[carrierPos.key];
-  if (!Array.isArray(carrierHex.squadIds)) carrierHex.squadIds = [];
-  if (!carrierHex.squadIds.includes(embIdx)) carrierHex.squadIds.push(embIdx);
-  embSquad.hexPos = [carrierPos.col, carrierPos.row];
-  embSquad.hidden = false;
-  currentSquad.embarkedSquadIndex = null;
-  delete currentSquad.embarkedSquadName;
-  delete currentSquad.embarkedSquadOwner;
-  log(`Отряд "${embSquad.name}" высадился из ${currentSquad.name} в гекс ${carrierPos.key} (потрачено 1 ОД).`);
+  currentSquad.embarkedSquadIndex=null;
+  delete currentSquad.embarkedSquadName; delete currentSquad.embarkedSquadOwner;
+  delete currentSquad.embarkedAdditionalPassengers;
 
   saveData();
   renderSquadSelector();
@@ -20429,13 +20445,6 @@ function tacticalVehicleWeaponCanTarget(squad, weaponName, weaponType, targetKey
     }
     if (!direction) return true;
     if (typeof tacticalHexInFireSector !== 'function') return true;
-    const [fromCol, fromRow] = pos.key.split(',').map(Number);
-    const [toCol, toRow] = String(targetKey).split(',').map(Number);
-    if ([fromCol, fromRow, toCol, toRow].every(Number.isFinite) && typeof _hexCubeCoords === 'function') {
-        const fromCube = _hexCubeCoords(fromCol, fromRow), targetCube = _hexCubeCoords(toCol, toRow);
-        const distance = Math.max(Math.abs(targetCube.x - fromCube.x), Math.abs(targetCube.y - fromCube.y), Math.abs(targetCube.z - fromCube.z));
-        if (distance > 3) return false;
-    }
     if (spec.deg >= 360) return true;
     return tacticalHexInFireSector(pos.key, targetKey, direction, spec.deg);
 }
@@ -20454,8 +20463,9 @@ function prepareTacticalVehicleWeaponAndFire(uniqueKey, weaponType) {
     if (!tacticalBtrCanFire(currentSquad)) {log('⛔ Без десанта БТР не стреляет.');return;}
     appData.map.selectedVehicleFireWeaponKey = uniqueKey;
     if (typeof redrawMap === 'function') redrawMap();
-    const weapon = ['at_gun', 'tank_gun'].includes(weaponType) ? 'vehicle' : weaponType === 'mortar' ? 'ordnance' : 'smallArms';
-    openTargetModal(weapon);
+    const weapon = ['at_gun', 'tank_gun', 'mortar'].includes(weaponType) ? 'ordnance' : 'smallArms';
+    appData.map.selectedMoveSquadIdx = currentSquadIndex;
+    mapAction(weapon, {vehicleWeaponKey:uniqueKey});
 }
 function setTacticalDotFireWeapon(uniqueKey) {
     if (!currentSquad || !appData.map || !Array.isArray(currentSquad.crewInstances)) return false;
@@ -20760,6 +20770,9 @@ function sabotageDotSmoke() {
 // ─── Разворот машины: 1 ОД за любой угол ───
 function vehicleTurn(directionId) {
     if (!currentSquad || !vehicleIsArmored(currentSquad)) { log('Разворот доступен только бронетехнике.'); return; }
+    if (typeof placementVehicleFacingEditable === 'function' && placementVehicleFacingEditable(currentSquadIndex)) {
+      placementSetVehicleFacing(currentSquadIndex, directionId); return;
+    }
     if (typeof tacticalActionAllowed === 'function' && !tacticalActionAllowed(currentSquad, 'utility')) return;
     const current = vehicleFacingDir(currentSquad);
     const next = (directionId && typeof TACTICAL_FIRE_SECTOR_OPTIONS !== 'undefined' &&
@@ -20787,13 +20800,14 @@ function renderFieldVehiclePanel() {
   const facing = vehicleFacingDir(squad);
   const facingLabel = VEHICLE_DIRECTION_LABELS[facing] || facing;
   const ap = getAP(currentSquadIndex);
-  const canTurn = ap >= VEHICLE_TURN_AP_COST && !squad.isRouting;
+  const setupFacing = typeof placementVehicleFacingEditable === 'function' && placementVehicleFacingEditable(currentSquadIndex);
+  const canTurn = setupFacing || (ap >= VEHICLE_TURN_AP_COST && !squad.isRouting);
   let html = `<strong>🛡️ Управление бронетехникой на поле боя — ${escapeCardHtml(squad.name)}</strong>` +
     `<div style="margin:4px 0">Броня: лоб ${squad.armor.front} мм · борт ${squad.armor.side} мм · корма ${squad.armor.rear} мм` +
     (squad.armor.turret !== null && squad.armor.turret !== undefined ? ` · башня ${squad.armor.turret} мм` : '') + `</div>` +
     `<div style="margin:4px 0">Текущий курс: <b>${facingLabel}</b> · ОД: ${(ap / 2).toFixed(1)}</div>` +
     `<div style="margin:4px 0;color:${squad.movedThisTurn ? '#ffb347' : '#8ee89a'}">${squad.movedThisTurn ? '⚠️ Машина двигалась в этом ходу: меткость −1 при стрельбе.' : '✅ Машина не двигалась: штрафа к меткости за движение нет.'}</div>` +
-    `<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center"><b>🔄 Разворот (1 ОД):</b>`;
+    `<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center"><b>🔄 ${setupFacing ? 'Курс при размещении (без ОД)' : 'Разворот (1 ОД)'}:</b>`;
   TACTICAL_FIRE_SECTOR_OPTIONS.forEach(opt => {
     const active = opt.id === facing;
     html += `<button onclick="vehicleTurn('${opt.id}')" ${(!canTurn || active) ? 'disabled' : ''} style="min-width:46px;background:${active ? '#7d6608' : '#34495e'}" title="Повернуть на ${opt.label || opt.id}">${VEHICLE_DIRECTION_LABELS[opt.id] || opt.id}</button>`;
@@ -24950,6 +24964,10 @@ function vehicleDeploy() {
 let pendingAttack = null;
 
 function openTargetModal(attackType) {
+  if (currentSquad && currentSquad.armor && ['smallArms','ordnance','vehicle'].includes(attackType)) {
+    appData.map.selectedMoveSquadIdx = currentSquadIndex;
+    mapAction(attackType, {vehicleWeaponKey:appData.map.selectedVehicleFireWeaponKey || null}); return;
+  }
   if (!tacticalActionAllowed(currentSquad, attackType === 'melee' ? 'melee' : 'attack')) return;
   if (attackType === 'suppressiveFire' && currentSquad && ((typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(currentSquad)) || currentSquad.name.includes('ДОТ'))) {
     log('⛔ ДОТ не ведёт огонь на подавление.');
@@ -25141,7 +25159,7 @@ function attackVehicle() {
   const flareUp = !!(tacticalIlluminationActive(currentTurn));
   const tacNight = !flareUp && (typeof getNightModifier === 'function') && getNightModifier() < 1;
   const tacTargetMoved = targetState === '3' || tacticalAttackTargetMoved();
-  if (tacDistance >= 4 && tacTargetMoved) {
+  if (!currentSquad.armor && tacDistance >= 4 && tacTargetMoved) {
     const pen = tacNight ? 2 : 1;
     hitTarget += pen;
     log(tacNight
@@ -26759,7 +26777,7 @@ if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`
         sectorBlocked = true;
         return;
       }
-      const range = getTacticalCrewWeaponRange(cw);
+      const range = getTacticalCrewWeaponRange(cw, currentSquad);
       if (dist > range) { outOfRange = true; return; }
       const curThis = getWeaponShotCount(currentSquad, ci.uniqueKey);
       const maxThis = getWeaponMaxShots(cw);
@@ -26785,6 +26803,7 @@ if (!spendAP(currentSquadIndex, apCost)) {
   currentSquad.crewInstances.forEach((ci, ciIndex) => {
     if (ci.active === false || ci.status === 'destroyed' || ci.status === 'blinded') return;
     const cw = crewWeapons.find(w => w.name === ci.weaponName);
+    if (currentSquad.armor && appData.map && appData.map.selectedVehicleFireWeaponKey && ci.uniqueKey !== appData.map.selectedVehicleFireWeaponKey) return;
     if (!cw || (cw.type !== 'at_gun' && cw.type !== 'mortar' && cw.type !== 'tank_gun')) return;
     if (areaFireMode && /миномет|миномёт/i.test(String(currentSquad.name || '')) && cw.type !== 'mortar') return;
     if (ci.deployed === false) return;
@@ -26794,7 +26813,7 @@ if (!spendAP(currentSquadIndex, apCost)) {
       log(`${cw.name}: цель вне сектора этого орудия.`);
       return;
     }
-    const range = getTacticalCrewWeaponRange(cw);
+    const range = getTacticalCrewWeaponRange(cw, currentSquad);
     if (dist > range) { log(`${cw.name}: вне дальности (${dist} > ${range} гексов).`); return; }
     const alive = (ci.fighterIndices || []).filter(idx => currentSquad.fighters[idx]?.hp > 0 && !currentSquad.fighters[idx].isAway).length;
     if (alive === 0) return;
@@ -30724,7 +30743,7 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
         if (spec) specs.push(spec);
       });
       if (!specs.length) return;
-      const reach = size * Math.sqrt(27); // ровно до 3 радиусов центра соседнего гекса.
+      const reach = size * Math.max(20, Number(TACTICAL_MAP_SIZE) || 20) * 2; // сектор до края карты, не лимит 3 тактических гекса.
       const colors = { bow: '#ff8c42', rear: '#ff5c8a' };
       ctx.save();
       specs.forEach(spec => {
@@ -42416,6 +42435,7 @@ function setOpMapMode(mode) {
     }
 
     const prevMode = appData.campaign.opMapMode;
+    if (prevMode !== mode) delete appData.campaign.opPlacementExplicitIndex;
     appData.campaign.opMapMode = mode;
 
     // ⚡ v13.079: НЕ сбрасываем выбранного юнита без необходимости. Раньше
@@ -49219,12 +49239,13 @@ function tacticalResolveDestroyedCarriers() {
 function tacticalDisembarkFromDestroyedCarrier(carrier) {
   if (!carrier || carrier.embarkedSquadIndex === null || carrier.embarkedSquadIndex === undefined) return null;
   const pools = [appData && appData.squads, appData && appData.map && appData.map.enemySquads];
-  let passenger = null, isEnemyPool = false;
-  for (const pool of pools) {
-    if (!Array.isArray(pool)) continue;
-    const found = pool[Number(carrier.embarkedSquadIndex)];
-    if (found && found !== carrier) { passenger = found; isEnemyPool = (pool === (appData.map && appData.map.enemySquads)); break; }
-  }
+  const extraPassengers = (carrier.embarkedAdditionalPassengers || []).slice();
+  delete carrier.embarkedAdditionalPassengers;
+  const ownPool = pools.find(pool=>Array.isArray(pool) && pool.includes(carrier));
+  let passenger = ownPool && ownPool[Number(carrier.embarkedSquadIndex)];
+  // Detached legacy callers have no side record; live battles always use ownPool.
+  if (!ownPool) passenger = pools.filter(Array.isArray).map(pool=>pool[Number(carrier.embarkedSquadIndex)]).find(s=>s && s!==carrier);
+  const isEnemyPool = ownPool === (appData.map && appData.map.enemySquads);
   carrier.embarkedSquadIndex = null;
   if (!passenger) return null;
   const grid = appData && appData.map && appData.map.grid;
@@ -49253,6 +49274,10 @@ function tacticalDisembarkFromDestroyedCarrier(carrier) {
   }
   if ((passenger.fighters || []).length && !(passenger.fighters || []).some(f => f && f.hp > 0)) passenger.isDestroyed = true;
   log(`🚌 Десант «${passenger.name}» выброшен из уничтоженного ${carrier.name}: высадилось ${out}, погибло ${died}.`);
+  extraPassengers.forEach(ref => {
+    carrier.embarkedSquadIndex = ref.index;
+    tacticalDisembarkFromDestroyedCarrier(carrier);
+  });
   return passenger;
 }
 function processVehicleHit(targetVehicle, location, penetration, armorValue, shooterName) {
@@ -49727,6 +49752,8 @@ document.addEventListener('DOMContentLoaded', function() {
     try { migrateVehicleMountedWeaponNames(appData); } catch (e) { console.warn('vehicle MG rename migration:', e.message); }
     // ⚡ v13.216 (п.1): техника без расчётов (crewInstances) получает их из
     //    шаблона фракции — иначе у машин не было кнопок огня из пулемётов/орудий.
+    if (appData.campaign) delete appData.campaign.opPlacementExplicitIndex; // selection intent is session-only
+    try { migrateDotAmmoLoadout(appData); } catch (e) { console.warn('DOT ammo migration:', e.message); }
     try { repairVehicleCrewInstancesDeep(appData); } catch (e) { console.warn('vehicle crew repair:', e.message); }
     // ⚡ v13.067: штаты штабов (рота 9 / батальон 15) и связисты — и без Hard Mode
     try { migrateHQPersonnelOnLoad(); } catch (e) { console.warn('migrateHQPersonnelOnLoad:', e.message); }

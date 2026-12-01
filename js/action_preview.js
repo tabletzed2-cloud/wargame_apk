@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.219
+// ⚡ BUILD-МАРКЕР: v13.220
 // Read-only presentation of known consequences. Never roll dice or simulate combat.
 function attackPreviewCost(squad, type) {
     if (['smallArms', 'sniper', 'dotmg'].includes(type)) return 2;
@@ -49,7 +49,7 @@ function buildMapAttackPreview(shooterIdx, enemyIdx, type, extra) {
             if (squad.armor && map.selectedVehicleFireWeaponKey && ci.uniqueKey !== map.selectedVehicleFireWeaponKey) return false;
             const cw = cws.find(w => w.name === ci.weaponName);
             if (!cw || !types.includes(cw.type)) return false;
-            if (type === 'ordnance' && (ci.deployed === false || ev.dist > getTacticalCrewWeaponRange(cw))) return false;
+            if (type === 'ordnance' && (ci.deployed === false || ev.dist > getTacticalCrewWeaponRange(cw, squad))) return false;
             if (!(ci.fighterIndices || []).some(i => squad.fighters[i] && squad.fighters[i].hp > 0 && !squad.fighters[i].isAway)) return false;
             const used = Number(squad.actionsThisTurn && squad.actionsThisTurn.shotCounts && squad.actionsThisTurn.shotCounts[ci.uniqueKey]) || 0;
             return used < getWeaponMaxShots(cw);
@@ -62,7 +62,7 @@ function buildMapAttackPreview(shooterIdx, enemyIdx, type, extra) {
         model.facts.push(`Укрытие: ${ev.cover && ev.cover.label || 'нет'} · сложность ${Math.min(10, 6 + (Number(ev.cover && ev.cover.mod) || 0))}`);
         if (['sniper', 'ordnance'].includes(type)) model.warnings.push('Дальность и свойства конкретного оружия могут дополнительно ухудшать результат.');
     }
-    model.cost = attackPreviewCost(squad, type);
+    model.cost = attackPreviewCost(squad, typeof mapResolvedAttackType === 'function' ? mapResolvedAttackType(type,squad,target,extra) : type);
     const ap = getAP(shooterIdx);
     if (model.cost != null) {
         model.facts.push(`Стоимость: ${formatTacticalAP(model.cost)} ОД · сейчас ${formatTacticalAP(ap)} · после ${ap >= model.cost ? formatTacticalAP(ap - model.cost) : '—'}`);

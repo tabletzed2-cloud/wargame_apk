@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.219
+// ⚡ BUILD-МАРКЕР: v13.220
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -38,9 +38,9 @@
     const pos = carrierIndex >= 0 ? position(carrier, 'enemy') : null;
     if (!map || !map.grid || !passenger || !pos || !alive(passenger)) return false;
     const nearbyTarget = (appData.squads || []).some(target => {
-      if (!alive(target)) return false;
+      if (!targetVisible(target)) return false;
       const targetPos = position(target, 'player');
-      return targetPos && hexGridDistance(pos.col, pos.row, targetPos.col, targetPos.row) <= 3;
+      return targetPos && hexGridDistance(pos.col, pos.row, targetPos.col, targetPos.row) <= 2;
     });
     if (!nearbyTarget) return false;
     const cost = typeof getActionCost === 'function' ? getActionCost(carrier, 'load') : 1;
@@ -50,20 +50,17 @@
     if (!cell) return false;
     const context = { side: 'enemy', ai: true, squad: carrier, index: carrierIndex };
     if (typeof spendTacticalSideAP !== 'function' || !spendTacticalSideAP(carrier, cost, 'utility', context)) return false;
-    // Mirror the player unload action: passenger lands on the carrier's hex,
-    // then takes its own turn when its index is processed by the phase.
-    Object.keys(map.grid).forEach(key => {
-      const hex = map.grid[key];
-      if (hex && Array.isArray(hex.enemySquadIds)) hex.enemySquadIds = hex.enemySquadIds.filter(i => i !== passengerIndex);
+    const indices = typeof tacticalBtrPassengerIndices === 'function' ? tacticalBtrPassengerIndices(carrier) : [passengerIndex];
+    indices.forEach(index => {
+      const squad=map.enemySquads[index]; if (!squad) return;
+      Object.values(map.grid).forEach(hex=>{ if (Array.isArray(hex.enemySquadIds)) hex.enemySquadIds=hex.enemySquadIds.filter(i=>i!==index); });
+      if (!Array.isArray(cell.enemySquadIds)) cell.enemySquadIds=[];
+      if (!cell.enemySquadIds.includes(index)) cell.enemySquadIds.push(index);
+      squad.hexPos=[pos.col,pos.row]; squad.hidden=false; delete squad.embarkedInBtr;
+      log(`🚌 Тактический ИИ высадил десант «${squad.name}» из ${carrier.name} у противника.`);
     });
-    if (!Array.isArray(cell.enemySquadIds)) cell.enemySquadIds = [];
-    if (!cell.enemySquadIds.includes(passengerIndex)) cell.enemySquadIds.push(passengerIndex);
-    passenger.hexPos = [pos.col, pos.row];
-    passenger.hidden = false;
     carrier.embarkedSquadIndex = null;
-    delete carrier.embarkedSquadName;
-    delete carrier.embarkedSquadOwner;
-    log(`🚌 Тактический ИИ высадил десант «${passenger.name}» из ${carrier.name} у противника.`);
+    delete carrier.embarkedSquadName; delete carrier.embarkedSquadOwner; delete carrier.embarkedAdditionalPassengers;
     return true;
   }
   function canEnterMeleeHex(key) {
@@ -86,6 +83,7 @@
     if (tacticalIsEngineer(squad)) return 'sapper';
     if (typeof tacticalIsHeadquartersSquad === 'function' && tacticalIsHeadquartersSquad(squad)) return 'headquarters';
     if (typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(squad)) return 'fortification';
+    if (squad.embarkedSquadIndex != null && /БТР|BTR/i.test(String(squad.name || ''))) return 'transport';
     if (squad.armor || squad.isVehicle) return 'vehicle';
     const name = String(squad.name || '');
     if (/снайпер/i.test(name) || (typeof mapActionHasSniper === 'function' && mapActionHasSniper(squad))) return 'sniper';
@@ -152,6 +150,7 @@
     if (battleIsAttacker() && !pinnedByStubbornness && role !== 'headquarters' && role !== 'fortification' &&
         (squadStrength(squad) <= 0.25 || moraleAllowsWithdrawal) && threatened) return 'breakthrough';
     if (role === 'sapper' && (appData.squads || []).some(t => targetVisible(t) && tacticalFortifiedTarget(t))) return 'assault';
+    if (role === 'transport') return 'assault';
     if (!battleIsAttacker()) {
       if (threatened && (role !== 'rifle' || squadStrength(squad) < 0.55 || squadMoraleRatio(squad) < 0.45)) return 'fallback';
       if (role === 'headquarters' || role === 'fortification' || role === 'machineGun' || role === 'mortar' || role === 'antiArmor' || role === 'sniper') return 'hold';
@@ -235,12 +234,12 @@
       if (!crew || !weapon || !pos || !tacticalVehicleWeaponCanTarget(shooter,weapon.name,weapon.type,pos.key,crew)) return false;
     }
     if (action.id === 'thermite' || action.id === 'flamethrower') return dist <= 1;
-    if (action.id === 'vehicle') return dist <= 8;
+    if (action.id === 'vehicle') return !!shooter.armor || dist <= 8;
     if (action.id === 'ordnance') {
       const usable = weaponCrewEntries(shooter, ['at_gun', 'mortar', 'tank_gun']).filter(x => {
         if (x.weapon.type === 'mortar' && (target.armor || target.isVehicle)) return false;
         const maxRange = typeof getTacticalCrewWeaponRange === 'function'
-          ? getTacticalCrewWeaponRange(x.weapon) : Number(x.weapon.effectiveRange || 99);
+          ? getTacticalCrewWeaponRange(x.weapon, shooter) : Number(x.weapon.effectiveRange || 99);
         const used = typeof getWeaponShotCount === 'function' ? getWeaponShotCount(shooter, x.ci.uniqueKey) : 0;
         const shots = typeof getWeaponMaxShots === 'function' ? getWeaponMaxShots(x.weapon) : 1;
         return dist <= maxRange && used < shots;
@@ -472,7 +471,7 @@
       .filter(x => targetVisible(x.target) && x.pos);
     const assignedTarget = assignment && Number.isInteger(assignment.targetIndex)
       ? allVisibleTargets.find(x => x.idx === assignment.targetIndex) : null;
-    const fortified = role === 'sapper' ? allVisibleTargets.filter(x => tacticalFortifiedTarget(x.target)) : [];
+    const fortified = ['sapper','transport'].includes(role) ? allVisibleTargets.filter(x => tacticalFortifiedTarget(x.target)) : [];
     const targetList = fortified.length ? fortified : assignedTarget ? [assignedTarget] : allVisibleTargets;
     const allThreats = (appData.squads || []).map(target => ({ target, pos: position(target, 'player') }))
       .filter(x => alive(x.target) && x.pos);
@@ -632,8 +631,10 @@
       const cell = map.grid[next];
       if (!cell || ((cell.squadIds || []).some(i => alive((appData.squads || [])[i])) && !canEnterMeleeHex(next)) ||
           (cell.enemySquadIds || []).some(i => i !== shooterIndex && alive((map.enemySquads || [])[i]))) break;
+      if (disembarkBtrPassengerWhenUseful(squad)) break;
       const cost = getMovementCost(squad, from.key, next, false, getTacticalSideAP(squad, 'enemy'));
-      if (!Number.isFinite(cost) || !spendTacticalSideAP(squad, cost, 'move', context)) break;
+      const unloadReserve = squadRole(squad) === 'transport' ? getActionCost(squad, 'load') : 0;
+      if (!Number.isFinite(cost) || getTacticalSideAP(squad, 'enemy') < cost + unloadReserve || !spendTacticalSideAP(squad, cost, 'move', context)) break;
       const fromCell = map.grid[from.key];
       fromCell.enemySquadIds = (fromCell.enemySquadIds || []).filter(i => i !== shooterIndex);
       if (!Array.isArray(cell.enemySquadIds)) cell.enemySquadIds = [];
@@ -670,6 +671,7 @@
         }
         break;
       }
+      if (disembarkBtrPassengerWhenUseful(squad)) break;
       if ((fieldResult && fieldResult.maraudingTriggered) || !alive(squad) || tacticalIsMeleeEngaged(squad)) break;
     }
     if (moved) {
@@ -682,7 +684,7 @@
   }
   function takeSquadTurn(squad, index, stats) {
     const squadPos = position(squad, 'enemy');
-    if (!alive(squad) || !squadPos) return;
+    if (!alive(squad) || squad.hidden || !squadPos) return;
     disembarkBtrPassengerWhenUseful(squad);
     ensurePhasePlan(appData.map.enemySquads || []);
     if (squad.retreatToHQ || squad.isRouting || squad.isRetreated || squad.isSurrendered ||
@@ -703,8 +705,10 @@
       prepareStealthManeuver(squad, index);
       return;
     }
+    // A loaded carrier's task is delivery, not spending its movement AP on MG fire.
+    const delivering = squadRole(squad) === 'transport';
     let fired = 0;
-    while (fired < MAX_ACTIONS_PER_SQUAD && getTacticalSideAP(squad, 'enemy') > 0 && !tacticalIsMeleeEngaged(squad)) {
+    while (!delivering && fired < MAX_ACTIONS_PER_SQUAD && getTacticalSideAP(squad, 'enemy') > 0 && !tacticalIsMeleeEngaged(squad)) {
       const shot = selectShot(squad, index);
       if (!shot) break;
       const result = runTacticalAIAction(squad, shot.targetIndex, shot.id, shot.extra);
@@ -723,6 +727,7 @@
         plan = movementPlan(squad, index);
       }
       if (plan && moveSquad(squad, index, plan)) stats.moves++;
+      disembarkBtrPassengerWhenUseful(squad);
       let followup = 0;
       while (followup < 2 && getTacticalSideAP(squad, 'enemy') > 0 && !tacticalIsMeleeEngaged(squad)) {
         const shot = selectShot(squad, index);
