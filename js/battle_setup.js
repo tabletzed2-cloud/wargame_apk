@@ -1,6 +1,7 @@
-// ⚡ BUILD-МАРКЕР: v13.223
+// ⚡ BUILD-МАРКЕР: v13.224
 // Standalone preparation only. Campaign rosters are never reused as draft storage.
 function standaloneMapEditable() {
+    if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) return onlineStandaloneCanDraft() && ONLINE.role === 'p1';
     return typeof inStandaloneBattle !== 'undefined' && inStandaloneBattle && !appData.currentBattleId &&
         !(appData.campaign && appData.campaign.online) && standaloneRosterEditable();
 }
@@ -27,6 +28,7 @@ function standaloneApplyTerrain(grid, file, baseHexSize, zoomLevel) {
     TACTICAL_MAP_SIZE = extent;
     [...appData.squads,...enemies].forEach(squad => { delete squad.hexPos; });
     initMap(); saveData(); redrawMap();
+    if (typeof onlineStandaloneTerrainChanged === 'function') onlineStandaloneTerrainChanged();
     document.getElementById('mapInfo').textContent = `Карта «${file}» загружена. Состав сохранён; разместите отряды.`;
     return true;
 }
@@ -77,6 +79,7 @@ function battleBuilderCategory(unit) {
 }
 function battleBuilderAdd(unit, side) {
     if (!standaloneRosterEditable() || !['player','enemy'].includes(side)) return false;
+    if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && (side !== 'player' || unit.squads?.some(s=>s.faction !== onlineMe()?.faction))) return false;
     const draft = appData._battleBuilder ||= {player:[],enemy:[],serial:0};
     const copy = deepCloneGameData(unit); copy.faction = copy.squads[0]?.faction;
     if (!copy.squads?.length) return false;
@@ -95,6 +98,7 @@ function battleBuilderAdd(unit, side) {
     battleBuilderRefresh(); return true;
 }
 function battleBuilderRemove(unit, side) {
+    if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && side !== 'player') return false;
     if (!standaloneRosterEditable()) return false;
     const roster = side === 'enemy' ? appData.map.enemySquads : appData.squads;
     const indices = new Set(roster.flatMap((s,i) => s.opUnitName === unit.name ? [i] : []));
@@ -127,6 +131,7 @@ function battleBuilderRefresh() {
 }
 // Draft validation is pure with respect to roster/card effects; shared by the UI and tests.
 function battleBuilderValidateCards(unit, side, names) {
+    if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && side !== 'player') throw Error('Карточки противника выбирает его игрок');
     if (!standaloneRosterEditable() || !battleBuilderUnits(side).includes(unit) || unit.cardSelection?.done || !isCardSelectableOpUnit(unit)) throw Error('Выбор карт этого взвода закрыт');
     if (new Set(names).size !== names.length) throw Error('Карта выбрана дважды');
     const entries = getFactionScopedCardEntries(getUnitCardFactionContext(unit));
@@ -202,6 +207,8 @@ function renderBattleBuilder() {
     root.hidden = !standaloneRosterEditable();
     if (root.hidden) return;
     const view = battleBuilderView;
+    const online = typeof onlineStandaloneSession === 'function' && onlineStandaloneSession();
+    if (online) {view.side='player';view.faction=onlineMe()?.faction;}
     if (!view.faction) view.faction = selectedFaction === 'A.I.R.F.' ? 'A.I.R.F.':'BeVe';
     // Keep inputs and scroll position stable while filtering/adding repeated groups.
     if (!root.firstChild) {
@@ -225,6 +232,7 @@ function renderBattleBuilder() {
     }
     root.dataset.pane=view.pane;
     root.querySelectorAll('[data-pane] button, button[data-pane]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.pane===view.pane)));
+    document.getElementById('battleBuilderSide').disabled=online;document.getElementById('battleBuilderFaction').disabled=online;
     document.getElementById('battleBuilderSide').value=view.side;document.getElementById('battleBuilderFaction').value=view.faction;
     const catalog=document.getElementById('battleBuilderCatalog'),force=document.getElementById('battleBuilderForce');const scroll=catalog.scrollTop;catalog.replaceChildren();force.replaceChildren();
     const addButton=(parent,text,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;parent.append(b);return b;};

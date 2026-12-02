@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.223
+// ⚡ BUILD-МАРКЕР: v13.224
 // v13.062: monotonic turn handoff; synchronize routing and melee without stale phase rollback.
 // ⚡ v13.061: sync retreat state and attacker/defender phase in online battle snapshots.
 // ============================================================
@@ -532,6 +532,9 @@ function onlineReanchorBattleToHex(battle, hexKey) {
 // ---------- ПРИЁМ ----------
 function onlineApplyCloudBattles(state) {
     if (!onlineBattlesEnabled()) return;
+    // ⚡ v13.224: отдельный бой обрабатывает снимки через onlineStandaloneOnSnapshot,
+    //    а не через общий облачный путь кампании (иначе дублирующий merge/зеркала).
+    if (typeof onlineStandaloneRoom === 'function' && onlineStandaloneRoom()) return;
     if (!state) return;
     const oppRole = (typeof onlineOppRole === 'function') ? onlineOppRole() : (ONLINE.role === 'p1' ? 'p2' : 'p1');
     const oppBattles = (state[oppRole] && state[oppRole].battles) || null;
@@ -610,6 +613,7 @@ function onlineApplyCloudBattles(state) {
 
 // Повторная проверка облака (после выхода из боя: отложенные зеркала)
 function onlineBattlesRecheck() {
+    if (typeof onlineStandaloneRoom === 'function' && onlineStandaloneRoom()) { onlineStandaloneOnSnapshot(); return; }
     if (!onlineBattlesEnabled() || !ONLINE.match) return;
     onlineApplyCloudBattles(ONLINE.match.state || {});
 }

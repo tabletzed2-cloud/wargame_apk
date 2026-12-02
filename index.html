@@ -738,7 +738,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.223';
+var APP_VERSION = 'v13.224';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -963,6 +963,7 @@ function showOnlyAppScreen(screenId) {
 }
 
 function startBattleModule() {
+  if (appData.campaign && appData.campaign.standaloneOnline && typeof onlineStandaloneRestoreOffline === 'function') onlineStandaloneRestoreOffline();
   console.log('startBattleModule вызвана');
   inStandaloneBattle = true; // ⚡ v13.045 (R30): контекст карт — одиночный бой
   appData._standaloneTacticalPhasesCompleted = 0;
@@ -13254,6 +13255,7 @@ function mergeTacticalCasualtySquadsAfterBattle(battle) {
 }
 
 function returnToCampaign() {
+    if (appData.campaign && appData.campaign.standaloneOnline) return onlineStandaloneShowLobby();
     // Синхронизируем время перед выходом из боя
     appData.campaign.currentTime = appData.currentTime;
 
@@ -13462,6 +13464,7 @@ function joinHexLeftoversIntoBattle(battle) {
 }
 
 function finishBattle() {
+    if (appData.campaign && appData.campaign.standaloneOnline) return onlineStandaloneFinish('victory');
     // ⚡ v13.216 (п.8): перед завершением проверяем «хвост» — живые взводы на
     //    гексе, не участвовавшие в бою. Есть — бой продолжается с ними.
     try {
@@ -13580,6 +13583,7 @@ function finishBattle() {
 // Временная аварийная кнопка: закрывает зависший бой как ничью, не меняя
 // победителя, но сохраняя реальные потери, состояние боеприпасов и отходы.
 function forceFinishBattleAsDraw() {
+    if (appData.campaign && appData.campaign.standaloneOnline) return onlineStandaloneFinish('draw');
     const battleId = appData && appData.currentBattleId;
     const battle = battleId && appData.campaign && (appData.campaign.activeBattles || []).find(b => b && b.id === battleId);
     if (!battle) return false;
@@ -15484,6 +15488,7 @@ function mergeMissingFightersIntoBattleSquad(battleSquad, campaignSquad) {
     return missing.length;
 }
 function syncBattleLossesToCampaign(battleId, options) {
+    if (appData.campaign && appData.campaign.standaloneOnline) return;
     const battle = appData.campaign.activeBattles.find(b => b.id === battleId);
     if (!battle) return;
     (battle.enemySquads || []).forEach(sq => {
@@ -16102,6 +16107,7 @@ const TACTICAL_ROUNDS_PER_OPERATIONAL_TURN = 5;
 // ⚡ v13.099 (п.9): сколько фаз в окне оперативного хода (с запасными числами —
 //    функции переиспользуются в тестовых песочницах, где констант нет).
 function RPTX_PHASES_PER_WINDOW() {
+  if (typeof appData !== 'undefined' && appData.campaign && appData.campaign.standaloneOnline) return Infinity;
   const PPR = (typeof TACTICAL_PHASES_PER_ROUND === 'number' && TACTICAL_PHASES_PER_ROUND > 0) ? TACTICAL_PHASES_PER_ROUND : 2;
   const RPT = (typeof TACTICAL_ROUNDS_PER_OPERATIONAL_TURN === 'number' && TACTICAL_ROUNDS_PER_OPERATIONAL_TURN > 0) ? TACTICAL_ROUNDS_PER_OPERATIONAL_TURN : 5;
   return RPT * PPR;
@@ -16163,6 +16169,7 @@ function getTacticalRoundProgress(battle) {
     else if (Number.isFinite(curTurn) && curTurn > 1) phases = Math.max(0, Math.floor(curTurn - (Number.isFinite(winStart) && winStart >= 1 ? winStart : 1)));
   }
   const roundsDone = Math.floor(phases / PPR);
+  if (battle && battle.standaloneOnline) return {round:roundsDone+1,completed:phases,roundsDone,roundsPerTurn:Infinity,windowRound:roundsDone+1,windowComplete:false,paused:false};
   const round = Math.min(RPT, roundsDone + 1);
   return {
     round,
@@ -16226,6 +16233,7 @@ function notifyPendingEnemyPhases(excludeBattleId) {
   });
 }
 function updateTacticalRoundUI(battle) {
+  if (typeof onlineStandaloneUpdateBattleUI === 'function' && appData.campaign && appData.campaign.standaloneOnline) { onlineStandaloneUpdateBattleUI(); return; }
   battle = battle || getTacticalBattleRecord();
   const progress = getTacticalRoundProgress(battle);
   const activeSideHead = battle ? getTacticalActiveSide(battle) : 'player';
@@ -16350,6 +16358,7 @@ function registerCompletedTacticalPhase(battle) {
 }
 
 function pauseCampaignTacticalBattlesForOrders(sourceBattle, pauseInfo) {
+  if (appData.campaign && appData.campaign.standaloneOnline) return false;
   const campaign = appData.campaign || (appData.campaign = {});
   pauseInfo = pauseInfo || {};
   const finiteField = (value, fallback) => {
@@ -17922,6 +17931,7 @@ function tacticalCanFinishByNumericalSuperiority() {
   return tacticalSurrenderEligible(appData.map.enemySquads,appData.squads);
 }
 function finishBattleByNumericalSuperiority() {
+    if (appData.campaign && appData.campaign.standaloneOnline) return onlineStandaloneFinish('victory');
   if (!tacticalCanFinishByNumericalSuperiority()) {
     try { log('⛔ Для капитуляции у всех сдающихся должны быть дух 0, исчерпаны боеприпасы и противник в пределах 3 гексов.'); } catch (e) {}
     updateTacticalTurnUI();
@@ -18260,6 +18270,7 @@ function tacticalActionAllowed(squad, action, quiet, options) {
     options = __tacticalAIActionContext;
   }
   options = options || {};
+  if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && (!appData.currentBattleId || !ONLINE.match || !['placing','playing'].includes(ONLINE.match.status))) return false;
   __tacticalActionRefusal = null;
   const deny = message => {
     __tacticalActionRefusal = message;
@@ -19205,6 +19216,7 @@ function resolveAnarchistsAtTurnStart() {
 }
 
 function nextTurn() {
+  if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && (!appData.currentBattleId || !ONLINE.match || !['placing','playing'].includes(ONLINE.match.status))) return false;
   if (typeof window !== 'undefined' && window.tacticalEnemyAI && window.tacticalEnemyAI.isPhaseRunning()) {
     try { log('🤖 Тактический ИИ выполняет фазу противника — дождитесь её завершения.'); } catch (e) {}
     return;
@@ -31496,6 +31508,7 @@ function tacticalPickSquadIdAt(key, point, ids) {
   return list[0];
 }
 function handleHexAction(key, point) {
+  if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && !onlineStandaloneMapActionAllowed(appData.map.mode)) return;
   const hex = appData.map.grid[key];
   const mode = appData.map.mode;
   const infoBox = document.getElementById('mapInfo');
@@ -31919,6 +31932,7 @@ function syncTacticalEnemyPlacementPanel() {
   panel.style.display = onlineBattle ? 'none' : 'flex';
 }
 function setMapMode(mode) {
+  if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && !onlineStandaloneMapActionAllowed(mode)) return false;
   // ⚡ v13.094 (п.10): в онлайн-бою режимы размещения/перемещения врага запрещены
   if ((mode === 'placeEnemy' || mode === 'moveEnemy') && appData && appData.campaign && appData.campaign.online && appData.currentBattleId) {
     document.getElementById('mapInfo').innerHTML = '🌐 Онлайн-бой: отряды противника размещает его игрок.';
@@ -32216,6 +32230,7 @@ function adjustOpMapParam(paramId, delta) {
     }
 
     function loadMapTemplate(idx) {
+  if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) { log('В сетевом бою используйте карты репозитория и редактор хоста.'); return false; }
       if (!confirm('Загрузить шаблон? Текущая карта будет заменена.')) return;
       const t = appData.mapTemplates[idx];
       appData.map.grid = JSON.parse(JSON.stringify(t.grid));
@@ -32269,6 +32284,7 @@ async function loadMapFromRepo() {
     return;
   }
   const file = sel.value;
+  if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && !standaloneMapEditable()) return false;
   if (typeof inStandaloneBattle !== 'undefined' && inStandaloneBattle && typeof standaloneMapEditable === 'function' && !standaloneMapEditable()) { log('Карта боя уже закреплена.'); return false; }
   console.log('Загрузка карты из файла:', file);
   const standaloneTerrainRequest = typeof standaloneMapEditable === 'function' && standaloneMapEditable();
@@ -32662,6 +32678,7 @@ function placeEnemyOnHex(hex, template, faction, key) {
 //    (`appData.map.mode !== 'hexEdit'`) угол оставался только на экране и
 //    терялся при возврате в бой/кампанию.
 function rotateSelectedHex(delta) {
+  if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && !standaloneMapEditable()) return false;
   let step = Number(delta);
   if (!Number.isFinite(step)) step = 60;
   const reset = step === -999;
@@ -43358,6 +43375,7 @@ function queueTacticalWithdrawal(battle, squads, exitDir) {
     return true;
 }
 function retreatFromBattle(automatic, exitDir, allowEnemyOccupiedExit) {
+    if (appData.campaign && appData.campaign.standaloneOnline) return onlineStandaloneFinish('surrender', automatic);
     if (!automatic && getTacticalActiveSide() !== 'player') { log('Отступление возможно только в свою фазу.'); return; }
     const battleId = appData.currentBattleId;
     if (!battleId) return;
@@ -44003,6 +44021,7 @@ function renderStandaloneSetupPanel() {
     renderStandaloneEnemyRoster();
 }
 function standaloneRosterEditable() {
+    if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) return onlineStandaloneCanDraft();
     const panel = document.getElementById('standaloneSetupPanel');
     return typeof inStandaloneBattle !== 'undefined' && inStandaloneBattle && !appData.currentBattleId &&
         !(appData.campaign && appData.campaign.online) && panel && panel.style.display !== 'none';
@@ -50337,6 +50356,7 @@ function onlineEnsureSubscribed() {
 }
 
 function onlineGoToCampaign() {
+    if (appData.campaign && appData.campaign.standaloneOnline && typeof onlineStandaloneResume === 'function') return onlineStandaloneResume();
     // ⚡ v13.039: ре-джойн после перезагрузки страницы — снова подписываемся
     //    на комнату (код/роль/игрок — из сохранённого appData.campaign.online)
     if (!onlineEnsureSubscribed()) {
@@ -50400,7 +50420,7 @@ function openOnlineMenu() {
             return;
         }
         onlineBody(`
-          <p>Кампания вдвоём: каждый на своём устройстве, общий сценарий, зоны расстановки, туман войны.</p>
+          <p>Кампания или отдельный бой вдвоём. Тип игры выбирает хост, подключающийся игрок следует его выбору.</p>
           <p style="color:#777; font-size:0.8rem;">Оба игрока выполняют ход параллельно (10 минут/ход); следующий ход начинается, когда оба завершили текущий.</p>
           ${appData.campaign && appData.campaign.active && appData.campaign.online ? '<button class="menu-btn" onclick="onlineGoToCampaign()">↩️ Вернуться к текущему матчу</button>' : ''}
           ${(appData.onlineRoom && appData.onlineRoom.code && !(appData.campaign && appData.campaign.online))
@@ -50548,7 +50568,7 @@ async function onlineCreateRoom() {
     for (let attempt = 0; attempt < 5; attempt++) {
       const code = onlineGenCode(), ref = db.collection('matches').doc(code);
       try {
-        await onlineCreateRoomRecord(db, ref, {code, status:'lobby', scenario:'valencia', currentTurn:1,
+        await onlineCreateRoomRecord(db, ref, {code, status:'lobby', gameMode:'campaign', scenario:'valencia', currentTurn:1,
           players:{p1:{id:playerId,name:'Игрок 1',faction:null,supportIds:[],ready:false,placed:false},p2:null},
           state:null,events:[]});
       } catch (error) {
@@ -50620,6 +50640,7 @@ function onlineOppData() {
 }
 
 function renderOnlineLobby() {
+    if (typeof onlineStandaloneRenderLobby === 'function' && onlineStandaloneRenderLobby()) return;
     const m = ONLINE.match;
     if (!m) return;
     const box = document.getElementById('onlineLobbyBox');
@@ -50658,6 +50679,7 @@ function renderOnlineLobby() {
             <div style="color:#aaa; font-size:0.85rem;">Код комнаты — отправьте оппоненту:</div>
             <div style="font-size:2.4rem; letter-spacing:0.45em; color:#f1c40f; font-weight:bold;">${m.code}</div>
           </div>
+          ${typeof onlineGameModeControl === 'function' ? onlineGameModeControl(m,isHost) : ''}
           <label style="color:#aaa;">Сценарий ${isHost ? '' : '(выбирает создатель комнаты)'}:</label>
           <select id="onlineScenario" ${isHost ? '' : 'disabled'} onchange="onlineSetScenario(this.value)" style="width:100%; background:#444; color:#fff; border-radius:6px; padding:6px;">${scenOpts}</select>
           <label style="display:block; margin-top:10px; color:#aaa;">Ваша фракция:</label>
@@ -50731,6 +50753,7 @@ function onlineShowBattleSyncReport() {
     box.innerHTML = html;
 }
 function onlineCheckMatchProgress() {
+    if (typeof onlineStandaloneRoom === 'function' && onlineStandaloneRoom()) return;
     const m = ONLINE.match;
     if (!m || !ONLINE.docRef) return;
     const me = m.players[ONLINE.role];
@@ -50758,6 +50781,7 @@ function onlineSetScenario(v) {
 }
 
 function onlineSetFaction(v) {
+    if (typeof onlineStandaloneRoom === 'function' && onlineStandaloneRoom()) return onlineStandaloneSetFaction(v);
     if (!ONLINE.docRef) return;
     ONLINE.docRef.update({
         ['players.' + ONLINE.role + '.faction']: v,
@@ -50768,6 +50792,7 @@ function onlineSetFaction(v) {
 }
 
 function onlineSetReady(v) {
+    if (typeof onlineStandaloneRoom === 'function' && onlineStandaloneRoom()) return onlineStandaloneSetReady(v);
     if (!ONLINE.docRef) return;
     const me = onlineMe();
     if (v && me && !me.faction) { alert('Сначала выберите фракцию.'); return; }
@@ -51459,6 +51484,7 @@ function onlineOnTurnStatusChanged() {
 
 // ⚡ v13.039: главный обработчик снапшота комнаты
 function onlineOnSnapshotSync() {
+    if (typeof onlineStandaloneRoom === 'function' && onlineStandaloneRoom()) { onlineStandaloneOnSnapshot(); return; }
     try { document.getElementById('battleApp')?.classList.toggle('online-player-mode', !!(appData.campaign && appData.campaign.online)); } catch (e) {}
     if (!appData.campaign || !appData.campaign.online) return;
     if (typeof ONLINE === 'undefined' || !ONLINE.started) return;
@@ -53047,6 +53073,7 @@ window.uxGatesRefresh = function () { uxApplyGates(); uxRenderActionBar(); };
 <script src="js/combat_feedback.js"></script>
 <script src="js/action_preview.js"></script>
 <script src="js/battle_setup.js"></script>
+<script src="js/online_standalone.js"></script>
 <script src="js/player_ui.js"></script>
 </body>
 </html>

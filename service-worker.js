@@ -17,7 +17,7 @@
 // ⚡ v13.061: cache update for retreat, turn-order and initial fortification fixes.
 // v13.072: invalidate offline code cache after the reliable-update (cache: 'reload'
 //    precache + build-marker verification) and build self-check fixes.
-const CACHE_NAME = 'wargame-v13.223';
+const CACHE_NAME = 'wargame-v13.224';
 
 const ASSETS = [
     './images/AIRF/Взвод снабжения АИРФ №1.png',
@@ -420,6 +420,7 @@ const CORE_ASSETS = ['./',
     './js/hexmaps.js',
     './js/recon.js',
     './js/online_battles.js',
+    './js/online_standalone.js',
     './js/map_actions.js',
     './js/tactical_rules.js',
     './js/playtest_rules.js',
