@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.221 — операция</title>
+  <title>Боевой модуль v13.222 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -20,7 +20,7 @@
 
    <!-- Главное меню -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.221</h1>
+    <h1>⚔️ Боевой модуль v13.222</h1>
     <button class="menu-btn" onclick="quickStartCampaign()" style="background:#27ae60; font-weight:700;">⚡ Быстрый старт</button>
     <button class="menu-btn" onclick="openBattle()">⚡ Бой</button>
     <button class="menu-btn" onclick="openCampaign()">🎖️ Кампания</button>
@@ -33,7 +33,7 @@
     <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить данные</button>
     <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
     <!-- ⚡ v13.041 / v13.059: версия + рабочее принудительное обновление сервис-воркера -->
-    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.221</p>
+    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.222</p>
     <button class="menu-btn" onclick="forceAppUpdate()" style="background:#8e44ad;">🔄 Обновить игру (свежая версия)</button>
     <p id="appUpdateStatus" role="status" aria-live="polite" style="display:none; color:#aaa; font-size:0.85rem; margin:4px 0;"></p>
     <p style="color:#aaa; margin-top:30px;">Если кнопка «Выход» не работает – просто закройте вкладку.</p>
@@ -76,7 +76,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.221 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.222 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -735,7 +735,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.221';
+var APP_VERSION = 'v13.222';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -8079,6 +8079,7 @@ function syncFactionCatalogs() {
             syncWeaponList(sf.weapons, df.weapons);
             syncWeaponList(sf.crewWeapons, df.crewWeapons);
         });
+        repairSavedPenetrationTables(appData, d);
         // ⚡ v13.148 (п.1): в общем каталоге сейва лежали КОПИИ всех карточек BeVe,
         //    поэтому в разделе «Общие» они показывались рядом с фракционными.
         //    Убираем копии — карточка принадлежит либо фракции, либо общему списку.
@@ -13504,7 +13505,7 @@ function finishBattle() {
     battle.activeSide = getTacticalActiveSide(battle);
 
     // Синхронизируем потери
-    syncBattleLossesToCampaign(battleId);
+    syncBattleLossesToCampaign(battleId, { finalize: true });
     // ⚡ v13.095 (п.3): последствия отступления отрядов в тактическом бою
     try { applyTacticalRetreatConsequences(battle); } catch (e) { console.warn('tactical retreat consequences:', e); }
     try { if (typeof tacticalFinalizeOperationalBtrPassengers === 'function') tacticalFinalizeOperationalBtrPassengers(battle); } catch (e) { console.warn('BTR finalization:', e); }
@@ -15475,7 +15476,7 @@ function mergeMissingFightersIntoBattleSquad(battleSquad, campaignSquad) {
     battleSquad.fighters = battleSquad.fighters.concat(missing.map(f => JSON.parse(JSON.stringify(f))));
     return missing.length;
 }
-function syncBattleLossesToCampaign(battleId) {
+function syncBattleLossesToCampaign(battleId, options) {
     const battle = appData.campaign.activeBattles.find(b => b.id === battleId);
     if (!battle) return;
     (battle.enemySquads || []).forEach(sq => {
@@ -15786,8 +15787,16 @@ function syncBattleLossesToCampaign(battleId) {
         if (typeof platoonAmmoTopUpFromReserve !== 'function') return;
         ['small', 'ordnance'].forEach(kind => { try { platoonAmmoTopUpFromReserve(unit, kind); } catch (e) {} });
     };
-    (appData.campaign.opUnits || []).forEach(refillUnitAmmo);
-    (appData.campaign.enemyOpUnits || []).forEach(refillUnitAmmo);
+    // Phase snapshots must never refill the operational copy: the next sync
+    // overwrites it from the tactical map and would silently consume the reserve.
+    // Only the two finalization paths may refill this battle's participants.
+    if (options && options.finalize) {
+        const namesFor = side => new Set([...(battle[side + 'UnitNames'] || []),
+            ...(battle[side + 'Squads'] || []).map(squad => squad && squad.opUnitName).filter(Boolean)]);
+        const playerNames = namesFor('player'), enemyNames = namesFor('enemy');
+        (appData.campaign.opUnits || []).filter(unit => playerNames.has(unit.name)).forEach(refillUnitAmmo);
+        (appData.campaign.enemyOpUnits || []).filter(unit => enemyNames.has(unit.name)).forEach(refillUnitAmmo);
+    }
 
     try { refreshSignalLosses(); } catch (e) {}
     saveData();
@@ -18282,6 +18291,9 @@ function tacticalActionAllowed(squad, action, quiet, options) {
   }
   if (tacticalMaraudingBlocksAction(squad)) return deny('«Мародёрство»: отряд бездействует один тактический ход.');
   // ⚡ v13.153 (п.32): горящая машина, экипаж которой ослепило пламя, ход стоит.
+  if (Number(squad.panzerblindePhasesRemaining) > 0 && ['move','shoot','attack','melee'].includes(String(action))) {
+    return deny('Panzerblinde: экипаж ослеплён, движение и огонь недоступны ещё ' + squad.panzerblindePhasesRemaining + ' собственные фазы.');
+  }
   if (squad.burning && Number(squad.blindedTurns) > 0 &&
       ['move', 'shoot', 'attack', 'melee', 'special', 'utility'].includes(String(action))) {
     return deny('🔥 Бронетехника ослеплена пожаром: в этот ход она не двигается и не стреляет.');
@@ -18479,6 +18491,28 @@ function tacticalArmoredRangePenalty(squad, target, distance, night, moved) {
     ? Number(target.tacticalStationaryPhases) < 1 : target.movedThisTurn || (target.vehicleList || []).some(v => v && v.movedThisTurn))) : moved;
   return !squad.armor && distance >= 4 && moving ? (night ? 2 : 1) : 0;
 }
+// Catalogue holes in old saves are repaired only where the current catalogue
+// defines a value. Explicit edits (including zero) are never overwritten.
+function repairSavedPenetrationTables(data, defaults) {
+  let filled = 0;
+  Object.entries(data && data.factions || {}).forEach(([faction, saved]) => {
+    const canonical = defaults && defaults.factions && defaults.factions[faction];
+    (saved.crewWeapons || []).forEach(weapon => {
+      const standard = (canonical && canonical.crewWeapons || []).find(w => w.name === weapon.name && w.type === weapon.type);
+      if (!standard || !standard.penetration) return;
+      weapon.penetration = weapon.penetration || {};
+      Object.entries(standard.penetration).forEach(([distance, value]) => {
+        if (Object.prototype.hasOwnProperty.call(weapon.penetration, distance)) return;
+        weapon.penetration[distance] = value; filled++;
+      });
+    });
+  });
+  return filled;
+}
+function tacticalPenetrationDistanceKnown(weapon, distance) {
+  const value = weapon && weapon.penetration && weapon.penetration[String(distance)];
+  return value !== null && value !== undefined && Number.isFinite(Number(value)) && Number(value) >= 0;
+}
 function tacticalPenetrationAtDistance(weapon, distance) {
   return (weapon.penetration || {})[String(distance)] || 0;
 }
@@ -18654,6 +18688,18 @@ function spendAP(squadIndex, cost, action = 'ap', options) {
   return true;
 }
 
+function resetTacticalEnemyPhaseAP() {
+  (appData.map.enemySquads || []).forEach(squad => {
+    delete squad.vehicleAim;
+    squad._tempAPReduction = 0;
+    if (squad.adrenalineApPenaltyPending) {
+      squad._tempAPReduction = ADRENALINE_AP_PENALTY;
+      squad.adrenalineApPenaltyPending = false;
+      log(`💉 «${squad.name}»: последствия рывка — −2 ОД в этой фазе.`);
+    }
+    squad.tacticalAP = getMaxAP(squad);
+  });
+}
 function getTacticalSideAP(squad, side) {
   side = side === 'enemy' ? 'enemy' : 'player';
   if (!squad) return 0;
@@ -18700,7 +18746,7 @@ function runTacticalAIAction(squad, targetIndex, actionId, extra) {
   }
   const shooterIndex = appData.map.enemySquads.indexOf(squad);
   if (shooterIndex < 0 || !Number.isInteger(targetIndex) ||
-      !['smallArms', 'ordnance', 'vehicle', 'sniper', 'suppressiveFire', 'dotmg', 'grenades', 'satchel', 'atGrenade', 'melee', 'molotovCrew', 'ampulomet', 'thermite', 'flamethrower'].includes(String(actionId))) {
+      !['smallArms', 'ordnance', 'vehicle', 'sniper', 'suppressiveFire', 'dotmg', 'grenades', 'satchel', 'atGrenade', 'melee', 'molotovCrew', 'ampulomet', 'thermite', 'flamethrower', 'panzerblinde'].includes(String(actionId))) {
     return { ok: false, reason: 'Недопустимый отряд, цель или тип действия ИИ.' };
   }
   if (typeof mapActionDefById !== 'function' || typeof mapActionEvalTarget !== 'function' || typeof mapRunAttack !== 'function') {
@@ -19324,6 +19370,7 @@ if (appData.currentBattleId) {
   // Фазы строго чередуются: атакующий → обороняющийся → атакующий.
   // ⚡ v13.143 (п.3): в новой фазе темп движения выбирается заново
   try { if (typeof resetTacticalMovePaceForNewPhase === 'function') resetTacticalMovePaceForNewPhase(); } catch (e) {}
+  expireTacticalPanzerblinde(completedSide);
   const nextSide = completedSide === 'player' ? 'enemy' : 'player';
   // Start each opponent phase with a fresh tactical shot journal; those lines
   // remain as a phase recap during the following player phase.
@@ -19336,7 +19383,7 @@ if (appData.currentBattleId) {
     // ⚡ v13.129 (п.7): фаза противника завершена — уведомляем (если боёв несколько)
     try { notifyEnemyPhaseComplete(tacticalBattle, 'nextTurn'); } catch (e) {}
   }
-  (appData.map.enemySquads || []).forEach(s => { delete s.vehicleAim; s.tacticalAP = getMaxAP(s); });
+  if (nextSide === 'enemy') resetTacticalEnemyPhaseAP();
   if (tacticalBattle) {
     tacticalBattle.currentTurn = currentTurn;
     tacticalBattle.phaseRevision = (tacticalBattle.phaseRevision || 0) + 1;
@@ -22152,23 +22199,40 @@ function tacticalResolveLastBreath(squad) {
   return true;
 }
 function usePanzerblinde() {
-  if (!currentSquad || currentSquad.panzerblindeCharges <= 0) return;
-  if (!spendAP(currentSquadIndex, getActionCost(currentSquad, 'special'))) {
-    log('Недостаточно ОД.');
-    return;
-  }
-  if (!currentSquad || currentSquad.panzerblindeCharges <= 0) return;
-  currentSquad.panzerblindeCharges--;
-  log('=== ОСЛЕПЛЯЮЩАЯ ГРАНАТА ===');
-  const roll = rollD10();
-  if (roll >= 6) {
-    log('✅ Успех! Танк ослеплён и обездвижен на 2 тактических хода.');
-  } else {
-    log(`❌ Промах (d10=${roll}).`);
-  }
-  saveData();
-  updateUI();
+  if (!currentSquad || !(currentSquad.panzerblindeCharges > 0)) return;
+  appData.map.selectedMoveSquadIdx = currentSquadIndex;
+  return mapAction('panzerblinde');
 }
+function tacticalPanzerblindeAttack() {
+  const squad = currentSquad, side = mapActionSideOfSquad(squad);
+  const index = side === 'enemy' ? (appData.map.enemySquads || []).indexOf(squad) : appData.squads.indexOf(squad);
+  const targetIndex = appData.map.attackTargetEnemyIdx;
+  if (!(squad && squad.panzerblindeCharges > 0)) return false;
+  const ev = mapActionEvalTarget(mapActionDefById('panzerblinde'), index, targetIndex, null, side);
+  const options = side === 'enemy' ? {side, ai:true, squad, index, targetIndex, targetSquad:ev.enemy} : {side:'player'};
+  if (!ev.ok || !spendTacticalSideAP(squad, getActionCost(squad, 'special'), 'attack', options)) return false;
+  squad.panzerblindeCharges--;
+  const roll = rollD10(), hit = roll >= 6;
+  if (hit) {
+    ev.enemy.panzerblindePhasesRemaining = 2;
+    const battle = getTacticalBattleRecord();
+    if (side === 'player' && appData.campaign.online && battle) {
+      battle.onlinePanzerOut = battle.onlinePanzerOut || {};
+      battle.onlinePanzerOut[ev.enemy.name] = Math.max(Date.now(), (battle.onlinePanzerOut[ev.enemy.name] || 0) + 1);
+    }
+  }
+  log(`💥 Panzerblinde: d10=${roll}; ${hit ? 'экипаж ослеплён на две собственные фазы' : 'промах'}.`);
+  reportAttackOutcome('panzerblinde', {hits:hit ? 1 : 0, shots:1});
+  saveData(); updateUI();
+  return true;
+}
+function expireTacticalPanzerblinde(completedSide) {
+  const squads = completedSide === 'enemy' ? (appData.map.enemySquads || []) : (appData.squads || []);
+  squads.forEach(squad => {
+    if (Number(squad.panzerblindePhasesRemaining) > 0) squad.panzerblindePhasesRemaining--;
+  });
+}
+
 function tacticalIlluminationActive(turn) {
   if (!appData || !appData.flareActive) return false;
   const current = Number.isFinite(Number(turn)) ? Number(turn) : (Number(currentTurn) || 1);
@@ -25125,6 +25189,7 @@ function attackVehicle() {
     if (currentSquad.armor && appData.map && appData.map.selectedVehicleFireWeaponKey && ci.uniqueKey !== appData.map.selectedVehicleFireWeaponKey) return false;
     const cw = crewWeapons.find(w => w.name === ci.weaponName);
     if (!cw || (cw.type !== 'at_gun' && cw.type !== 'tank_gun')) return false;
+    if (!tacticalPenetrationDistanceKnown(cw, dist)) return false;
     const alive = ci.fighterIndices.filter(idx => currentSquad.fighters[idx]?.hp > 0 && !currentSquad.fighters[idx].isAway).length;
     if (alive === 0) return false;
     const curThis = getWeaponShotCount(currentSquad, ci.uniqueKey);
@@ -25133,7 +25198,7 @@ function attackVehicle() {
   });
 
   if (atGuns.length === 0) {
-    log('Нет активных ПТО/орудий (лимит выстрелов исчерпан или нет снарядов).');
+    log('Нет доступных ПТО/орудий: проверьте расчёт, БК, лимит выстрелов и наличие данных пробития на дистанции ' + dist + '.');
     return;
   }
 
@@ -27808,12 +27873,13 @@ function tacticalIPPSquadStatus(squad) {
     if (!wounded.length) return { ok: false, reason: 'нет раненых' };
     return { ok: true, wounded };
 }
-function tacticalUseIPPSquad() {
-    if (!currentSquad) return;
-    const status = tacticalIPPSquadStatus(currentSquad);
+function tacticalUseIPPSquad(squad, options) {
+    squad = squad || currentSquad; options = options || {};
+    if (!squad) return;
+    const status = tacticalIPPSquadStatus(squad);
     if (!status.ok) { try { log(`💗 ИПП недоступен: ${status.reason}.`); } catch (e) {} return; }
-    if (typeof tacticalActionAllowed === 'function' && !tacticalActionAllowed(currentSquad, 'utility')) return;
-    if (!spendAP(currentSquadIndex, IPP_SQUAD_AP_COST)) {
+    if (typeof tacticalActionAllowed === 'function' && !tacticalActionAllowed(squad, 'utility', false, options)) return;
+    if (!spendTacticalSideAP(squad, IPP_SQUAD_AP_COST, 'utility', options)) {
         try { log(`Недостаточно ОД для ИПП (нужно ${IPP_SQUAD_AP_COST / 2} ОД).`); } catch (e) {}
         return;
     }
@@ -27825,9 +27891,9 @@ function tacticalUseIPPSquad() {
         total += f.hp - before;
         healed++;
     });
-    currentSquad.ippSquadUsedBattleKey = tacticalIPPBattleKey();
-    if (typeof currentSquad.actionsThisTurn === 'object' && currentSquad.actionsThisTurn) currentSquad.actionsThisTurn.utility = true;
-    try { log(`💗 ИПП: отряд «${currentSquad.name}» перевязан — ${healed} раненых, +${total} HP (одноразово, ${IPP_SQUAD_AP_COST / 2} ОД).`); } catch (e) {}
+    squad.ippSquadUsedBattleKey = tacticalIPPBattleKey();
+    if (typeof squad.actionsThisTurn === 'object' && squad.actionsThisTurn) squad.actionsThisTurn.utility = true;
+    try { log(`💗 ИПП: отряд «${squad.name}» перевязан — ${healed} раненых, +${total} HP (одноразово, ${IPP_SQUAD_AP_COST / 2} ОД).`); } catch (e) {}
     try { saveData(); } catch (e) {}
     try { updateUI(); } catch (e) {}
     try { if (typeof renderActiveCardButtons === 'function') renderActiveCardButtons(); } catch (e) {}
@@ -27925,18 +27991,20 @@ function tacticalGeenDuibreedStatus(squad) {
     if (String(squad.geenDuibreedUsedBattleKey || '') === tacticalAdrenalineBattleKey()) return { ok: false, reason: 'уже использовано в этом бою' };
     return { ok: true };
 }
-function tacticalGeenDuibreedUse() {
-    if (!currentSquad) return;
-    const status = typeof tacticalGeenDuibreedStatus === 'function' ? tacticalGeenDuibreedStatus(currentSquad) : { ok: false };
+function tacticalGeenDuibreedUse(squad, options) {
+    squad = squad || currentSquad; options = options || {};
+    if (!squad || !tacticalActionAllowed(squad, 'utility', false, options)) return;
+    const status = typeof tacticalGeenDuibreedStatus === 'function' ? tacticalGeenDuibreedStatus(squad) : { ok: false };
     if (!status.ok) {
         const text = `⛔ «Geen Duibreed Terug!» недоступно: ${status.reason || 'нет условий'}.`;
         try { log(text); } catch (e) {}
         try { if (typeof mapActionInfo === 'function') mapActionInfo(text, '#e74c3c'); } catch (e) {}
         return;
     }
-    currentSquad.geenDuibreedUsedBattleKey = tacticalAdrenalineBattleKey();
+    squad.geenDuibreedUsedBattleKey = tacticalAdrenalineBattleKey();
     let raised = 0;
-    (appData.squads || []).forEach(squad => {
+    const allies = options.side === 'enemy' ? (appData.map.enemySquads || []) : (appData.squads || []);
+    allies.forEach(squad => {
         if (!squad || squad.isDestroyed || squad.isSurrendered || squad.isRetreated || squad.hidden) return;
         if (!(squad.fighters || []).some(f => f && Number(f.hp) > 0)) return;
         const scale = (typeof tacticalMoraleScale === 'function') ? (tacticalMoraleScale(squad) || 100) : 100;
@@ -27950,6 +28018,7 @@ function tacticalGeenDuibreedUse() {
     try { saveData(); } catch (e) {}
     try { updateUI(); } catch (e) {}
     try { redrawMap(); } catch (e) {}
+    return true;
 }
 
 // ── «Санитар»: боец-медик в штабе взвода ──
@@ -43316,7 +43385,7 @@ function retreatFromBattle(automatic, exitDir, allowEnemyOccupiedExit) {
     battle.activeSide = getTacticalActiveSide(battle);
 
     // Синхронизируем потери (уничтоженные удалятся)
-    syncBattleLossesToCampaign(battleId);
+    syncBattleLossesToCampaign(battleId, { finalize: true });
     // ⚡ v13.095 (п.3): отступившие в бою отряды — отмена приказов и отход на 3 гекса
     try { applyTacticalRetreatConsequences(battle); } catch (e) { console.warn('tactical retreat consequences:', e); }
 

@@ -217,7 +217,7 @@ test('Кальвинистская эффективность: карточка 
 for (const scope of ['catalogs', 'active', 'units']) {
   test(`Кальвинистская эффективность: миграция старого negative — ${scope}`, () => {
     const s = createSandbox(freshAppData());
-    load(s, HTML, ['syncFactionCatalogs']);
+    load(s, HTML, ['repairSavedPenetrationTables', 'syncFactionCatalogs']);
     s.run(`
       function getDefaultData(){return {factions:{BeVe:{cardLibrary:BEVE_CARDS},_global:{cardLibrary:GLOBAL_CARDS}}};}
       var legacy = {name:'Кальвинистская эффективность',type:'negative',automaticDebuff:true};

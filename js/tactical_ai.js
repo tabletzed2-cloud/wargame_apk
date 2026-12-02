@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.221
+// ⚡ BUILD-МАРКЕР: v13.222
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -167,6 +167,7 @@
   }
   function actionOptions(squad) {
     const out = [];
+    if (!squad.armor && Number(squad.panzerblindeCharges)>0) out.push({id:'panzerblinde',reserve:Number(squad.panzerblindeCharges)});
     if (Number(squad.thermiteCharges)>0) out.push({id:'thermite', reserve:Number(squad.thermiteCharges)});
     if (squad.effects && squad.effects.flamethrower && squad.effects.flamethrower.charges>0) out.push({id:'flamethrower',reserve:squad.effects.flamethrower.charges});
     const dot = typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(squad);
@@ -214,14 +215,14 @@
     const remaining = (target.fighters || []).filter(f => f && Number(f.hp) > 0).length;
     const attrition = 1 - remaining / initial;
     const vehicle = !!(target.armor || target.isVehicle);
-    const antiArmor = ['vehicle', 'ordnance', 'satchel', 'atGrenade', 'molotovCrew', 'ampulomet'].includes(actionId);
+    const antiArmor = ['vehicle', 'ordnance', 'satchel', 'atGrenade', 'molotovCrew', 'ampulomet', 'panzerblinde'].includes(actionId);
     const headquarters = typeof tacticalIsHeadquartersSquad === 'function' && tacticalIsHeadquartersSquad(target);
     const threatened = typeof tacticalSquadsDistance === 'function'
       ? (tacticalSquadsDistance(target, shooter) ?? 99) : 99;
     // Concentrate fire on dangerous, already damaged and nearby enemies while
     // assigning anti-armour weapons to vehicles.
     const sapperBonus = squadRole(shooter) === 'sapper' && tacticalFortifiedTarget(target) ? 15 : 0;
-    const specialBonus = actionId === 'thermite' ? 20 : actionId === 'flamethrower' ? 10 : 0;
+    const specialBonus = actionId === 'panzerblinde' ? 25 : actionId === 'thermite' ? 20 : actionId === 'flamethrower' ? 10 : 0;
     return 5 + sapperBonus + specialBonus + Math.min(remaining, 10) * 0.25 + attrition * 2 +
       (headquarters ? 1.5 : 0) + (vehicle === antiArmor ? 2 : (vehicle ? -2 : 0)) -
       dist * 0.18 - threatened * 0.04 - Math.max(0, Number(actionId === 'smallArms' || actionId === 'sniper' ? shooter.ammoSmall : shooter.ammoOrdnance) < 4 ? 1 : 0);
@@ -233,7 +234,7 @@
       const pos=position(target,'player');
       if (!crew || !weapon || !pos || !tacticalVehicleWeaponCanTarget(shooter,weapon.name,weapon.type,pos.key,crew)) return false;
     }
-    if (action.id === 'thermite' || action.id === 'flamethrower') return dist <= 1;
+    if (['panzerblinde','thermite','flamethrower'].includes(action.id)) return dist <= 1;
     if (action.id === 'vehicle') return !!shooter.armor || dist <= 8;
     if (action.id === 'ordnance') {
       const usable = weaponCrewEntries(shooter, ['at_gun', 'mortar', 'tank_gun']).filter(x => {
@@ -634,7 +635,13 @@
       if (disembarkBtrPassengerWhenUseful(squad)) break;
       const cost = getMovementCost(squad, from.key, next, false, getTacticalSideAP(squad, 'enemy'));
       const unloadReserve = squadRole(squad) === 'transport' ? getActionCost(squad, 'load') : 0;
-      if (!Number.isFinite(cost) || getTacticalSideAP(squad, 'enemy') < cost + unloadReserve || !spendTacticalSideAP(squad, cost, 'move', context)) break;
+      const freeDash=!!plan.adrenaline && moved===0 && tacticalAdrenalineAvailable(squad) && Number.isFinite(cost);
+      if (!Number.isFinite(cost) || (!freeDash && getTacticalSideAP(squad, 'enemy') < cost + unloadReserve) || !spendTacticalSideAP(squad, freeDash ? 0 : cost, 'move', context)) break;
+      if (freeDash) {
+        squad.adrenalineUsedBattleKey=tacticalAdrenalineBattleKey();
+        squad.adrenalineApPenaltyPending=true;
+        log(`💉 ИИ: «${squad.name}» совершает рывок; в следующей своей фазе −2 ОД.`);
+      }
       const fromCell = map.grid[from.key];
       fromCell.enemySquadIds = (fromCell.enemySquadIds || []).filter(i => i !== shooterIndex);
       if (!Array.isArray(cell.enemySquadIds)) cell.enemySquadIds = [];
@@ -682,6 +689,26 @@
     }
     return false;
   }
+  function tryAdrenalineStep(squad,index,stats) {
+    if (!tacticalAdrenalineAvailable(squad) || tacticalIsMeleeEngaged(squad)) return false;
+    const origin=position(squad,'enemy'), ap=getTacticalSideAP(squad,'enemy');
+    if (!origin || !tacticalActionAllowed(squad,'move',true,{side:'enemy',ai:true,squad,index})) return false;
+    const threats=(appData.squads || []).filter(targetVisible).map(s=>({s,pos:position(s,'player')})).filter(x=>x.pos);
+    if (!threats.length) return false;
+    const nearest=pos=>Math.min(...threats.map(x=>hexGridDistance(pos.col,pos.row,x.pos.col,x.pos.row)));
+    const before=nearest(origin), fallback=chooseDoctrine(squad)==='fallback';
+    const choices=getHexNeighbors(origin.key).filter(key=>{
+      const cell=appData.map.grid[key];
+      if (!cell || (cell.enemySquadIds || []).some(i=>i!==index && alive(appData.map.enemySquads[i])) || (cell.squadIds || []).some(i=>alive(appData.squads[i]))) return false;
+      const cost=getMovementCost(squad,origin.key,key,false,ap);
+      return Number.isFinite(cost) && cost>ap;
+    }).map(key=>{const [col,row]=key.split(',').map(Number);return {key,distance:nearest({col,row})};})
+      .filter(x=>fallback ? before<=2 && x.distance>before : before===2 && x.distance===1)
+      .sort((a,b)=>fallback ? b.distance-a.distance : a.distance-b.distance);
+    if (!choices.length) return false;
+    if (!moveSquad(squad,index,{path:[choices[0].key],adrenaline:true,doctrine:fallback?'fallback':'assault'})) return false;
+    stats.moves++; stats.dashes=(stats.dashes||0)+1;return true;
+  }
   function takeSquadTurn(squad, index, stats) {
     const squadPos = position(squad, 'enemy');
     if (!alive(squad) || squad.hidden || !squadPos) return;
@@ -693,6 +720,17 @@
       (squad.fighters || []).forEach((f, i) => {
         if (tacticalUseFighterIPP(squad, i, { side: 'enemy', ai: true, squad, index })) stats.heals = (stats.heals || 0) + 1;
       });
+    }
+    const cardContext = { side:'enemy', ai:true, squad, index };
+    if (typeof tacticalIPPSquadStatus === 'function') {
+      const healing=tacticalIPPSquadStatus(squad);
+      const benefit=healing.ok ? healing.wounded.reduce((n,f)=>n+Math.min(2,f.maxHp-f.hp),0) : 0;
+      // Spend 2 OD only for a worthwhile recovery, retaining individual packets first.
+      if (benefit>=2 && getTacticalSideAP(squad,'enemy')>=4 && tacticalUseIPPSquad(squad,cardContext)) stats.heals=(stats.heals||0)+1;
+    }
+    if (typeof tacticalGeenDuibreedStatus==='function' && tacticalGeenDuibreedStatus(squad).ok &&
+        (appData.map.enemySquads || []).some(ally=>alive(ally) && !ally.hidden && Number(ally.currentMorale)<80)) {
+      if (tacticalGeenDuibreedUse(squad,cardContext)) stats.morale=(stats.morale||0)+1;
     }
     if (chooseDoctrine(squad) === 'breakthrough' && typeof tacticalMapEdgeHexKeys === 'function' &&
         tacticalMapEdgeHexKeys(appData.map).includes(squadPos.key)) {
@@ -724,7 +762,7 @@
       if (!result.spentAP) break;
       if (!alive(squad) || tacticalIsMeleeEngaged(squad)) break;
     }
-    if (getTacticalSideAP(squad, 'enemy') > 0 && alive(squad) && !tacticalIsMeleeEngaged(squad)) {
+    if (alive(squad) && !tacticalIsMeleeEngaged(squad)) {
       if (aiShouldUseVehicleManeuvering(squad)) squad.tacticalManeuveringThisPhase = true;
       let plan = movementPlan(squad, index);
       if (plan && plan.doctrine === 'fallback' && deployDefensiveSmoke(squad, index)) {
@@ -732,6 +770,7 @@
         plan = movementPlan(squad, index);
       }
       if (plan && moveSquad(squad, index, plan)) stats.moves++;
+      tryAdrenalineStep(squad,index,stats);
       disembarkBtrPassengerWhenUseful(squad);
       let followup = 0;
       while (followup < 2 && getTacticalSideAP(squad, 'enemy') > 0 && !tacticalIsMeleeEngaged(squad)) {
@@ -782,7 +821,7 @@
     } finally {
       activePhasePlan = null;
     }
-    log(`🤖 Фаза тактического ИИ завершена: действий огня ${stats.attacks}, перемещений ${stats.moves}, разведывательных действий ${stats.recon}, отправок за БК ${stats.supply}, перевязок ${stats.heals || 0}, дымовых завес ${stats.smoke}, осветительных ракет ${stats.flares}.`);
+    log(`🤖 Фаза тактического ИИ завершена: действий огня ${stats.attacks}, перемещений ${stats.moves}, разведывательных действий ${stats.recon}, отправок за БК ${stats.supply}, перевязок ${stats.heals || 0}, подъёмов духа ${stats.morale || 0}, рывков ${stats.dashes || 0}, дымовых завес ${stats.smoke}, осветительных ракет ${stats.flares}.`);
     // ⚡ v13.216 (п.9): учёт бездействия — патовые бои завершаются отходом врага.
     try { if (typeof tacticalEnemyStalemateUpdate === 'function') tacticalEnemyStalemateUpdate(stats); } catch (e) { console.warn('stalemate update:', e && e.message); }
     try { saveData(); } catch (e) {}
@@ -821,6 +860,7 @@
     isPhaseRunning,
     selectShot,
     movementPlan,
+    tryAdrenalineStep,
     buildPhasePlan,
     squadRole,
     chooseDoctrine,

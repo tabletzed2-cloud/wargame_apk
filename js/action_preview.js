@@ -1,9 +1,9 @@
-// ⚡ BUILD-МАРКЕР: v13.221
+// ⚡ BUILD-МАРКЕР: v13.222
 // Read-only presentation of known consequences. Never roll dice or simulate combat.
 function attackPreviewCost(squad, type) {
     if (['smallArms', 'sniper', 'dotmg'].includes(type)) return 2;
     if (type === 'suppressiveFire') return tacticalSuppressiveFireCost(squad);
-    if (['grenades', 'satchel', 'atGrenade'].includes(type)) return getActionCost(squad, 'special');
+    if (['grenades', 'satchel', 'atGrenade', 'panzerblinde'].includes(type)) return getActionCost(squad, 'special');
     if (type === 'ordnance' && /ДОТ|САУ/.test(squad.name || '')) return 4;
     if (type === 'vehicle' && /ДОТ/.test(squad.name || '')) return 4;
     if (['ordnance', 'vehicle', 'molotovCrew', 'ampulomet'].includes(type)) return getActionCost(squad, 'shoot');
@@ -34,6 +34,7 @@ function buildMapAttackPreview(shooterIdx, enemyIdx, type, extra) {
     if (squad.isDestroyed || squad.isRetreated || squad.isRouting || squad.isSurrendered ||
         !(squad.fighters || []).some(f => f && f.hp > 0 && !f.isAway)) model.reasons.push('Нет доступного боеспособного отряда.');
     if (squad.retreatToHQ) model.reasons.push('Отряд отходит к штабу и не атакует.');
+    if (Number(squad.panzerblindePhasesRemaining) > 0) model.reasons.push('Panzerblinde: экипаж ослеплён, движение и огонь недоступны ещё ' + squad.panzerblindePhasesRemaining + ' собственные фазы.');
     if (tacticalIsMeleeEngaged(squad) && type !== 'melee') model.reasons.push('Отряд связан рукопашной: огонь недоступен.');
     if ((isBicycleTacticalSquad(squad) || isMotorcycleTacticalSquad(squad)) && !squad.dismounted) model.reasons.push('Перед атакой необходимо спешиться.');
     if (type === 'suppressiveFire' && squad.suppressed) model.reasons.push('Подавленный отряд не может вести огонь на подавление.');
@@ -87,6 +88,7 @@ function buildMapAttackPreview(shooterIdx, enemyIdx, type, extra) {
         if (!Number.isInteger(count) || count < 1 || count > (Number(squad.grenades) || 0)) model.reasons.push('Укажите доступное целое число гранат в связке.');
         else model.facts.push(`Базовый расход: ${count} гранат (до карточной экономии) · ${mapActionEnemyIsDot(target) ? count >= 3 ? 'подрыв двери ДОТа' : 'вывод амбразуры ДОТа' : `пробитие ${count * 7} мм при попадании`}.`);
     }
+    if (type === 'panzerblinde') model.facts.push('Расход: 1 ослепляющая граната. d10 ≥ 6: техника не двигается и не стреляет две собственные фазы.');
     if (type === 'atGrenade') {
         model.facts.push('Расход: 1 кумулятивная винтовочная граната.');
         if (!(Number(squad.atRifleGrenades) > 0)) model.reasons.push('Нет кумулятивных винтовочных гранат.');

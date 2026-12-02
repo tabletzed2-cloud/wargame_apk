@@ -100,7 +100,8 @@ test('8: окопы — уведомление, панель только по �
 test('9/12/13: панель боя — карточные способности, отмена, высадка из БТР', () => {
   const ma = source('js/map_actions.js');
   includes(ma, 'useThermiteCharge()', 'нет кнопки термита');
-  includes(ma, 'usePanzerblinde()', 'нет кнопки ослепляющей гранаты');
+  includes(ma, "id:'panzerblinde'", 'нет общего действия ослепляющей гранаты');
+  includes(ma, "case 'panzerblinde': return tacticalPanzerblindeAttack()", 'нет общего обработчика ослепляющей гранаты');
   includes(ma, 'deploySmokeScreen()', 'нет кнопки дымовой завесы');
   includes(ma, 'disembarkSquad()', 'нет кнопки высадки десанта');
   includes(ma, 'undoLastTacticalAction()', 'нет кнопки отмены действия');
