@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.222
+// ⚡ BUILD-МАРКЕР: v13.223
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -754,6 +754,17 @@
     while (!delivering && fired < MAX_ACTIONS_PER_SQUAD && getTacticalSideAP(squad, 'enemy') > 0 && !tacticalIsMeleeEngaged(squad)) {
       const shot = selectShot(squad, index);
       if (!shot) break;
+      // An attacking maneuver unit must not spend its last movement AP on
+      // repeated distant volleys. Keep one legal approach step, then fire again.
+      if (battleIsAttacker() && shot.distance > 3 && ['rifle','sapper','vehicle','transport'].includes(squadRole(squad))) {
+        const plan = movementPlan(squad,index);
+        const from = position(squad,'enemy');
+        if (plan && plan.path.length && from) {
+          const step = getMovementCost(squad,from.key,plan.path[0],false,getTacticalSideAP(squad,'enemy'));
+          const shotCost = typeof attackPreviewCost === 'function' ? (attackPreviewCost(squad,shot.id) ?? 2) : 2;
+          if (getTacticalSideAP(squad,'enemy') - shotCost < step) break;
+        }
+      }
       const result = runTacticalAIAction(squad, shot.targetIndex, shot.id, shot.extra);
       if (!result || !result.ok) break;
       stats.attacks++;

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.222
+// ⚡ BUILD-МАРКЕР: v13.223
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================

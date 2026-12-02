@@ -1,9 +1,9 @@
-// ⚡ BUILD-МАРКЕР: v13.222
+// ⚡ BUILD-МАРКЕР: v13.223
 // Map-first presentation. Reuses live controls; never copies game state or combat handlers.
 (function () {
   'use strict';
   const byId = id => document.getElementById(id);
-  const visible = el => !!el && el.style.display !== 'none' && !el.hidden;
+  const visible = el => !!el && el.style.display !== 'none' && !el.hidden && getComputedStyle(el).display !== 'none';
   const state = { screen: '', drawer: null, returnFocus: null, sandbox: false, frame: 0, unitSignature: '', tacticalSelection: null, seenToasts: new WeakSet(), notifications: [] };
   const titles = { setup: 'Подготовка операции', units: 'Ваши подразделения', briefing: 'Задачи и обстановка', battles: 'Текущие бои', orders: 'Приказы выбранного подразделения', events: 'Уведомления', tools: 'Управление и настройки' };
   const stageNames = { placement: '1/5 · Размещение', fortifications: '2/5 · Укрепления', communications: '3/5 · Связь', cards: '4/5 · Карты', orders: 'Операция · Приказы' };
@@ -218,6 +218,13 @@
       '#mapViewPanel button[onclick="setOpMapMode(\'editTerrain\')"]', '#mapViewPanel button[onclick="exportTerrainMap()"]',
       '#mapViewPanel button[onclick="showMapCodeModal()"]', '#mapViewPanel button[onclick="showStartPositionsCode()"]', '#mapViewPanel button[onclick="importTerrainMap()"]'];
     selectors.forEach(s => document.querySelectorAll(s).forEach(el => el.classList.add('player-editor-only')));
+    const terrainAllowed = typeof standaloneMapEditable === 'function' && standaloneMapEditable();
+    ['#repoMapLoadPanel', '#mapTab button[onclick="setMapMode(\'edit\')"]', '#mapTab button[onclick="exportCurrentMap()"]', '#mapTab button[onclick="rotateSelectedHex()"]'].forEach(selector => {
+      const el = document.querySelector(selector); if (el) el.classList.toggle('player-editor-only', !terrainAllowed);
+    });
+    const repoMaps = byId('repoMapLoadPanel');
+    if (repoMaps && terrainAllowed && byId('playerTacticalActions')) move('repoMapLoadPanel', byId('playerTacticalActions'));
+    else if (repoMaps && byId('playerTacticalDrawer')) move('repoMapLoadPanel', byId('playerTacticalDrawer').querySelector('.player-drawer-content'));
     const solo = byId('standaloneSetupPanel');
     // Enemy placement remains a normal part of standalone setup; its whole panel is restored there.
     document.body.classList.toggle('player-standalone-setup', !!(solo && visible(solo) && typeof inStandaloneBattle !== 'undefined' && inStandaloneBattle));

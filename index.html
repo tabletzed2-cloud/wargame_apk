@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.222 — операция</title>
+  <title>Боевой модуль v13.223 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -20,7 +20,7 @@
 
    <!-- Главное меню -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.222</h1>
+    <h1>⚔️ Боевой модуль v13.223</h1>
     <button class="menu-btn" onclick="quickStartCampaign()" style="background:#27ae60; font-weight:700;">⚡ Быстрый старт</button>
     <button class="menu-btn" onclick="openBattle()">⚡ Бой</button>
     <button class="menu-btn" onclick="openCampaign()">🎖️ Кампания</button>
@@ -33,7 +33,7 @@
     <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить данные</button>
     <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
     <!-- ⚡ v13.041 / v13.059: версия + рабочее принудительное обновление сервис-воркера -->
-    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.222</p>
+    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.223</p>
     <button class="menu-btn" onclick="forceAppUpdate()" style="background:#8e44ad;">🔄 Обновить игру (свежая версия)</button>
     <p id="appUpdateStatus" role="status" aria-live="polite" style="display:none; color:#aaa; font-size:0.85rem; margin:4px 0;"></p>
     <p style="color:#aaa; margin-top:30px;">Если кнопка «Выход» не работает – просто закройте вкладку.</p>
@@ -76,7 +76,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.222 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.223 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -97,11 +97,14 @@
     <div class="section" id="standalonePrepPanel">
       <h3>Подготовка к бою</h3>
       <div id="factionEmblem" style="margin-bottom:8px; display:flex; align-items:center; gap:8px;"></div>
+      <div id="battleBuilder"></div>
+      <details id="legacyBattleRoster"><summary>Поштучное добавление (старый список)</summary>
       <label>Фильтр по фракции: <select id="battleFactionFilter" onchange="renderTemplateSelection(); renderFactionInfoForFilter()"><option value="">Все фракции</option></select></label>
       <label>Шаблоны отрядов (отметьте нужные и нажмите "Добавить в бой"):</label>
       <div id="templateSelection"></div>
       <button onclick="addSelectedTemplatesToBattle()">Добавить выбранные в бой</button>
       <button onclick="clearAllSquads()">Очистить все отряды</button>
+      </details>
       <!-- ⚡ v13.038: кнопка «Сбросить данные» перенесена в главное меню -->
     </div>
     <hr>
@@ -735,7 +738,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.222';
+var APP_VERSION = 'v13.223';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -995,6 +998,9 @@ updateUI();
   document.getElementById('btnReturnToCampaign').style.display = 'none';
   appData.currentBattleId = null;
   syncCampaignBattleTabVisibility();
+  openTab(null, 'battleTab');
+  initMap();
+  if (typeof renderBattleBuilder === 'function') renderBattleBuilder();
   // ⚡ v13.216 (п.7): панель настройки одиночного боя (роли/стороны входа/автосстановка).
   try { renderStandaloneSetupPanel(); } catch (e) { console.warn('standalone setup panel:', e && e.message); }
 }
@@ -8080,6 +8086,7 @@ function syncFactionCatalogs() {
             syncWeaponList(sf.crewWeapons, df.crewWeapons);
         });
         repairSavedPenetrationTables(appData, d);
+        if (typeof repairAirfMortarIcons === 'function') repairAirfMortarIcons(appData);
         // ⚡ v13.148 (п.1): в общем каталоге сейва лежали КОПИИ всех карточек BeVe,
         //    поэтому в разделе «Общие» они показывались рядом с фракционными.
         //    Убираем копии — карточка принадлежит либо фракции, либо общему списку.
@@ -27174,6 +27181,7 @@ function deepCloneGameData(value) {
     try { return JSON.parse(JSON.stringify(value)); } catch (e) { return value; }
 }
 function getOpUnitByName(name, side) {
+    if (typeof inStandaloneBattle !== 'undefined' && inStandaloneBattle && !appData.currentBattleId && typeof battleBuilderUnits === 'function') return battleBuilderUnits(side === 'enemy' ? 'enemy' : 'player').find(unit => unit.name === name) || null;
     const units = side === 'enemy' ? ((appData.campaign || {}).enemyOpUnits || []) : ((appData.campaign || {}).opUnits || []);
     return units.find(u => u && u.name === name) || null;
 }
@@ -28588,6 +28596,11 @@ function renderCardCatalogReference(container) {
 function renderCardSelectionForBattle() {
     const container = document.getElementById('cardSelectionForBattle');
     if (!container) return;
+    if (typeof inStandaloneBattle !== 'undefined' && inStandaloneBattle && !appData.currentBattleId &&
+        typeof battleBuilderUnits === 'function' && battleBuilderUnits('player').length && typeof cardTabMode === 'function' && cardTabMode() === 'pick') {
+        container.innerHTML = '<p>Карточки выбираются для каждого взвода в конструкторе сторон и закрепляются до конца боя.</p><button onclick="openTab(null, \'battleTab\')">Открыть конструктор</button>';
+        return;
+    }
     // ⚡ v13.143 (п.6): в справочном режиме — просто карточки, без выбора
     if (typeof syncCardTabModeButtons === 'function') syncCardTabModeButtons();
     if (typeof cardTabMode === 'function' && cardTabMode() === 'reference') {
@@ -28840,6 +28853,7 @@ async function activateSelectedCampaignCards() {
 }
 
 function activateSelectedCards() {
+  if (typeof battleBuilderUnits === 'function' && typeof inStandaloneBattle !== 'undefined' && inStandaloneBattle && !appData.currentBattleId && battleBuilderUnits('player').length) { log('Карточки выбираются отдельно для каждого взвода в конструкторе сторон.'); return; }
   if (getCurrentCampaignBattle()) { activateSelectedCampaignCards(); return; }
   const selectedDivs = document.querySelectorAll('.card-item.selected');
   if (selectedDivs.length === 0) return;
@@ -29871,7 +29885,8 @@ function populateCardsEditorFactionSelect() {
       document.querySelectorAll('.tabcontent').forEach(e => e.style.display = 'none');
       document.querySelectorAll('.tablinks').forEach(e => e.classList.remove('active'));
       document.getElementById(tabName).style.display = 'block';
-      evt.currentTarget.classList.add('active');
+      if (evt && evt.currentTarget) evt.currentTarget.classList.add('active');
+      else document.querySelector(`.tablinks[onclick*="'${tabName}'"]`)?.classList.add('active');
       const container = document.getElementById('mapContainer'); if (container) { container.scrollLeft = 0; container.scrollTop = 0;};
       if (tabName === 'rosterTab') buildRosterEditor();
       else if (tabName === 'weaponTab') { populateFactionSelect(); loadWeaponTable(); }
@@ -30856,8 +30871,6 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
           ctx.arc(x, y, reach, axis - half, axis + half);
           ctx.closePath();
         }
-        ctx.fillStyle = spec.role === 'rear' ? 'rgba(255,92,138,.15)' : 'rgba(255,140,66,.18)';
-        ctx.fill();
         ctx.strokeStyle = colors[spec.role] || '#ff8c42';
         ctx.lineWidth = Math.max(2, size * 0.045);
         if (spec.deg < 360) {
@@ -30868,7 +30881,7 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
             ctx.stroke();
           });
           ctx.setLineDash([]);
-        } else ctx.stroke();
+        } else { ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]); }
       });
       const angle = facingIndex * Math.PI / 3;
       ctx.strokeStyle = '#ffe066';
@@ -32256,7 +32269,10 @@ async function loadMapFromRepo() {
     return;
   }
   const file = sel.value;
+  if (typeof inStandaloneBattle !== 'undefined' && inStandaloneBattle && typeof standaloneMapEditable === 'function' && !standaloneMapEditable()) { log('Карта боя уже закреплена.'); return false; }
   console.log('Загрузка карты из файла:', file);
+  const standaloneTerrainRequest = typeof standaloneMapEditable === 'function' && standaloneMapEditable();
+  const expectedTerrainMap = appData.map;
 
   try {
     const response = await fetch(file, { cache: 'no-cache' });
@@ -32286,6 +32302,11 @@ async function loadMapFromRepo() {
 
     if (!grid || Object.keys(grid).length === 0) {
       throw new Error('Сетка карты пуста или отсутствует');
+    }
+
+    if (standaloneTerrainRequest) {
+      if (!standaloneMapEditable() || appData.map !== expectedTerrainMap) { log('Загрузка карты отменена: подготовка уже изменилась.'); return false; }
+      standaloneApplyTerrain(grid, file, baseHexSize, zoomLevel); return;
     }
 
     // Заменяем текущую карту
@@ -43987,6 +44008,7 @@ function standaloneRosterEditable() {
         !(appData.campaign && appData.campaign.online) && panel && panel.style.display !== 'none';
 }
 function renderStandaloneEnemyRoster() {
+    if (typeof renderBattleBuilder === 'function') renderBattleBuilder();
     const panel = document.getElementById('standaloneEnemyRoster');
     if (!panel || !standaloneRosterEditable()) return;
     panel.replaceChildren();
@@ -44102,6 +44124,8 @@ function standaloneAutoPlacePlayer() {
     return placed;
 }
 function standaloneStartBattle() {
+    if (!Object.keys(appData.map.grid || {}).length) initMap();
+    if (!(appData.squads || []).length || !(appData.map.enemySquads || []).length) { log('Добавьте подразделения обеих сторон перед началом боя.'); return false; }
     const setup = standaloneSetupState();
     standaloneAutoPlaceEnemy();
     standaloneAutoPlacePlayer();
@@ -44112,6 +44136,7 @@ function standaloneStartBattle() {
     appData.currentTurn = 1;
     const panel = document.getElementById('standaloneSetupPanel');
     if (panel) panel.style.display = 'none';
+    if (typeof renderBattleBuilder === 'function') renderBattleBuilder();
     log(`⚔️ Одиночный бой начат: ${firstSide === 'enemy' ? 'атакует противник' : 'атакуете вы'}; вход атакующего со сторон(ы): ${(setup.entryDirs || []).join(', ')}.`);
     if (firstSide === 'enemy' && window.tacticalEnemyAI && typeof window.tacticalEnemyAI.schedulePhase === 'function') {
         try { window.tacticalEnemyAI.schedulePhase(); } catch (e) { console.warn('enemy first phase:', e && e.message); }
@@ -53021,6 +53046,7 @@ window.uxGatesRefresh = function () { uxApplyGates(); uxRenderActionBar(); };
 </script>
 <script src="js/combat_feedback.js"></script>
 <script src="js/action_preview.js"></script>
+<script src="js/battle_setup.js"></script>
 <script src="js/player_ui.js"></script>
 </body>
 </html>
