@@ -288,3 +288,25 @@
 #combatReportDialog section { border-top:1px solid #59636c; margin-top:12px; }
 .ux-toast { flex-wrap:wrap; }
 .ux-toast > button { min-height:44px; }
+/* Initial roster entry must scroll even before the first tab switch. */
+#battleApp > .tabcontent:not(#mapTab) { box-sizing: border-box; }
+.player-ui #battleApp:not([style*="display: none"]) #battleTab { overflow: visible; }
+#battleBuilder { border: 1px solid #496173; border-radius: 8px; padding: 10px; }
+.battle-builder-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.battle-builder-controls input { min-width: 150px; flex: 1; }
+.battle-builder-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+.battle-builder-columns > section { min-width: 0; max-height: 52dvh; overflow: auto; overscroll-behavior: contain; }
+.battle-builder-columns article { border: 1px solid #496173; border-radius: 7px; padding: 10px; margin-bottom: 8px; }
+.battle-builder-columns p { margin: 5px 0; }
+.battle-builder-columns button { min-height: 38px; }
+.battle-builder-dialog { width: min(680px,90vw); max-height: 80dvh; overflow: auto; box-sizing: border-box; background:#17232d; color:#edf5fa; }
+.battle-builder-dialog label { display:block; margin: 10px 0; }
+@media (max-width: 640px) { .battle-builder-columns { grid-template-columns:1fr; } .battle-builder-columns > section { max-height: 40dvh; } }
+.battle-builder-pane-buttons { display:none; }
+@media (max-width: 640px) {
+  .battle-builder-pane-buttons { display:flex; gap:8px; margin-top:8px; }
+  .battle-builder-pane-buttons button[aria-pressed="true"] { background:#1d4965; border-color:#61baf5; }
+  #battleBuilder[data-pane="catalog"] #battleBuilderForce,
+  #battleBuilder[data-pane="force"] #battleBuilderCatalog { display:none; }
+  .battle-builder-columns > section { max-height: 55dvh; }
+}

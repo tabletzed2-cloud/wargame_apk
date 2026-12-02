@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.221 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.224 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ⚡ v13.061: current release data and terrain definitions; absent texture variants no longer referenced.
 // ==================== КОНСТАНТЫ И ДАННЫЕ ==================== 
 // Типы местности
@@ -420,9 +420,9 @@ const BATTALION_PRESETS = {
              ]
           },
       { type: "mortar_battery", name: "Батарея 82-мм миномётов", icon: "images/мин аирф 82.png", templates: [
-          { name: "Миномет 82-мм №1", templateName: "Минометный расчёт 82-мм №1" },
-          { name: "Миномет 82-мм №2", templateName: "Минометный расчёт 82-мм №2" },
-          { name: "Миномет 82-мм №3", templateName: "Минометный расчёт 82-мм №3" }
+          { name: "Миномет 82-мм №1", templateName: "Минометный расчёт 82-мм №1", icon: "images/мин аирф 82 1.png" },
+          { name: "Миномет 82-мм №2", templateName: "Минометный расчёт 82-мм №2", icon: "images/мин аирф 82 2.png" },
+          { name: "Миномет 82-мм №3", templateName: "Минометный расчёт 82-мм №3", icon: "images/мин аирф 82 3.png" }
       ]},
       { type: "hq", name: "1-й Саперный взвод", icon: "images/штаб1 саперский.png", squads: [
               { name: "Саперное отделение №1", templateName: "Саперное отделение №1" },

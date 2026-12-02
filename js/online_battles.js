@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.221
+// ⚡ BUILD-МАРКЕР: v13.224
 // v13.062: monotonic turn handoff; synchronize routing and melee without stale phase rollback.
 // ⚡ v13.061: sync retreat state and attacker/defender phase in online battle snapshots.
 // ============================================================
@@ -256,8 +256,23 @@ function onlineBattleSnapshot(battle, status) {
             .map(marker => ({ col: Number(marker.col), row: Number(marker.row), label: 'Шум', turn: Number(marker.turn) || snapshotTurn, expiresTurn: Number(marker.expiresTurn) || snapshotTurn })),
         // ⚡ v13.054 (R39#4): подавление отрядов оппонента моим огнём с карты
         //    {имя отряда: метка времени} — у оппонента отряд получит «Подавлен»
+        panzerOut: onlineSupPlain(battle.onlinePanzerOut),
         supOut: onlineSupPlain(battle.onlineSupOut)
     };
+}
+
+function onlineApplyPanzerblindeEvents(battle, events, mySquads) {
+    let changed = false;
+    battle.onlinePanzerSeen = battle.onlinePanzerSeen || {};
+    Object.entries(events || {}).forEach(([name, stamp]) => {
+        if (!Number.isFinite(stamp) || stamp <= (battle.onlinePanzerSeen[name] || 0)) return;
+        const squad = mySquads.find(s => s && s.name === name && (s.armor || s.isVehicle));
+        if (!squad) return;
+        battle.onlinePanzerSeen[name] = stamp;
+        squad.panzerblindePhasesRemaining = 2;
+        changed = true;
+    });
+    return changed;
 }
 
 function onlineSupPlain(map) {
@@ -517,6 +532,9 @@ function onlineReanchorBattleToHex(battle, hexKey) {
 // ---------- ПРИЁМ ----------
 function onlineApplyCloudBattles(state) {
     if (!onlineBattlesEnabled()) return;
+    // ⚡ v13.224: отдельный бой обрабатывает снимки через onlineStandaloneOnSnapshot,
+    //    а не через общий облачный путь кампании (иначе дублирующий merge/зеркала).
+    if (typeof onlineStandaloneRoom === 'function' && onlineStandaloneRoom()) return;
     if (!state) return;
     const oppRole = (typeof onlineOppRole === 'function') ? onlineOppRole() : (ONLINE.role === 'p1' ? 'p2' : 'p1');
     const oppBattles = (state[oppRole] && state[oppRole].battles) || null;
@@ -595,6 +613,7 @@ function onlineApplyCloudBattles(state) {
 
 // Повторная проверка облака (после выхода из боя: отложенные зеркала)
 function onlineBattlesRecheck() {
+    if (typeof onlineStandaloneRoom === 'function' && onlineStandaloneRoom()) { onlineStandaloneOnSnapshot(); return; }
     if (!onlineBattlesEnabled() || !ONLINE.match) return;
     onlineApplyCloudBattles(ONLINE.match.state || {});
 }
@@ -1058,6 +1077,7 @@ function onlineMergeOppBattle(battle, e) {
     const mySquads = onlineBattleMySquads(battle);
     const theirOut = e.dmgOut || {};
     // ⚡ v13.054 (R39#4): подавление моих отрядов огнём оппонента (supOut: имя → метка)
+    if (onlineApplyPanzerblindeEvents(battle, e.panzerOut, mySquads)) changed = true;
     const theirSup = e.supOut || {};
     if (!battle.onlineSupSeen) battle.onlineSupSeen = {};
     Object.keys(theirSup).forEach(name => {

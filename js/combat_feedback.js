@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.221
+// ⚡ BUILD-МАРКЕР: v13.224
 // Presentation only: no dice, AP spending, target discovery or rule changes.
 function combatDetailedReportsEnabled() {
     try { return localStorage.getItem('wargame.detailedCombatReports') === 'true'; } catch (e) { return false; }
@@ -104,6 +104,7 @@ function combatDistanceFacts(squad, target, type, distance, extra) {
         if (resolved === 'vehicle') {
             const night=!tacticalIlluminationActive(currentTurn) && typeof getNightModifier==='function' && getNightModifier()<1;
             const penalty=tacticalArmoredRangePenalty(squad,target,distance,night);
+            if (!tacticalPenetrationDistanceKnown(p.weapon,distance)) return `${name}: нет данных пробития на ${distance} гекс. — выстрел по броне недоступен.`;
             return `${name}: пробитие на ${distance} гекс. — ${tacticalPenetrationAtDistance(p.weapon,distance)} мм (по таблице); штраф за дальность ${penalty?'−'+penalty+' (движущаяся цель)':'0'}.`;
         }
         if (p.maximum) return `${name}: максимальная дальность ${Number.isFinite(p.range)?p.range:'вся карта'}${Number.isFinite(p.range)?' гекс.':''}; штраф точности за дальность 0${distance>p.range?' · вне дальности':''}.`;

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.221
+// ⚡ BUILD-МАРКЕР: v13.224
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -34,6 +34,7 @@ var MAP_ACTION_LOC_KEYS = ['ricochet', 'hull', 'suspension', 'turret', 'engine',
 
 // Описание действий: какие цели допустимы и при каких условиях кнопка видна
 var MAP_ACTION_DEFS = [
+    {id:'panzerblinde', label:'💥 Ослепляющая граната', targets:'vehicle', maxDist:1, show:s => !s.armor && Number(s.panzerblindeCharges)>0},
     {id:'thermite', aiOnly:true, label:'🧨 Термитный заряд', targets:'any', maxDist:1, show:s => Number(s.thermiteCharges)>0},
     {id:'flamethrower', aiOnly:true, label:'🔥 Огнемёт РОКС', targets:'infantry', maxDist:1, show:s => !!(s.effects && s.effects.flamethrower && s.effects.flamethrower.charges>0)},
     { id: 'smallArms',       label: '🔫 Стрелковое / пулемёты', targets: 'infantry',      small: true,
@@ -294,6 +295,11 @@ function mapActionEvalTarget(def, shooterIdx, enemyIdx, extra, shooterSide) {
         })) { out.reason = 'цель вне сектора выбранного оружия'; return out; }
     }
     if (shooterSquad && !tacticalBtrCanFire(shooterSquad) && ['smallArms','vehicle','ordnance'].includes(def.id)) {out.reason='Без десанта БТР не стреляет.';return out;}
+    if (def.id === 'panzerblinde') {
+        if (!(shooterSquad.panzerblindeCharges > 0)) {out.reason='Нет ослепляющих гранат';return out;}
+        if (Number(enemy.panzerblindePhasesRemaining)>0) {out.reason='Экипаж уже ослеплён';return out;}
+        if (typeof tacticalHasLineOfSight==='function' && !tacticalHasLineOfSight(sPos,tPos)) {out.reason='Нет линии видимости';return out;}
+    }
     if (['thermite','flamethrower'].includes(def.id)) {
         if (!def.show(shooterSquad)) {out.reason='Нет зарядов';return out;}
         if (typeof tacticalHasLineOfSight === 'function' && !tacticalHasLineOfSight(sPos,tPos)) {out.reason='Нет линии видимости';return out;}
@@ -358,6 +364,15 @@ function mapActionEvalTarget(def, shooterIdx, enemyIdx, extra, shooterSide) {
     if (def.small) {
         const blocked = smallArmsBlockedByForest(grid, shooterIdx, enemyIdx, shooterSide);
         if (blocked) { out.reason = `лес глубиной ${blocked.depth} (>2)`; return out; }
+    }
+    if (typeof mapResolvedAttackType==='function' && mapResolvedAttackType(def.id,shooterSquad,enemy,extra)==='vehicle') {
+        const selected=extra && extra.vehicleWeaponKey || appData.map.selectedVehicleFireWeaponKey;
+        const lib=mapActionCrewWeapons(shooterSquad);
+        const backed=(shooterSquad.crewInstances || []).some(ci=>{
+            const w=lib.find(w=>w.name===ci.weaponName);
+            return w && ['at_gun','tank_gun'].includes(w.type) && (!selected || !shooterSquad.armor || ci.uniqueKey===selected) && tacticalPenetrationDistanceKnown(w,out.dist);
+        });
+        if (!backed) {out.reason='Нет данных пробития на дистанции '+out.dist+' гекс.';return out;}
     }
     out.ok = true;
     return out;
@@ -571,9 +586,6 @@ function renderMapActionPanel() {
         // ⚡ v13.094 (п.9): способности от бонусных карточек — в возможных действиях отряда
         if ((squad.thermiteCharges || 0) > 0) {
             html += `<button onclick="selectSquad(${idx}); useThermiteCharge(); renderMapActionPanel();" ${utilityDisabled} title="Карточка «Термитный заряд»: бронетехника или ДОТ в своём/соседнем гексе (1 гекс). Броня любой толщины не спасает; по ДОТу — выбор двери или конкретной амбразуры; при постановке боец может погибнуть">🧨 Термитный заряд (${Number(squad.thermiteCharges)})</button>`;
-        }
-        if ((squad.panzerblindeCharges || 0) > 0) {
-            html += `<button onclick="selectSquad(${idx}); usePanzerblinde(); renderMapActionPanel();" ${utilityDisabled} title="Карточка «Ослепляющие гранаты Panzerblinde»">💥 Ослепляющая граната (${Number(squad.panzerblindeCharges)})</button>`;
         }
         if ((squad.smokeGrenades || 0) >= 3 && !squad.armor) {
             html += `<button onclick="selectSquad(${idx}); deploySmokeScreen(); renderMapActionPanel();" ${utilityDisabled} title="Карточка «Дымовые гранаты»: завеса на своём гексе (3 гранаты)">🌫️ Дымовая завеса (${Number(squad.smokeGrenades)} гр.)</button>`;
@@ -1343,6 +1355,7 @@ function mapRunAttack(type, extra) {
             appData.map.pendingFlamethrower = {squadIdx:currentSquadIndex,side:enemySide?'enemy':'player'};
             return flamethrowerStrikeAtHex(pos.key);
         }
+        case 'panzerblinde': return tacticalPanzerblindeAttack();
         case 'smallArms': return attackSmallArms();
         case 'ordnance': return attackOrdnance();
         case 'vehicle': return attackVehicle();
@@ -1589,6 +1602,9 @@ function reportAttackOutcome(kind, data) {
         case 'smallArms':
             if (mapActionEnemyIsVehicle(enemy)) {res.notes.push('Броня защищает экипаж от стрелкового огня.');break;}
             applyDamagePointsToEnemy(enemy, data.hits || 0, res);
+            break;
+        case 'panzerblinde':
+            if (data.hits > 0) res.notes.push('экипаж ослеплён на две собственные фазы');
             break;
         case 'dotmg':
             if (mapActionEnemyIsVehicle(enemy)) res.notes.push('пулемёт ДОТа не наносит урон бронетехнике');

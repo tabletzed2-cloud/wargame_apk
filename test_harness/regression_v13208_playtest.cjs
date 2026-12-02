@@ -324,10 +324,11 @@ function makeGrid(ctx, size = 7, type = 'grass') {
 
 // ───────────────────────── п.18: пополнение боеприпасов после боя ─────────────────────────
 {
-  ok(/const refillUnitAmmo = unit => \{/.test(HTML) &&
-     /\(appData\.campaign\.opUnits \|\| \[\]\)\.forEach\(refillUnitAmmo\)/.test(HTML) &&
-     /\(appData\.campaign\.enemyOpUnits \|\| \[\]\)\.forEach\(refillUnitAmmo\)/.test(HTML),
-    'п.18: после боя обе стороны пополняют боеприпасы из взводного резерва');
+  const sync = sliceFunction(HTML, 'syncBattleLossesToCampaign');
+  ok(sync.includes('options && options.finalize') &&
+     sync.includes('(appData.campaign.opUnits || []).filter(unit => playerNames.has(unit.name)).forEach(refillUnitAmmo)') &&
+     sync.includes('(appData.campaign.enemyOpUnits || []).filter(unit => enemyNames.has(unit.name)).forEach(refillUnitAmmo)'),
+    'п.18: после завершения боя обе стороны пополняют только участвовавшие взводы; фазы не списывают резерв');
   ok(/\['small', 'ordnance'\]\.forEach\(kind => \{ try \{ platoonAmmoTopUpFromReserve\(unit, kind\); \} catch \(e\) \{\} \}\);/.test(HTML),
     'п.18: пополнение идёт до штатной выкладки через platoonAmmoTopUpFromReserve');
 }
