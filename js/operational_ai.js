@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.220
+// ⚡ BUILD-МАРКЕР: v13.221
 /* Single-player campaign AI. This script intentionally does nothing in online games. */
 function isOfflineCampaignAIEnabled() {
     const campaign = (typeof appData !== 'undefined' && appData) ? appData.campaign : null;
@@ -222,7 +222,7 @@ function operationalAIEnsureEnemyCards() {
                         return Number(prefersHQ && /штаб/i.test(b.name || '')) - Number(prefersHQ && /штаб/i.test(a.name || ''));
                     });
                     targetNames = orderedTargets.slice(0, Math.min(spec.count, orderedTargets.length)).map(squad => squad.name);
-                    if (targetNames.length < Math.min(spec.count, targetSquads.length)) continue;
+                    if (targetNames.length < spec.count) continue;
                     targets[item.card.name] = targetNames;
                 }
                 selected.push(item);

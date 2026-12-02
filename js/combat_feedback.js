@@ -1,0 +1,164 @@
+// ⚡ BUILD-МАРКЕР: v13.221
+// Presentation only: no dice, AP spending, target discovery or rule changes.
+function combatDetailedReportsEnabled() {
+    try { return localStorage.getItem('wargame.detailedCombatReports') === 'true'; } catch (e) { return false; }
+}
+function setCombatDetailedReports(enabled) {
+    try { localStorage.setItem('wargame.detailedCombatReports', String(!!enabled)); } catch (e) {}
+    document.querySelectorAll('[data-combat-detail-toggle]').forEach(el => { el.checked = !!enabled; });
+}
+function buildCombatFeedbackControls() {
+    const box = document.createElement('section'); box.className = 'combat-feedback-controls';
+    const label = document.createElement('label'), input = document.createElement('input');
+    input.type = 'checkbox'; input.checked = combatDetailedReportsEnabled(); input.dataset.combatDetailToggle = '1';
+    input.addEventListener('change', () => setCombatDetailedReports(input.checked));
+    label.append(input, document.createTextNode(' Подробный отчёт после каждой моей атаки'));
+    const history = document.createElement('button'); history.type = 'button'; history.textContent = 'Журнал атак / подробности';
+    history.addEventListener('click', () => showCombatReportHistory());
+    box.append(label, history); return box;
+}
+function recordCombatFeedback(kind, result, options) {
+    options = options || {};
+    const text = result.text || `${kind}: ${result.shooterName || 'Отряд'} → ${result.targets || 'цель'} · попаданий ${result.hits || 0} · урон ${result.damage || 0}` +
+        (kind === 'ПТО' ? ` · пробитий ${result.penetrations || 0} · уничтожено ${result.destroyed || 0}` : ` · погибло ${result.killed || 0}`);
+    // Store only display data, not references to squads or whole maps. Bounded in saves.
+    const report = { kind, text: String(text), turn: typeof currentTurn === 'number' ? currentTurn : 0,
+        details: JSON.parse(JSON.stringify(result)), time: Date.now() };
+    appData.combatReports = (appData.combatReports || []).concat(report).slice(-50);
+    if (options.persist && typeof saveData === 'function') saveData();
+    if (!options.alreadyLogged && typeof log === 'function') log(text);
+    if (!options.silent && typeof toast === 'function') {
+        const brief = String(text).length > 220 ? String(text).slice(0, 217) + '…' : String(text);
+        const el = toast(brief, 'info');
+        if (el) {
+            const more = document.createElement('button'); more.type = 'button'; more.textContent = 'Подробнее';
+            more.addEventListener('click', () => showCombatReportHistory(report)); el.append(more);
+        }
+    }
+    if (!options.silent && combatDetailedReportsEnabled()) showCombatReportHistory(report);
+    return report;
+}
+function showCombatReportHistory(selected) {
+    let dialog = document.getElementById('combatReportDialog');
+    if (!dialog) {
+        dialog = document.createElement('dialog'); dialog.id = 'combatReportDialog';
+        dialog.setAttribute('aria-label', 'Журнал атак'); document.body.append(dialog);
+    }
+    const focus = document.activeElement;
+    dialog.replaceChildren();
+    const title = document.createElement('h2'); title.textContent = selected ? 'Подробности атаки' : 'Последние 50 атак';
+    const close = document.createElement('button'); close.type = 'button'; close.textContent = 'Закрыть';
+    close.onclick = () => dialog.close(); dialog.append(title, close);
+    dialog.onclose = () => { if (focus && focus.isConnected) focus.focus({preventScroll:true}); };
+    const names = { shooterName: 'Стрелок', targets: 'Цели', distance: 'Дистанция (гексы)', shots: 'Выстрелы', hits: 'Попадания', damage: 'Урон', killed: 'Погибло', wounded: 'Ранено', spentAP: 'Затраты ОД', penetrations: 'Пробития', penetration: 'Пробитие (мм)', destroyed: 'Уничтожено', details: 'Детали', notes: 'Примечания', vehicleResults: 'Техника' };
+    const reports = selected ? [selected] : (appData.combatReports || []).slice().reverse();
+    if (!reports.length) { const p = document.createElement('p'); p.textContent = 'Атак пока нет.'; dialog.append(p); }
+    reports.forEach(report => {
+        const section = document.createElement('section'), h = document.createElement('h3');
+        h.textContent = report.text; section.append(h);
+        Object.entries(names).forEach(([key, label]) => {
+            const value = (report.details || {})[key]; if (value === undefined || value === null) return;
+            const p = document.createElement('p');
+            p.textContent = label + ': ' + (typeof value === 'object' ? JSON.stringify(value) : String(value)); section.append(p);
+        });
+        dialog.append(section);
+    });
+    if (!dialog.open) dialog.showModal(); close.focus();
+}
+
+// Each entry corresponds to a live weapon; the range display never reads enemies.
+function combatWeaponProfiles(squad, type, extra) {
+    if (!squad) return [];
+    const out = [], cws = getFactionCrewWeapons(squad.faction) || [];
+    const selected = appData.map && appData.map.selectedVehicleFireWeaponKey;
+    const crewIndices = new Set();
+    (squad.crewInstances || []).forEach((ci, index) => {
+        (ci.fighterIndices || []).forEach(i => crewIndices.add(i));
+        if (ci.active === false || ['destroyed', 'blinded'].includes(ci.status) ||
+            !(ci.fighterIndices || []).some(i => squad.fighters[i]?.hp > 0 && !squad.fighters[i].isAway)) return;
+        if (squad.armor && selected && ci.uniqueKey !== selected && type) return;
+        const w = cws.find(w => w.name === ci.weaponName); if (!w) return;
+        if (type === 'dotmg' && index !== Number(extra)) return;
+        if (type && !({smallArms:['mg'], sniper:[], dotmg:['mg'], suppressiveFire:['mg'], ordnance:['mortar','at_gun','tank_gun'], vehicle:['at_gun','tank_gun'], molotovCrew:['mortar'], ampulomet:['mortar']}[type] || []).includes(w.type)) return;
+        if (type === 'molotovCrew' && !w.isMolotov || type === 'ampulomet' && !w.isAmpulomet) return;
+        const incendiary = (!type || type === 'molotovCrew' || type === 'ampulomet') && !!(w.isMolotov || w.isAmpulomet);
+        const maximum = ['mortar','at_gun','tank_gun'].includes(w.type) && !incendiary;
+        out.push({key:'crew:'+index, weapon:w, ci, index, maximum,
+            range: maximum ? getTacticalCrewWeaponRange(w, squad) : Number(w.effectiveRange) || (incendiary ? w.isAmpulomet ? 8 : 3 : 0),
+            mode: incendiary ? 'incendiary' : 'small'});
+    });
+    if (!type || ['smallArms','sniper','suppressiveFire'].includes(type)) {
+        const weapons = getFactionWeapons(squad.faction) || [];
+        (squad.fighters || []).forEach((f,i) => {
+            if (!f || f.hp <= 0 || f.isAway || crewIndices.has(i) || squad.armor || /ДОТ/.test(squad.name || '')) return;
+            const w = weapons.find(w => w.name === f.weapon); if (!w || type === 'sniper' && !w.sniper) return;
+            if (!out.some(p => p.weapon.name === w.name)) out.push({key:'personal:'+w.name,weapon:w,range:Number(w.effectiveRange)||0,mode:'small',maximum:false});
+        });
+    }
+    return out;
+}
+function combatDistanceFacts(squad, target, type, distance, extra) {
+    const resolved = typeof mapResolvedAttackType === 'function' ? mapResolvedAttackType(type,squad,target,extra) : type;
+    return combatWeaponProfiles(squad,resolved,extra).map(p => {
+        const name = p.weapon.name;
+        if (resolved === 'vehicle') {
+            const night=!tacticalIlluminationActive(currentTurn) && typeof getNightModifier==='function' && getNightModifier()<1;
+            const penalty=tacticalArmoredRangePenalty(squad,target,distance,night);
+            return `${name}: пробитие на ${distance} гекс. — ${tacticalPenetrationAtDistance(p.weapon,distance)} мм (по таблице); штраф за дальность ${penalty?'−'+penalty+' (движущаяся цель)':'0'}.`;
+        }
+        if (p.maximum) return `${name}: максимальная дальность ${Number.isFinite(p.range)?p.range:'вся карта'}${Number.isFinite(p.range)?' гекс.':''}; штраф точности за дальность 0${distance>p.range?' · вне дальности':''}.`;
+        const penalty = tacticalDistancePenalty(distance,p.range,p.mode);
+        return `${name}: эффективная дальность ${p.range} гекс. · штраф за дальность ${penalty ? '−'+penalty : '0'}.`;
+    });
+}
+var combatRangeSelection = { squad: null, key: null };
+function selectedCombatRangeProfile(squad) {
+    const pending = appData.map.pendingMapAttack;
+    const profiles = combatWeaponProfiles(squad, pending && pending.type, pending && pending.extra);
+    if (combatRangeSelection.squad === squad) {
+        const chosen = profiles.find(p => p.key === combatRangeSelection.key); if (chosen) return chosen;
+    }
+    return profiles.find(p=>p.weapon.type === 'mortar') || profiles[0] || null;
+}
+function selectCombatRangeWeapon(key) {
+    combatRangeSelection = {squad:appData.squads[mapActionSelectedIdx()],key};
+    redrawMap();
+}
+function combatRangeControls(squad) {
+    const pending=appData.map.pendingMapAttack, profiles=combatWeaponProfiles(squad,pending && pending.type,pending && pending.extra);
+    const selected=selectedCombatRangeProfile(squad); if (!selected) return '';
+    const esc=escapeCardHtml;
+    return `<label class="combat-range-control">Пунктир дальности: <select aria-label="Оружие для контура дальности" onchange="selectCombatRangeWeapon(this.value)">${profiles.map(p=>`<option value="${esc(p.key)}" ${p.key===selected.key?'selected':''}>${esc(p.weapon.name)}</option>`).join('')}</select> · ${selected.maximum?'максимальная':'эффективная'}: ${Number.isFinite(selected.range)?selected.range+' гекс.':'вся карта'}</label><small class="combat-range-hint">Без заливки. Контур учитывает сектор, но не препятствия и видимость; ${selected.maximum?'проверяйте доступность цели':'за контуром возможен огонь со штрафом'}.</small>`;
+}
+function combatRangeHexes(squad, profile, origin) {
+    const map=appData.map, keys=new Set();
+    Object.keys(map.grid).forEach(key=>{
+        const [col,row]=key.split(',').map(Number);
+        if (hexGridDistance(origin.col,origin.row,col,row)>profile.range) return;
+        if (profile.ci && !tacticalVehicleWeaponCanTarget(squad,profile.weapon.name,profile.weapon.type,key,profile.ci)) return;
+        if (profile.ci && /ДОТ/i.test(squad.name || '') && typeof tacticalWeaponFireSector === 'function') {
+            const sector=tacticalWeaponFireSector(squad,profile.index);
+            if (sector && !tacticalHexInFireSector(origin.key,key,sector,dotSectorWidthDeg(squad,profile.index))) return;
+        }
+        keys.add(key);
+    });
+    return keys;
+}
+function drawSelectedWeaponRange(ctx,size) {
+    const map=appData && appData.map;
+    if (!map || map.mode==='hexEdit' || typeof hexEditorState!=='undefined' && hexEditorState || getTacticalActiveSide()!=='player') return;
+    const idx=mapActionSelectedIdx(), squad=(appData.squads||[])[idx]; if (!squad || squad.hidden) return;
+    const origin=getBattleSquadHex(map.grid,idx,false), profile=selectedCombatRangeProfile(squad); if (!origin || !profile) return;
+    const keys=combatRangeHexes(squad,profile,origin);
+    ctx.save(); ctx.strokeStyle='#60dcff'; ctx.lineWidth=Math.max(2,size*.06); ctx.setLineDash([size*.25,size*.16]); ctx.beginPath();
+    (map.centers||[]).forEach(center=>{
+        if (!keys.has(center.key)) return;
+        const [c,r]=center.key.split(',').map(Number), offsets=r%2?[[1,0],[1,1],[0,1],[-1,0],[0,-1],[1,-1]]:[[1,0],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1]];
+        const vertices=reliefHexVertices(center.x,center.y,size);
+        offsets.forEach(([dc,dr],i)=>{
+            if (keys.has((c+dc)+','+(r+dr))) return;
+            const a=vertices[i],b=vertices[(i+1)%6];ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);
+        });
+    });
+    ctx.stroke();ctx.restore(); // Deliberately never fill the range area.
+}

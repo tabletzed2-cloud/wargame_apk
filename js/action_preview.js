@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.220
+// ⚡ BUILD-МАРКЕР: v13.221
 // Read-only presentation of known consequences. Never roll dice or simulate combat.
 function attackPreviewCost(squad, type) {
     if (['smallArms', 'sniper', 'dotmg'].includes(type)) return 2;
@@ -60,8 +60,9 @@ function buildMapAttackPreview(shooterIdx, enemyIdx, type, extra) {
     model.facts.push(`${squad.name} → ${target.name}`, `Гекс ${ev.hexKey} · дистанция ${ev.dist} гекс(ов)`);
     if (['smallArms', 'sniper', 'dotmg', 'ordnance', 'suppressiveFire'].includes(type)) {
         model.facts.push(`Укрытие: ${ev.cover && ev.cover.label || 'нет'} · сложность ${Math.min(10, 6 + (Number(ev.cover && ev.cover.mod) || 0))}`);
-        if (['sniper', 'ordnance'].includes(type)) model.warnings.push('Дальность и свойства конкретного оружия могут дополнительно ухудшать результат.');
+
     }
+    if (typeof combatDistanceFacts === 'function') model.facts.push(...combatDistanceFacts(squad,target,type,ev.dist,extra));
     model.cost = attackPreviewCost(squad, typeof mapResolvedAttackType === 'function' ? mapResolvedAttackType(type,squad,target,extra) : type);
     const ap = getAP(shooterIdx);
     if (model.cost != null) {
