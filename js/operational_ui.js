@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.219 — offline enemy visibility follows detection rules.
+// ⚡ BUILD-МАРКЕР: v13.221 — offline enemy visibility follows detection rules.
 (function () {
   'use strict';
 
@@ -608,6 +608,7 @@
       if (!point || !point.inside) { setMapMessage('Отпустите отряд над картой, чтобы поставить его на гекс.', '#e67e22'); return; }
       const sel = document.getElementById('opPlaceSelect');
       if (sel) sel.value = String(drag.id);
+      selectPlacementUnit(drag.id);
       if (typeof handleOpMapClick === 'function') handleOpMapClick({ clientX: event.clientX, clientY: event.clientY, __opPlacementDrop: true });
       updatePlacementTray(true);
       renderSetup();
@@ -832,7 +833,7 @@
     c.selectedOpUnit = unit;
     c.selectedPlaceUnitId = Number(id);
     // ⚡ v13.156 (п.6): игрок ВЫДЕЛИЛ отряд в панели размещения — только после
-    //    этого клик по карте в онлайне переносит его на гекс. Простой клик по
+    //    этого клик по карте переносит его на гекс в любом режиме. Простой клик по
     //    карте (без выделения) больше не двигает штаб батальона.
     c.opPlacementExplicitIndex = Number(id);
     const select = document.getElementById('opPlaceSelect');

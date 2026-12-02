@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.219
+// ⚡ BUILD-МАРКЕР: v13.221
 // Map-first presentation. Reuses live controls; never copies game state or combat handlers.
 (function () {
   'use strict';
@@ -121,6 +121,7 @@
     if (tabs) { tabs.classList.add('player-support-tabs'); nav.append(tabs); }
     const hint = node('p', '', 'player-muted', 'Командный режим включает приказы, связь и посыльных. Он не меняет сложность ИИ.');
     sections.tools.prepend(hint);
+    if (typeof buildCombatFeedbackControls === 'function') sections.tools.prepend(buildCombatFeedbackControls());
     const sandbox = node('label', '', 'player-sandbox-switch');
     const check = node('input', 'playerSandboxToggle'); check.type = 'checkbox';
     check.addEventListener('change', () => {
@@ -199,7 +200,7 @@
     if (turn) header.append(turn);
     const battleActions = byId('tacticalRoundActions');
     const ret = byId('btnReturnToCampaign'); if (ret) header.append(ret);
-    if (battleActions) content.prepend(battleActions);
+    if (battleActions) header.append(battleActions);
     const emergency = byId('btnForceFinishBattleAsDraw');
     if (emergency) {
       const recovery = node('details', 'playerBattleRecovery');
@@ -208,6 +209,7 @@
     const history = node('details', 'playerTacticalHistory');
     history.append(node('summary', '', '', 'Уведомления текущей сессии'), node('div', 'playerTacticalEvents'));
     content.append(history);
+    if (typeof buildCombatFeedbackControls === 'function') content.prepend(buildCombatFeedbackControls());
   }
 
   function markEditorControls() {
@@ -335,7 +337,7 @@
       schedule();
     });
     document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && state.drawer) { closeDrawer(true); event.preventDefault(); }
+      if (event.key === 'Escape' && state.drawer && !document.querySelector('dialog[open]')) { closeDrawer(true); event.preventDefault(); }
     });
     window.addEventListener('resize', schedule);
   }

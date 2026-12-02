@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.219
+// ⚡ BUILD-МАРКЕР: v13.221
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
@@ -858,7 +858,7 @@ function renderPlacementPanel() {
             trayElR.innerHTML = `<div class="battle-placement-tray-title">🗂 Подкрепление — перетащите на карту (или тап — выбор в списке «Отряд»)</div>` +
                 placementTrayGroupsHtml(reinforcements, { emptyText: 'Подкрепление выставлено.' });
         }
-        el.innerHTML = reinforcementHtml;
+        el.innerHTML = reinforcementHtml + placementVehicleFacingHtml();
         el.style.display = 'block';
         try { if (typeof installBattlePlacementTray === 'function') installBattlePlacementTray(); } catch (e) {}
         return;
@@ -954,7 +954,7 @@ function renderPlacementPanel() {
                 });
         }
     }
-    el.innerHTML = html + cardHtml;
+    el.innerHTML = html + placementVehicleFacingHtml() + cardHtml;
     try { if (typeof installBattlePlacementTray === 'function') installBattlePlacementTray(); } catch (e) {}
     el.style.display = 'block';
 }
@@ -1057,9 +1057,10 @@ function placementRevealOfflineCombatants(battle) {
     if (!battle || !appData || !appData.campaign || appData.campaign.online ||
         !battle.placement || battle.placement.phase !== 'done' || battle.placement.ambush) return false;
     let changed = false;
-    const reveal = squads => (squads || []).forEach(squad => {
-        if (!squad || squad.isDestroyed || squad.isRetreated || squad.status === 'retreated' ||
-            (squad.hidden && squad.embarkedSquadIndex != null)) return;
+    const reveal = squads => (squads || []).forEach((squad,index) => {
+        const aboard = (squads || []).some(host => host && host.embarkedSquadIndex != null &&
+            (Number(host.embarkedSquadIndex) === index || (host.embarkedAdditionalPassengers || []).some(ref=>Number(ref.index)===index)));
+        if (!squad || squad.isDestroyed || squad.isRetreated || squad.status === 'retreated' || aboard) return;
         if (squad.hidden) { squad.hidden = false; changed = true; }
         if (!squad.detected) { squad.detected = true; changed = true; }
     });
@@ -1188,4 +1189,38 @@ function placementFinishReinforcements() {
     if (typeof refreshSquadToPlaceDropdown === 'function') refreshSquadToPlaceDropdown();
     if (typeof redrawMap === 'function') redrawMap();
     return true;
+}
+
+// Setup orientation is a placement operation, never a paid combat action.
+function placementVehicleFacingEditable(index) {
+    const squad = (appData.squads || [])[index];
+    if (!squad || !squad.armor || /ДОТ|дзот|бункер/i.test(squad.name || '') || squad.isDestroyed || squad.isRetreated || squad.isSurrendered ||
+        !(squad.fighters || []).some(f=>f && Number(f.hp)>0)) return false;
+    const battle = typeof getTacticalBattleRecord === 'function' ? getTacticalBattleRecord() : null;
+    if (battle && battle.placement) {
+        const p = battle.placement;
+        if (p.phase === 'placing') return !p.playerReady;
+        return !!p.reinforcementPending && (p.reinforcementUnitNames || []).includes(squad.opUnitName);
+    }
+    const panel = document.getElementById('standaloneSetupPanel');
+    return !!(typeof inStandaloneBattle !== 'undefined' && inStandaloneBattle && panel && panel.style.display !== 'none');
+}
+function placementSetVehicleFacing(index, direction) {
+    if (!placementVehicleFacingEditable(index)) { log('⛔ Изменение стартового курса недоступно: размещение уже подтверждено.'); return false; }
+    const squad = appData.squads[index];
+    if (!vehicleSetFacing(squad,direction)) { log('⛔ Выберите одно из шести направлений корпуса.'); return false; }
+    saveData();
+    if (appData.campaign && appData.campaign.online && typeof onlinePushBattles === 'function') onlinePushBattles(true);
+    if (typeof renderFieldVehiclePanel === 'function') renderFieldVehiclePanel();
+    redrawMap(); return true;
+}
+
+// Dedicated setup controls do not depend on the combat unit being selected.
+function placementVehicleFacingHtml() {
+    const entries = (appData.squads || []).map((s,index)=>({s,index})).filter(x=>placementVehicleFacingEditable(x.index));
+    if (!entries.length) return '';
+    const escapeText = value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    return '<div id="placementVehicleFacing" style="margin-top:6px"><b>Курс корпуса при размещении — без ОД</b>' +
+        '<label> Машина <select id="placementFacingUnit">' + entries.map(({s,index})=>`<option value="${index}">${escapeText(s.name)}</option>`).join('') + '</select></label><div>' +
+        TACTICAL_FIRE_SECTOR_OPTIONS.map(d=>`<button type="button" onclick="placementSetVehicleFacing(Number(document.getElementById('placementFacingUnit').value),'${d.id}')" aria-label="Стартовый курс ${d.id}">${escapeText(d.label || d.id)}</button>`).join('') + '</div></div>';
 }

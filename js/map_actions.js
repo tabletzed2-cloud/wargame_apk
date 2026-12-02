@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.219
+// ⚡ BUILD-МАРКЕР: v13.221
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -282,6 +282,17 @@ function mapActionEvalTarget(def, shooterIdx, enemyIdx, extra, shooterSide) {
         ? getTacticalCoverInfoForSquad(grid, enemyIdx, shooterIsEnemy ? 'player' : 'enemy')
         : getTacticalCoverInfoForEnemy(grid, enemyIdx);
     const shooterSquad = shooters[shooterIdx];
+    if (shooterSquad && (shooterSquad.armor || shooterSquad.isVehicle) && ['smallArms','ordnance','vehicle'].includes(def.id)) {
+        if (typeof tacticalHasLineOfSight === 'function' && !tacticalHasLineOfSight(sPos,tPos)) { out.reason = 'нет линии обстрела (лес или высота)'; return out; }
+        const key = extra && extra.vehicleWeaponKey || appData.map.selectedVehicleFireWeaponKey;
+        const lib = typeof getFactionCrewWeapons === 'function' ? getFactionCrewWeapons(shooterSquad.faction) || [] : [];
+        const entries = (shooterSquad.crewInstances || []).filter(ci => ci && (!key || ci.uniqueKey === key));
+        if (key && !entries.length) { out.reason = 'выбранное оружие отсутствует'; return out; }
+        if (entries.length && !entries.some(ci => {
+            const cw = lib.find(w => w.name === ci.weaponName);
+            return cw && tacticalVehicleWeaponCanTarget(shooterSquad,cw.name,cw.type,tPos.key,ci);
+        })) { out.reason = 'цель вне сектора выбранного оружия'; return out; }
+    }
     if (shooterSquad && !tacticalBtrCanFire(shooterSquad) && ['smallArms','vehicle','ordnance'].includes(def.id)) {out.reason='Без десанта БТР не стреляет.';return out;}
     if (['thermite','flamethrower'].includes(def.id)) {
         if (!def.show(shooterSquad)) {out.reason='Нет зарядов';return out;}
@@ -420,6 +431,7 @@ function renderMapActionPanel() {
         (pos ? `<span style="color:#aaa;">гекс ${pos.key}</span>` : `<span style="color:#e74c3c;">не размещён</span>`) +
         `</div>`;
 
+    if (typeof combatRangeControls === 'function') html += combatRangeControls(squad);
     const pa = appData.map.pendingMapAttack;
     const binocularsPending = appData.map.pendingMapBinoculars;
     // ⚡ v13.143 (п.5): огнемёт — ждём клик по гексу (ввод координат убран)
@@ -479,7 +491,8 @@ function renderMapActionPanel() {
                 const e = ev.enemy;
                 const al = mapActionEnemyAlive(e);
                 const cov = (ev.cover && ev.cover.mod) ? `, укрытие ${ev.cover.label} +${ev.cover.mod}` : '';
-                const title = `${e.name} — ${ev.dist} гекс(ов)${cov}, бойцов ${al}/${(e.fighters || []).length}` +
+                const rangeInfo = typeof combatDistanceFacts === 'function' ? combatDistanceFacts(squad,e,pa.type,ev.dist,pa.extra).join(' ') : '';
+                const title = `${e.name} — ${ev.dist} гекс(ов)${cov}, бойцов ${al}/${(e.fighters || []).length}` + (rangeInfo ? ' · '+rangeInfo : '') +
                     ((typeof tacticalSquadIsSuppressed === 'function' ? tacticalSquadIsSuppressed(e) : e.suppressed) ? ', подавлен' : '');
                 if (ev.ok) {
                     html += `<button onclick="mapPreviewTarget(${ev.idx})" style="background:#c0392b;">${esc(title)}</button>`;
@@ -492,7 +505,8 @@ function renderMapActionPanel() {
                 const e = ev.enemy;
                 const al = mapActionEnemyAlive(e);
                 const cov = (ev.cover && ev.cover.mod) ? `, укрытие ${ev.cover.label} +${ev.cover.mod}` : '';
-                const title = `${e.name} — ${ev.dist} гекс(ов)${cov}, бойцов ${al}/${(e.fighters || []).length}` +
+                const rangeInfo = typeof combatDistanceFacts === 'function' ? combatDistanceFacts(squad,e,pa.type,ev.dist,pa.extra).join(' ') : '';
+                const title = `${e.name} — ${ev.dist} гекс(ов)${cov}, бойцов ${al}/${(e.fighters || []).length}` + (rangeInfo ? ' · '+rangeInfo : '') +
                     ((typeof tacticalSquadIsSuppressed === 'function' ? tacticalSquadIsSuppressed(e) : e.suppressed) ? ', подавлен' : '');
                 if (ev.ok) {
                     html += `<button onclick="mapPreviewTarget(${ev.idx})" style="background:#c0392b;">${esc(title)}</button>`;
@@ -523,8 +537,14 @@ function renderMapActionPanel() {
             if (!show) return;
             const isMeleeAction = def.id === 'melee';
             const actionAllowed = typeof tacticalActionAllowed !== 'function' || tacticalActionAllowed(squad, isMeleeAction ? 'melee' : 'attack', true);
-            const dis = (ap <= 0 || routed || !pos || phaseLocked || (meleeEngaged && !isMeleeAction) || !actionAllowed) ? 'disabled' : '';
-            html += `<button onclick="mapAction('${def.id}')" ${dis}>${mapActionFormatActionLabel(def, squad)}</button>`;
+            const cost = typeof attackPreviewCost === 'function' ? attackPreviewCost(squad,def.id) : null;
+            const noAmmo = ['ordnance','vehicle','molotovCrew','ampulomet'].includes(def.id) && !(Number(squad.ammoOrdnance)>0);
+            const noGrenades = ['grenades','satchel'].includes(def.id) && !(Number(squad.grenades)>0);
+            const reason = !pos ? 'Сначала разместите отряд' : phaseLocked ? 'Фаза противника' : routed ? 'Отряд бежит' :
+                meleeEngaged && !isMeleeAction ? 'Отряд связан рукопашной' : !actionAllowed ? (__tacticalActionRefusal || 'Действие запрещено') :
+                cost != null && ap < cost ? `Нужно ${fmtAp(cost)} ОД, доступно ${fmtAp(ap)}` : noAmmo ? 'Нет снарядов' : noGrenades ? 'Нет гранат' : '';
+            // Reason is visible on touch screens, not only in a hover tooltip.
+            html += `<button onclick="mapAction('${def.id}')" ${reason ? 'disabled' : ''}>${mapActionFormatActionLabel(def, squad)}${cost!=null ? ` · ${fmtAp(cost)} ОД` : ''}${reason ? ` — ${esc(reason)}` : ''}</button>`;
         });
         const utilityAllowed = typeof tacticalActionAllowed !== 'function' || tacticalActionAllowed(squad, 'utility', true);
         const utilityDisabled = (ap < 2 || routed || !pos || phaseLocked || meleeEngaged || !utilityAllowed) ? 'disabled' : '';
@@ -595,7 +615,7 @@ function renderMapActionPanel() {
     }
     const last = appData.map.lastAttackOutcome;
     if (last && last.text) {
-        html += `<div style="margin-top:6px; padding:6px; background:#1e2a1e; border:1px solid #27ae60; border-radius:6px; font-size:0.9rem;">${last.text}</div>`;
+        html += `<div style="margin-top:6px; padding:6px; background:#1e2a1e; border:1px solid #27ae60; border-radius:6px; font-size:0.9rem;">${esc(last.text)}</div>`;
     }
     const sourceIds = ['shootingPanel', 'movementPanel', 'specialPanel', 'fieldVehiclePanel'];
     const canCopyExtras = typeof renderActiveCardButtons === 'function' && typeof currentSquadIndex !== 'undefined' &&
@@ -1296,7 +1316,19 @@ function mapPickTarget(enemyIdx) {
     if (typeof redrawMap === 'function') redrawMap();
 }
 
+function mapResolvedAttackType(type, squad, target, extra) {
+    if (type !== 'ordnance' || !squad || !squad.armor || !target || !(target.armor || target.isVehicle)) return type;
+    const lib = getFactionCrewWeapons(squad.faction) || [];
+    const key = extra && extra.vehicleWeaponKey || appData.map.selectedVehicleFireWeaponKey;
+    const gun = (squad.crewInstances || []).some(ci => ci && (!key || ci.uniqueKey === key) &&
+        lib.some(w => w.name === ci.weaponName && ['at_gun','tank_gun'].includes(w.type)));
+    return gun ? 'vehicle' : type;
+}
 function mapRunAttack(type, extra) {
+    if (currentSquad && currentSquad.armor && extra && extra.vehicleWeaponKey) appData.map.selectedVehicleFireWeaponKey = extra.vehicleWeaponKey;
+    const side = mapActionSideOfSquad(currentSquad);
+    const targets = side === 'enemy' ? appData.squads : appData.map.enemySquads;
+    type = mapResolvedAttackType(type,currentSquad,targets[appData.map.attackTargetEnemyIdx],extra);
     switch (type) {
         case 'thermite': {
             const target = thermiteEligibleTargets(currentSquad).find(item => item.index === appData.map.attackTargetEnemyIdx);
@@ -1708,6 +1740,7 @@ function reportAttackOutcome(kind, data) {
     appData.map.lastAttackOutcome = res;
     try { log(`🎯 Итог: ${text}`); } catch (e) {}
     mapActionInfo(text, res.killed.length || res.damage ? '#2ecc71' : '#f1c40f');
+    if (shooterSide === 'player' && typeof recordCombatFeedback === 'function') recordCombatFeedback(label, {text, shooterName:shooter && shooter.name, targets:enemy.name, distance:shooterPos && targetPos ? mapActionHexDistance(shooterPos,targetPos) : null, shots:data.shots, hits:res.hits, damage:res.damage, killed:res.killed.length, wounded:res.wounded.length, notes:res.notes, vehicleResults:res.vehicleResults}, {alreadyLogged:true});
     return res;
 }
 

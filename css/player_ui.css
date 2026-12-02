@@ -267,3 +267,24 @@
 
 .player-nav { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
 .player-nav > button { flex: 0 0 auto; }
+
+.player-tactical #tacticalRoundBar #tacticalRoundActions { display:flex; flex-wrap:wrap; gap:5px; flex-basis:100%; margin:0; }
+.player-tactical #tacticalRoundBar #tacticalRoundActions button { min-height:36px; }
+@media (max-width:760px) {
+  .player-tactical #tacticalRoundBar #tacticalRoundActions { flex-basis:auto; flex:1 1 auto; }
+  .player-tactical #tacticalRoundBar #tacticalRoundActions button { min-height:34px; padding:4px 6px; font-size:.72rem; }
+  .player-tactical #playerTacticalSidebar { max-height:26dvh; }
+}
+
+/* v13.221: quiet combat feedback and an unfilled, selected-weapon range. */
+.combat-feedback-controls { display:flex; flex-wrap:wrap; gap:8px; padding:10px 0; align-items:center; }
+.combat-feedback-controls label { display:flex; gap:8px; align-items:center; min-height:44px; }
+.combat-range-control { display:flex; flex-wrap:wrap; align-items:center; gap:6px; color:#60dcff; }
+.combat-range-control select { max-width:100%; min-height:44px; }
+.combat-range-hint { display:block; margin:4px 0 8px; color:#bbb; }
+#combatReportDialog { background:#202a33; color:#eee; border:2px solid #60dcff; border-radius:12px; width:min(680px,calc(100vw - 24px)); max-height:85dvh; box-sizing:border-box; overflow:auto; overflow-wrap:anywhere; }
+#combatReportDialog::backdrop { background:#0009; }
+#combatReportDialog button { min-height:44px; }
+#combatReportDialog section { border-top:1px solid #59636c; margin-top:12px; }
+.ux-toast { flex-wrap:wrap; }
+.ux-toast > button { min-height:44px; }

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.219
+// ⚡ BUILD-МАРКЕР: v13.221
 /* Single-player campaign AI. This script intentionally does nothing in online games. */
 function isOfflineCampaignAIEnabled() {
     const campaign = (typeof appData !== 'undefined' && appData) ? appData.campaign : null;
@@ -122,7 +122,7 @@ function operationalAIEnsureStrategy() {
 function operationalAITargets() {
     const campaign = appData.campaign;
     const enemies = (campaign.opUnits || []).filter(unit => unit && !unit.isDestroyed && !unit.isSurrendered &&
-        !isOpUnitWipedOut(unit) && !operationalUnitInTacticalBattle(unit) && Number.isFinite(Number(unit.col)) && Number.isFinite(Number(unit.row)));
+        !unit.embarkedInBtr && !unit.hidden && unit.col != null && unit.row != null && !isOpUnitWipedOut(unit) && !operationalUnitInTacticalBattle(unit) && Number.isFinite(Number(unit.col)) && Number.isFinite(Number(unit.row)));
     const visible = enemies.filter(unit => unit.detected === true);
     const objectiveDefs = (typeof CAMPAIGN_OBJECTIVE_DEFINITIONS !== 'undefined' && CAMPAIGN_OBJECTIVE_DEFINITIONS[campaign.scenario])
         ? CAMPAIGN_OBJECTIVE_DEFINITIONS[campaign.scenario][operationalAIEnemyFaction()] : null;
@@ -222,7 +222,7 @@ function operationalAIEnsureEnemyCards() {
                         return Number(prefersHQ && /штаб/i.test(b.name || '')) - Number(prefersHQ && /штаб/i.test(a.name || ''));
                     });
                     targetNames = orderedTargets.slice(0, Math.min(spec.count, orderedTargets.length)).map(squad => squad.name);
-                    if (targetNames.length < Math.min(spec.count, targetSquads.length)) continue;
+                    if (targetNames.length < spec.count) continue;
                     targets[item.card.name] = targetNames;
                 }
                 selected.push(item);
@@ -403,7 +403,7 @@ function operationalAIAllocateRadios(assignments, previousByUnit, doctrine) {
 function operationalAIPlanAssignments(targets) {
     const campaign = appData.campaign;
     const doctrine = operationalAIEnsureStrategy();
-    const eligible = (campaign.enemyOpUnits || []).filter(unit => unit && !unit.isDestroyed && !unit.isSurrendered &&
+    const eligible = (campaign.enemyOpUnits || []).filter(unit => unit && !unit.embarkedInBtr && !unit.hidden && unit.col != null && unit.row != null && !unit.isDestroyed && !unit.isSurrendered &&
         !isOpUnitWipedOut(unit) && !operationalUnitInTacticalBattle(unit) &&
         Number.isFinite(Number(unit.col)) && Number.isFinite(Number(unit.row)));
     const assignments = [];
@@ -682,7 +682,7 @@ function operationalAIArtilleryHasAmmo(unit) {
 }
 
 function operationalAIIsValidEnemy(unit) {
-    return !!(unit && !unit.isDestroyed && !unit.isSurrendered && !isOpUnitWipedOut(unit) &&
+    return !!(unit && !unit.embarkedInBtr && !unit.hidden && unit.col != null && unit.row != null && !unit.isDestroyed && !unit.isSurrendered && !isOpUnitWipedOut(unit) &&
         !isStaticOpUnit(unit) && !operationalUnitInTacticalBattle(unit) &&
         Number.isFinite(Number(unit.col)) && Number.isFinite(Number(unit.row)) && Number(unit.ap) > 0);
 }
@@ -753,7 +753,7 @@ function operationalAIMove(unit, route) {
         unit.movedThisTurn = true;
         moved++;
         if (typeof opVehicleIsImmobile === 'function' && opVehicleIsImmobile(unit)) break;
-        const contact = (appData.campaign.opUnits || []).find(player => player && !player.isDestroyed && !player.isSurrendered &&
+        const contact = (appData.campaign.opUnits || []).find(player => player && !player.embarkedInBtr && !player.hidden && player.col != null && player.row != null && !player.isDestroyed && !player.isSurrendered &&
             !isOpUnitWipedOut(player) && !operationalUnitInTacticalBattle(player) &&
             Number(player.col) === Number(unit.col) && Number(player.row) === Number(unit.row));
         if (contact) {
@@ -930,13 +930,14 @@ function processOfflineCampaignAI() {
     const campaign = appData.campaign;
     if (typeof operationalAIProcessSupply==='function' && typeof supplyAssetCounts==='function') operationalAIProcessSupply();
     try { operationalAIEnsureEnemyCards(); } catch (e) { console.warn('Enemy AI card setup:', e && e.message); }
+    const transportHandled = operationalAIProcessBtrTransports();
     const targets = operationalAITargets();
     const assignments = operationalAIPlanAssignments(targets);
     const assignmentByName = new Map(assignments.map(assignment => [assignment.unitName, assignment]));
     let moved = 0, fired = 0, improved = 0;
     (campaign.enemyOpUnits || []).forEach(unit => {
-        if (!operationalAIIsValidEnemy(unit) || operationalUnitInTacticalBattle(unit)) return;
-        const sameHexContact = (campaign.opUnits || []).find(player => player && !player.isDestroyed && !player.isSurrendered &&
+        if (!operationalAIIsValidEnemy(unit) || operationalUnitInTacticalBattle(unit) || transportHandled.has(unit.name)) return;
+        const sameHexContact = (campaign.opUnits || []).find(player => player && !player.embarkedInBtr && !player.hidden && player.col != null && player.row != null && !player.isDestroyed && !player.isSurrendered &&
             !isOpUnitWipedOut(player) && !operationalUnitInTacticalBattle(player) &&
             Number(player.col) === Number(unit.col) && Number(player.row) === Number(unit.row));
         if (sameHexContact) {
@@ -1173,4 +1174,46 @@ function operationalAIPlaceJoinedEnemySquads(battle, squads) {
         try { log(`🧠 Противник ввёл в бой ${placed} новых отрядов — они развернуты на карте.`); } catch (e) {}
     }
     return placed;
+}
+
+// Rendezvous and boarding use the same saved links as player-operated BTRs.
+// Passengers leave the operational grid; no copy of their soldiers is created.
+function operationalAIProcessBtrTransports() {
+    const handled = new Set();
+    if (!isOfflineCampaignAIEnabled()) return handled;
+    const c = appData.campaign, units = c.enemyOpUnits || [];
+    const living = u => u && !u.isDestroyed && !u.isSurrendered && !u.embarkedInBtr && !u.hidden && !isOpUnitWipedOut(u) &&
+        u.col != null && u.row != null && !operationalUnitInTacticalBattle(u);
+    const carriers = units.filter(u => living(u) && (u.type === 'btr_platoon' || /БТР|BTR/i.test(u.name || '')));
+    const seats = u => u.vehicleList ? u.vehicleList.filter(v => v && !v.isDestroyed && !v.destroyed && !(v.fighters && !v.fighters.some(f => f && f.hp > 0))).length :
+        Math.max(1,(u.squads || []).filter(s => s && (s.armor || /БТР|BTR/i.test(s.name || '')) &&
+            (s.fighters || []).some(f => f && f.hp > 0)).length);
+    const passengers = u => (u.squads || []).filter(s => s && !s.isDestroyed && (s.fighters || []).some(f => f && f.hp > 0));
+    carriers.forEach(carrier => {
+        if (carrier.embarkedUnit || carrier.embarkedUnitId != null) return;
+        const candidates = units.filter(u => living(u) && u !== carrier && !handled.has(u.name) &&
+            /infantry|btr_infantry|engineer|rifle/i.test(String(u.type || '')) &&
+            !/БТР|BTR/i.test(u.name || '') && passengers(u).length > 0 && (typeof tacticalPackBtrPassengers === 'function' && tacticalPackBtrPassengers(passengers(u), seats(carrier))) &&
+            passengers(u).every(s => !s.armor && !s.isVehicle && (s.fighters || []).length <= 10 && !(s.crewInstances || []).some(ci => ci && ci.active !== false && (getFactionCrewWeapons(s.faction || u.faction) || []).some(w => w.name === ci.weaponName && ['at_gun','tank_gun','mortar'].includes(w.type)))))
+            .map(u => ({u,dist:getOpHexDistance(carrier.col,carrier.row,u.col,u.row)}))
+            .filter(x => x.dist <= 3).sort((a,b) => a.dist-b.dist);
+        const candidate = candidates[0]; if (!candidate) return;
+        const passenger = candidate.u;
+        if (candidate.dist > 0) {
+            const route = getRouteToTarget(carrier.col,carrier.row,passenger.col,passenger.row,carrier);
+            if (!route || !route.length || Number(carrier.ap) <= 0) return;
+            operationalAIMove(carrier,route);
+            handled.add(carrier.name); handled.add(passenger.name);
+            if (operationalUnitInTacticalBattle(carrier)) return;
+        }
+        if (carrier.col !== passenger.col || carrier.row !== passenger.row) return;
+        passenger.embarkedCol = passenger.col; passenger.embarkedRow = passenger.row;
+        passenger.mobilityBeforeBtr = passenger.mobility || 'foot';
+        passenger.embarkedInBtr = true; passenger.btrIds = [units.indexOf(carrier)]; passenger.hidden = true;
+        passenger.col = null; passenger.row = null;
+        carrier.embarkedUnit = passenger.name; carrier.embarkedUnitId = units.indexOf(passenger);
+        handled.delete(carrier.name); handled.add(passenger.name);
+        log(`🚌 Противник: «${passenger.name}» сел в «${carrier.name}»; десант следует вместе с БТР.`);
+    });
+    return handled;
 }

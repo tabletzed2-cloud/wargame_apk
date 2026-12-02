@@ -56,11 +56,11 @@ const root = path.join(__dirname, '..');
   assert.match(source, /Курсовой пулемёт/);
   assert.match(source, /Спаренный пулемёт/);
   assert.match(source, /Кормовой пулемёт/);
-  assert.match(source, /reach = size \* Math\.sqrt\(27\)/);
+  assert.match(source, /const reach = size \* Math\.max\(20,/);
   assert.doesNotMatch(source, /Кто попадает в сектор|Цели в секторе/);
   assert.doesNotMatch(source.slice(source.indexOf('function renderFieldVehiclePanel'), source.indexOf('function renderActiveCardButtons')), /setTacticalVehicleFireWeapon/);
   assert.match(source, /tacticalVehicleTargetIsInSelectedSector\(enemy\)/);
-  assert.match(source, /distance > 3\) return false/);
+  assert.doesNotMatch(sliceFunction(source,'tacticalVehicleWeaponCanTarget'), /distance > 3\) return false/, 'v13.220: weapon sectors no longer impose a three-tactical-hex range');
   assert.doesNotMatch(source, /openTargetModal\('smallArms'\).*Выбрать цель и стрелять/s,
     'choosing a sector does not expose a separate follow-up fire button');
 }
