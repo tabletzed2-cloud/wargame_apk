@@ -6636,7 +6636,34 @@ function showTacticalSquadSummary(squad) {
         `<div style="color:#ccc;">🔫 Патроны: <b style="color:#eee;">${sSmall}</b> · 🧨 Гранаты: <b style="color:#eee;">${sGren}${sPhos > 0 ? ` (+${sPhos} фосф.)` : ''}</b></div>` +
         `<div style="color:#ccc;">💥 Снаряды: <b style="color:#eee;">${sOrdn}</b></div>`;
     popup.hidden = false;
+    positionTacticalSquadSummary(popup);
 }
+// ⚡ v13.226: сводка отряда — поверх ПОЛЯ карты (правый верхний угол), а не поверх
+//    шапки боя и строки инструментов. На телефоне она перекрывала «Сводка /
+//    инструменты» и масштаб; высота ограничена картой, лишнее прокручивается.
+function positionTacticalSquadSummary(popup) {
+    popup = popup || document.getElementById('tacticalSquadSummary');
+    if (!popup || popup.hidden) return false;
+    const map = document.getElementById('mapContainer');
+    const rect = map && map.getBoundingClientRect();
+    const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+    if (!rect || rect.width < 120 || rect.height < 80 || rect.bottom <= 0 || rect.top >= (window.innerHeight || 0)) {
+        popup.style.top = '70px'; popup.style.right = '16px'; popup.style.maxHeight = ''; popup.style.overflowY = '';
+        return false;
+    }
+    const inset = 8;
+    const top = Math.max(inset, rect.top + inset);
+    const right = Math.max(inset, vw - rect.right + inset);
+    popup.style.top = Math.round(top) + 'px';
+    popup.style.right = Math.round(right) + 'px';
+    popup.style.maxWidth = Math.max(180, Math.min(300, rect.width - 2 * inset)) + 'px';
+    popup.style.minWidth = Math.min(230, Math.max(160, rect.width - 2 * inset)) + 'px';
+    popup.style.maxHeight = Math.max(80, Math.round(rect.bottom - top - inset)) + 'px';
+    popup.style.overflowY = 'auto';
+    popup.style.boxSizing = 'border-box';
+    return true;
+}
+if (typeof window !== 'undefined') window.addEventListener('resize', () => { try { positionTacticalSquadSummary(); } catch (e) {} });
 
 if (typeof document !== 'undefined' && !window.__opUnitDrawerDismissInstalled) {
     window.__opUnitDrawerDismissInstalled = true;

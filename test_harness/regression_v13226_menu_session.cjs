@@ -257,4 +257,15 @@ ok('«Бой» tab: duplicate round bar hidden in live battle, awards only in sa
   assert.match(playerCss, /\.player-ui:not\(\.player-sandbox\) \.tab \.tablinks\[onclick\*="'awardsTab'"\] \{ display: none !important; \}/);
 });
 
+ok('squad summary popup is anchored inside the map, not over the header/toolbar', () => {
+  assert.match(sliceFunction(HTML, 'showTacticalSquadSummary'), /popup\.hidden = false;\s*positionTacticalSquadSummary\(popup\);/);
+  const style = {};
+  const map = {getBoundingClientRect: () => ({left: 5, top: 240, right: 385, bottom: 612, width: 380, height: 372})};
+  const ctx = run({window: {innerWidth: 390, innerHeight: 844}, document: {getElementById: id => id === 'mapContainer' ? map : null, documentElement: {clientWidth: 390}}},
+    [sliceFunction(HTML, 'positionTacticalSquadSummary')]);
+  assert.equal(ctx.positionTacticalSquadSummary({hidden: false, style}), true);
+  assert.deepEqual(json({top: style.top, right: style.right, maxHeight: style.maxHeight, overflowY: style.overflowY}), {top: '248px', right: '13px', maxHeight: '356px', overflowY: 'auto'});
+  assert.match(read('js/player_ui.js'), /if \(tactical\) invoke\('positionTacticalSquadSummary'\);/);
+});
+
 console.log(`v13.226 menu/session/standalone: ${passed} checks passed`);

@@ -67,6 +67,8 @@ const root = path.resolve(__dirname, '..');
       assert(await page.locator('#tacticalRoundBar #btnFinishBattle').isVisible(), 'Finish stays in the header');
       assert(await page.locator('#tacticalRoundBar #btnRetreatBattle').isVisible(), 'Retreat stays in the header');
       assert(await page.locator('#playerTacticalDrawer').isHidden(), 'drawer closed by default');
+      // v13.226: сводка отряда не должна перекрывать «Сводка / инструменты» (на CI шрифты выше, чем локально).
+      assert.equal(await page.locator('#playerTacticalMore').evaluate(btn => { const r = btn.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!hit && btn.contains(hit); }), true, 'squad summary leaves the toolbar clickable');
       await page.locator('#playerTacticalMore').click();
       await page.locator('#playerStatusLegend > summary').click();
       assert.match(await page.locator('#playerStatusLegend').innerText(), /Обездвижен[\s\S]*Мало боеприпасов/, 'legend explains the markers');

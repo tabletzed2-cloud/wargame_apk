@@ -276,6 +276,8 @@
       const homeParent = op ? byId('opTimeDisplay') : tactical ? byId('tacticalRoundBar') : document.body;
       if (home && home.parentNode !== homeParent) homeParent.prepend(home);
       document.body.classList.toggle('player-command-open', op && visible(byId('opCommandMenu')));
+      // v13.226: сводка отряда держится над полем карты, а не над шапкой и инструментами.
+      if (tactical) invoke('positionTacticalSquadSummary');
       collectNotifications();
       if (isOnline()) state.sandbox = false;
       document.body.classList.toggle('player-sandbox', state.sandbox);
