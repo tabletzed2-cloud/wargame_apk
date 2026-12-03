@@ -1,0 +1,189 @@
+// ⚡ BUILD-МАРКЕР: v13.226
+// Метки состояния над иконками отрядов на тактической карте.
+// Модуль только ЧИТАЕТ состояние отряда: никаких записей в appData, бросков и
+// побочных эффектов (вместимость БК считается без supplySquadCapacity(), которая
+// дописывает *Full-поля). Правила боя не меняются.
+(function (global) {
+  'use strict';
+
+  // Порядок = приоритет показа (сверху вниз в колонке у иконки).
+  const SQUAD_STATUS_DEFS = {
+    detected:    { icon: 'images/status/detected.png',    fallback: '👁️', label: 'Обнаружен',
+                   hint: 'Противник видит этот отряд.' },
+    hidden:      { icon: 'images/status/hidden.png',      fallback: '🥷', label: 'Скрыт',
+                   hint: 'Противник не видит отряд. Движение и стрельба могут раскрыть позицию.' },
+    surrendered: { icon: 'images/status/surrendered.png', fallback: '🏳️', label: 'Сдался',
+                   hint: 'Отряд сдался и больше не участвует в бою.' },
+    routing:     { icon: 'images/status/routing.png',     fallback: '🏃', label: 'Бегство',
+                   hint: 'Дух сломлен: отряд бежит к краю карты и не выполняет приказы.' },
+    withdrawing: { icon: 'images/status/withdrawing.png', fallback: '↩️', label: 'Отход по приказу',
+                   hint: 'Отряд организованно выходит из боя к краю карты.' },
+    immobilized: { icon: 'images/status/immobilized.png', fallback: '🚫', label: 'Обездвижен',
+                   hint: 'Ходовая или водитель выведены из строя: машина не может двигаться, но может стрелять.' },
+    ammo_out:    { icon: 'images/status/ammo_out.png',    fallback: '⛔', label: 'Нет боеприпасов',
+                   hint: 'Основное оружие молчит. Отправьте бойца за боеприпасами («📦 За боеприпасами»).' },
+    ammo_low:    { icon: 'images/status/ammo_low.png',    fallback: '⚠️', label: 'Мало боеприпасов',
+                   hint: 'Осталось 20 % боекомплекта или меньше — пора пополнить.' },
+    suppressed:  { icon: 'images/status/suppressed.png',  fallback: '💫', label: 'Подавлен',
+                   hint: 'Отряд прижат к земле: не двигается, стреляет хуже.' }
+  };
+  const AMMO_LABELS = { ammoSmall: 'патроны', ammoOrdnance: 'снаряды' };
+  const INFANTRY_AMMO_PER_MAN = 15; // как в initializeInfantryAmmo()
+
+  const fn = name => (typeof global[name] === 'function' ? global[name] : null);
+  const call = (name, ...args) => { const f = fn(name); if (!f) return undefined; try { return f(...args); } catch (e) { return undefined; } };
+  const num = value => { const n = Number(value); return Number.isFinite(n) ? n : 0; };
+  const aliveCount = squad => (squad.fighters || []).filter(f => f && Number(f.hp) > 0).length;
+
+  function lowRatio() {
+    // Тот же порог, что у запросов снабжения ИИ и оперативного «подходят к концу».
+    try { if (typeof PLATOON_AMMO_LOW_RATIO === 'number' && PLATOON_AMMO_LOW_RATIO > 0) return PLATOON_AMMO_LOW_RATIO; } catch (e) {}
+    return 0.2;
+  }
+  function isDot(squad) {
+    const byRule = call('tacticalIsDotSquad', squad);
+    if (byRule !== undefined) return !!byRule;
+    return /ДОТ|дзот|бункер/i.test(String(squad && squad.name || ''));
+  }
+  function isVehicle(squad) {
+    if (!squad || isDot(squad)) return false;
+    return !!(squad.armor || squad.isVehicle || squad.mobilityType === 'vehicle' || squad.mobility === 'vehicle');
+  }
+  function isOut(squad) {
+    if (!squad) return true;
+    if (squad.isDestroyed) return true;
+    return (squad.fighters || []).length > 0 && aliveCount(squad) === 0;
+  }
+  function hasCrew(squad, types) {
+    const r = call('mapActionHasCrewType', squad, types);
+    return r === undefined ? false : !!r;
+  }
+  function hasCrewFlag(squad, flag) {
+    const r = call('mapActionHasCrewFlag', squad, flag);
+    return r === undefined ? false : !!r;
+  }
+
+  // Полный боекомплект канала без побочных эффектов. 0 — канал не отслеживается.
+  function ammoCapacity(squad, field) {
+    const full = num(squad[field + 'Full']);
+    if (full > 0) return full;
+    if (field === 'ammoSmall' && fn('infantryAmmoEligible') && call('infantryAmmoEligible', squad)) {
+      return Math.max(num(squad.ammoSmall), INFANTRY_AMMO_PER_MAN * aliveCount(squad));
+    }
+    return 0;
+  }
+
+  // Состояние основного оружия: { state: 'ok'|'low'|'out', field, current, full, detail } либо null.
+  function tacticalSquadAmmoState(squad) {
+    if (!squad || isOut(squad) || squad.isSurrendered || squad.status === 'surrendered') return null;
+    const channels = ['ammoSmall', 'ammoOrdnance']
+      .map(field => ({ field, current: Math.max(0, num(squad[field])), full: ammoCapacity(squad, field) }))
+      .filter(ch => ch.full > 0);
+    if (!channels.length) return null;
+    const usesOrdnance = hasCrew(squad, ['at_gun', 'mortar', 'tank_gun']) || hasCrewFlag(squad, 'isMolotov') ||
+      hasCrewFlag(squad, 'isAmpulomet') || (isVehicle(squad) && num(squad.ammoOrdnanceFull) > 0);
+    const preferred = usesOrdnance && !isDot(squad) ? 'ammoOrdnance' : 'ammoSmall';
+    const primary = channels.find(ch => ch.field === preferred) || channels[0];
+    const ratio = lowRatio();
+    let state = 'ok';
+    if (primary.current <= 0) state = 'out';
+    else if (primary.current <= primary.full * ratio) state = 'low';
+    // Отдельный «пустой» второй канал (например, у танка кончились патроны к пулемёту)
+    // тоже повод пополниться, но не причина считать оружие молчащим.
+    const emptySecondary = channels.find(ch => ch !== primary && ch.current <= 0);
+    if (state === 'ok' && emptySecondary) state = 'low';
+    const shown = state === 'ok' ? primary : (state === 'low' && primary.current > primary.full * ratio ? emptySecondary : primary);
+    const detail = `${AMMO_LABELS[shown.field] || shown.field}: ${shown.current}/${shown.full}`;
+    return { state, field: shown.field, current: shown.current, full: shown.full, detail };
+  }
+
+  function tacticalSquadIsImmobilized(squad) {
+    if (!isVehicle(squad) || isOut(squad)) return false;
+    const suspension = squad.modules && squad.modules.suspension && squad.modules.suspension.status;
+    return !!(squad.isImmobilized || suspension === 'destroyed' || num(squad.stuckTurns) > 0 || squad.brokenDown);
+  }
+
+  function suppressionDetail(squad) {
+    if (squad.suppressed) return 'огнём: без движения, стрельба −2';
+    if (call('tacticalMoraleIsSuppressed', squad)) return 'низкий дух: без движения, меткость −1';
+    return '';
+  }
+
+  // Список меток. side: 'player' — свои (видно всё), 'enemy' — только то,
+  // что игрок наблюдает со стороны: бегство, сдача, подавление, обездвиживание.
+  // Боезапас противника не раскрывается (туман войны).
+  function tacticalSquadStatusList(squad, side) {
+    if (!squad || isOut(squad)) return [];
+    const own = side !== 'enemy';
+    const out = [];
+    const push = (id, detail) => out.push({ id, detail: detail || '' });
+    if (own) push(squad.detected ? 'detected' : 'hidden');
+    if (squad.isSurrendered || squad.status === 'surrendered') { push('surrendered'); return out; }
+    const leaving = squad.isRouting || squad.isRetreated || squad.status === 'retreated';
+    if (leaving) push(squad.retreatReason === 'command' ? 'withdrawing' : 'routing');
+    if (tacticalSquadIsImmobilized(squad)) push('immobilized');
+    if (own) {
+      const ammo = tacticalSquadAmmoState(squad);
+      if (ammo && ammo.state === 'out') push('ammo_out', ammo.detail);
+      else if (ammo && ammo.state === 'low') push('ammo_low', ammo.detail);
+    }
+    const suppressed = fn('tacticalSquadIsSuppressed') ? call('tacticalSquadIsSuppressed', squad) : squad.suppressed;
+    if (suppressed) push('suppressed', suppressionDetail(squad));
+    return out;
+  }
+
+  function drawIcon(ctx, id, x, y, size) {
+    const def = SQUAD_STATUS_DEFS[id];
+    if (!def) return;
+    if (fn('drawTacticalStatusIcon') && global.drawTacticalStatusIcon(ctx, id, x, y, size, def.fallback, (size * 0.9) + 'px Arial')) return;
+    ctx.save(); ctx.font = (size * 0.9) + 'px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(def.fallback, x, y); ctx.restore();
+  }
+
+  // Колонка меток у правого края иконки; при нехватке высоты — следующая колонка.
+  function drawTacticalSquadStatusBadges(ctx, squad, side, cx, cy, iconSize, hexSize) {
+    const list = tacticalSquadStatusList(squad, side);
+    if (!list.length || !ctx) return 0;
+    const badge = Math.max(13, Math.round(Math.max(num(hexSize) * 0.3, num(iconSize) * 0.4)));
+    const gap = 1;
+    const perColumn = Math.max(1, Math.floor((iconSize + badge * 0.6) / (badge + gap)));
+    const x0 = cx + iconSize / 2 + badge * 0.3;
+    const y0 = cy - iconSize / 2 + badge * 0.2;
+    list.forEach((item, i) => {
+      const col = Math.floor(i / perColumn), row = i % perColumn;
+      drawIcon(ctx, item.id, x0 + col * (badge + gap), y0 + row * (badge + gap), badge);
+    });
+    return list.length;
+  }
+
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+  function chipHtml(id, detail) {
+    const def = SQUAD_STATUS_DEFS[id];
+    if (!def) return '';
+    const text = def.label + (detail ? ` (${detail})` : '');
+    return `<span class="squad-status-chip status-${id}" title="${esc(def.hint)}"><img src="${esc(def.icon)}" alt="">${esc(text)}</span>`;
+  }
+  // Подписи меток для карточки выбранного отряда: те же значки, что на карте.
+  function tacticalSquadStatusChipsHtml(squad, side) {
+    const list = tacticalSquadStatusList(squad, side).filter(item => item.id !== 'detected' && item.id !== 'hidden');
+    if (!list.length) return '';
+    return `<div class="squad-status-chips">${list.map(item => chipHtml(item.id, item.detail)).join('')}</div>`;
+  }
+  // Справка «Что означают значки» для новичков.
+  function tacticalStatusLegendHtml() {
+    return Object.keys(SQUAD_STATUS_DEFS).map(id => {
+      const def = SQUAD_STATUS_DEFS[id];
+      return `<li><img src="${esc(def.icon)}" alt=""><span><b>${esc(def.label)}</b> — ${esc(def.hint)}</span></li>`;
+    }).join('');
+  }
+
+  global.SQUAD_STATUS_DEFS = SQUAD_STATUS_DEFS;
+  global.tacticalSquadAmmoState = tacticalSquadAmmoState;
+  global.tacticalSquadIsImmobilized = tacticalSquadIsImmobilized;
+  global.tacticalSquadStatusList = tacticalSquadStatusList;
+  global.drawTacticalSquadStatusBadges = drawTacticalSquadStatusBadges;
+  global.tacticalSquadStatusChipsHtml = tacticalSquadStatusChipsHtml;
+  global.tacticalStatusLegendHtml = tacticalStatusLegendHtml;
+})(typeof window !== 'undefined' ? window : globalThis);

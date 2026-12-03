@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.224 — операция</title>
+  <title>Боевой модуль v13.226 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -19,24 +19,34 @@
 <div id="toastContainer" aria-live="polite" aria-atomic="true"></div>
 
    <!-- Главное меню -->
+  <!-- ⚡ v13.226: меню упрощено — «Продолжить» + два входа «с нуля» + онлайн;
+       всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
+       Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.224</h1>
-    <button class="menu-btn" onclick="quickStartCampaign()" style="background:#27ae60; font-weight:700;">⚡ Быстрый старт</button>
-    <button class="menu-btn" onclick="openBattle()">⚡ Бой</button>
-    <button class="menu-btn" onclick="openCampaign()">🎖️ Кампания</button>
-    <button class="menu-btn" onclick="openOnlineMenu()" style="background:#16a085;">⚔️ Играть онлайн</button>
-    <button class="menu-btn" id="hardModeBtn" onclick="toggleHardMode()" style="background:#555;">📡 Командный режим: ВЫКЛ</button>
-    <button class="menu-btn" id="btnReturnToCampaignMenu" style="display:none;" onclick="returnToCampaignFromMenu()">↩️ Вернуться к кампании</button>
-    <button class="menu-btn" onclick="openInfo('rules')">📖 Правила</button>
-    <button class="menu-btn" onclick="openInfo('history')">📜 История</button>
-    <!-- ⚡ v13.038: кнопка сброса данных — в главном меню (была во вкладке «Бой») -->
-    <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить данные</button>
-    <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
-    <!-- ⚡ v13.041 / v13.059: версия + рабочее принудительное обновление сервис-воркера -->
-    <p id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">v13.224</p>
-    <button class="menu-btn" onclick="forceAppUpdate()" style="background:#8e44ad;">🔄 Обновить игру (свежая версия)</button>
-    <p id="appUpdateStatus" role="status" aria-live="polite" style="display:none; color:#aaa; font-size:0.85rem; margin:4px 0;"></p>
-    <p style="color:#aaa; margin-top:30px;">Если кнопка «Выход» не работает – просто закройте вкладку.</p>
+    <h1>⚔️ Боевой модуль v13.226</h1>
+    <div class="main-menu-stack">
+      <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
+      <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
+      <button class="menu-btn menu-btn-main" id="btnNewBattleMenu" onclick="newStandaloneBattleFromMenu()">⚡ Бой</button>
+      <button class="menu-btn menu-btn-main" id="btnNewCampaignMenu" onclick="newCampaignFromMenu()">🎖️ Кампания</button>
+      <button class="menu-btn menu-btn-main" onclick="openOnlineMenu()" style="background:#16a085;">⚔️ Играть онлайн</button>
+      <details id="mainMenuMore" class="main-menu-more">
+        <summary>☰ Ещё</summary>
+        <div class="main-menu-more-body">
+          <button class="menu-btn" onclick="openInfo('rules')">📖 Правила</button>
+          <button class="menu-btn" onclick="openInfo('history')">📜 История</button>
+          <button class="menu-btn" onclick="forceAppUpdate()" style="background:#8e44ad;">🔄 Обновить игру (свежая версия)</button>
+          <p id="appUpdateStatus" role="status" aria-live="polite" style="display:none; color:#aaa; font-size:0.85rem; margin:4px 0;"></p>
+          <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить все данные</button>
+          <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
+          <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.226</p>
+        </div>
+      </details>
+      <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
+      <button class="menu-btn" id="hardModeBtn" hidden style="display:none;" onclick="toggleHardMode()" aria-hidden="true">📡 Командный режим: ВКЛ</button>
+      <button class="menu-btn" id="btnReturnToCampaignMenu" hidden style="display:none;" onclick="returnToCampaignFromMenu()" aria-hidden="true">↩️ Вернуться к кампании</button>
+    </div>
   </div>
 <div id="factionModal" class="faction-modal">
   <div class="faction-modal-content" id="factionModalContent"></div>
@@ -76,7 +86,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.224 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.226 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -112,7 +122,8 @@
 
     <div id="embarkPanel" style="display:none; margin:8px 0; background:#2a2a2a; padding:8px; border-radius:6px;"></div>
         <div id="squadContainer">Загрузка...</div>
-        <div style="margin:8px 0; background:#2a2a2a; padding:8px; border-radius:6px;">
+        <div id="battleTurnBar" style="margin:8px 0; background:#2a2a2a; padding:8px; border-radius:6px;">
+  <!-- ⚡ v13.226: в идущем бою эту полосу дублирует верхняя панель карты — там она скрыта (css/player_ui.css). -->
   <!-- ⚡ v13.100 (п.7): счётчик РАУНДОВ боя (раунд = фаза атакующего + фаза
        обороняющегося), а не номер фазы: 5 раундов = 10 фаз = один оперативный ход -->
   <strong>Раунд: <span id="turnCounter">1</span>/<span id="turnCounterMax">5</span></strong>
@@ -364,6 +375,7 @@
     <script src="js/recon.js"></script>
     <script src="js/online_battles.js"></script>
     <script src="js/map_actions.js"></script>
+    <script src="js/squad_status.js"></script>
     <!-- ⚡ v13.055 (R39#3): размещение в начале боя (зоны атакующего/обороняющегося) -->
     <script src="js/tactical_rules.js"></script>
     <script src="js/playtest_rules.js"></script>
@@ -738,7 +750,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.224';
+var APP_VERSION = 'v13.226';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -957,11 +969,24 @@ function showOnlyAppScreen(screenId) {
     });
     if (screenId === 'mainMenu') {
         try { window.scrollTo(0, 0); } catch (e) {}
+        try { refreshContinueMenuButton(); } catch (e) {}
     }
+    // ⚡ v13.226: «▶ Продолжить» возвращает в последний открытый режим.
+    try {
+        if (appData && screenId === 'campaignApp') appData.lastSession = 'campaign';
+        else if (appData && screenId === 'battleApp' && appData.currentBattleId) appData.lastSession = 'campaign';
+    } catch (e) {}
     try { if (typeof updateGlobalMenuButton === 'function') updateGlobalMenuButton(); } catch (e) {}
     return !!document.getElementById(screenId);
 }
 
+// Единый вход на экран одиночного боя — и для нового боя, и для «▶ Продолжить».
+function showStandaloneBattleScreen() {
+  const shown = showOnlyAppScreen('battleApp');
+  const ret = document.getElementById('btnReturnToCampaign');
+  if (ret) ret.style.display = 'none';
+  return shown;
+}
 function startBattleModule() {
   if (appData.campaign && appData.campaign.standaloneOnline && typeof onlineStandaloneRestoreOffline === 'function') onlineStandaloneRestoreOffline();
   console.log('startBattleModule вызвана');
@@ -976,7 +1001,7 @@ function startBattleModule() {
   } catch (e) {}
   try { ensureStandaloneHQFlareSupply(appData.squads || []); } catch (e) {}
     try {
-        showOnlyAppScreen('battleApp');
+        showStandaloneBattleScreen();
         renderSquadSelector();
         updateUI();
         if (typeof updateTacticalRoundUI === 'function') updateTacticalRoundUI();
@@ -998,6 +1023,7 @@ updateUI();
     }
   document.getElementById('btnReturnToCampaign').style.display = 'none';
   appData.currentBattleId = null;
+  appData.lastSession = 'standalone'; // ⚡ v13.226: «▶ Продолжить» вернёт в этот бой
   syncCampaignBattleTabVisibility();
   openTab(null, 'battleTab');
   initMap();
@@ -1010,15 +1036,133 @@ updateUI();
     if (!selectedFaction) showFactionModal();
     else startBattleModule();
 }
+// ========== v13.226: «▶ ПРОДОЛЖИТЬ» / НОВЫЙ БОЙ / НОВАЯ КАМПАНИЯ ==========
+// «⚡ Бой» и «🎖️ Кампания» в главном меню всегда начинают С НУЛЯ, поэтому
+// «Сбросить данные» для новой игры больше не нужен. Продолжение — одна кнопка
+// «▶ Продолжить», которая открывает то, во что играли последним.
+function standaloneCanResume() {
+    if (!appData || appData.currentBattleId || appData.onlineStandalone) return false;
+    if (appData.campaign && appData.campaign.standaloneOnline) return false;
+    if (appData.lastSession !== 'standalone') return false;
+    return !!((appData.squads || []).length || ((appData.map && appData.map.enemySquads) || []).length);
+}
+function continueMenuTarget() {
+    const camp = (() => { try { return campaignCanResume(); } catch (e) { return false; } })();
+    const solo = standaloneCanResume();
+    if (appData && appData.lastSession === 'standalone' && solo) return 'standalone';
+    if (camp) return 'campaign';
+    if (solo) return 'standalone';
+    return null;
+}
+function continueMenuDescription(target) {
+    if (target === 'standalone') {
+        const own = (appData.squads || []).length, foe = ((appData.map && appData.map.enemySquads) || []).length;
+        const started = !!(appData._standaloneSetup && appData._standaloneSetup.started);
+        return `Одиночный бой · ${started ? 'ход ' + (appData.currentTurn || 1) : 'подготовка'} · отрядов: ${own} против ${foe}`;
+    }
+    if (target === 'campaign') {
+        const c = appData.campaign || {};
+        const name = c.scenario === 'valencia' ? 'Валенсия' : String(c.scenario || 'кампания');
+        return `Кампания «${name}» · ход ${c.currentTurn || 1}${c.online ? ' · онлайн' : ''}`;
+    }
+    return '';
+}
+function refreshContinueMenuButton() {
+    const btn = document.getElementById('btnContinueMenu');
+    const hint = document.getElementById('continueMenuHint');
+    const target = continueMenuTarget();
+    if (btn) { btn.style.display = target ? '' : 'none'; btn.dataset.target = target || ''; }
+    if (hint) { hint.textContent = continueMenuDescription(target); hint.style.display = target ? '' : 'none'; }
+    return target;
+}
+function continueLastSession() {
+    const target = continueMenuTarget();
+    if (target === 'standalone') return resumeStandaloneBattle();
+    if (target === 'campaign') { returnToCampaignFromMenu(); return true; }
+    refreshContinueMenuButton();
+    return false;
+}
+// Восстановить одиночный бой без prompt() времени и без сброса ОД/состава.
+function resumeStandaloneBattle() {
+    if (!standaloneCanResume()) return false;
+    inStandaloneBattle = true;
+    appData.lastSession = 'standalone';
+    if (!appData.map) appData.map = { grid: {}, enemySquads: [], centers: [], mode: 'view', baseHexSize: 45, zoomLevel: 1 };
+    const keys = Object.keys(appData.map.grid || {}).filter(k => /^\d+,\d+$/.test(k));
+    const extent = keys.length ? Math.max(...keys.flatMap(k => k.split(',').map(Number))) + 1 : 20;
+    TACTICAL_MAP_SIZE = Number(appData.map.mapSize) > 0 ? Number(appData.map.mapSize) : extent;
+    try {
+        showStandaloneBattleScreen();
+        renderSquadSelector();
+        renderTemplateSelection();
+        renderFactionInfo();
+        const saved = appData._standaloneAP;
+        if (saved && typeof saved === 'object') {
+            actionPoints = JSON.parse(JSON.stringify(saved));
+            (appData.squads || []).forEach((s, i) => { if (!actionPoints[i]) actionPoints[i] = { ap: getMaxAP(s), maxAp: getMaxAP(s) }; });
+        } else resetAP();
+        currentTurn = appData.currentTurn || 1;
+        updateUI();
+        if (typeof updateTacticalRoundUI === 'function') updateTacticalRoundUI();
+    } catch (e) { console.error('resumeStandaloneBattle:', e); }
+    try { syncCampaignBattleTabVisibility(); } catch (e) {}
+    openTab(null, 'battleTab');
+    initMap();
+    if (typeof renderBattleBuilder === 'function') renderBattleBuilder();
+    try { renderStandaloneSetupPanel(); } catch (e) { console.warn('standalone setup panel:', e && e.message); }
+    try { if (typeof updateTacticalTurnUI === 'function') updateTacticalTurnUI(); } catch (e) {}
+    redrawMap();
+    try { log('▶ Одиночный бой продолжен с сохранённого места.'); } catch (e) {}
+    return true;
+}
+// Полностью очистить состояние одиночного боя (состав, карту, карты взводов).
+// Кампания не затрагивается: её бои хранят собственные копии отрядов и карты.
+function clearStandaloneBattleState() {
+    if (!appData) return;
+    appData.currentBattleId = null; // прежде всего — иначе saveData() записал бы пустоту в бой кампании
+    const draft = appData._battleBuilder || {};
+    const draftNames = new Set([...(draft.player || []), ...(draft.enemy || [])].map(u => u && u.name).filter(Boolean));
+    appData.activeCards = (appData.activeCards || []).filter(c => !(c && c.opUnitName && draftNames.has(c.opUnitName)));
+    const oldMap = appData.map || {};
+    appData.squads = [];
+    appData.map = { grid: {}, enemySquads: [], centers: [], mode: 'view',
+        baseHexSize: Number(oldMap.baseHexSize) > 0 ? Number(oldMap.baseHexSize) : 45,
+        zoomLevel: Number(oldMap.zoomLevel) > 0 ? Number(oldMap.zoomLevel) : 1, mapSize: 20 };
+    TACTICAL_MAP_SIZE = 20;
+    appData._battleBuilder = { player: [], enemy: [], serial: 0 };
+    delete appData._standaloneSetup;
+    delete appData._standaloneAP;
+    appData._standaloneTacticalPhasesCompleted = 0;
+    appData.currentTurn = 1;
+    try { currentTurn = 1; } catch (e) {}
+    try { actionPoints = {}; } catch (e) {}
+    try { currentSquad = null; currentSquadIndex = -1; } catch (e) {}
+    if (appData.lastSession === 'standalone') appData.lastSession = null;
+}
+function newStandaloneBattleFromMenu() {
+    if (standaloneCanResume() &&
+        !confirm('Начать НОВЫЙ одиночный бой? Сохранённый бой будет удалён.\n(Чтобы вернуться в него, нажмите «Отмена» и затем «▶ Продолжить».)')) return false;
+    clearStandaloneBattleState();
+    openBattle();
+    return true;
+}
+function newCampaignFromMenu() {
+    if (campaignCanResume()) {
+        if (!confirm('Начать НОВУЮ кампанию? Прогресс текущей кампании будет удалён.\n(Чтобы вернуться в неё, нажмите «Отмена» и затем «▶ Продолжить».)')) return false;
+        startFreshCampaignProgress();
+        try { saveData(); } catch (e) {}
+    }
+    openCampaign();
+    return true;
+}
 // ========== РЕЖИМ КАМПАНИИ ==========
 function campaignCanResume() {
   const c = appData && appData.campaign;
   return !!(c && c.active && c.scenario && c.battalions && c.battalions.player);
 }
 function refreshCampaignResumeButton() {
-  const btn = document.getElementById('btnReturnToCampaignMenu');
-  if (!btn) return;
-  btn.style.display = campaignCanResume() ? 'inline-block' : 'none';
+  // ⚡ v13.226: отдельная «Вернуться к кампании» заменена общей «▶ Продолжить».
+  try { refreshContinueMenuButton(); } catch (e) {}
 }
 // ⚡ v13.088: «🎖️ Кампания» из меню — это ОДИНОЧНАЯ игра: живого оппонента нет,
 //    поэтому «Завершить ход» не должен ждать чужого хода. Комната прежнего
@@ -2138,9 +2282,13 @@ function showScenarioSelection() {
     ? `<div style="margin-bottom:12px;"><button class="menu-btn" style="background:#27ae60;" onclick="returnToCampaignFromMenu()">▶️ Продолжить текущую кампанию</button>
        <p style="color:#aaa; font-size:0.85em;">Выбор сценария ниже начнёт новую кампанию и сбросит прогресс текущей.</p></div>`
     : '';
+  // ⚡ v13.226: «Быстрый старт» переехал из главного меню сюда — это вариант новой кампании.
+  const quickHtml = `<div style="margin-bottom:12px;"><button class="menu-btn" id="btnQuickStartScenario" style="background:#27ae60; font-weight:700;" onclick="quickStartCampaign()">⚡ Быстрый старт</button>
+       <p style="color:#aaa; font-size:0.85em;">Валенсия за BeVe с рекомендуемыми поддержками — сразу на карту расстановки.</p></div>`;
   container.innerHTML = `
     <h3>Выберите сценарий</h3>
     ${resumeHtml}
+    ${quickHtml}
     <div class="campaign-scenario-card" onclick="selectScenario('valencia')">
       <h4>Сражение у озера Валенсия</h4>
       <p>15 сентября 1941: Операция «Либертадор». Войска Бенелюкса (BeVe) и Андо-Иберийского Революционного Фронта (A.I.R.F.) сошлись в первом крупном сражении на пути войск Коминтерна к Карракасу.
@@ -2539,6 +2687,7 @@ function refreshSquadToPlaceDropdown() {
     if (appData.map) appData.map.activeSide = battle.activeSide || appData.map.activeSide;
   }
   appData.currentBattleId = battle.id;
+  appData.lastSession = 'campaign'; // ⚡ v13.226: состав одиночного боя заменён боем кампании
   appData.campaign.lastOpenedHexKey=String(battle.hexKey);
   // ⚡ v13.129 (п.7): если в других боях фаза противника уже завершена —
   //    уведомляем, чтобы игрок мог переключаться между боями
@@ -6487,7 +6636,34 @@ function showTacticalSquadSummary(squad) {
         `<div style="color:#ccc;">🔫 Патроны: <b style="color:#eee;">${sSmall}</b> · 🧨 Гранаты: <b style="color:#eee;">${sGren}${sPhos > 0 ? ` (+${sPhos} фосф.)` : ''}</b></div>` +
         `<div style="color:#ccc;">💥 Снаряды: <b style="color:#eee;">${sOrdn}</b></div>`;
     popup.hidden = false;
+    positionTacticalSquadSummary(popup);
 }
+// ⚡ v13.226: сводка отряда — поверх ПОЛЯ карты (правый верхний угол), а не поверх
+//    шапки боя и строки инструментов. На телефоне она перекрывала «Сводка /
+//    инструменты» и масштаб; высота ограничена картой, лишнее прокручивается.
+function positionTacticalSquadSummary(popup) {
+    popup = popup || document.getElementById('tacticalSquadSummary');
+    if (!popup || popup.hidden) return false;
+    const map = document.getElementById('mapContainer');
+    const rect = map && map.getBoundingClientRect();
+    const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+    if (!rect || rect.width < 120 || rect.height < 80 || rect.bottom <= 0 || rect.top >= (window.innerHeight || 0)) {
+        popup.style.top = '70px'; popup.style.right = '16px'; popup.style.maxHeight = ''; popup.style.overflowY = '';
+        return false;
+    }
+    const inset = 8;
+    const top = Math.max(inset, rect.top + inset);
+    const right = Math.max(inset, vw - rect.right + inset);
+    popup.style.top = Math.round(top) + 'px';
+    popup.style.right = Math.round(right) + 'px';
+    popup.style.maxWidth = Math.max(180, Math.min(300, rect.width - 2 * inset)) + 'px';
+    popup.style.minWidth = Math.min(230, Math.max(160, rect.width - 2 * inset)) + 'px';
+    popup.style.maxHeight = Math.max(80, Math.round(rect.bottom - top - inset)) + 'px';
+    popup.style.overflowY = 'auto';
+    popup.style.boxSizing = 'border-box';
+    return true;
+}
+if (typeof window !== 'undefined') window.addEventListener('resize', () => { try { positionTacticalSquadSummary(); } catch (e) {} });
 
 if (typeof document !== 'undefined' && !window.__opUnitDrawerDismissInstalled) {
     window.__opUnitDrawerDismissInstalled = true;
@@ -7942,8 +8118,10 @@ document.getElementById('battleApp').style.display = 'none';
       };
           }
     // ==================== HARD MODE ====================
+// ⚡ v13.226: командный режим (приказы, связь, посыльные) включён ВСЕГДА —
+//    переключатель из меню удалён, сохранённое «выкл» больше не применяется.
 let hardMode = {
-    enabled: false,
+    enabled: true,
     hqUnitId: null,
     messengers: {
         battalion: { total: 5, available: 5, active: [] },
@@ -8146,7 +8324,7 @@ try {
 
     // ⚡ Загружаем Hard Mode (hardMode уже объявлена выше!)
     if (appData.hardMode) {
-        hardMode.enabled = appData.hardMode.enabled || false;
+        hardMode.enabled = true; // ⚡ v13.226: командный режим всегда включён
         hardMode.hqUnitId = appData.hardMode.hqUnitId || null;
 
         if (appData.hardMode.messengers) {
@@ -8651,8 +8829,8 @@ function applyHardModeUI() {
     const online = !!(appData && appData.campaign && appData.campaign.online);
     const btn = document.getElementById('hardModeBtn');
     if (btn) {
-        btn.textContent = on ? '📡 Командный режим: ВКЛ' : '📡 Командный режим: ВЫКЛ';
-        btn.style.background = on ? '#c0392b' : '#555';
+        btn.textContent = '📡 Командный режим: ВКЛ';
+        btn.hidden = true; btn.style.display = 'none';
     }
     const supplyPanel = document.getElementById('supplyPanel');
     if (supplyPanel && !on) supplyPanel.style.display = 'none';
@@ -8660,12 +8838,11 @@ function applyHardModeUI() {
     if (reconPanel && !on) reconPanel.style.display = 'none';
     const opBtn = document.getElementById('opHardModeBtn');
     if (opBtn) {
-        opBtn.textContent = on ? (online ? '📡 Командный режим: ВКЛ (онлайн — всегда)' : '📡 Командный режим: ВКЛ') : '📡 Включить приказы и связь';
-        opBtn.style.background = on ? '#c0392b' : '#e67e22';
-        opBtn.disabled = on && online;
+        opBtn.textContent = online ? '📡 Командный режим: ВКЛ (онлайн — всегда)' : '📡 Командный режим: ВКЛ';
+        opBtn.disabled = true; opBtn.hidden = true; opBtn.style.display = 'none';
     }
     const hint = document.getElementById('opHardModeHint');
-    if (hint) hint.style.display = on ? 'none' : 'block';
+    if (hint) { hint.hidden = true; hint.style.display = 'none'; }
 }
 // ⚡ v13.052 (R37#2): ОНЛАЙН-МАТЧ ВСЕГДА ИДЁТ В HARD MODE — приказы, связь,
 //    посыльные. Раньше режим был настройкой устройства (кнопка в главном меню):
@@ -8686,44 +8863,26 @@ function ensureHardModeForOnline(reason) {
     try { log(msg); } catch (e) {}
     return true;
 }
+// ⚡ v13.226: переключатель удалён — командный режим включён всегда. Функция
+//    оставлена для совместимости (старые кнопки/сохранения/обработчики): она
+//    только гарантирует, что режим включён и инициализирован, и НИКОГДА не выключает его.
 function toggleHardMode() {
-    // ⚡ v13.052 (R37#2): в онлайн-матче Hard Mode обязателен — выключить нельзя
-    if (hardMode.enabled && appData && appData.campaign && appData.campaign.online && appData.campaign.active) {
-        const msg = '🎯 В онлайн-матче Hard Mode включён всегда (приказы, связь, посыльные) — выключить его нельзя.';
-        try { alert(msg); } catch (e) {}
-        const mi = document.getElementById('mapInfo');
-        if (mi) { mi.innerHTML = msg; mi.style.color = '#e67e22'; }
-        applyHardModeUI();
-        return;
-    }
-    // Переключаем
-    hardMode.enabled = !hardMode.enabled;
-    applyHardModeUI();
-
-    // Действия
-    if (hardMode.enabled) {
-        console.log('Hard Mode ВКЛЮЧЕН');
+    return ensureCommandModeAlwaysOn('toggleHardMode');
+}
+function ensureCommandModeAlwaysOn(reason) {
+    const wasOff = !hardMode.enabled;
+    hardMode.enabled = true;
+    if (wasOff) {
         try {
-            if (!appData.campaign.opUnits || appData.campaign.opUnits.length === 0) {
-                buildOperationalUnits();
-            }
+            if (appData && appData.campaign && appData.campaign.active &&
+                (!appData.campaign.opUnits || appData.campaign.opUnits.length === 0)) buildOperationalUnits();
             initHardMode();
             updateHardModeButtons();
-        } catch (e) {
-            console.error('Ошибка в initHardMode:', e);
-        }
-    } else {
-        console.log('Hard Mode ВЫКЛЮЧЕН');
-        hardMode.orders = [];
-        hardMode.pendingOrders = [];
+        } catch (e) { console.warn('ensureCommandModeAlwaysOn/initHardMode:', e && e.message); }
     }
-
-    // Сохраняем
-    saveData();
-    if (typeof redrawOperationalMap === 'function' && document.getElementById('campaignMapScreen') &&
-        document.getElementById('campaignMapScreen').style.display !== 'none') {
-        try { redrawOperationalMap(); } catch (e) {}
-    }
+    applyHardModeUI();
+    if (wasOff) { try { saveData(); } catch (e) {} }
+    return true;
 }
 
 // ⚡ v13.058 (R39#13): отдельная пара связистов на каждое устройство; рации и телефоны
@@ -11330,6 +11489,11 @@ function saveData() {
                 b.currentTurn = currentTurn;
             }
         }
+        // ⚡ v13.226: ОД одиночного боя переживают выход в меню / перезагрузку («▶ Продолжить»).
+        if (!restoringUi && typeof inStandaloneBattle !== 'undefined' && inStandaloneBattle && !appData.currentBattleId &&
+            typeof actionPoints !== 'undefined') {
+            appData._standaloneAP = JSON.parse(JSON.stringify(actionPoints));
+        }
         appData.hardMode = JSON.parse(JSON.stringify(hardMode));
         if (!persistAppData(appData)) return false;
         console.log('💾 Данные сохранены. hardMode.enabled:', hardMode.enabled);
@@ -11347,8 +11511,38 @@ function saveData() {
     // ⚡ v13.086: сброс — полный прогресс кампаний и сценариев.
     //    Флаг __wargameResetting запрещает автосохранение (beforeunload/pagehide),
     //    иначе перезагрузка записывала старый appData обратно и сброс не работал.
+    // ⚡ v13.226: полный сброс больше не нужен для новой игры («Бой»/«Кампания» всегда
+    //    начинают с нуля), поэтому он спрятан в «Ещё» и подтверждается вводом слова —
+    //    случайный тап больше не стирает прогресс.
+    var RESET_CONFIRM_WORD = 'СБРОС';
     function resetAllData() {
-      if (!confirm('Сбросить ВЕСЬ прогресс кампаний и сценариев (и выбор фракции)?')) return;
+      if (document.getElementById('resetConfirmDialog')) return;
+      const back = document.createElement('div');
+      back.id = 'resetConfirmDialog'; back.className = 'reset-confirm-backdrop';
+      back.setAttribute('role', 'dialog'); back.setAttribute('aria-modal', 'true');
+      const box = document.createElement('div'); box.className = 'reset-confirm-box';
+      const title = document.createElement('h3'); title.textContent = '🗑️ Сбросить все данные?';
+      const text = document.createElement('p');
+      text.textContent = 'Будут удалены прогресс кампании, сохранённый одиночный бой и выбор фракции. Для новой игры сброс не нужен — «Бой» и «Кампания» всегда начинают заново. Чтобы подтвердить, введите слово ' + RESET_CONFIRM_WORD + '.';
+      const input = document.createElement('input'); input.id = 'resetConfirmInput'; input.type = 'text';
+      input.autocomplete = 'off'; input.setAttribute('aria-label', 'Слово для подтверждения сброса');
+      const actions = document.createElement('div'); actions.className = 'reset-confirm-actions';
+      const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = 'Отмена';
+      const ok = document.createElement('button'); ok.type = 'button'; ok.id = 'resetConfirmOk';
+      ok.textContent = 'Сбросить'; ok.style.background = '#c0392b'; ok.disabled = true;
+      const close = () => back.remove();
+      input.addEventListener('input', () => { ok.disabled = !resetConfirmWordMatches(input.value); });
+      input.addEventListener('keydown', e => { if (e.key === 'Enter' && !ok.disabled) ok.click(); if (e.key === 'Escape') close(); });
+      cancel.addEventListener('click', close);
+      ok.addEventListener('click', () => { if (resetConfirmWordMatches(input.value)) { close(); performResetAllData(); } });
+      actions.append(cancel, ok); box.append(title, text, input, actions); back.append(box);
+      document.body.appendChild(back);
+      try { input.focus(); } catch (e) {}
+    }
+    function resetConfirmWordMatches(value) {
+      return String(value || '').trim().toUpperCase() === RESET_CONFIRM_WORD;
+    }
+    function performResetAllData() {
       window.__wargameResetting = true;
       safeLocalStorage('removeItem', STORAGE_KEY);
       safeLocalStorage('removeItem', 'wargame_choice');
@@ -19952,6 +20146,10 @@ const factionAwards = (appData.factions[currentSquad.faction] && appData.faction
   ? appData.factions[currentSquad.faction].awards : [];
 
 const allowManualHpEdit = isTacticalHealthEditTestMode();
+// ⚡ v13.225: «📦 За боеприпасами» у каждого бойца — только когда боезапас на исходе
+//    (метка «мало/нет боеприпасов»); при полном БК восемь одинаковых кнопок были шумом.
+const fighterAmmoRunOffered = !document.body.classList.contains('player-ui') || document.body.classList.contains('player-sandbox') ||
+  typeof tacticalSquadAmmoState !== 'function' || !tacticalSquadAmmoState(currentSquad) || tacticalSquadAmmoState(currentSquad).state !== 'ok';
 currentSquad.fighters.forEach((f, index) => {
   const cls = f.hp === 0 ? 'dead' : '';
   let status = '';
@@ -19981,7 +20179,7 @@ currentSquad.fighters.forEach((f, index) => {
         : `[${f.weapon || 'Без оружия'}]`;
     })()} ${awardsHtml} HP: ${f.hp}/${f.maxHp} ${f.isCommander ? '⭐' : ''} ${status}
     ${allowManualHpEdit ? `<button onclick="adjustHP(${index}, 1)" style="background:#27ae60; padding:2px 5px; margin-left:8px;">+</button><button onclick="adjustHP(${index}, -1)" style="background:#c0392b; padding:2px 5px;">-</button>` : ''}
-    ${!f.isCommander && f.hp > 0 && !f.isAway ? `<button onclick="sendForAmmo(${index})" style="background:#f39c12;">📦 За боеприпасами</button>` : ''}
+    ${fighterAmmoRunOffered && !f.isCommander && f.hp > 0 && !f.isAway ? `<button onclick="sendForAmmo(${index})" style="background:#f39c12;">📦 За боеприпасами</button>` : ''}
     ${f.hasIPP && f.hp > 0 && f.hp < f.maxHp ? `<button onclick="useFighterIPP(${index})" style="background:#27ae60; padding:2px 5px; margin-left:4px;">💗 ИПП</button>` : ''}
     <button onclick="assignAwardToFighter(${index})" style="background:#f1c40f; padding:2px 5px; margin-left:4px;" title="Наградить">🏅</button>
   </div>`;
@@ -30172,6 +30370,11 @@ const TACTICAL_STATUS_ICONS = {
   routing: 'images/status/routing.png',
   destroyed: 'images/status/destroyed.png',
   surrendered: 'images/status/surrendered.png',
+  // v13.225: метки «мало/нет боеприпасов», «обездвижен», «отход по приказу» (js/squad_status.js)
+  withdrawing: 'images/status/withdrawing.png',
+  immobilized: 'images/status/immobilized.png',
+  ammo_low: 'images/status/ammo_low.png',
+  ammo_out: 'images/status/ammo_out.png',
   moon_full: 'images/status/moon_full.png',
   moon_half: 'images/status/moon_half.png'
 };
@@ -30697,6 +30900,7 @@ function setupTacticalMapPanning() {
           }
           if (tacticalMapClickTimer !== null) clearTimeout(tacticalMapClickTimer);
           const clientX = e.clientX, clientY = e.clientY, clickedCanvas = this;
+          window.__tacticalLastClientPoint = { x: clientX, y: clientY }; // ⚡ v13.226: меню «сначала цель» у пальца
           const delay = e.detail === 0 ? 0 : 220;
           tacticalMapClickTimer = setTimeout(() => {
             tacticalMapClickTimer = null;
@@ -30970,6 +31174,27 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
     }
     // ⚡ v13.108 (п.11): запоминаем, где нарисована иконка каждого отряда, —
     //    по этим центрам клик выбирает конкретный отряд, а не «первый в гексе».
+    // ⚡ v13.226: «нет ОД» — приглушённая иконка. Только в идущем бою и только в фазу
+    //    игрока: при расстановке/подготовке и в фазу противника иконки обычные.
+    var TACTICAL_NO_AP_ICON_ALPHA = 0.42;
+    function tacticalSquadDimmedForNoAP(squad, squadIdx) {
+      try {
+        if (!squad || !Number.isInteger(squadIdx) || squadIdx < 0) return false;
+        if (squad.isDestroyed || squad.isRetreated) return false;
+        const map = appData && appData.map;
+        if (!map || (map.activeSide && map.activeSide !== 'player')) return false;
+        if (appData.currentBattleId) {
+          const battle = typeof getCurrentBattleRecord === 'function' ? getCurrentBattleRecord() : null;
+          const p = battle && battle.placement;
+          if (p && p.phase !== 'done') return false;
+        } else {
+          if (typeof inStandaloneBattle === 'undefined' || !inStandaloneBattle) return false;
+          if (!(appData._standaloneSetup && appData._standaloneSetup.started)) return false;
+        }
+        if (typeof getAP !== 'function') return false;
+        return Number(getAP(squadIdx)) <= 0;
+      } catch (e) { return false; }
+    }
     function tacticalCellIconLayout(hexData, x, y, size, hexKey) {
       const player = (hexData.squadIds || []).filter(id => appData.squads[id]);
       const enemy = (hexData.enemySquadIds || []).filter(id => {
@@ -31143,11 +31368,17 @@ if (squadIds.length > 0) {
       ctx.font = Math.max(11, Math.round(iconSize * 0.5)) + 'px Arial';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('🌀', drawX + iconSize * 0.58, drawY - iconSize * 0.52);
+      // v13.225: правый край занят колонкой меток состояния — значок внизу слева.
+      ctx.fillText('🌀', drawX - iconSize * 0.58, drawY + iconSize * 0.42);
       ctx.restore();
     }
 
     // Рисуем иконку отряда
+    // ⚡ v13.226: отряд, потративший все ОД в свою фазу, рисуется приглушённым —
+    //    сразу видно, кто ещё может действовать.
+    const dimNoAp = tacticalSquadDimmedForNoAP(squad, appData.squads.indexOf(squad));
+    ctx.save();
+    if (dimNoAp) ctx.globalAlpha = TACTICAL_NO_AP_ICON_ALPHA;
     // ⚡ v13.021: иконки через кэш (до загрузки — символ, после — перерисовка)
     if (squad.icon) {
       const img = getTacticalIconImage(squad.icon);
@@ -31167,6 +31398,7 @@ if (squadIds.length > 0) {
       ctx.textBaseline = 'middle';
       ctx.fillText('⚔️', drawX, drawY);
     }
+    ctx.restore();
 
     const squadWipedOut = squad.isDestroyed || ((squad.fighters || []).length > 0 &&
       (squad.fighters || []).every(f => !f || f.hp <= 0));
@@ -31212,6 +31444,10 @@ if (squadIds.length > 0) {
       ctx.textBaseline = 'bottom';
       ctx.fillText(moonStr, drawX, moonBaseY);
     }
+    // ---- ⚡ v13.225: метки состояния — колонкой у иконки (js/squad_status.js) ----
+    if (typeof drawTacticalSquadStatusBadges === 'function') {
+      drawTacticalSquadStatusBadges(ctx, squad, 'player', drawX, drawY, iconSize, size);
+    } else
     // ---- ⚡ v13.132 (п.2): статусы отряда PNG-иконками (эмодзи — fallback) ----
     {
       const badgeSize = Math.max(11, size * 0.24);
@@ -31356,6 +31592,10 @@ if (enemy.name) {
             ctx.moveTo(drawX + iconSize/2, drawY - iconSize/2); ctx.lineTo(drawX - iconSize/2, drawY + iconSize/2);
             ctx.stroke();
             ctx.restore();
+          } else if (typeof drawTacticalSquadStatusBadges === 'function') {
+            // ⚡ v13.225: видимые признаки состояния противника — бегство/отход, сдача,
+            //    обездвиживание, подавление. Боезапас врага не раскрывается.
+            drawTacticalSquadStatusBadges(ctx, enemy, 'enemy', drawX, drawY, iconSize, size);
           } else if (tacticalSquadIsSuppressed(enemy)) {
             // ⚡ v13.132 (п.2): PNG-иконка подавления вместо эмодзи-квадратика в WebView
             if (!(typeof drawTacticalStatusIcon === 'function' && drawTacticalStatusIcon(ctx, 'suppressed', drawX + iconSize/2, drawY - iconSize/2, Math.max(14, size * 0.4), '💫', (size * 0.4) + 'px Arial'))) {
@@ -31367,7 +31607,7 @@ if (enemy.name) {
             }
           }
           // ⚡ v13.137 (п.2): сдавшийся отряд врага — маркер «🏳️» (PNG, эмодзи fallback)
-          if (enemy.isSurrendered || enemy.status === 'surrendered') {
+          if (typeof drawTacticalSquadStatusBadges !== 'function' && (enemy.isSurrendered || enemy.status === 'surrendered')) {
             if (!(typeof drawTacticalStatusIcon === 'function' && drawTacticalStatusIcon(ctx, 'surrendered', drawX - iconSize/2, drawY - iconSize/2, Math.max(14, size * 0.4), '🏳️', (size * 0.4) + 'px Arial'))) {
               ctx.fillStyle = '#dfe6e9';
               ctx.font = (size * 0.4) + 'px Arial';
@@ -31757,6 +31997,12 @@ if (mode === 'move') {
       return;
     }
 
+    // ⚡ v13.226: «сначала цель» — клик по обнаруженному врагу открывает меню атак.
+    if (!isReachable && !isCurrentPos && typeof mapTargetFirstEligible === 'function' && mapTargetFirstEligible(selectedIdx, key)) {
+      const pt = (typeof window !== 'undefined' && window.__tacticalLastClientPoint) || {};
+      mapShowTargetFirstMenu(selectedIdx, key, pt.x, pt.y);
+      return;
+    }
     // 4. Клик по недостижимому гексу без других отрядов – снимаем выделение
     if (!isReachable && !isCurrentPos) {
       appData.map.selectedMoveSquadIdx = null;
@@ -31954,7 +32200,17 @@ function setMapMode(mode) {
   // ⚡ v13.129 (п.11): чекбокс скрытого перемещения доступен при выборе юнита
   //    (режимы просмотра и перемещения), а не только в режиме движения
   document.getElementById('crouchLabel').style.display = (mode === 'move' || mode === 'view') ? 'inline-block' : 'none';
-  document.getElementById('mapInfo').textContent = `Режим: ${mode}`;
+  // ⚡ v13.225: подсказка вместо служебного «Режим: view» — что делать дальше.
+  const mapModeHints = {
+    view: '🖱️ Кликните свой отряд, чтобы выбрать его; затем — подсвеченный гекс для движения или цель для атаки.',
+    move: '🚶 Выберите отряд и кликните подсвеченный гекс.',
+    place: '🏷️ Выберите отряд в списке «Отряд» и кликните гекс в зелёной зоне.',
+    edit: '🗺️ Редактор рельефа: кликните гекс, чтобы изменить местность.',
+    marker: '📌 Кликните гекс, чтобы поставить метку.'
+  };
+  const mapInfoEl = document.getElementById('mapInfo');
+  mapInfoEl.textContent = mapModeHints[mode] || `Режим: ${mode}`;
+  mapInfoEl.style.color = '';
 
   redrawMap();
 }
@@ -42326,11 +42582,11 @@ function autoPlaceUnplacedUnits(opts) {
         configured++;
         configuredNames.push(u.name);
         if (typeof isHexInPlacementZone === 'function' && zone.length > 0 && !isHexInPlacementZone(scenario, faction, h.col, h.row).ok) {
-            log(`⚠️ ${u.name}: стартовый гекс (${h.col},${h.row}) из js/data.js — вне зоны расстановки фракции.`);
+            log(`⚠️ ${u.name}: стартовый гекс (${h.col},${h.row}) из сценария — вне зоны расстановки фракции.`);
         }
     });
     if (configured > 0) {
-        log(`📍 Стартовые позиции из js/data.js: ${configured} юнит(ов) — ${configuredNames.join(', ')}.`);
+        log(`📍 Стартовые позиции сценария: ${configured} юнит(ов) — ${configuredNames.join(', ')}.`);
         camp.autoPlacedOnce = true;
         saveData();
     }
@@ -42350,7 +42606,7 @@ function autoPlaceUnplacedUnits(opts) {
             if (typeof redrawOperationalMap === 'function') redrawOperationalMap();
             if (typeof updateOpPlaceSelect === 'function') updateOpPlaceSelect();
             if (camp.online && typeof onlinePushMyUnits === 'function') { try { onlinePushMyUnits(); } catch (e) {} }
-            say(`📍 Стартовые позиции: расставлено ${configured} юнит(ов) по js/data.js. Переставить любого: 📌 Размещение → выбрать юнита → кликнуть гекс. Затем «✅ Завершить размещение».`, '#27ae60');
+            say(`📍 Стартовые позиции: расставлено ${configured} юнит(ов) по стартовым позициям сценария. Переставить любого: 📌 Размещение → выбрать юнита → кликнуть гекс. Затем «✅ Завершить размещение».`, '#27ae60');
             return configured;
         }
         if (opts.manual) say('✅ Все юниты уже размещены. Переставить: 📌 Размещение → выбрать юнита → кликнуть гекс.', '#27ae60');
@@ -42413,7 +42669,7 @@ function autoPlaceUnplacedUnits(opts) {
     if (typeof updateOpPlaceSelect === 'function') updateOpPlaceSelect();
     if (camp.online && typeof onlinePushMyUnits === 'function') { try { onlinePushMyUnits(); } catch (e) {} }
     const left = getUnplacedOpUnits().length;
-    say(`📍 Авторазмещение: расставлено ${placed} юнит(ов) в зоне расстановки${configured ? ' (+' + configured + ' по стартовым позициям из js/data.js)' : ''}${left ? ', не нашлось места для ' + left : ''}. ` +
+    say(`📍 Авторазмещение: расставлено ${placed} юнит(ов) в зоне расстановки${configured ? ' (+' + configured + ' по стартовым позициям сценария)' : ''}${left ? ', не нашлось места для ' + left : ''}. ` +
         'Переставить любого: 📌 Размещение → выбрать юнита в списке → кликнуть гекс. Затем «✅ Завершить размещение».', '#27ae60');
     return placed + configured;
 }
@@ -42693,6 +42949,7 @@ function returnToCampaignFromMenu() {
     // ⚡ v13.052 (R37#2): онлайн-матч — Hard Mode обязателен
     try { ensureHardModeForOnline('returnToCampaignFromMenu'); } catch (e) {}
   if (!appData.campaign.active || !appData.campaign.scenario) return;
+  inStandaloneBattle = false; // ⚡ v13.226: «▶ Продолжить» из одиночного боя в кампанию — контекст карт кампании
   // ⚡ v13.051 (R36#1): онлайн-кампания — сначала снова подписываемся на комнату
   if (appData.campaign.online && typeof onlineEnsureSubscribed === 'function') {
       try { onlineEnsureSubscribed(); } catch (e) { console.warn('onlineEnsureSubscribed:', e.message); }
@@ -43997,6 +44254,7 @@ function renderStandaloneSetupPanel() {
     if (typeof inStandaloneBattle === 'undefined' || !inStandaloneBattle) { panel.style.display = 'none'; return; }
     if (appData.currentBattleId || (appData.campaign && appData.campaign.online)) { panel.style.display = 'none'; return; }
     const setup = standaloneSetupState();
+    if (setup.started) { panel.style.display = 'none'; return; }
     const dirs = ['E', 'NE', 'NW', 'W', 'SW', 'SE'];
     const dirLabels = { E: 'Восток', NE: 'СВ', NW: 'СЗ', W: 'Запад', SW: 'ЮЗ', SE: 'ЮВ' };
     panel.innerHTML = `
@@ -44018,6 +44276,8 @@ function renderStandaloneSetupPanel() {
         <div id="standaloneEnemyRoster"></div>
         <div style="color:#aaa; font-size:.75rem; margin-top:4px;">Добавьте противника из шаблонов ниже, затем расставьте вручную или кнопкой ИИ. Атакующая сторона ходит первой.</div>`;
     panel.style.display = 'block';
+    // ⚡ v13.226: перетаскивание уже расставленных отрядов по карте во время подготовки.
+    try { if (typeof installBattlePlacementTray === 'function') installBattlePlacementTray(); } catch (e) {}
     renderStandaloneEnemyRoster();
 }
 function standaloneRosterEditable() {
@@ -44150,6 +44410,7 @@ function standaloneStartBattle() {
     standaloneAutoPlacePlayer();
     const firstSide = setup.attackerSide === 'enemy' ? 'enemy' : 'player';
     appData.map.attackerSide = setup.attackerSide;
+    setup.started = true; // ⚡ v13.226: после перезагрузки/«Продолжить» панель подготовки не возвращается
     try { setTacticalActiveSide(firstSide); } catch (e) {}
     currentTurn = 1;
     appData.currentTurn = 1;
@@ -49796,11 +50057,14 @@ document.addEventListener('DOMContentLoaded', function() {
             //    тактического боя раньше бросала игрока в главное меню. Возвращаем
             //    прямо в открытый бой, а не в меню.
             try { switchToBattle(appData.currentBattleId); } catch (e) { console.warn('resume battle:', e); returnToCampaignFromMenu(); }
+        } else if (resumeScreen === 'battle' && appData.lastSession === 'standalone' && standaloneCanResume()) {
+            // ⚡ v13.226: перезагрузка во время одиночного боя возвращает в этот бой.
+            resumeStandaloneBattle();
         } else if (resumeScreen === 'battle' || resumeScreen === 'campaignMap' || resumeScreen === 'campaign') {
             if (campaignCanResume()) returnToCampaignFromMenu();
         } else if (resumeScreen === 'mainMenu') {
             // Stay at the menu when the player refreshed after choosing “Home”.
-            // The explicit “Вернуться к кампании” button resumes the saved campaign.
+            // The explicit “▶ Продолжить” button resumes the latest campaign or battle.
             showOnlyAppScreen('mainMenu');
         }
     } catch (e) { console.warn('resume campaign:', e); }
@@ -51847,8 +52111,8 @@ function onlineOnSnapshotSync() {
     📜 Журнал приказов
   </button>
   <!-- ⚡ v13.052 (R37#2): Hard Mode включается прямо с карты (раньше — только в главном меню) -->
-  <button id="opHardModeBtn" onclick="toggleHardMode()" style="background:#e67e22;">📡 Включить приказы и связь</button>
-  <div id="opHardModeHint" style="display:none; color:#95a5a6; font-size:0.8rem; margin-top:2px;">Командный режим: юниты действуют по приказам (связь, посыльные). Без него — ручное перемещение и обстрел.</div>
+  <button id="opHardModeBtn" onclick="toggleHardMode()" hidden aria-hidden="true" style="display:none; background:#c0392b;">📡 Командный режим: ВКЛ</button>
+  <div id="opHardModeHint" hidden style="display:none; color:#95a5a6; font-size:0.8rem; margin-top:2px;">Командный режим: юниты действуют по приказам (связь, посыльные). Без него — ручное перемещение и обстрел.</div>
 </div>
 
 <!-- Список активных приказов -->
@@ -52083,6 +52347,7 @@ function onlineOnSnapshotSync() {
 <script>
 // ⚡ v13.071: БЫСТРЫЙ СТАРТ — кампания за один клик.
 function quickStartCampaign() {
+  inStandaloneBattle = false; // ⚡ v13.226: контекст карт — кампания (и при старте не из меню «Кампания»)
   const scenarios = (typeof SCENARIOS !== 'undefined') ? Object.keys(SCENARIOS) : [];
   const scenarioId = scenarios[0] || 'valencia';
   const faction = 'BeVe';
@@ -52203,7 +52468,7 @@ function autoPlaceEnemyUnits(opts) {
   }
   // ⚡ v13.092 (п.2): стартовые позиции врага — по js/data.js; остальное — в зоне
   if (configured > 0 && typeof log === 'function') {
-    log('📍 Стартовые позиции противника из js/data.js: ' + configured + ' юнит(ов) — ' + configuredNames.join(', ') + '.');
+    log('📍 Стартовые позиции противника по сценарию: ' + configured + ' юнит(ов) — ' + configuredNames.join(', ') + '.');
   }
   if (placed > 0 && typeof log === 'function') {
     log('⚡ Вражеские юниты расставлены автоматически (' + placed + ' шт.).', '#7f8c8d');

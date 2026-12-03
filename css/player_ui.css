@@ -310,3 +310,103 @@
   #battleBuilder[data-pane="force"] #battleBuilderCatalog { display:none; }
   .battle-builder-columns > section { max-height: 55dvh; }
 }
+
+/* v13.225: метки состояния выбранного отряда — те же значки, что над иконкой на карте. */
+.squad-status-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; }
+.squad-status-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 3px; border-radius: 999px;
+  font-size: .8rem; line-height: 1.25; background: #23313d; border: 1px solid #4b5f6e; color: #edf5fa;
+}
+.squad-status-chip img { width: 20px; height: 20px; flex: 0 0 auto; }
+.squad-status-chip.status-ammo_low { border-color: #c99a17; color: #ffe08a; }
+.squad-status-chip.status-ammo_out, .squad-status-chip.status-routing, .squad-status-chip.status-immobilized { border-color: #c0392b; color: #ffb3aa; }
+.squad-status-chip.status-suppressed { border-color: #b9770e; color: #f8c471; }
+.squad-status-chip.status-withdrawing { border-color: #2e86c1; color: #aed6f1; }
+#playerStatusLegend { margin-bottom: 12px; border: 1px solid var(--player-border); border-radius: 8px; padding: 8px; }
+#playerStatusLegend > summary { cursor: pointer; font-weight: 700; }
+.player-status-legend { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+.player-status-legend li { display: flex; gap: 8px; align-items: flex-start; font-size: .82rem; line-height: 1.35; }
+.player-status-legend img { width: 24px; height: 24px; flex: 0 0 auto; }
+
+/* v13.225: ручные «настольные» инструменты не нужны игроку и недоступны в онлайне.
+   Ручное пополнение БК, правка духа/урона, создание и удаление отрядов из боя, ручные метки —
+   только с переключателем «Инструменты песочницы» (он выключен в онлайне). */
+.player-ui:not(.player-sandbox) #battleToolsPanel,
+.player-ui:not(.player-sandbox) #battleTab button[onclick="createNewSquad()"],
+.player-ui:not(.player-sandbox) #battleTab button[onclick^="removeSquadByIndex("],
+.player-ui:not(.player-sandbox) #mapTab button[onclick="setMapMode('marker')"],
+.player-ui:not(.player-sandbox) button[onclick="clearAllMarkers()"],
+.player-ui:not(.player-sandbox) button[onclick="setMarkerByCoords()"] { display: none !important; }
+/* После расстановки: выбор отряда кликом сам включает движение, «Разместить/Переместить/Просмотр» лишние. */
+.player-battle-live:not(.player-sandbox) #playerTacticalTools button[onclick="setMapMode('place')"],
+.player-battle-live:not(.player-sandbox) #playerTacticalTools button[onclick="setMapMode('move')"],
+.player-battle-live:not(.player-sandbox) #playerTacticalTools button[onclick="setMapMode('view')"],
+.player-battle-live:not(.player-sandbox) #playerTacticalTools #squadToPlaceToolbarSlot { display: none !important; }
+/* «Сдача противника» появляется, только когда превосходство уже достигнуто:
+   неактивная кнопка лишь занимала строку шапки. «Завершить бой» видна всегда (подсказка объясняет почему недоступна). */
+.player-tactical:not(.player-sandbox) #tacticalRoundBar #btnFinishBattleBySuperiority:disabled { display: none !important; }
+/* Отступление всем боем — необратимое решение: не самая яркая кнопка экрана. */
+.player-tactical #tacticalRoundBar #btnRetreatBattle { background: transparent !important; border: 1px solid #c0392b; color: #ff9f94; }
+/* В бою одно всплывающее сообщение за раз: карта важнее, история — в «Сводке». */
+.player-tactical #toastContainer > .ux-toast:not(:last-child) { display: none; }
+
+/* v13.225: действия выбранного отряда — сетка 2×N вместо столбика широких кнопок.
+   Все основные действия видны без прокрутки; длинные пояснения переносятся внутри кнопки. */
+.player-ui #battleMapActionPanel .map-action-grid {
+  display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px !important;
+}
+.player-ui #battleMapActionPanel .map-action-grid > button {
+  width: 100%; margin: 0 !important; padding: 6px 7px; font-size: .8rem; line-height: 1.2; text-align: left; min-height: 44px;
+}
+.player-ui #battleMapActionPanel .map-action-grid > button:disabled { opacity: .62; }
+/* Отмена — служебная: на всю ширину внизу сетки. */
+.player-ui #battleMapActionPanel .map-action-grid > button[onclick^="undoLastTacticalAction"],
+.player-ui #battleMapActionPanel .map-action-grid > button[onclick="return false"] { grid-column: 1 / -1; order: 99; min-height: 34px; text-align: center; }
+/* v13.225: версия видна в главном меню; в бою заголовок «Боевой модуль vX — операция» лишь съедал строку. */
+.player-ui #battleModuleTitle { display: none; }
+@media (max-width: 760px) {
+  /* v13.225: «Сводка» — первой, чтобы не уезжала за край; переключатель скрытного темпа компактный. */
+  .player-tactical #playerTacticalTools #playerTacticalMore { order: -1; }
+  .player-tactical #playerTacticalTools #crouchLabel { font-size: .72rem; line-height: 1.15; padding: 4px 6px !important; max-width: 150px; white-space: normal; }
+  .player-ui #battleMapActionPanel .map-action-grid > button { font-size: .76rem; }
+}
+
+/* v13.226: главное меню — «Продолжить» + два входа «с нуля» + онлайн, остальное в «Ещё». */
+#mainMenu .main-menu-stack { display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 360px; margin: 0 auto; }
+#mainMenu .main-menu-stack > .menu-btn { width: 100%; max-width: 320px; margin: 6px auto; }
+#mainMenu .menu-btn-continue { background: linear-gradient(145deg, #27ae60, #1e8449); font-size: 1.55rem; padding: 18px 0; }
+#mainMenu .menu-btn-continue:hover { background: linear-gradient(145deg, #2ecc71, #27ae60); }
+#mainMenu .menu-continue-hint { margin: -2px 0 8px; color: #b8d8c4; font-size: .85rem; max-width: 320px; }
+#mainMenu .main-menu-more { width: 100%; max-width: 320px; margin-top: 12px; }
+#mainMenu .main-menu-more > summary { cursor: pointer; list-style: none; padding: 10px 0; border-radius: 10px; background: #2c3e50; color: #ecf0f1; font-weight: 700; letter-spacing: 1px; }
+#mainMenu .main-menu-more > summary::-webkit-details-marker { display: none; }
+#mainMenu .main-menu-more[open] > summary { background: #34495e; }
+#mainMenu .main-menu-more-body { display: flex; flex-direction: column; align-items: center; }
+#mainMenu .main-menu-more-body .menu-btn { width: 100%; font-size: 1rem; padding: 10px 0; margin: 5px auto; }
+#mainMenu .menu-more-note { color: #aaa; font-size: .8rem; margin: 6px 0 0; }
+/* v13.226: подтверждение сброса вводом слова. */
+.reset-confirm-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.72); z-index: 6000; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.reset-confirm-box { background: #1c2833; border: 2px solid #e67e22; border-radius: 12px; padding: 18px; max-width: 420px; width: 100%; color: #ecf0f1; text-align: left; }
+.reset-confirm-box input { width: 100%; box-sizing: border-box; font-size: 1.05rem; padding: 8px; margin: 8px 0; }
+.reset-confirm-box .reset-confirm-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.reset-confirm-box button:disabled { opacity: .45; cursor: not-allowed; }
+/* v13.226: карточки взвода в одиночном бою — как в кампании (картинка + золотая подсветка выбора). */
+.battle-builder-card-dialog { width: min(760px, 94vw); }
+.battle-builder-card-dialog .battle-builder-card-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
+.battle-builder-card-dialog label.card-item { display: flex; position: relative; margin: 0; padding: 8px 30px 8px 8px; cursor: pointer; color: #edf5fa; }
+.battle-builder-card-dialog .card-item img { width: 72px; max-width: 72px; max-height: 108px; object-fit: contain; flex: 0 0 auto; }
+.battle-builder-card-dialog .card-item.not-selectable { opacity: .5; cursor: not-allowed; }
+.battle-builder-card-dialog .battle-builder-card-check { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.battle-builder-card-dialog .card-item:focus-within { outline: 2px solid #61baf5; outline-offset: 2px; }
+.battle-builder-card-dialog .battle-builder-card-mark { position: absolute; top: 6px; right: 8px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #6b7f8e; color: transparent; font-weight: 900; font-size: .8rem; display: flex; align-items: center; justify-content: center; }
+.battle-builder-card-dialog .card-item.selected .battle-builder-card-mark { background: #f1c40f; border-color: #f1c40f; color: #1b1b1b; }
+.battle-builder-card-dialog .battle-builder-card-counter { font-weight: 700; color: #f1c40f; margin: 4px 0 8px; }
+.battle-builder-card-dialog .battle-builder-card-error { color: #ff9b8f; min-height: 1.2em; }
+.battle-builder-card-dialog .battle-builder-card-note { color: #e67e22; font-size: .78rem; }
+.battle-builder-card-dialog .battle-builder-card-actions { display: flex; gap: 8px; position: sticky; bottom: -1px; background: #17232d; padding: 8px 0 2px; }
+.battle-builder-card-dialog .battle-builder-card-apply { background: #27ae60; font-weight: 700; }
+@media (max-width: 640px) { .battle-builder-card-dialog .battle-builder-card-list { grid-template-columns: 1fr; } }
+/* v13.226: вкладка «Бой» без дублей. Полоса «Раунд / ОД / Завершить ход» повторяет верхнюю
+   панель карты — в идущем бою скрыта; «🏅 Награды» — инструмент песочницы (награды выдаются в итогах боя). */
+.player-battle-live:not(.player-sandbox) #battleTurnBar { display: none !important; }
+.player-ui:not(.player-sandbox) .tab .tablinks[onclick*="'awardsTab'"] { display: none !important; }

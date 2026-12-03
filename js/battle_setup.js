@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.224
+// ⚡ BUILD-МАРКЕР: v13.226
 // Standalone preparation only. Campaign rosters are never reused as draft storage.
 function standaloneMapEditable() {
     if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) return onlineStandaloneCanDraft() && ONLINE.role === 'p1';
@@ -176,29 +176,107 @@ async function battleBuilderCommitCards(unit, side, names) {
     assigned.forEach(item => appData.activeCards.push({...deepCloneGameData(item.card),faction:item.faction,opUnitName:unit.name,opSide:side,active:true}));
     battleBuilderRefresh(); return true;
 }
-async function battleBuilderCards(unit,side) {
-    const dialog = document.createElement('dialog'); dialog.className = 'battle-builder-dialog';
-    const heading = document.createElement('h3'); heading.textContent = 'Карточки · '+unit.name; dialog.append(heading);
-    const info = document.createElement('p'); info.textContent = `До ${cardDraftBonusLimit([],unit)} бонусов; полный выбор добавляет случайную карту. «Комиссар» / «Торговый дух» изменяют лимит. Не более трёх экземпляров бонуса на сторону. Выбор закрепляется за взводом.`; dialog.append(info);
-    const checks = [];
-    getFactionScopedCardEntries(getUnitCardFactionContext(unit)).filter(item => (item.card.type || 'bonus') === 'bonus' && isCardAvailableToUnit(item.card,unit,unit.squads)).forEach(item => {
-        const row = document.createElement('label'), check = document.createElement('input'); check.type = 'checkbox'; check.value = item.card.name;
-        row.append(check,document.createTextNode(item.card.name+' — '+(item.card.effect || item.card.desc || ''))); dialog.append(row); checks.push(check);
+// ⚡ v13.226: выбор карт взвода в одиночном бою выглядит как в кампании —
+//    карточки с изображением, бейджем типа, описанием и эффектом; выбранные
+//    подсвечиваются золотом (.card-item.selected). Внутри каждой карточки —
+//    настоящий (визуально скрытый) чекбокс: клавиатура и скринридеры работают,
+//    а проверка лимитов осталась в battleBuilderValidateCards().
+function battleBuilderSideCardCounts(side, exceptUnit) {
+    const counts = new Map();
+    battleBuilderUnits(side).forEach(other => {
+        if (other === exceptUnit) return;
+        (other.cardSelection?.cards || []).forEach(card => {
+            if (card.type !== 'negative') counts.set(card.name,(counts.get(card.name)||0)+1);
+        });
     });
-    const error = document.createElement('p'); error.setAttribute('role','status'); dialog.append(error);
-    const apply = document.createElement('button'); apply.textContent = 'Закрепить карты'; apply.type = 'button';
+    return counts;
+}
+function battleBuilderCardEntries(unit) {
+    return getFactionScopedCardEntries(getUnitCardFactionContext(unit)).filter(item =>
+        (item.card.type || 'bonus') === 'bonus' && isCardAvailableToUnit(item.card,unit,unit.squads) &&
+        !(typeof isCardPlayableInTacticalBattle === 'function' && !isCardPlayableInTacticalBattle(item.card)));
+}
+function battleBuilderCardElement(item, sideLimitReached) {
+    const card = item.card;
+    const label = document.createElement('label');
+    label.className = 'card-item selectable battle-builder-card' + (sideLimitReached ? ' not-selectable' : '');
+    label.dataset.name = card.name; label.dataset.cardType = 'bonus';
+    const check = document.createElement('input'); check.type = 'checkbox'; check.value = card.name;
+    check.className = 'battle-builder-card-check'; check.disabled = !!sideLimitReached;
+    label.append(check);
+    if (card.icon) {
+        const img = document.createElement('img'); img.alt = ''; img.loading = 'lazy';
+        img.src = typeof safeImageUrl === 'function' ? safeImageUrl(card.icon) : String(card.icon);
+        img.addEventListener('error', () => { img.style.display = 'none'; });
+        label.append(img);
+    }
+    const info = document.createElement('div'); info.className = 'card-info';
+    const h4 = document.createElement('h4');
+    const badge = document.createElement('span'); badge.className = 'card-type-badge bonus'; badge.textContent = 'Бонус';
+    const small = document.createElement('small'); small.textContent = ` [${item.faction === '_global' ? 'Общие' : item.faction}]`;
+    h4.append(badge, document.createTextNode(' ' + card.name), small);
+    info.append(h4);
+    if (card.desc) { const desc = document.createElement('div'); desc.className = 'desc'; desc.textContent = card.desc; info.append(desc); }
+    if (card.effect) { const eff = document.createElement('div'); eff.className = 'effect'; eff.textContent = 'Эффект: ' + card.effect; info.append(eff); }
+    if (sideLimitReached) { const n = document.createElement('div'); n.className = 'battle-builder-card-note'; n.textContent = 'Лимит стороны исчерпан (3 экземпляра)'; info.append(n); }
+    const mark = document.createElement('span'); mark.className = 'battle-builder-card-mark'; mark.setAttribute('aria-hidden','true'); mark.textContent = '✓';
+    label.append(info, mark);
+    return {label, check};
+}
+async function battleBuilderCards(unit,side) {
+    const dialog = document.createElement('dialog'); dialog.className = 'battle-builder-dialog battle-builder-card-dialog';
+    const heading = document.createElement('h3'); heading.textContent = '🃏 Карточки · '+unit.name; dialog.append(heading);
+    const info = document.createElement('p'); info.className = 'battle-builder-card-help';
+    info.textContent = `Нажмите на карточку, чтобы выбрать её. До ${cardDraftBonusLimit([],unit)} бонусов; полный выбор добавляет случайную карту. «Комиссар» / «Торговый дух» изменяют лимит. Не более трёх экземпляров бонуса на сторону. Выбор закрепляется за взводом до конца боя.`;
+    dialog.append(info);
+    const counter = document.createElement('p'); counter.className = 'battle-builder-card-counter'; counter.setAttribute('aria-live','polite'); dialog.append(counter);
+    const list = document.createElement('div'); list.className = 'battle-builder-card-list'; dialog.append(list);
+    const sideCounts = battleBuilderSideCardCounts(side, unit);
+    const checks = [];
+    const entries = battleBuilderCardEntries(unit);
+    entries.forEach(item => {
+        const {label, check} = battleBuilderCardElement(item, (sideCounts.get(item.card.name)||0) >= 3);
+        list.append(label); checks.push(check);
+    });
+    if (!entries.length) { const none = document.createElement('p'); none.textContent = 'Для этого взвода нет доступных бонусных карт.'; list.append(none); }
+    const error = document.createElement('p'); error.setAttribute('role','status'); error.className = 'battle-builder-card-error';
+    const selectedNames = () => checks.filter(c=>c.checked).map(c=>c.value);
+    const sync = () => {
+        const names = selectedNames(), limit = cardDraftBonusLimit(names,unit);
+        checks.forEach(c => c.closest('.card-item').classList.toggle('selected', c.checked));
+        const bonus = names.length >= limit && !names.includes('Торговый дух') ? ' + случайная карта' : '';
+        counter.textContent = `Выбрано: ${names.length} из ${limit}${bonus}`;
+    };
+    checks.forEach(check => check.addEventListener('change', () => {
+        const names = selectedNames();
+        if (check.checked && names.length > cardDraftBonusLimit(names,unit)) {
+            check.checked = false;
+            error.textContent = `Лимит взвода — ${cardDraftBonusLimit(selectedNames(),unit)} карт(ы). Снимите выбор с другой карточки.`;
+        } else if (!check.checked && selectedNames().length > cardDraftBonusLimit(selectedNames(),unit)) {
+            // Снятие «Комиссара»/«Торгового духа» уменьшает лимит — лишний выбор снимаем с конца.
+            while (selectedNames().length > cardDraftBonusLimit(selectedNames(),unit)) {
+                const last = checks.filter(c=>c.checked).pop(); if (!last) break; last.checked = false;
+            }
+            error.textContent = 'Лимит уменьшился — лишняя карточка снята.';
+        } else error.textContent = '';
+        sync();
+    }));
+    sync();
+    dialog.append(error);
+    const actions = document.createElement('div'); actions.className = 'battle-builder-card-actions';
+    const apply = document.createElement('button'); apply.textContent = 'Закрепить карты'; apply.type = 'button'; apply.className = 'battle-builder-card-apply';
     apply.onclick = async () => {
         apply.disabled = true;
         try {
             // Target picker uses its own native dialog. Close this one first.
             dialog.close();
-            if (await battleBuilderCommitCards(unit,side,checks.filter(c=>c.checked).map(c=>c.value))) dialog.remove();
+            if (await battleBuilderCommitCards(unit,side,selectedNames())) dialog.remove();
             else dialog.showModal();
         } catch(e) { error.textContent = e.message; dialog.showModal(); }
         finally { apply.disabled = false; }
     };
-    const cancel = document.createElement('button'); cancel.textContent = 'Отмена'; cancel.onclick = () => {dialog.close();dialog.remove();};
-    dialog.append(apply,cancel); document.body.append(dialog); dialog.showModal();
+    const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = 'Отмена'; cancel.onclick = () => {dialog.close();dialog.remove();};
+    actions.append(apply,cancel); dialog.append(actions); document.body.append(dialog); dialog.showModal();
 }
 var battleBuilderView = {side:'player',faction:null,category:'Все',search:'',pane:'catalog'};
 function renderBattleBuilder() {

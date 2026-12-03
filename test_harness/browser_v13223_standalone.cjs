@@ -45,7 +45,10 @@ const root = path.resolve(__dirname,'..');
       if(viewport.width<640)await page.locator('.battle-builder-pane-buttons button[data-pane="force"]').click();
       await page.evaluate(()=>{window.beforeCards={player:battleBuilderUnits('player')[0].squads[0].ammoSmall,enemy:appData.map.enemySquads[0].ammoSmall};});
       await page.locator('#battleBuilderForce').getByRole('button',{name:'Выбрать карты взвода',exact:true}).first().click();
-      await page.locator('.battle-builder-dialog input[value="Двойной БК"]').check();
+      // v13.226: карточки визуальные (как в кампании) — выбор тапом по карточке, подсветка .selected.
+      await page.locator('.battle-builder-dialog .card-item[data-name="Двойной БК"]').click();
+      assert.equal(await page.locator('.battle-builder-dialog input[value="Двойной БК"]').isChecked(),true);
+      assert(await page.locator('.battle-builder-dialog .card-item[data-name="Двойной БК"]').evaluate(el=>el.classList.contains('selected')));
       await page.locator('.battle-builder-dialog').getByRole('button',{name:'Закрепить карты',exact:true}).click();
       await page.waitForFunction(()=>battleBuilderUnits('player')[0].cardSelection?.done);
       assert.equal(await page.evaluate(()=>battleBuilderUnits('player')[0].squads[0].ammoSmall===beforeCards.player*2 && appData.map.enemySquads[0].ammoSmall===beforeCards.enemy),true);

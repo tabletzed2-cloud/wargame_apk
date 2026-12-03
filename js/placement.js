@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.224
+// ⚡ BUILD-МАРКЕР: v13.226
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
@@ -599,6 +599,40 @@ function placementTrayGroupsHtml(entries, options) {
     }).join('');
 }
 
+// ⚡ v13.226: подготовка одиночного боя — уже расставленные отряды можно
+//    перетаскивать по карте (свои — всегда, отряды противника — в офлайне,
+//    где игрок расставляет обе стороны). Редактор местности/меток не затрагивается.
+function standalonePlacementDragActive() {
+    if (typeof inStandaloneBattle === 'undefined' || !inStandaloneBattle) return false;
+    if (typeof appData === 'undefined' || !appData || appData.currentBattleId) return false;
+    if (typeof standaloneRosterEditable !== 'function' || !standaloneRosterEditable()) return false;
+    const mode = appData.map && appData.map.mode;
+    return !mode || ['view', 'place', 'placeEnemy', 'placePlayer'].includes(mode);
+}
+function standalonePlacementCanDragEnemies() {
+    return standalonePlacementDragActive() &&
+        !(typeof onlineStandaloneSession === 'function' && onlineStandaloneSession());
+}
+// Какой отряд «под пальцем» на гексе: свой (приоритет) или противника.
+function standalonePlacementPickAt(key) {
+    const cell = key && appData.map.grid && appData.map.grid[key];
+    if (!cell) return null;
+    const own = (cell.squadIds || []).filter(i => appData.squads[i] && !appData.squads[i].embarkedInBtr);
+    if (own.length) return { side: 'player', idx: own.includes(appData.map.placementSquadIdx) ? appData.map.placementSquadIdx : own[own.length - 1] };
+    if (standalonePlacementCanDragEnemies()) {
+        const foes = (cell.enemySquadIds || []).filter(i => (appData.map.enemySquads || [])[i]);
+        if (foes.length) return { side: 'enemy', idx: foes[foes.length - 1] };
+    }
+    return null;
+}
+function standalonePlacementDropEnemy(idx, key) {
+    const hex = appData.map.grid && appData.map.grid[key];
+    if (!hex || !(appData.map.enemySquads || [])[idx] || typeof placeExistingEnemyOnHex !== 'function') return false;
+    placeExistingEnemyOnHex(hex, idx, key);
+    const enemy = appData.map.enemySquads[idx];
+    return !!(enemy && (hex.enemySquadIds || []).includes(idx) && (enemy.hexPos = key.split(',').map(Number)));
+}
+
 // ⚡ v13.129 (п.5): перетаскивание карточек отрядов из панели на тактическую карту
 function installBattlePlacementTray() {
     if (typeof window === 'undefined' || window.__battlePlacementTrayBound) return;
@@ -618,7 +652,7 @@ function installBattlePlacementTray() {
     document.addEventListener('pointerdown', event => {
         const btn = event.target && event.target.closest ? event.target.closest('[data-battle-place-unit]') : null;
         if (!event.target || (event.button || 0) > 0) return;
-        let idx, ambush=false;
+        let idx, ambush=false, enemy=false;
         if (!btn && event.target.id==='gameMap' && typeof hexEditorState!=='undefined' && hexEditorState?.kind==='ambush') {
             const st=hexEditorState, key=tacticalCanvasHexAt(event.clientX,event.clientY,event.target);
             const unit=ambushEditorUnit(st), squads=ambushEditorSquads(unit);
@@ -627,16 +661,22 @@ function installBattlePlacementTray() {
             st.ambushSquadIndex=idx;ambush=true;
         } else if (btn) idx = Number(btn.getAttribute('data-battle-place-unit'));
         else {
+            if (event.target.id !== 'gameMap') return;
             const battle = getCurrentBattleRecord(), p = battle && battle.placement;
-            if (!(p && p.phase !== 'done' && !p.playerReady) || event.target.id !== 'gameMap') return;
             const key = tacticalCanvasHexAt(event.clientX,event.clientY,event.target);
-            const ids=key && appData.map.grid[key]?.squadIds;
-            idx = ids?.includes(appData.map.placementSquadIdx) ? appData.map.placementSquadIdx : ids?.[0];
+            if (p && p.phase !== 'done' && !p.playerReady) {
+                const ids=key && appData.map.grid[key]?.squadIds;
+                idx = ids?.includes(appData.map.placementSquadIdx) ? appData.map.placementSquadIdx : ids?.[0];
+            } else if (standalonePlacementDragActive()) {
+                const pick = standalonePlacementPickAt(key);
+                if (!pick) return;
+                idx = pick.idx; enemy = pick.side === 'enemy';
+            } else return;
         }
         if (!Number.isInteger(idx)) return;
         window.__battlePlacementDragging = true;
         event.stopPropagation();
-        drag = { idx, ambush, x: event.clientX, y: event.clientY, moved: false };
+        drag = { idx, ambush, enemy, x: event.clientX, y: event.clientY, moved: false };
         try { event.preventDefault(); } catch (e) {}
     }, { passive: false, capture:true });
     document.addEventListener('pointermove', event => {
@@ -646,7 +686,8 @@ function installBattlePlacementTray() {
             drag.moved = true;
             const ghost = document.createElement('div');
             ghost.className = 'op-placement-ghost';
-            const s = drag.ambush ? ambushEditorSquads(ambushEditorUnit(hexEditorState))[drag.idx] : (appData.squads || [])[drag.idx];
+            const s = drag.ambush ? ambushEditorSquads(ambushEditorUnit(hexEditorState))[drag.idx]
+                : drag.enemy ? (appData.map.enemySquads || [])[drag.idx] : (appData.squads || [])[drag.idx];
             ghost.textContent = (s && s.name) || 'Отряд';
             ghost.setAttribute('data-op-placement-ghost', '1');
             document.body.appendChild(ghost);
@@ -665,12 +706,33 @@ function installBattlePlacementTray() {
             else showHexEditorBanner();
             return;
         }
+        if (d.enemy) {
+            const enemySelect = document.getElementById('enemySquadToPlace');
+            if (enemySelect) enemySelect.value = String(d.idx);
+            if (!d.moved) {
+                try { if (typeof setMapMode === 'function') setMapMode('placeEnemy'); } catch (e) {}
+                if (enemySelect) enemySelect.value = String(d.idx);
+                const foe = (appData.map.enemySquads || [])[d.idx];
+                placementInfo(`🎯 Выбран противник «${placementEscape(foe && foe.name || '')}». Нажмите гекс, чтобы переставить, или перетащите иконку.`, '#f1c40f');
+                return;
+            }
+            const canvasE = document.getElementById('gameMap');
+            const keyE = canvasE && typeof tacticalCanvasHexAt === 'function' ? tacticalCanvasHexAt(event.clientX, event.clientY, canvasE) : null;
+            if (keyE) { try { standalonePlacementDropEnemy(d.idx, keyE); } catch (e) { console.warn('standalone enemy drop:', e && e.message); } }
+            return;
+        }
         appData.map.placementSquadIdx = d.idx;
         const select = document.getElementById('squadToPlace');
         if (!d.moved) {
             // короткий тап — просто выбираем отряд в списке «Отряд» (резервный способ)
             if (select) select.value = String(d.idx);
             try { if (typeof setMapMode === 'function') setMapMode('place'); } catch (e) {}
+            appData.map.placementSquadIdx = d.idx;
+            if (select) select.value = String(d.idx);
+            if (standalonePlacementDragActive()) {
+                const own = (appData.squads || [])[d.idx];
+                placementInfo(`✋ Выбран «${placementEscape(own && own.name || '')}». Нажмите гекс, чтобы переставить, или перетащите иконку.`, '#f1c40f');
+            }
             return;
         }
         const canvas = document.getElementById('gameMap');
