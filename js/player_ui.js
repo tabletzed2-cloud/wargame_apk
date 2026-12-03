@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.224
+// ⚡ BUILD-МАРКЕР: v13.226
 // Map-first presentation. Reuses live controls; never copies game state or combat handlers.
 (function () {
   'use strict';
@@ -206,6 +206,15 @@
       const recovery = node('details', 'playerBattleRecovery');
       recovery.append(node('summary', '', '', 'Восстановление зависшего боя'), emergency); content.append(recovery);
     }
+    // v13.225: справка по значкам над отрядами — для новичков, без поиска по правилам.
+    if (typeof tacticalStatusLegendHtml === 'function') {
+      const legend = node('details', 'playerStatusLegend');
+      legend.append(node('summary', '', '', 'Что означают значки над отрядами'));
+      const list = node('ul', '', 'player-status-legend');
+      list.innerHTML = tacticalStatusLegendHtml(); // static, module-owned markup
+      legend.append(list, node('p', '', 'player-muted', 'Боезапас противника не показывается: видно только его бегство, сдачу, подавление и обездвиженную технику.'));
+      content.prepend(legend);
+    }
     const history = node('details', 'playerTacticalHistory');
     history.append(node('summary', '', '', 'Уведомления текущей сессии'), node('div', 'playerTacticalEvents'));
     content.append(history);
@@ -316,6 +325,11 @@
         const popup = byId('opUnitInfoPopup');
         if (external || popup && !popup.hidden) closeDrawer(false);
       }
+      // v13.225: после расстановки инструменты размещения и ручных режимов не нужны игроку.
+      const live = !!(tactical && battleIsLive());
+      document.body.classList.toggle('player-battle-live', live);
+      // Кнопка «Разместить» скрыта в идущем бою — не оставляем игрока в устаревшем режиме размещения.
+      if (live && !state.sandbox && appData.map.mode === 'place') invoke('setMapMode', 'view');
       if (tactical && typeof appData !== 'undefined') {
         const selected = appData.map && appData.map.selectedMoveSquadIdx;
         if (selected !== state.tacticalSelection) {
@@ -330,6 +344,12 @@
     } finally {
       if (observer) observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
     }
+  }
+  function battleIsLive() {
+    if (typeof appData === 'undefined' || !appData.map) return false;
+    const battle = invoke('getCurrentBattleRecord');
+    const p = battle && battle.placement;
+    return !!(p && p.phase === 'done' && !p.reinforcementPending);
   }
   function schedule() {
     if (!state.frame) state.frame = requestAnimationFrame(() => { state.frame = 0; sync(); });

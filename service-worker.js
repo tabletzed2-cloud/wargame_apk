@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.224 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.226 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ⚡ v13.106: маркеры сборки синхронизированы (index.html APP_VERSION и
 //    4 модуля ядра теперь v13.106). Раньше verifyCachedBuild() отменяла
 //    установку — старый SW оставался активен и отдавал из кэша прежние
@@ -17,7 +17,9 @@
 // ⚡ v13.061: cache update for retreat, turn-order and initial fortification fixes.
 // v13.072: invalidate offline code cache after the reliable-update (cache: 'reload'
 //    precache + build-marker verification) and build self-check fixes.
-const CACHE_NAME = 'wargame-v13.224';
+// v13.225: метки состояния отрядов (js/squad_status.js, images/status/*).
+// v13.226: меню «Продолжить/Бой/Кампания», командный режим всегда включён, карточки и перетаскивание в одиночном бою.
+const CACHE_NAME = 'wargame-v13.226';
 
 const ASSETS = [
     './images/AIRF/Взвод снабжения АИРФ №1.png',
@@ -35,6 +37,7 @@ const ASSETS = [
     './js/recon.js',
     './js/online_battles.js',
     './js/map_actions.js',
+    './js/squad_status.js',
     './js/tactical_rules.js',
     './js/playtest_rules.js',
     './js/placement.js',
@@ -397,6 +400,20 @@ const ASSETS = [
     './images/рация.png',
     './images/сиеста1.png',
 
+    // ====== МЕТКИ СОСТОЯНИЯ ОТРЯДОВ (тактическая карта) ======
+    './images/status/ammo_low.png',
+    './images/status/ammo_out.png',
+    './images/status/destroyed.png',
+    './images/status/detected.png',
+    './images/status/hidden.png',
+    './images/status/immobilized.png',
+    './images/status/moon_full.png',
+    './images/status/moon_half.png',
+    './images/status/routing.png',
+    './images/status/suppressed.png',
+    './images/status/surrendered.png',
+    './images/status/withdrawing.png',
+
     // ====== КАРТЫ ======
     './maps/Валенсия.png',
     './maps/valencia_terrain.json',
@@ -422,6 +439,7 @@ const CORE_ASSETS = ['./',
     './js/online_battles.js',
     './js/online_standalone.js',
     './js/map_actions.js',
+    './js/squad_status.js',
     './js/tactical_rules.js',
     './js/playtest_rules.js',
     './js/placement.js',

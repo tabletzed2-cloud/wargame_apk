@@ -120,7 +120,8 @@ const ok = (cond, label) => { assert.ok(cond, label); passed++; console.log(`✓
   ok(/Автономные анархисты: сами стреляют и двигаются/.test(HTML) && /отменено комиссаром/.test(sel),
     'бейдж: подсказка объясняет автономию и отмену «Комиссаром»');
   ok(/squad\.effects && squad\.effects\.anarchists\)\s*{\s*ctx\.save\(\);/.test(HTML) &&
-     /ctx\.fillText\('🌀', drawX \+ iconSize \* 0\.58, drawY - iconSize \* 0\.52\);/.test(HTML),
+     // v13.225: значок перенесён вниз влево — правый край занят колонкой меток состояния.
+     /ctx\.fillText\('🌀', drawX - iconSize \* 0\.58, drawY \+ iconSize \* 0\.42\);/.test(HTML),
     'бейдж: 🌀 рисуется у иконки отряда на тактической карте');
 
   // живой тест renderSquadSelector: анархисты / комиссар / обычный отряд

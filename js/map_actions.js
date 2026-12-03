@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.224
+// ⚡ BUILD-МАРКЕР: v13.226
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -106,6 +106,16 @@ function mapActionCanUseCoordinatedBarrage(squad) {
     if (!hasCard) return false;
     return /отделение поддержки|пулем[её]т|мином[её]т|support/i.test(String(squad.name || '')) ||
         mapActionHasCrewType(squad, ['mg', 'mortar']);
+}
+// ⚡ v13.225: есть ли видимая вражеская техника/ДОТ в пределах maxDist от гекса pos.
+function mapActionArmorTargetNearby(pos, maxDist) {
+    if (!pos || !appData || !appData.map || !appData.map.grid) return true;
+    try {
+        return (appData.map.enemySquads || []).some((enemy, i) => {
+            if (!(mapActionEnemyIsVehicle(enemy) || mapActionEnemyIsDot(enemy)) || !mapActionEnemyTargetable(enemy)) return false;
+            return mapActionHexDistance(pos, getBattleSquadHex(appData.map.grid, i, true)) <= maxDist;
+        });
+    } catch (e) { return true; }
 }
 function mapActionHexDistance(a, b) {
     if (!a || !b) return Infinity;
@@ -440,11 +450,15 @@ function renderMapActionPanel() {
             ? `<span>Атак осталось: ${Math.max(0, getMaxShots(squad) - getShotsUsed(squad))}</span>` : '') +
         (squad.armor ? '' : `<span>Патроны: ${squad.ammoSmall || 0} · Гранаты: ${squad.grenades || 0}</span>`) +
         (squad.ammoOrdnance ? `<span>Снаряды: ${squad.ammoOrdnance}</span>` : '') +
+        // v13.225: подавление показывается подписью-меткой ниже (тот же значок, что на карте).
+        (typeof tacticalSquadStatusChipsHtml === 'function' ? '' :
         (squad.suppressed ? `<span style="color:#f39c12;">💫 подавлен огнём: без движения, стрельба −2</span>` :
             (typeof tacticalMoraleIsSuppressed === 'function' && tacticalMoraleIsSuppressed(squad)
-                ? `<span style="color:#f1c40f;">😵 низкий дух: без движения, меткость −1</span>` : '')) +
+                ? `<span style="color:#f1c40f;">😵 низкий дух: без движения, меткость −1</span>` : ''))) +
         (pos ? `<span style="color:#aaa;">гекс ${pos.key}</span>` : `<span style="color:#e74c3c;">не размещён</span>`) +
         `</div>`;
+    // ⚡ v13.225: метки состояния выбранного отряда — значки как над иконкой на карте.
+    if (typeof tacticalSquadStatusChipsHtml === 'function') html += tacticalSquadStatusChipsHtml(squad, 'player');
 
     if (typeof combatRangeControls === 'function') html += combatRangeControls(squad);
     const pa = appData.map.pendingMapAttack;
@@ -532,7 +546,8 @@ function renderMapActionPanel() {
         }
         html += `</div><div style="margin-top:6px;"><button onclick="mapCancelAction()" style="background:#555;">✖ Отмена</button></div></div>`;
     } else {
-        html += `<div style="display:flex; flex-wrap:wrap; gap:4px;">`;
+        // v13.225: class — компактная сетка действий в интерфейсе игрока (css/player_ui.css).
+        html += `<div class="map-action-grid" style="display:flex; flex-wrap:wrap; gap:4px;">`;
         const routed = !!squad.isRouting;
         const phaseLocked = typeof getTacticalActiveSide === 'function' && getTacticalActiveSide() !== 'player';
         if (typeof isBicycleTacticalSquad === 'function' && (isBicycleTacticalSquad(squad) || (typeof isMotorcycleTacticalSquad === 'function' && isMotorcycleTacticalSquad(squad))) && !squad.dismounted) {
@@ -550,6 +565,8 @@ function renderMapActionPanel() {
             let show = false;
             try { show = def.show(squad); } catch (e) { show = false; }
             if (!show) return;
+            // ⚡ v13.225: «Связка гранат» — только когда рядом (≤ 3 гексов) видна вражеская техника или ДОТ.
+            if (def.id === 'satchel' && !mapActionArmorTargetNearby(pos, 3)) return;
             const isMeleeAction = def.id === 'melee';
             const actionAllowed = typeof tacticalActionAllowed !== 'function' || tacticalActionAllowed(squad, isMeleeAction ? 'melee' : 'attack', true);
             const cost = typeof attackPreviewCost === 'function' ? attackPreviewCost(squad,def.id) : null;
@@ -561,6 +578,13 @@ function renderMapActionPanel() {
             // Reason is visible on touch screens, not only in a hover tooltip.
             html += `<button onclick="mapAction('${def.id}')" ${reason ? 'disabled' : ''}>${mapActionFormatActionLabel(def, squad)}${cost!=null ? ` · ${fmtAp(cost)} ОД` : ''}${reason ? ` — ${esc(reason)}` : ''}</button>`;
         });
+        // ⚡ v13.225: при пустом магазине кнопка стрельбы не исчезает молча —
+        //    игрок видит причину и следующий шаг.
+        if (!squad.armor && !squad.isVehicle && !(squad.name || '').includes('ДОТ') && (squad.fighters || []).length &&
+            !(Number(squad.ammoSmall) > 0) &&
+            (Number(squad.ammoSmallFull) > 0 || (typeof infantryAmmoEligible === 'function' && infantryAmmoEligible(squad)))) {
+            html += `<button disabled title="Патроны кончились: отправьте бойца за боеприпасами">🔫 Стрелковое — нет патронов (📦 за боеприпасами)</button>`;
+        }
         const utilityAllowed = typeof tacticalActionAllowed !== 'function' || tacticalActionAllowed(squad, 'utility', true);
         const utilityDisabled = (ap < 2 || routed || !pos || phaseLocked || meleeEngaged || !utilityAllowed) ? 'disabled' : '';
         if (typeof tacticalCanCamouflage === 'function' && tacticalCanCamouflage(squad)) {
@@ -813,6 +837,106 @@ function mapShowQuickActionMenu(idx, hexKey, clientX, clientY) {
         if (!menu.contains(event.target)) mapCloseQuickActionMenu();
     };
     document.addEventListener('pointerdown', mapQuickMenuOutsideHandler, true);
+}
+
+// ⚡ v13.226: «СНАЧАЛА ЦЕЛЬ». Если свой отряд выбран и игрок нажал на гекс с
+//    обнаруженным противником, всплывает короткое меню атак по этой цели:
+//    доступные действия активны, недоступные — серые с причиной (дальность,
+//    дым, ОД…). Выбор сразу открывает обычный предпросмотр атаки (шанс и т.д.).
+function mapTargetFirstOptions(idx, hexKey) {
+    const squad = appData && appData.squads && appData.squads[idx];
+    const hex = appData && appData.map && appData.map.grid && appData.map.grid[hexKey];
+    if (!squad || !hex) return { enemies: [], options: [] };
+    const enemies = (hex.enemySquadIds || []).filter(i => mapActionEnemyTargetable((appData.map.enemySquads || [])[i]));
+    if (!enemies.length) return { enemies, options: [] };
+    const ap = typeof getAP === 'function' ? getAP(idx) : 0;
+    const meleeEngaged = typeof tacticalIsMeleeEngaged === 'function' && tacticalIsMeleeEngaged(squad);
+    const options = [];
+    MAP_ACTION_DEFS.forEach(def => {
+        if (def.aiOnly) return;
+        let show = false;
+        try { show = def.show(squad); } catch (e) { show = false; }
+        if (!show) return;
+        const isMelee = def.id === 'melee';
+        const allowed = typeof tacticalActionAllowed !== 'function' || tacticalActionAllowed(squad, isMelee ? 'melee' : 'attack', true);
+        let reason = '';
+        let target = null;
+        if (squad.isRouting) reason = 'отряд бежит';
+        else if (ap <= 0) reason = 'нет ОД';
+        else if (meleeEngaged && !isMelee) reason = 'связан рукопашной';
+        else if (!allowed) reason = 'действие сейчас недоступно';
+        else {
+            for (const enemyIdx of enemies) {
+                let ev = null;
+                try { ev = mapActionEvalTarget(def, idx, enemyIdx, null); } catch (e) { ev = { ok: false, reason: e.message }; }
+                if (ev && ev.ok) { target = enemyIdx; break; }
+                if (!reason && ev) reason = ev.reason || 'цель недоступна';
+            }
+        }
+        options.push({ def, ok: target !== null && !reason, target, reason: target !== null ? '' : (reason || 'цель недоступна') });
+    });
+    return { enemies, options };
+}
+function mapTargetFirstEligible(idx, hexKey) {
+    if (!appData || !appData.map || appData.map.pendingMapAttack) return false;
+    if (typeof getTacticalActiveSide === 'function' && getTacticalActiveSide() !== 'player') return false;
+    if (typeof placementPendingReason === 'function' && placementPendingReason()) return false;
+    const hex = appData.map.grid && appData.map.grid[hexKey];
+    if (!hex || (hex.squadIds || []).length) return false;
+    return mapTargetFirstOptions(idx, hexKey).enemies.length > 0;
+}
+function mapShowTargetFirstMenu(idx, hexKey, clientX, clientY) {
+    const squad = appData && appData.squads && appData.squads[idx];
+    if (!squad || typeof document === 'undefined') return false;
+    const { enemies, options } = mapTargetFirstOptions(idx, hexKey);
+    if (!enemies.length) return false;
+    mapCloseQuickActionMenu();
+    const foes = enemies.map(i => (appData.map.enemySquads || [])[i]).filter(Boolean);
+    const menu = document.createElement('div');
+    menu.id = 'mapQuickActionMenu';
+    menu.className = 'map-target-first-menu';
+    menu.dataset.targetHex = hexKey;
+    menu.setAttribute('role', 'menu');
+    menu.style.cssText = 'position:fixed; z-index:1200; width:min(300px, calc(100vw - 16px)); max-height:60vh; overflow:auto; padding:9px; background:rgba(18,25,31,.98); border:1px solid #c0392b; border-radius:9px; box-shadow:0 8px 28px rgba(0,0,0,.65); font-size:.88rem; color:#f2f4f5;';
+    const title = document.createElement('div');
+    title.style.cssText = 'font-weight:700; color:#ff8a80; margin-bottom:4px;';
+    title.textContent = '🎯 Цель: ' + foes.map(e => e.name).join(', ');
+    const sub = document.createElement('div');
+    sub.style.cssText = 'font-size:.78rem; color:#aeb9bf; margin-bottom:6px;';
+    sub.textContent = `${squad.name} · ОД ${typeof formatTacticalAP === 'function' && typeof getAP === 'function' ? formatTacticalAP(getAP(idx)) : ''}`;
+    const list = document.createElement('div'); list.style.cssText = 'display:grid; gap:4px;';
+    options.forEach(opt => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.dataset.mapQuickAction = 'attack:' + opt.def.id; b.disabled = !opt.ok;
+        b.style.cssText = `width:100%; padding:7px 9px; text-align:left; border:1px solid #52616b; border-radius:6px; background:${opt.ok ? '#263743' : '#444'}; color:#f2f4f5; opacity:${opt.ok ? '1' : '.58'};`;
+        b.textContent = (typeof mapActionFormatActionLabel === 'function' ? mapActionFormatActionLabel(opt.def, squad) : opt.def.label) + (opt.ok ? '' : ' — ' + opt.reason);
+        b.addEventListener('click', () => {
+            if (b.disabled) return;
+            mapCloseQuickActionMenu();
+            mapAction(opt.def.id);
+            if (appData.map.pendingMapAttack && appData.map.pendingMapAttack.type === opt.def.id) mapHexClickDuringAttack(hexKey);
+        });
+        list.append(b);
+    });
+    if (!options.length) { const none = document.createElement('span'); none.style.color = '#aaa'; none.textContent = 'У отряда нет атакующих действий.'; list.append(none); }
+    const close = document.createElement('button');
+    close.type = 'button'; close.dataset.mapQuickAction = 'close'; close.textContent = 'Закрыть';
+    close.style.cssText = 'width:100%; margin-top:7px; background:#555;';
+    close.addEventListener('click', mapCloseQuickActionMenu);
+    menu.append(title, sub, list, close);
+    document.body.appendChild(menu);
+    const rect = menu.getBoundingClientRect();
+    const vw = (typeof window !== 'undefined' && window.innerWidth) || 1024;
+    const vh = (typeof window !== 'undefined' && window.innerHeight) || 768;
+    const cx = Number(clientX) || vw / 2, cy = Number(clientY) || vh / 2;
+    const left = Math.max(8, Math.min(cx - rect.width / 2, vw - rect.width - 8));
+    let top = cy - rect.height - 10;
+    if (top < 8) top = Math.min(vh - rect.height - 8, cy + 10);
+    menu.style.left = `${left}px`; menu.style.top = `${Math.max(8, top)}px`;
+    mapQuickMenuOutsideHandler = event => { if (!menu.contains(event.target)) mapCloseQuickActionMenu(); };
+    document.addEventListener('pointerdown', mapQuickMenuOutsideHandler, true);
+    mapActionInfo(`🎯 Цель выбрана: ${foes.map(e => e.name).join(', ')}. Выберите способ атаки.`);
+    return true;
 }
 
 function mapActionInfo(msg, color) {
