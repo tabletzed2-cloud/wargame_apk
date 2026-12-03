@@ -30,6 +30,8 @@ const root = path.resolve(__dirname, '..');
       page.on('pageerror', e => errors.push(e.message));
       page.on('dialog', d => d.dismiss());
       await page.goto(`http://127.0.0.1:${server.address().port}/`, {waitUntil:'load'});
+      // v13.227: окно «Перед атакой» теперь по желанию — этот тест проверяет именно его.
+      await page.evaluate(() => setAttackConfirmEnabled(true));
       await page.evaluate(() => {
         setCampaignTutorialEnabled(false); showOnlyAppScreen('battleApp');
         appData.currentBattleId = null; appData.campaign.active = false; appData.campaign.online = false;

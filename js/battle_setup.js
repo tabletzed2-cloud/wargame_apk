@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.226
+// ⚡ BUILD-МАРКЕР: v13.227
 // Standalone preparation only. Campaign rosters are never reused as draft storage.
 function standaloneMapEditable() {
     if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) return onlineStandaloneCanDraft() && ONLINE.role === 'p1';
@@ -62,13 +62,28 @@ function battleBuilderCatalog(faction) {
     const out = [];
     (battalion?.units || []).forEach(unit => {
         if (unit.platoons) {
-            out.push(...unit.platoons);
+            unit.platoons.forEach(platoon => battleBuilderSplitsIntoSingles(platoon) ? out.push(...battleBuilderSingles(platoon)) : out.push(platoon));
             if (unit.hq) out.push({name:unit.hq.name,type:'hq',squads:[unit.hq]});
         }
+        else if (battleBuilderSplitsIntoSingles(unit)) out.push(...battleBuilderSingles(unit));
         else if (unit.squads?.length) out.push(unit);
     });
     battleBuilderCatalogCache[faction] = {signature,units:out};
     return out;
+}
+// ⚡ v13.227: расчёты ДОТов, ПТО, 82-мм миномётов и бронетехника выбираются
+//    поштучно — каждая позиция каталога = один расчёт / одна машина.
+const BATTLE_BUILDER_SINGLE_TYPES = new Set(['dots','at_battery','mortar_battery','sau_battery','armored_vehicle_platoon','tank_platoon','btr_platoon']);
+function battleBuilderIsArmorSquad(squad) {
+    return !!(squad && (squad.armor || squad.isVehicle));
+}
+function battleBuilderSplitsIntoSingles(unit) {
+    const squads = unit?.squads || [];
+    if (!squads.length) return false;
+    return BATTLE_BUILDER_SINGLE_TYPES.has(unit.type) || squads.every(battleBuilderIsArmorSquad);
+}
+function battleBuilderSingles(unit) {
+    return (unit.squads || []).map(squad => ({name:squad.name,type:unit.type,squads:[squad],single:true,groupName:unit.name}));
 }
 function battleBuilderCategory(unit) {
     if (unit.squads.some(s => /ДОТ/.test(s.name))) return 'Укрепления';
@@ -290,7 +305,7 @@ function renderBattleBuilder() {
     if (!view.faction) view.faction = selectedFaction === 'A.I.R.F.' ? 'A.I.R.F.':'BeVe';
     // Keep inputs and scroll position stable while filtering/adding repeated groups.
     if (!root.firstChild) {
-        const title=document.createElement('h3');title.textContent='Конструктор сторон — по взводам';root.append(title);
+        const title=document.createElement('h3');title.textContent='Конструктор сторон — взводы; ДОТы, ПТО, миномёты 82 мм и техника — поштучно';root.append(title);
         const controls=document.createElement('div');controls.className='battle-builder-controls';root.append(controls);
         const select=(id,label,options,fn)=>{
             const wrap=document.createElement('label');wrap.textContent=label+' ';
@@ -300,7 +315,7 @@ function renderBattleBuilder() {
         select('battleBuilderSide','Сторона',[['player','Игрок'],['enemy','Противник']],value=>{view.side=value;view.faction=value==='enemy'?(selectedFaction==='BeVe'?'A.I.R.F.':'BeVe'):(selectedFaction==='A.I.R.F.'?'A.I.R.F.':'BeVe');renderBattleBuilder();});
         select('battleBuilderFaction','Фракция',[['BeVe','BeVe'],['A.I.R.F.','A.I.R.F.']],value=>{view.faction=value;renderBattleBuilder();});
         select('battleBuilderCategory','Категория',['Все','Пехота','Техника','Огневая поддержка','Укрепления','Штабы / снабжение'].map(x=>[x,x]),value=>{view.category=value;renderBattleBuilder();});
-        const search=document.createElement('input');search.type='search';search.id='battleBuilderSearch';search.placeholder='Поиск взвода или отряда';search.setAttribute('aria-label','Поиск подразделения');search.oninput=()=>{view.search=search.value;renderBattleBuilder();};controls.append(search);
+        const search=document.createElement('input');search.type='search';search.id='battleBuilderSearch';search.placeholder='Поиск взвода, расчёта или машины';search.setAttribute('aria-label','Поиск подразделения');search.oninput=()=>{view.search=search.value;renderBattleBuilder();};controls.append(search);
         const panes=document.createElement('div');panes.className='battle-builder-pane-buttons';
         [['catalog','Каталог'],['force','Выбранный состав']].forEach(([pane,text])=>{
             const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=()=>{view.pane=pane;renderBattleBuilder();};b.dataset.pane=pane;panes.append(b);
@@ -317,10 +332,12 @@ function renderBattleBuilder() {
     const catalogUnits=battleBuilderCatalog(view.faction).filter(unit=>(view.category==='Все' || battleBuilderCategory(unit)===view.category) && (unit.name+' '+unit.squads.map(s=>s.name).join(' ')).toLocaleLowerCase().includes(view.search.toLocaleLowerCase()));
     catalogUnits.forEach(unit=>{
         const row=document.createElement('article');const name=document.createElement('strong');name.textContent=unit.name;row.append(name);
-        const count=document.createElement('p');count.textContent=`${unit.squads.length} отр. · ${unit.squads.reduce((n,s)=>n+s.fighters.length,0)} бойцов · ${battleBuilderCategory(unit)}`;row.append(count);
+        const count=document.createElement('p');
+        if(unit.single){row.classList.add('battle-builder-single');count.textContent=`${battleBuilderIsArmorSquad(unit.squads[0])?'1 машина':'1 расчёт'} · ${unit.squads[0].fighters.length} бойцов · ${battleBuilderCategory(unit)} · из «${unit.groupName}»`;row.append(count);}
+        else{count.textContent=`${unit.squads.length} отр. · ${unit.squads.reduce((n,s)=>n+s.fighters.length,0)} бойцов · ${battleBuilderCategory(unit)}`;row.append(count);
         const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Состав';details.append(summary);
-        unit.squads.forEach(s=>{const line=document.createElement('div');line.textContent=s.name;details.append(line);});row.append(details);
-        addButton(row,'Добавить взвод / группу',()=>battleBuilderAdd(unit,view.side));catalog.append(row);
+        unit.squads.forEach(s=>{const line=document.createElement('div');line.textContent=s.name;details.append(line);});row.append(details);}
+        addButton(row,unit.single?'Добавить (поштучно)':'Добавить взвод / группу',()=>battleBuilderAdd(unit,view.side));catalog.append(row);
     });
     if(!catalogUnits.length)catalog.textContent='Нет подразделений по этим фильтрам.';
     const units=battleBuilderUnits(view.side),roster=view.side==='enemy'?appData.map.enemySquads:appData.squads;
@@ -331,9 +348,107 @@ function renderBattleBuilder() {
         unit.squads.forEach(s=>{const line=document.createElement('div');line.textContent=s.name;details.append(line);});row.append(details);
         if(unit.cardSelection?.done){const text=document.createElement('p');text.textContent='Карты: '+(unit.cardSelection.cards.map(c=>c.name).join(', ')||'без карт');row.append(text);}
         else if(isCardSelectableOpUnit(unit))addButton(row,'Выбрать карты взвода',()=>battleBuilderCards(unit,view.side));
-        addButton(row,'Убрать группу',()=>battleBuilderRemove(unit,view.side));force.append(row);
+        addButton(row,unit.squads.length===1?'Убрать':'Убрать группу',()=>battleBuilderRemove(unit,view.side));force.append(row);
     });
     if(roster.some(s=>!units.some(u=>u.name===s.opUnitName))){const note=document.createElement('p');note.textContent='Есть ранее добавленные отдельные отряды; они сохранены. Поштучный список доступен ниже / в настройке противника.';force.append(note);}
     catalog.scrollTop=scroll;
 }
 if (typeof appData !== 'undefined' && repairAirfMortarIcons(appData)) saveData();
+
+// ==================== v13.227: ПОБЕДА В ОДИНОЧНОМ БОЮ ====================
+// Когда все отряды противника уничтожены, сдались или ушли с карты, игрок сразу
+// получает уведомление (один раз) и кнопку «🏆 Завершить бой» на панели боя.
+function standaloneVictoryApplicable() {
+    if (typeof inStandaloneBattle === 'undefined' || !inStandaloneBattle) return false;
+    if (!appData || appData.currentBattleId) return false;
+    if (appData.campaign && appData.campaign.standaloneOnline) return false;
+    if (!(appData._standaloneSetup && appData._standaloneSetup.started)) return false;
+    return ((appData.map && appData.map.enemySquads) || []).length > 0;
+}
+function standaloneVictoryAchieved() {
+    if (!standaloneVictoryApplicable() || typeof tacticalUnresolvedEnemies !== 'function') return false;
+    return tacticalUnresolvedEnemies().length === 0;
+}
+function standaloneVictorySummary() {
+    const enemies = (appData.map && appData.map.enemySquads) || [];
+    const out = { destroyed: 0, surrendered: 0, fled: 0, total: enemies.length, ownSquads: 0, ownLost: 0, ownFighters: 0, ownFightersLost: 0 };
+    enemies.forEach(e => {
+        if (!e) return;
+        if (e.isSurrendered || e.status === 'surrendered') out.surrendered++;
+        else if (e.isRetreated || e.status === 'retreated') out.fled++;
+        else out.destroyed++;
+    });
+    (appData.squads || []).forEach(s => {
+        if (!s) return;
+        out.ownSquads++;
+        const fighters = (s.fighters || []).filter(Boolean);
+        const dead = fighters.filter(f => Number(f.hp) <= 0).length;
+        out.ownFighters += fighters.length; out.ownFightersLost += dead;
+        if (s.isDestroyed || (fighters.length && dead === fighters.length)) out.ownLost++;
+    });
+    return out;
+}
+function standaloneSyncVictoryButton() {
+    const btn = document.getElementById('btnFinishStandaloneBattle');
+    if (btn) btn.style.display = standaloneVictoryAchieved() ? 'inline-block' : 'none';
+}
+// Вызывается из updateTacticalTurnUI(): после каждой атаки, хода ИИ и смены фазы.
+function standaloneCheckVictory() {
+    standaloneSyncVictoryButton();
+    if (!standaloneVictoryAchieved()) return false;
+    const map = appData.map;
+    if (map.standaloneVictoryShown) return true;
+    map.standaloneVictoryShown = true;
+    map.standaloneResult = 'victory';
+    const sum = standaloneVictorySummary();
+    try { log(`🏆 ПОБЕДА! Противник разгромлен: уничтожено ${sum.destroyed}, сдалось ${sum.surrendered}, бежало ${sum.fled}.`); } catch (e) {}
+    try { if (typeof saveData === 'function') saveData(); } catch (e) {}
+    showStandaloneVictoryDialog(sum);
+    return true;
+}
+function showStandaloneVictoryDialog(sum) {
+    if (typeof document === 'undefined') return null;
+    sum = sum || standaloneVictorySummary();
+    let dlg = document.getElementById('standaloneVictoryDialog');
+    if (!dlg) {
+        dlg = document.createElement('dialog');
+        dlg.id = 'standaloneVictoryDialog';
+        dlg.setAttribute('aria-labelledby', 'standaloneVictoryTitle');
+        document.body.append(dlg);
+    }
+    dlg.replaceChildren();
+    const h = document.createElement('h2'); h.id = 'standaloneVictoryTitle'; h.textContent = '🏆 Победа!'; dlg.append(h);
+    const lead = document.createElement('p'); lead.textContent = 'Все отряды противника уничтожены, сдались или бежали с поля боя.'; dlg.append(lead);
+    const list = document.createElement('ul');
+    [
+        `Противник: ${sum.total} отр. — уничтожено ${sum.destroyed}, сдалось ${sum.surrendered}, бежало ${sum.fled}.`,
+        `Ваши потери: ${sum.ownFightersLost} из ${sum.ownFighters} бойцов; отрядов потеряно ${sum.ownLost} из ${sum.ownSquads}.`,
+        `Ход боя: ${appData.currentTurn || (typeof currentTurn !== 'undefined' ? currentTurn : 1)}.`
+    ].forEach(text => { const li = document.createElement('li'); li.textContent = text; list.append(li); });
+    dlg.append(list);
+    const actions = document.createElement('div'); actions.className = 'attack-preview-actions';
+    const finish = document.createElement('button'); finish.type = 'button'; finish.id = 'standaloneVictoryFinish'; finish.textContent = '🏁 Завершить бой и выйти в меню';
+    finish.onclick = () => standaloneFinishBattle();
+    const stay = document.createElement('button'); stay.type = 'button'; stay.id = 'standaloneVictoryStay'; stay.textContent = '🗺️ Остаться на карте';
+    stay.onclick = () => { try { dlg.close(); } catch (e) { dlg.removeAttribute('open'); } standaloneSyncVictoryButton(); };
+    actions.append(finish, stay); dlg.append(actions);
+    try { if (!dlg.open) dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); }
+    try { finish.focus(); } catch (e) {}
+    return dlg;
+}
+function standaloneFinishBattle() {
+    if (!standaloneVictoryAchieved()) {
+        const left = typeof tacticalUnresolvedEnemies === 'function' ? tacticalUnresolvedEnemies().length : 0;
+        try { log(`⛔ Бой продолжается: осталось противников ${left}.`); } catch (e) {}
+        return false;
+    }
+    const dlg = document.getElementById('standaloneVictoryDialog');
+    if (dlg) { try { dlg.close(); } catch (e) { dlg.removeAttribute('open'); } }
+    // Завершённый бой не предлагается в «▶ Продолжить»: состояние очищается.
+    if (typeof clearStandaloneBattleState === 'function') clearStandaloneBattleState();
+    if (appData) appData.lastSession = null;
+    const btn = document.getElementById('btnFinishStandaloneBattle');
+    if (btn) btn.style.display = 'none';
+    if (typeof exitToMainMenu === 'function') exitToMainMenu();
+    return true;
+}

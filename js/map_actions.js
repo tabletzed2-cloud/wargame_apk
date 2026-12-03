@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.226
+// ⚡ BUILD-МАРКЕР: v13.227
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -53,6 +53,9 @@ var MAP_ACTION_DEFS = [
       show: s => !s.armor },
     { id: 'satchel',         label: '🧨 Связка гранат (техника рядом)', targets: 'vehicle', maxDist: 1,
       show: s => !s.armor },
+    // ⚡ v13.227: бутылка с зажигательной смесью (карта «Коктейль Молотова») — с карты и для ИИ.
+    { id: 'molotovThrow',    label: '🍾 Бутылка КС (техника до 2 гексов)', targets: 'vehicle', maxDist: 2,
+      show: s => !s.armor && !!(s.effects && s.effects.molotov) && (Number(s.grenades) || 0) > 0 },
     { id: 'melee',           label: '⚔️ Рукопашная (тот же гекс)',   targets: 'infantry', maxDist: 0,
       show: s => !s.armor },
     { id: 'molotovCrew',     label: '🍾 Бутылкомёт по технике', targets: 'vehicle',  small: true,
@@ -567,6 +570,7 @@ function renderMapActionPanel() {
             if (!show) return;
             // ⚡ v13.225: «Связка гранат» — только когда рядом (≤ 3 гексов) видна вражеская техника или ДОТ.
             if (def.id === 'satchel' && !mapActionArmorTargetNearby(pos, 3)) return;
+            if (def.id === 'molotovThrow' && !mapActionArmorTargetNearby(pos, 3)) return; // v13.227
             const isMeleeAction = def.id === 'melee';
             const actionAllowed = typeof tacticalActionAllowed !== 'function' || tacticalActionAllowed(squad, isMeleeAction ? 'melee' : 'attack', true);
             const cost = typeof attackPreviewCost === 'function' ? attackPreviewCost(squad,def.id) : null;
@@ -1485,6 +1489,7 @@ function mapRunAttack(type, extra) {
         case 'vehicle': return attackVehicle();
         case 'sniper': return sniperShot();
         case 'molotovCrew': return attackMolotovCrew();
+        case 'molotovThrow': return throwMolotovAtVehicle();
         case 'ampulomet': return attackAmpulometAtVehicle();
         case 'atGrenade': return useATGrenade();
         case 'suppressiveFire': return suppressiveFire();

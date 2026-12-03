@@ -1,9 +1,9 @@
-// ⚡ BUILD-МАРКЕР: v13.226
+// ⚡ BUILD-МАРКЕР: v13.227
 // Read-only presentation of known consequences. Never roll dice or simulate combat.
 function attackPreviewCost(squad, type) {
     if (['smallArms', 'sniper', 'dotmg'].includes(type)) return 2;
     if (type === 'suppressiveFire') return tacticalSuppressiveFireCost(squad);
-    if (['grenades', 'satchel', 'atGrenade', 'panzerblinde'].includes(type)) return getActionCost(squad, 'special');
+    if (['grenades', 'satchel', 'atGrenade', 'panzerblinde', 'molotovThrow'].includes(type)) return getActionCost(squad, 'special');
     if (type === 'ordnance' && /ДОТ|САУ/.test(squad.name || '')) return 4;
     if (type === 'vehicle' && /ДОТ/.test(squad.name || '')) return 4;
     if (['ordnance', 'vehicle', 'molotovCrew', 'ampulomet'].includes(type)) return getActionCost(squad, 'shoot');
@@ -88,6 +88,10 @@ function buildMapAttackPreview(shooterIdx, enemyIdx, type, extra) {
         if (!Number.isInteger(count) || count < 1 || count > (Number(squad.grenades) || 0)) model.reasons.push('Укажите доступное целое число гранат в связке.');
         else model.facts.push(`Базовый расход: ${count} гранат (до карточной экономии) · ${mapActionEnemyIsDot(target) ? count >= 3 ? 'подрыв двери ДОТа' : 'вывод амбразуры ДОТа' : `пробитие ${count * 7} мм при попадании`}.`);
     }
+    if (type === 'molotovThrow') {
+        model.facts.push('Расход: 1 бутылка КС. Попадание 5+, поджог техники 7+, ослепление 5–6; дальше 3 гексов — штраф.');
+        if (!(Number(squad.grenades) > 0)) model.reasons.push('Нет бутылок КС.');
+    }
     if (type === 'panzerblinde') model.facts.push('Расход: 1 ослепляющая граната. d10 ≥ 6: техника не двигается и не стреляет две собственные фазы.');
     if (type === 'atGrenade') {
         model.facts.push('Расход: 1 кумулятивная винтовочная граната.');
@@ -121,17 +125,67 @@ function closeMapAttackPreview() {
     if (dialog && dialog.open) dialog.close();
     if (old && old.returnFocus && old.returnFocus.isConnected) old.returnFocus.focus({ preventScroll: true });
 }
+// ⚡ v13.227: атака выполняется сразу по выбору цели — без окна «Перед атакой».
+//    Окно показывается, только если атака сейчас невозможна (с причиной) или если
+//    игрок сам включил «Подтверждать каждую атаку» в меню «☰ Ещё».
+var ATTACK_CONFIRM_STORAGE_KEY = 'wargame.attackConfirm';
+function attackConfirmEnabled() {
+    try { return typeof localStorage !== 'undefined' && localStorage.getItem(ATTACK_CONFIRM_STORAGE_KEY) === '1'; } catch (e) { return false; }
+}
+function setAttackConfirmEnabled(enabled) {
+    try {
+        if (enabled) localStorage.setItem(ATTACK_CONFIRM_STORAGE_KEY, '1');
+        else localStorage.removeItem(ATTACK_CONFIRM_STORAGE_KEY);
+    } catch (e) {}
+    syncAttackConfirmToggle();
+    return attackConfirmEnabled();
+}
+function syncAttackConfirmToggle() {
+    try {
+        const box = typeof document !== 'undefined' && document.getElementById ? document.getElementById('attackConfirmToggle') : null;
+        if (box) box.checked = attackConfirmEnabled();
+    } catch (e) {}
+}
+// Сколько гранат нужно в связке, чтобы пробить известную броню (7 мм за гранату).
+function mapRecommendedSatchelCount(shooter, target) {
+    const available = Math.max(0, Math.floor(Number(shooter && shooter.grenades) || 0));
+    if (available < 1) return 1;
+    if (target && typeof mapActionEnemyIsDot === 'function' && mapActionEnemyIsDot(target)) return Math.min(available, 3);
+    const armor = (target && target.armor) || {};
+    const plate = Number(armor.side ?? armor.front ?? armor.rear ?? armor.hull) || 0;
+    const needed = plate > 0 ? Math.floor(plate / 7) + 1 : 1;
+    return Math.max(1, Math.min(available, needed));
+}
 function mapPreviewTarget(enemyIdx) {
     const map = appData && appData.map;
     const pa = map && map.pendingMapAttack;
     const idx = mapActionSelectedIdx();
     if (!pa || idx < 0) return;
     closeMapAttackPreview();
-    playerAttackPreview = { map, pending: pa, shooter: appData.squads[idx], target: (map.enemySquads || [])[enemyIdx],
+    const shooter = appData.squads[idx], target = (map.enemySquads || [])[enemyIdx];
+    const extra = pa.type === 'satchel' && pa.extra == null ? mapRecommendedSatchelCount(shooter, target) : pa.extra;
+    if (!attackConfirmEnabled()) {
+        const model = buildMapAttackPreview(idx, enemyIdx, pa.type, extra);
+        if (model.ok) {
+            if (pa.type === 'satchel') {
+                pa.extra = extra;
+                try { log(`🧨 Связка: ${extra} гранат(ы) — подобрано по броне цели.`); } catch (e) {}
+            }
+            mapPickTarget(enemyIdx);
+            return;
+        }
+    }
+    playerAttackPreview = { map, pending: pa, shooter, target,
         pendingKey: JSON.stringify({type:pa.type,extra:pa.extra}), battleId: appData.currentBattleId, turn: typeof currentTurn !== 'undefined' ? currentTurn : null,
-        weapon: map.selectedVehicleFireWeaponKey, idx, enemyIdx, extra: pa.type === 'satchel' && pa.extra == null ? 1 : pa.extra, returnFocus: document.activeElement };
+        weapon: map.selectedVehicleFireWeaponKey, idx, enemyIdx, extra, returnFocus: document.activeElement };
     renderMapAttackPreview();
 }
+try {
+    if (typeof document !== 'undefined' && document) {
+        if (document.readyState === 'loading' && typeof document.addEventListener === 'function') document.addEventListener('DOMContentLoaded', syncAttackConfirmToggle);
+        else syncAttackConfirmToggle();
+    }
+} catch (e) {}
 function renderMapAttackPreview(notice) {
     const state = playerAttackPreview; if (!state) return;
     let dialog = document.getElementById('attackPreviewDialog');

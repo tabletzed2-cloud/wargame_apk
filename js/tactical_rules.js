@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.226
+// ⚡ BUILD-МАРКЕР: v13.227
 // Shared rule helpers: placement geometry, meeting entries, directional sight.
 function tacticalRuleNeighbors(key, size) {
   const [c,r] = String(key).split(',').map(Number);
@@ -105,18 +105,37 @@ function tacticalAimedWeaponBonus(squad, crew, weapon, targetKey) {
   return tacticalAimZoneKeys(squad,pos.key,night,appData.map.grid,TACTICAL_MAP_SIZE).includes(String(targetKey)) &&
     tacticalObserverCanSeeHex(squad,pos.key,targetKey,night,appData.map)?1:0;
 }
+// ⚡ v13.227: зоны наведения ВСЕХ своих машин остаются подсвеченными, пока машина
+//    не двинулась и не навелась заново (выбранная машина — ярче, остальные — бледнее).
+function tacticalAimOverlayZones() {
+  const map=appData && appData.map;
+  if(!map || !map.grid)return [];
+  const index=map.selectedMoveSquadIdx;
+  const selected=(appData.squads || [])[index!=null?index:(typeof currentSquadIndex!=='undefined'?currentSquadIndex:-1)];
+  const night=typeof isNightTime==='function' && isNightTime() && !(typeof tacticalIlluminationActive==='function' && tacticalIlluminationActive());
+  const zones=[];
+  (appData.squads || []).forEach(squad => {
+    if(!squad || !squad.vehicleAim || squad.isDestroyed || squad.isRetreated)return;
+    const pos=tacticalSquadHexPosition(squad);
+    const keys=pos?tacticalAimZoneKeys(squad,pos.key,night,map.grid,typeof TACTICAL_MAP_SIZE==='number'?TACTICAL_MAP_SIZE:20):[];
+    if(keys.length)zones.push({squad,keys,selected:squad===selected});
+  });
+  return zones.sort((a,b)=>Number(a.selected)-Number(b.selected));
+}
 function drawTacticalAimOverlay(ctx,size) {
-  const map=appData.map,index=map.selectedMoveSquadIdx;
-  const squad=appData.squads[index!=null?index:currentSquadIndex];
-  const pos=squad && tacticalSquadHexPosition(squad);
-  if(!pos)return;
-  const night=isNightTime() && !tacticalIlluminationActive();
-  const keys=new Set(tacticalAimZoneKeys(squad,pos.key,night,map.grid,TACTICAL_MAP_SIZE));
-  ctx.save();ctx.fillStyle='rgba(75,195,255,.25)';ctx.strokeStyle='#4bc3ff';ctx.lineWidth=2;
-  for(const center of map.centers || []) if(keys.has(center.key)) {
-    ctx.beginPath();for(let i=0;i<6;i++) {const a=(60*i-30)*Math.PI/180;const x=center.x+size*Math.cos(a),y=center.y+size*Math.sin(a);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);}
-    ctx.closePath();ctx.fill();ctx.stroke();
-  }
+  const map=appData.map;
+  const zones=tacticalAimOverlayZones();
+  if(!zones.length)return;
+  ctx.save();
+  zones.forEach(zone => {
+    const keys=new Set(zone.keys);
+    ctx.fillStyle=zone.selected?'rgba(75,195,255,.25)':'rgba(75,195,255,.12)';
+    ctx.strokeStyle=zone.selected?'#4bc3ff':'rgba(75,195,255,.65)';ctx.lineWidth=zone.selected?2:1.5;
+    for(const center of map.centers || []) if(keys.has(center.key)) {
+      ctx.beginPath();for(let i=0;i<6;i++) {const a=(60*i-30)*Math.PI/180;const x=center.x+size*Math.cos(a),y=center.y+size*Math.sin(a);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);}
+      ctx.closePath();ctx.fill();ctx.stroke();
+    }
+  });
   ctx.restore();
 }
 
@@ -134,6 +153,12 @@ function tacticalEngineerCardPriority(card) {
 
 // Наведение раскрывает только наблюдаемую часть подсвеченной зоны. LOS/дым и
 // маскировка остаются обязательными, как для обычного зрительного контакта.
+// ⚡ v13.227: наведение действует, пока машина стоит на гексе, с которого навелась.
+function tacticalVehicleAimActive(squad) {
+  if(!squad || !squad.vehicleAim) return false;
+  const pos=tacticalSquadHexPosition(squad);
+  return !!(pos && squad.vehicleAim.fromKey===String(pos.key));
+}
 function tacticalRevealVehicleAimZone(squad) {
   const map = appData && appData.map, pos = squad && tacticalSquadHexPosition(squad);
   if (!map || !pos || !(appData.squads || []).includes(squad)) return [];

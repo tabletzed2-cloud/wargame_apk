@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.226
+// ⚡ BUILD-МАРКЕР: v13.227
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
@@ -652,7 +652,16 @@ function installBattlePlacementTray() {
     document.addEventListener('pointerdown', event => {
         const btn = event.target && event.target.closest ? event.target.closest('[data-battle-place-unit]') : null;
         if (!event.target || (event.button || 0) > 0) return;
-        let idx, ambush=false, enemy=false;
+        let idx, ambush=false, enemy=false, fromButton=false;
+        // ⚡ v13.227: кнопку «📍» отряда противника из панели подготовки можно перетащить на карту
+        const enemyBtn = !btn && event.target.closest ? event.target.closest('[data-battle-place-enemy]') : null;
+        if (enemyBtn) {
+            if (!standalonePlacementCanDragEnemies()) return;
+            idx = Number(enemyBtn.getAttribute('data-battle-place-enemy'));
+            if (!Number.isInteger(idx)) return;
+            drag = { idx, ambush: false, enemy: true, fromButton: true, x: event.clientX, y: event.clientY, moved: false };
+            return; // без preventDefault: короткое нажатие остаётся обычным click
+        }
         if (!btn && event.target.id==='gameMap' && typeof hexEditorState!=='undefined' && hexEditorState?.kind==='ambush') {
             const st=hexEditorState, key=tacticalCanvasHexAt(event.clientX,event.clientY,event.target);
             const unit=ambushEditorUnit(st), squads=ambushEditorSquads(unit);
@@ -706,12 +715,21 @@ function installBattlePlacementTray() {
             else showHexEditorBanner();
             return;
         }
+        if (d.enemy && d.fromButton) {
+            if (!d.moved) return; // обработает click кнопки
+            const canvasB = document.getElementById('gameMap');
+            const keyB = canvasB && typeof tacticalCanvasHexAt === 'function' ? tacticalCanvasHexAt(event.clientX, event.clientY, canvasB) : null;
+            if (keyB) { try { standalonePlacementDropEnemy(d.idx, keyB); } catch (e) { console.warn('standalone enemy drop:', e && e.message); } }
+            try { if (typeof renderStandaloneEnemyRoster === 'function') renderStandaloneEnemyRoster(); } catch (e) {}
+            return;
+        }
         if (d.enemy) {
             const enemySelect = document.getElementById('enemySquadToPlace');
             if (enemySelect) enemySelect.value = String(d.idx);
             if (!d.moved) {
                 try { if (typeof setMapMode === 'function') setMapMode('placeEnemy'); } catch (e) {}
                 if (enemySelect) enemySelect.value = String(d.idx);
+                appData.map.placementEnemyIdx = d.idx;
                 const foe = (appData.map.enemySquads || [])[d.idx];
                 placementInfo(`🎯 Выбран противник «${placementEscape(foe && foe.name || '')}». Нажмите гекс, чтобы переставить, или перетащите иконку.`, '#f1c40f');
                 return;
@@ -719,6 +737,7 @@ function installBattlePlacementTray() {
             const canvasE = document.getElementById('gameMap');
             const keyE = canvasE && typeof tacticalCanvasHexAt === 'function' ? tacticalCanvasHexAt(event.clientX, event.clientY, canvasE) : null;
             if (keyE) { try { standalonePlacementDropEnemy(d.idx, keyE); } catch (e) { console.warn('standalone enemy drop:', e && e.message); } }
+            try { if (typeof renderStandaloneEnemyRoster === 'function') renderStandaloneEnemyRoster(); } catch (e) {}
             return;
         }
         appData.map.placementSquadIdx = d.idx;
@@ -1285,4 +1304,112 @@ function placementVehicleFacingHtml() {
     return '<div id="placementVehicleFacing" style="margin-top:6px"><b>Курс корпуса при размещении — без ОД</b>' +
         '<label> Машина <select id="placementFacingUnit">' + entries.map(({s,index})=>`<option value="${index}">${escapeText(s.name)}</option>`).join('') + '</select></label><div>' +
         TACTICAL_FIRE_SECTOR_OPTIONS.map(d=>`<button type="button" onclick="placementSetVehicleFacing(Number(document.getElementById('placementFacingUnit').value),'${d.id}')" aria-label="Стартовый курс ${d.id}">${escapeText(d.label || d.id)}</button>`).join('') + '</div></div>';
+}
+
+// ==================== v13.227: РАССТАНОВКА В ОДИНОЧНОМ БОЮ ====================
+// Общие правила для ручной и автоматической расстановки (обе стороны):
+//  • отряд не ставится туда, куда сам не может войти по правилам движения
+//    (getMovementCost → Infinity: вода, непроходимое болото, камни для техники…);
+//  • ИИ (и «🤖 автоматически») выбирают укрытия: окопы, здания, лес, высоты.
+function standaloneSquadIsFortification(squad) {
+    try { if (typeof tacticalSquadIsFixedFortification === 'function' && tacticalSquadIsFixedFortification(squad)) return true; } catch (e) {}
+    return /ДОТ/i.test(String(squad && squad.name || ''));
+}
+function standaloneTerrainBlockReason(squad, key) {
+    const grid = appData && appData.map && appData.map.grid;
+    const cell = grid && grid[String(key)];
+    if (!squad || !cell) return 'Гекс не найден.';
+    const type = String(cell.type || 'grass');
+    if (standaloneSquadIsFortification(squad)) {
+        return ['water', 'swamp_impassable', 'swamp_passable'].includes(type) ? '⛔ ДОТ нельзя поставить в воду или болото.' : null;
+    }
+    if (placementVehicleTerrainBlocked(squad, cell, key)) return `⛔ «${squad.name}» не может заехать на этот гекс (${type}).`;
+    try {
+        if (typeof getMovementCost === 'function') {
+            const probe = Object.assign({}, squad, { isImmobilized: false });
+            const cost = Number(getMovementCost(probe, String(key), String(key), false, 99));
+            if (!Number.isFinite(cost)) return `⛔ «${squad.name}» не может находиться на этом гексе (${type}) — местность для отряда непроходима.`;
+        }
+    } catch (e) {}
+    if (['water', 'swamp_impassable'].includes(type)) return `⛔ «${squad.name}» не может находиться на этом гексе (${type}).`;
+    return null;
+}
+function standaloneCoverScore(cell) {
+    const layers = [cell && cell.type, ...((cell && cell.markers) || [])].map(x => String(x || '').toLowerCase());
+    let score = 0;
+    if (layers.includes('trenches')) score += 6;
+    if (layers.includes('building')) score += 5;
+    if (layers.some(x => /forest|shelter|ruin/.test(x))) score += 4;
+    if (layers.some(x => /rocks|bushes|crater/.test(x))) score += 2;
+    if (Number(cell && cell.level) > 0 || /hill/.test(layers[0] || '')) score += 1;
+    return score;
+}
+function standalonePlacementRole(squad) {
+    const name = String((squad && squad.name) || '');
+    if (standaloneSquadIsFortification(squad)) return 'fortification';
+    if (squad && (squad.armor || squad.isVehicle)) return 'armor';
+    if (/штаб|командир|санитар|снабж|hq/i.test(name)) return 'support';
+    if (/мином|оруд|пто|противотанк|расч[её]т|пулем/i.test(name)) return 'weapon_team';
+    return 'infantry';
+}
+function standaloneDistanceToKeys(key, keys) {
+    if (!keys.length) return 99;
+    const [c, r] = String(key).split(',').map(Number);
+    let best = Infinity;
+    keys.forEach(k => {
+        const [c2, r2] = String(k).split(',').map(Number);
+        const d = typeof hexGridDistance === 'function' ? hexGridDistance(c, r, c2, r2) : Math.abs(c - c2) + Math.abs(r - r2);
+        if (d < best) best = d;
+    });
+    return best;
+}
+// role: 'attacker' (у края входа, глубина 3 ряда) или 'defender' (не ближе 4 гексов к краю входа).
+function standaloneDeploymentPlan(list, side, attackerEdgeKeys, isAttacker) {
+    const map = appData.map, grid = map.grid || {};
+    const field = side === 'enemy' ? 'enemySquadIds' : 'squadIds';
+    const size = Number(typeof TACTICAL_MAP_SIZE !== 'undefined' ? TACTICAL_MAP_SIZE : 20) || 20;
+    const keys = Object.keys(grid).filter(k => /^\d+,\d+$/.test(k));
+    const edgeDist = {};
+    keys.forEach(k => { edgeDist[k] = standaloneDistanceToKeys(k, attackerEdgeKeys); });
+    const maxDepth = Math.max(...keys.map(k => edgeDist[k]).filter(Number.isFinite), 4);
+    const taken = new Set();
+    const occupied = k => taken.has(k) || (grid[k].squadIds || []).length || (grid[k].enemySquadIds || []).length;
+    const positionKey = (squad, idx) => {
+        const p = Array.isArray(squad.hexPos) ? `${squad.hexPos[0]},${squad.hexPos[1]}` : null;
+        return p && grid[p] && (grid[p][field] || []).includes(idx) ? p : null;
+    };
+    const placed = list.map((s, i) => s && positionKey(s, i)).filter(Boolean);
+    const order = { fortification: 0, infantry: 1, armor: 2, weapon_team: 3, support: 4 };
+    const entries = list.map((squad, idx) => ({ squad, idx, role: standalonePlacementRole(squad) }))
+        .filter(e => e.squad && !positionKey(e.squad, e.idx) && !e.squad.isDestroyed && !e.squad.embarkedInBtr)
+        .sort((a, b) => order[a.role] - order[b.role] || a.idx - b.idx);
+    const result = [];
+    entries.forEach(({ squad, idx, role }) => {
+        const allowedDepth = k => isAttacker ? edgeDist[k] <= 2 : edgeDist[k] >= Math.min(4, maxDepth);
+        let candidates = keys.filter(k => allowedDepth(k) && !occupied(k) && !standaloneTerrainBlockReason(squad, k));
+        if (!candidates.length) candidates = keys.filter(k => !occupied(k) && !standaloneTerrainBlockReason(squad, k) && (isAttacker ? edgeDist[k] <= 4 : edgeDist[k] >= 3));
+        if (!candidates.length) return;
+        // Обороняющийся держит рубеж примерно в середине своей половины; штабы и
+        // тяжёлое оружие — глубже, пехота — ближе к фронту, техника — на дорогах/открытом.
+        const front = Math.max(4, Math.round(Math.min(maxDepth, size) * 0.45));
+        const ideal = isAttacker ? 1 : role === 'support' ? front + 3 : role === 'weapon_team' ? front + 1 : front;
+        const score = k => {
+            const cell = grid[k] || {};
+            const cover = standaloneCoverScore(cell);
+            const friends = placed.map(p => standaloneDistanceToKeys(k, [p]));
+            const spacing = friends.length ? Math.min(...friends) : 3;
+            const spread = role === 'support' ? -Math.abs(spacing - 1) * 1.5 : Math.min(spacing, 3) * 0.6 - (spacing > 5 ? (spacing - 5) * 0.4 : 0);
+            const depth = -Math.abs(edgeDist[k] - ideal) * (isAttacker ? 0.6 : 0.9);
+            const terrain = role === 'armor' ? (['road', 'grass'].includes(String(cell.type)) ? 1.5 : 0) + Math.min(cover, 2) * 0.5
+                : role === 'weapon_team' ? cover * 0.7 + (Number(cell.level) > 0 ? 1.5 : 0) : cover * (isAttacker ? 0.8 : 1.2);
+            const cohesion = placed.length ? -Math.max(0, Math.min(...friends) - 4) * 0.5 : 0;
+            return terrain + spread + depth + cohesion;
+        };
+        candidates.sort((a, b) => score(b) - score(a) || a.localeCompare(b));
+        const key = candidates[0];
+        placed.push(key);
+        taken.add(key);
+        result.push({ idx, key, squad, role });
+    });
+    return result;
 }

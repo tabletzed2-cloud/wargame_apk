@@ -410,3 +410,25 @@
    панель карты — в идущем бою скрыта; «🏅 Награды» — инструмент песочницы (награды выдаются в итогах боя). */
 .player-battle-live:not(.player-sandbox) #battleTurnBar { display: none !important; }
 .player-ui:not(.player-sandbox) .tab .tablinks[onclick*="'awardsTab'"] { display: none !important; }
+
+/* v13.227: победа в одиночном бою */
+#standaloneVictoryDialog {
+  box-sizing: border-box; width: min(480px, calc(100vw - 20px)); max-height: 88vh; max-height: 88dvh;
+  overflow: auto; padding: 20px; color: #edf5fa; background: #17232d;
+  border: 2px solid #d4af37; border-radius: 12px; box-shadow: 0 12px 50px #000b;
+}
+#standaloneVictoryDialog::backdrop { background: #050c14bb; }
+#standaloneVictoryDialog h2 { margin: 0 0 8px; font-size: 1.4rem; color: #f2cf72; }
+#standaloneVictoryDialog ul { padding-left: 22px; font-size: .92rem; line-height: 1.45; }
+#standaloneVictoryFinish { background: #23734f; }
+#mainMenu .menu-more-option { display: flex; gap: 8px; align-items: center; margin: 8px 0; font-size: .9rem; color: #dce6ee; cursor: pointer; }
+#mainMenu .menu-more-option input { width: 20px; height: 20px; flex: 0 0 auto; }
+/* v13.227: расстановка противника в подготовке одиночного боя */
+#standaloneEnemyRoster .standalone-enemy-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+#standaloneEnemyRoster .standalone-enemy-row span { flex: 1 1 200px; overflow-wrap: anywhere; }
+#standaloneEnemyRoster .standalone-enemy-row button { min-height: 36px; margin: 0; touch-action: none; }
+#standaloneEnemyRoster [data-battle-place-enemy] { background: #8e2b22; }
+#standaloneEnemyRoster [data-battle-place-enemy][aria-pressed="true"] { background: #c0392b; outline: 2px solid #f1c40f; }
+#standaloneEnemyRoster .standalone-enemy-place-hint, #standaloneEnemyPlaceStatus { color: #bbb; font-size: .8rem; margin: 4px 0; }
+#standaloneEnemyRoster select { max-width: 100%; min-width: 0; }
+#standaloneVictoryStay { background: #455a64; }

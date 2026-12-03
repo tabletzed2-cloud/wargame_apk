@@ -39,3 +39,10 @@ node "test_harness/regression_tactical_side_action_context.js"
 node "test_harness/regression_tactical_targeting_sides.js"
 node "test_harness/regression_v13107_playtest_fixes.js"
 ```
+
+## v13.227: ИИ без видимых целей
+
+- Обороняющийся занимает окопы, здания, лес и высоты в радиусе 6 гексов (`occupy`).
+- Атакующий наступает от укрытия к укрытию к противоположной стороне карты (`advance`), поддержка идёт следом (`advance-support`).
+- Пехота со связками, бутылками КС или кумулятивными гранатами сближается с видимой техникой и атакует её (`molotovThrow`, `satchel`, `atGrenade`).
+- «Высота 142», атакует ИИ, 6 фаз: 21 перемещение (было 0).

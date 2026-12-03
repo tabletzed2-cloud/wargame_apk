@@ -89,7 +89,7 @@ const root = path.resolve(__dirname,'..');
         const repaired=repairAirfMortarIcons(saved);repairAirfMortarIcons(saved);return {repaired,paths:saved.squads.map(s=>s.icon)};
       });
       assert.equal(icons.repaired,3);for(const path of icons.paths)assert(fs.existsSync(root+'/'+path));
-      assert.deepEqual(await page.evaluate(()=>battleBuilderCatalog('A.I.R.F.').find(unit=>unit.type==='mortar_battery').squads.map(s=>s.icon)),icons.paths,'preset clones retain individual numbered icons');
+      assert.deepEqual(await page.evaluate(()=>battleBuilderCatalog('A.I.R.F.').filter(unit=>unit.type==='mortar_battery').map(unit=>unit.squads[0].icon)),icons.paths,'preset clones retain individual numbered icons (v13.227: one catalog entry per mortar)');
       const started=await page.evaluate(()=>{
         appData._standaloneSetup={attackerSide:'player',entryDirs:['W']};
         const ok=standaloneStartBattle();return {ok,own:appData.squads.every(s=>s.hexPos?.length===2),enemy:appData.map.enemySquads.every(s=>s.hexPos?.length===2),editable:standaloneMapEditable(),side:appData.map.activeSide};

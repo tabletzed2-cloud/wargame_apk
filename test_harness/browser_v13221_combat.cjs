@@ -18,6 +18,8 @@ const root = path.resolve(__dirname,'..');
       const page=await browser.newPage({viewport,serviceWorkers:'block'}), errors=[];
       page.on('pageerror',e=>errors.push(e.message)); page.on('dialog',d=>d.dismiss());
       await page.goto(`http://127.0.0.1:${server.address().port}/`,{waitUntil:'load'});
+      // v13.227: окно «Перед атакой» теперь по желанию — этот тест проверяет именно его.
+      await page.evaluate(() => setAttackConfirmEnabled(true));
       const audit=await page.evaluate(()=>{
         setCampaignTutorialEnabled(false);quickStartCampaign();autoPlaceEnemyUnits();
         const c=appData.campaign;c.active=true;
