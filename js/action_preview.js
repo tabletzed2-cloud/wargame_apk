@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.227
+// ⚡ BUILD-МАРКЕР: v13.228
 // Read-only presentation of known consequences. Never roll dice or simulate combat.
 function attackPreviewCost(squad, type) {
     if (['smallArms', 'sniper', 'dotmg'].includes(type)) return 2;

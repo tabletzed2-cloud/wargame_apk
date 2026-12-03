@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.227 — операция</title>
+  <title>Боевой модуль v13.228 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -23,7 +23,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.227</h1>
+    <h1>⚔️ Боевой модуль v13.228</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -41,7 +41,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.227</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.228</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -88,7 +88,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.227 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.228 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -752,7 +752,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.227';
+var APP_VERSION = 'v13.228';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -18420,6 +18420,11 @@ function tacticalRoundNumber() {
   try {
     const battle = typeof getTacticalBattleRecord === 'function' ? getTacticalBattleRecord() : null;
     if (battle && typeof getTacticalRoundProgress === 'function') return Number(getTacticalRoundProgress(battle).round) || 1;
+    // ⚡ v13.228: в одиночном бою записи боя нет — раунд считается по завершённым
+    //    фазам (раньше всегда «1», и ИИ вечно считал бой только начавшимся).
+    if (!battle && typeof inStandaloneBattle !== 'undefined' && inStandaloneBattle && typeof getTacticalRoundProgress === 'function') {
+      return Number(getTacticalRoundProgress(null).round) || 1;
+    }
   } catch (e) {}
   return 1;
 }
@@ -18914,6 +18919,12 @@ function resetTacticalEnemyPhaseAP() {
       log(`💉 «${squad.name}»: последствия рывка — −2 ОД в этой фазе.`);
     }
     squad.tacticalAP = getMaxAP(squad);
+    // ⚡ v13.228: журнал выстрелов противника обнуляется в начале КАЖДОЙ его фазы
+    //    (как у игрока в tacticalBeginPlayerTurn). Раньше лимит «орудие 1 / пулемёт 2»
+    //    у вражеской техники копился весь бой: танк ИИ стрелял из пушки один раз
+    //    и больше никогда. Флаг стрельбы прошлой фазы уже учтён обнаружением.
+    squad.actionsThisTurn = {};
+    squad.firedThisTurn = false;
   });
 }
 function getTacticalSideAP(squad, side) {
@@ -24884,12 +24895,23 @@ function tacticalWeakLongRangeNoiseContact(squad) {
   const chance = baseChance * distanceFalloff * (night ? 0.5 : 1);
   return Math.random() < chance;
 }
+function tacticalSquadIsAboardCarrier(squad) {
+  if (!squad || typeof tacticalBtrPassengerIndices !== 'function' || !appData) return false;
+  for (const list of [appData.squads || [], (appData.map && appData.map.enemySquads) || []]) {
+    const index = list.indexOf(squad);
+    if (index >= 0) return list.some(host => host && host !== squad && tacticalBtrPassengerIndices(host).includes(index));
+  }
+  return false;
+}
 function autoDetectOneSquad(squad, label) {
   // Пороги читаем через typeof: функция используется и в изолированных
   // проверках, где объявления констант нет.
   const DETECT = (typeof TACTICAL_DETECT_THRESHOLD === 'number') ? TACTICAL_DETECT_THRESHOLD : 8;
   const NOISE = (typeof TACTICAL_NOISE_THRESHOLD === 'number') ? TACTICAL_NOISE_THRESHOLD : 5;
   if (!squad || squad.camouflaged || squad.isDestroyed || squad.isRetreated || squad.status === 'retreated') return;
+  // ⚡ v13.228: десант внутри БТР не стоит на карте — его не обнаруживают отдельно
+  //    (раньше бросок снимал с него hidden, и БТР без «видимого» десанта переставал стрелять).
+  if (typeof tacticalSquadIsAboardCarrier === 'function' && tacticalSquadIsAboardCarrier(squad)) return;
   if (typeof isArmoredTacticalSquad === 'function' && isArmoredTacticalSquad(squad)) squad.hidden = false;
   // ⚡ v13.140: АВТОобнаружение осталось только для ОДНОГО гекса (контакт в упор).
   //    Соседний гекс больше не даёт гарантии: там просто резко растёт вероятность
@@ -30699,9 +30721,24 @@ function setupTacticalMapPanning() {
     // Тактический туман войны: видимость строится по фактическим позициям своих отрядов.
     let tacticalVisibleHexes = null;
     function tacticalFogIsActive() {
-      if (!appData || !appData.currentBattleId || !appData.map || appData.map.mode === 'hexEdit') return false;
+      if (!appData || !appData.map || appData.map.mode === 'hexEdit') return false;
+      // ⚡ v13.228: одиночный бой — туман войны как в кампании, но только после
+      //    «⚔️ Начать бой». Во время расстановки карта и все отряды видны целиком.
+      if (!appData.currentBattleId) return standaloneFogOfWarActive();
       const battle = (appData.campaign && appData.campaign.activeBattles || []).find(b => b && b.id === appData.currentBattleId);
       return !(battle && battle.placement && battle.placement.phase !== 'done');
+    }
+    function standaloneFogOfWarActive() {
+      if (typeof inStandaloneBattle === 'undefined' || !inStandaloneBattle) return false;
+      if (appData.campaign && appData.campaign.online) return false;
+      return !!(appData._standaloneSetup && appData._standaloneSetup.started);
+    }
+    // Расстановка одиночного боя: противник, поставленный на карту, виден игроку
+    // (он сам его расставляет) — до старта боя флаг обнаружения не нужен.
+    function standaloneSetupShowsAllEnemies() {
+      if (typeof inStandaloneBattle === 'undefined' || !inStandaloneBattle || !appData || appData.currentBattleId) return false;
+      if (appData.campaign && appData.campaign.online) return false;
+      return !(appData._standaloneSetup && appData._standaloneSetup.started);
     }
     function tacticalHexCube(col, row) {
       const x = col - (row - (row & 1)) / 2, z = row;
@@ -31217,8 +31254,8 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
         const fixed = typeof tacticalSquadIsFixedFortification === 'function' && tacticalSquadIsFixedFortification(sq);
         // LOS reveal only affects terrain. Enemy silhouettes/targets require an
         // actual detection result, so target highlighting cannot leak contacts.
-        if (!fixed && !sq.detected) return false;
-        return fixed || sq.detected || sq.isDestroyed || sq.isRetreated || sq.status === 'retreated';
+        if (!fixed && !sq.detected && !standaloneSetupShowsAllEnemies()) return false;
+        return true;
       });
       const layout = tacticalHexIconLayout(player.length + enemy.length, x, y, size);
       return {player, enemy, iconSize:layout.iconSize,
@@ -31545,7 +31582,7 @@ if (squadIds.length > 0) {
           if (!enemy || enemy.hidden || (typeof tacticalShouldShowEnemyAt === 'function' && !tacticalShouldShowEnemyAt(hexKey))) return;
           // ⚡ v13.100 (п.8): ДОТ противника виден всегда (укрепление не прячется)
           const fixedForts = (typeof tacticalSquadIsFixedFortification === 'function') && tacticalSquadIsFixedFortification(enemy);
-          if (!fixedForts && !enemy.detected && !enemy.isDestroyed && !enemy.isRetreated && enemy.status !== 'retreated') return;
+          if (!fixedForts && !enemy.detected && !enemy.isDestroyed && !enemy.isRetreated && enemy.status !== 'retreated' && !standaloneSetupShowsAllEnemies()) return;
           const drawX = enemyLayout.positions[idx] ? enemyLayout.positions[idx].x : x;
           const drawY = enemyLayout.positions[idx] ? enemyLayout.positions[idx].y : (y + size * 0.2);
           try { tacticalRememberIconCenter('enemy', hexKey, enemyId, drawX, drawY, iconSize / 2 + 4); } catch (e) {}
@@ -44479,6 +44516,18 @@ function standaloneAutoPlacePlayer() {
     try { if (typeof renderPlacementPanel === 'function') renderPlacementPanel(); } catch (e) {}
     return placed;
 }
+function standaloneRevealCombatantsAtStart() {
+    const reveal = list => (list || []).forEach((squad, index) => {
+        const aboard = (list || []).some(host => host && typeof tacticalBtrPassengerIndices === 'function' &&
+            tacticalBtrPassengerIndices(host).includes(index));
+        if (!squad || squad.isDestroyed || squad.isRetreated || aboard) return;
+        squad.hidden = false;
+        squad.detected = true;
+        squad.noiseMarker = false;
+    });
+    reveal(appData.squads);
+    reveal(appData.map && appData.map.enemySquads);
+}
 function standaloneStartBattle() {
     if (!Object.keys(appData.map.grid || {}).length) initMap();
     if (!(appData.squads || []).length || !(appData.map.enemySquads || []).length) { log('Добавьте подразделения обеих сторон перед началом боя.'); return false; }
@@ -44487,6 +44536,11 @@ function standaloneStartBattle() {
     standaloneAutoPlacePlayer();
     const firstSide = setup.attackerSide === 'enemy' ? 'enemy' : 'player';
     appData.map.attackerSide = setup.attackerSide;
+    // ⚡ v13.228: ИИ-атакующий сажает пехоту в свои БТР; затем, как в бою кампании,
+    //    обе стороны вступают в бой обнаруженными, а скрывает их туман войны
+    //    (видны только гексы в обзоре своих отрядов) и последующие броски обнаружения.
+    try { if (typeof standaloneAIEmbarkTransports === 'function') standaloneAIEmbarkTransports(); } catch (e) { console.warn('AI BTR embark:', e && e.message); }
+    standaloneRevealCombatantsAtStart();
     setup.started = true; // ⚡ v13.226: после перезагрузки/«Продолжить» панель подготовки не возвращается
     try { setTacticalActiveSide(firstSide); } catch (e) {}
     currentTurn = 1;
