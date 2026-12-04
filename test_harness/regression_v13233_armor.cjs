@@ -83,7 +83,8 @@ ok('дистанция орудия по броне: в упор +2, 3–5 +1, 6
   assert.match(run('armorGunRangeText(12)'), /−2/);
   const av = sliceFunction(HTML, 'attackVehicle');
   assert.match(av, /const gunRangeMod = armoredTarget && typeof armorGunRangeModifier === 'function' \? armorGunRangeModifier\(tacDistance\) : 0;/);
-  assert.match(av, /accMod \+= stationaryTargetBonus \+ maneuveringTargetPenalty \+ gunRangeMod;/);
+  // v13.238: к модификаторам добавлен штраф прицела (aimPenalty).
+  assert.match(av, /accMod \+= stationaryTargetBonus \+ maneuveringTargetPenalty \+ gunRangeMod( \+ aimPenalty)?;/);
   assert.match(av, /if \(roll > 1 && effRoll >= hitTarget\) \{/);
   // дневной штраф «движется на 4+» убран, ночной остался
   const pen = sliceFunction(HTML, 'tacticalArmoredRangePenalty');

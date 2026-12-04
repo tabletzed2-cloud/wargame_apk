@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.237 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.238 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ═══════════════════════════════════════════════════════════════════════════
 // v13.229: БРОНЕТЕХНИКА И ДОТЫ — ХОД, ЭКИПАЖ, РЕЖИМЫ ОГНЯ
 //
@@ -543,7 +543,13 @@ function armorRulesHelpRows(squad) {
     ? `${rule.label} ${rule.roll}+ — струя в рубку (50–90 % людей, по 2–3 урона)`
     : `${rule.label} ${rule.roll}+ — d${rule.die}, на ${rule.heavy.roll}+ — ${rule.heavy.dice}d${rule.die}`).join('; ');
   rows.push(['Открытая рубка (БТР Llanero, САУ Brugge)', (squad && armorIsOpenTop(squad) ? 'у этой машины рубка открыта: ' : 'у закрытых машин экипаж от огня и связок не страдает; у открытых: ') +
-    `бросок d10 на каждое попадание — ${cabin}. Урон делится между экипажем и десантом.`]);
+    `бросок d10 на каждое попадание — ${cabin}. Урон делится между экипажем и десантом. Снайпер в рубку не стреляет.`]);
+  // ⚡ v13.238: прицельный выстрел орудия и снайпер по мехводу.
+  if (typeof ARMOR_AIM_SPOTS !== 'undefined') {
+    rows.push(['Прицельный выстрел орудия', 'обычный клик по кнопке выстрела — авто (локация d6); долгое нажатие или правый клик — меню прицела: ' +
+      ARMOR_AIM_ORDER.filter(id => id !== 'auto').map(id => `${ARMOR_AIM_SPOTS[id].label.toLowerCase()} ${sign(ARMOR_AIM_SPOTS[id].penalty)} (${ARMOR_AIM_SPOTS[id].hint})`).join('; ') + '.']);
+    rows.push(['Снайпер по мехводу', `отдельное действие снайпера: ${armorSniperDriverChanceText()} — механик-водитель выбит, машина обездвижена.`]);
+  }
   return rows;
 }
 function armorRulesHelpHtml(squad) {
@@ -708,5 +714,106 @@ function tacticalDotAIFlare(squad, index) {
   if (typeof createTacticalFlareEvent === 'function') createTacticalFlareEvent('enemy');
   try { log(`🚀 «${squad.name}» пускает осветительную ракету: видимость повышена на две фазы (осталось ${squad.flares}).`); } catch (e) {}
   try { if (typeof tacticalFlareRecheckDetection === 'function') tacticalFlareRecheckDetection('enemy'); } catch (e) {}
+  return true;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ⚡ v13.238: ПРИЦЕЛЬНЫЙ ОГОНЬ ОРУДИЙ/ПТО ПО ТЕХНИКЕ И СНАЙПЕР ПО МЕХВОДУ
+//
+//  • Обычный клик по кнопке выстрела — «Авто»: локация попадания d6, как раньше.
+//  • Долгое нажатие (ПК — правый клик) по кнопке — меню прицела:
+//      Башня −1 → при пробитии гибнет командир, наводчик или заряжающий;
+//      Корпус −1 → при пробитии гибнет механик-водитель или курсовой пулемётчик;
+//      Ходовая −2 → гусеницы/колёса (5 мм) — машина обездвижена (полезно, когда
+//      пробития не хватает на корпус и башню).
+//  • Снайпер по технике стреляет только по мехводу: 5 % (d20 = 20) — механик-водитель
+//    выбит, машина обездвижена. В открытую рубку снайпер не стреляет.
+// ═══════════════════════════════════════════════════════════════════════════
+const ARMOR_AIM_SPOTS = {
+  auto:   { id: 'auto',   label: 'Авто',    icon: '🎲', penalty: 0,  loc: null, hint: 'локация попадания d6' },
+  turret: { id: 'turret', label: 'Башня',   icon: '🗼', penalty: -1, loc: 4,    hint: 'командир, наводчик или заряжающий' },
+  hull:   { id: 'hull',   label: 'Корпус',  icon: '🛡️', penalty: -1, loc: 2,    hint: 'механик-водитель или курсовой пулемётчик' },
+  track:  { id: 'track',  label: 'Ходовая', icon: '⚙️', penalty: -2, loc: 3,    hint: 'гусеницы/колёса 5 мм — обездвижить' }
+};
+const ARMOR_AIM_ORDER = ['auto', 'turret', 'hull', 'track'];
+const ARMOR_SNIPER_DRIVER_DIE = 20;     // d20
+const ARMOR_SNIPER_DRIVER_ROLL = 20;    // только 20 — 5 %
+const ARMOR_AIM_HINT = 'Обычный клик — авто (локация d6). Долгое нажатие / правый клик — прицел: башня −1, корпус −1, ходовая −2.';
+
+// Прицел из extra атаки: {aimLoc:'turret'} или строка. Неизвестное — «Авто».
+function armorAimSpot(extra) {
+  const id = extra && typeof extra === 'object' ? extra.aimLoc : extra;
+  return ARMOR_AIM_SPOTS[String(id || 'auto')] || ARMOR_AIM_SPOTS.auto;
+}
+function armorAimSpotId(extra) {
+  const spot = armorAimSpot(extra);
+  return spot.id === 'auto' ? null : spot.id;
+}
+function armorAimLabel(extra) {
+  const spot = armorAimSpot(extra);
+  if (spot.id === 'auto') return '';
+  return `прицел: ${spot.label.toLowerCase()} ${spot.penalty < 0 ? '−' + Math.abs(spot.penalty) : ''}`.trim();
+}
+// Кого может выбить прицельное пробитие: башня — расчёт башни, корпус — мехвод/курсовой.
+function armorAimCrewPattern(spotId) {
+  if (spotId === 'turret') return /командир|лейтенант|капитан|майор|наводчик|заряжающ/i;
+  if (spotId === 'hull') return /механик|водител|радист|пулем[её]тчик/i;
+  return null;
+}
+function armorAimCrewCandidates(vehicle, spotId) {
+  const pattern = armorAimCrewPattern(spotId);
+  if (!pattern || !vehicle || !Array.isArray(vehicle.fighters)) return [];
+  return vehicle.fighters.filter(f => f && Number(f.hp) > 0 && !f.isAway && pattern.test(String(f.name || '')));
+}
+// Пробитие в выбранную локацию: гибнет один член экипажа из этой зоны.
+// pick(n) — выбор индекса (для тестов); по умолчанию случайный.
+function armorAimedCrewStrike(vehicle, spotId, pick) {
+  const list = armorAimCrewCandidates(vehicle, spotId);
+  if (!list.length) return null;
+  const index = typeof pick === 'function' ? Math.max(0, Math.min(list.length - 1, pick(list.length))) : Math.floor(Math.random() * list.length);
+  const victim = list[index];
+  victim.hp = 0;
+  const name = String(victim.name || 'член экипажа');
+  let effect;
+  if (/механик|водител/i.test(name)) {
+    vehicle.isImmobilized = true;
+    if (vehicle.modules && vehicle.modules.suspension) vehicle.modules.suspension.status = 'damaged';
+    if (typeof armorSyncCrewLosses === 'function') { try { armorSyncCrewLosses(vehicle); } catch (e) {} }
+    effect = 'машина обездвижена';
+  } else if (/радист|пулем[её]тчик/i.test(name)) effect = 'курсовой пулемёт молчит';
+  else if (/заряжающ/i.test(name)) effect = 'орудию не хватает заряжающего';
+  else if (/наводчик/i.test(name)) effect = 'орудию не хватает наводчика';
+  else effect = 'выбит командир машины';
+  return { victim, name, effect };
+}
+
+// ── Снайпер по мехводу ──
+function armorSniperDriverTarget(vehicle) {
+  if (!vehicle || !(vehicle.armor || vehicle.isVehicle)) return { ok: false, reason: 'цель — не техника' };
+  const index = armorDriverIndex(vehicle);
+  if (index < 0 || !armorFighterAlive(vehicle, index)) return { ok: false, reason: 'механик-водитель уже выбит' };
+  return { ok: true, index, fighter: vehicle.fighters[index] };
+}
+function armorSniperDriverChanceText() {
+  return `${Math.round(100 * (ARMOR_SNIPER_DRIVER_DIE - ARMOR_SNIPER_DRIVER_ROLL + 1) / ARMOR_SNIPER_DRIVER_DIE)} % (d${ARMOR_SNIPER_DRIVER_DIE} = ${ARMOR_SNIPER_DRIVER_ROLL})`;
+}
+// Бросок выстрела по мехводу. roll — для тестов.
+function armorSniperDriverRoll(roll) {
+  const value = Number.isFinite(Number(roll)) && roll !== null && roll !== undefined
+    ? Number(roll) : 1 + Math.floor(Math.random() * ARMOR_SNIPER_DRIVER_DIE);
+  return { roll: value, hit: value >= ARMOR_SNIPER_DRIVER_ROLL };
+}
+// Применить попадание по мехводу к машине.
+function armorSniperDriverApply(vehicle, res) {
+  const target = armorSniperDriverTarget(vehicle);
+  if (!target.ok) { if (res && res.notes) res.notes.push(target.reason); return false; }
+  target.fighter.hp = 0;
+  vehicle.isImmobilized = true;
+  if (vehicle.modules && vehicle.modules.suspension) vehicle.modules.suspension.status = 'damaged';
+  armorSyncCrewLosses(vehicle);
+  if (res) {
+    if (Array.isArray(res.killed)) res.killed.push(target.fighter.name || 'механик-водитель');
+    if (Array.isArray(res.notes)) res.notes.push('🎯 снайпер выбил механика-водителя — машина обездвижена');
+  }
   return true;
 }

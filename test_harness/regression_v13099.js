@@ -570,7 +570,8 @@ console.log('== v13.099: пункты 1–27 ==');
   const SECTOR_IDS = (HEXMAPS.match(/id: '(\w+)', label/g) || []).map(m => m.replace(/id: '(\w+)'.*/, '$1'));
   ok(SECTOR_IDS.length === 6, 'п.30: направлений шесть (как у ДОТов)');
   ok(s.evalCtx('VEHICLE_TURN_AP_COST') === 2, 'п.30: разворот стоит 1 ОД (2 полу-ОД)');
-  ok(s.evalCtx('DOT_SABOTAGE_GRENADES') === 8, 'п.30: связка на амбразуру/дверь ДОТа — 8 гранат');
+  // v13.238: связка по ДОТу — 10 гранат и 60 % успеха.
+  ok(s.evalCtx('DOT_SABOTAGE_GRENADES') === 10, 'п.30/v13.238: связка на амбразуру/дверь ДОТа — 10 гранат');
   ok(s.evalCtx("vehicleFacingDir({ name: 'X', facing: 'nw' })") === 'nw', 'п.30: курс машины хранится на отряде');
   ok(s.evalCtx("vehicleFamilyFor({ name: 'Бронеавтомобиль Landsverk 183 №1' }) !== null") === true &&
      s.evalCtx("vehicleFamilyFor({ name: 'БТР Llanero №1' }).bowDeg") === 120 &&
@@ -620,10 +621,13 @@ console.log('== v13.099: пункты 1–27 ==');
   const sabotageEmbrasure = sliceOf('sabotageDotEmbrasure');
   ok(/tacticalDotInSameHexWithSquad\(currentSquad\)/.test(sabotageEmbrasure) &&
      /grenades < DOT_SABOTAGE_GRENADES/.test(sabotageEmbrasure) &&
-     /tacticalDisableDotEmbrasure\(target\.enemy/.test(sabotageEmbrasure),
-     'п.30: подрыв амбразуры — только в гексе ДОТа, за 8 гранат, выводит амбразуру');
+     /openSatchelDotPicker\(target\.index\)/.test(sabotageEmbrasure) &&
+     /tacticalSatchelDotAttempt\(currentSquad/.test(sabotageEmbrasure),
+     'п.30/v13.238: подрыв амбразуры — только в гексе ДОТа, 10 гранат, выбор амбразуры, бросок 60 %');
   const sabotageDoor = sliceOf('sabotageDotDoor');
-  ok(/dotDoorDestroyed = true/.test(sabotageDoor) && /dotDoorBlownTurn/.test(sabotageDoor),
+  // v13.238: дверь подрывает общее правило связки (tacticalSatchelDotAttempt, 60 %).
+  ok(/tacticalSatchelDotAttempt\(currentSquad, currentSquadIndex, target\.enemy, 'door'/.test(sabotageDoor) &&
+     /dotDoorDestroyed = true/.test(sliceOf('tacticalSatchelDotAttempt')) && /dotDoorBlownTurn/.test(sliceOf('tacticalSatchelDotAttempt')),
      'п.30: подрыв двери открывает рукопашную с расчётом ДОТа');
   const sabotageSmoke = sliceOf('sabotageDotSmoke');
   ok(/DOT_SMOKE_GRENADES/.test(sabotageSmoke) && /tacticalCreateSmokeCloud\(target\.key/.test(sabotageSmoke),
@@ -639,7 +643,7 @@ console.log('== v13.099: пункты 1–27 ==');
   ok(!/ворвался в гекс ДОТа/.test(HTML), 'п.9: ДОТ не считает отряд в своём гексе «в рукопашной»');
   ok(/Все амбразуры ДОТа выведены из строя/.test(HTML) && /амбразуры ослеплены/.test(HTML),
      'п.9: ДОТ молчит только при дыме или выведенных амбразурах');
-  ok(/const sabotageCost = \(typeof DOT_SABOTAGE_GRENADES !== 'undefined'\) \? DOT_SABOTAGE_GRENADES : 8;/.test(HTML) &&
+  ok(/const sabotageCost = \(typeof DOT_SABOTAGE_GRENADES !== 'undefined'\) \? DOT_SABOTAGE_GRENADES : 10;/.test(HTML) &&
      /grenadeCount >= sabotageCost/.test(HTML) && /sabotageDotEmbrasure\(\)/.test(HTML) &&
      /sabotageDotDoor\(\)/.test(HTML) && /нужна связка из \$\{sabotageCost\} гранат/.test(HTML),
      'п.30: кнопки подрыва появляются при 8 гранатах, иначе — подсказка');
@@ -689,9 +693,11 @@ console.log('== v13.099: пункты 1–27 ==');
   ok(/useThermiteCharge\(\)/.test(MAPACTIONS) && /Термитный заряд/.test(MAPACTIONS) &&
      /Броня любой толщины не спасает/.test(MAPACTIONS) && /конкретной амбразуры/.test(MAPACTIONS),
      'п.31: кнопка «🧨 Термитный заряд» в панели действий описывает правила заряда');
-  ok(/function tacticalDisableDotEmbrasure\(/.test(HTML) && /tacticalDisableDotEmbrasure\(dotTarget/.test(HTML) &&
-     /tacticalDisableDotEmbrasure\(target\.enemy/.test(HTML),
-     'п.31: старая связка гранат по ДОТу (случайная амбразура) не потеряна');
+  // v13.238: связка по ДОТу больше не бьёт случайную амбразуру — игрок выбирает её сам
+  //    (tacticalDisableDotEmbrasureAt), случайный вариант остался для старых путей.
+  ok(/function tacticalDisableDotEmbrasure\(/.test(HTML) && /function tacticalDisableDotEmbrasureAt\(/.test(HTML) &&
+     /tacticalSatchelDotAttempt\(currentSquad, currentSquadIndex, dotTarget/.test(HTML),
+     'п.31/v13.238: связка гранат по ДОТу бьёт выбранную амбразуру или дверь');
 
   // ── песочница: сцена «сапёр + цели в гексах» ──
   const mkDot = over => Object.assign({

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.237
+// ⚡ BUILD-МАРКЕР: v13.238
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -400,7 +400,10 @@
         const score = targetPriority(squad, item.squad, distance, action.id) +
           (action.id === 'smallArms' ? 0.35 : 0) + focusBonus;
         let extra = action.extra;
-        if (action.id === 'satchel') {
+        // ⚡ v13.238: по ДОТу связка фиксирована (10 гранат, 60 %) — часть выберет satchelCharge.
+        if (action.id === 'satchel' && typeof mapActionEnemyIsDot === 'function' && mapActionEnemyIsDot(item.squad)) {
+          extra = null;
+        } else if (action.id === 'satchel') {
           const armor = item.squad.armor || {};
           const estimate = Number(armor.side ?? armor.front ?? armor.rear) || 10;
           extra = Math.min(Number(squad.grenades) || 1, Math.max(1, Math.ceil(estimate / 7) + 1));

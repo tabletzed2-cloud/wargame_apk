@@ -116,21 +116,21 @@ console.log('== v13.159: мотоциклетный взвод №4 ==');
     ok(cost(1) === 1, 'дорога: 1 ОД за гекс → 4 гекса за ход', cost(1));
     ok(cost(2) === 2, 'трава: 2 ОД за гекс → 2 гекса', cost(2));
     ok(cost(3) === 2, 'кусты: 2 ОД за гекс → 2 гекса', cost(3));
-    // v13.237: мотоциклы заезжают в лес, но вдвое медленнее, чем по траве.
-    ok(cost(4) === 4, 'лес: 4 ОД за гекс → 1 гекс', cost(4));
+    // v13.238: верхом в лес нельзя (возврат к правилу v13.235) — отряд спешивается.
+    ok(cost(4) === Infinity, 'лес вне дороги мотоциклам верхом недоступен', cost(4));
     ok(cost(5) === Infinity, 'холм непроходим', cost(5));
     const hexes = (col) => Math.floor(4 / cost(col));
-    ok(hexes(1) === 4 && hexes(2) === 2 && hexes(3) === 2 && hexes(4) === 1,
-        'за 4 ОД: 4 / 2 / 2 / 1 гексов', `${hexes(1)}/${hexes(2)}/${hexes(3)}/${hexes(4)}`);
+    ok(hexes(1) === 4 && hexes(2) === 2 && hexes(3) === 2 && hexes(4) === 0,
+        'за 4 ОД: 4 / 2 / 2 / 0 гексов', `${hexes(1)}/${hexes(2)}/${hexes(3)}/${hexes(4)}`);
 
     // велосипедный взвод не изменился
     const bike = { name: '1-й самокатный взвод', type: 'bicycle_platoon', mobility: 'bicycle', maxAp: 4 };
-    // v13.237: велосипеды в лесу медленнее пешей пехоты (3 ОД против 2), но проходят.
-    ok(s.evalCtx(`getOpMoveCost(${JSON.stringify(bike)}, 0, 1, 4, 1)`) === 3,
-        'самокатный взвод по лесу — 3 ОД за гекс (медленнее, чем по траве)');
+    // v13.238: велосипеды верхом в лес не заезжают; план — спешиться и идти пешком (2 ОД).
+    ok(s.evalCtx(`getOpMoveCost(${JSON.stringify(bike)}, 0, 1, 4, 1)`) === Infinity,
+        'самокатный взвод верхом в лес вне дороги не заходит (v13.238)');
     ok(s.evalCtx(`getOpMoveCost(${JSON.stringify(bike)}, 0, 1, 2, 1)`) === 2, 'самокатный взвод по траве — 2 ОД');
-    ok(s.evalCtx(`getOpPlannedMoveCost(${JSON.stringify(bike)}, 0, 1, 4, 1)`) === 3,
-        'в лес самокатчики едут верхом, без автоматического спешивания');
+    ok(s.evalCtx(`getOpPlannedMoveCost(${JSON.stringify(bike)}, 0, 1, 4, 1)`) === 2,
+        'в лес самокатчики входят пешком: план — автоспешивание, 2 ОД');
 }
 
 // ───────────── 4. спешивание и пешая скорость ─────────────
@@ -157,7 +157,7 @@ console.log('== v13.159: мотоциклетный взвод №4 ==');
     s.run('globalThis.order2 = { status: "active" }; executeRemountOrder(moto, order2);');
     ok(s.evalCtx("moto.mobility") === 'motorcycle' && s.evalCtx('moto.dismounted') === false,
         'после посадки снова мотоциклетный');
-    ok(s.evalCtx('getOpMoveCost(moto, 0, 1, 4, 1)') === 4, 'и снова лес — 4 ОД');
+    ok(s.evalCtx('getOpMoveCost(moto, 0, 1, 4, 1)') === Infinity, 'и снова в лес верхом не заходит (v13.238)');
 }
 
 // ───────────── 5. карточки применимы ─────────────
