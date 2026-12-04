@@ -73,7 +73,7 @@ const SCENARIOS = [
           const snapshot = list => list.map(s => ({name: s.name, armor: !!s.armor,
             fighters: (s.fighters || []).filter(f => f && Number(f.hp) > 0).length}));
           const startA = snapshot(appData.squads), startB = snapshot(appData.map.enemySquads);
-          const stats = {gunShotsAtArmor: 0, gunHitsAtArmor: 0, maneuverPhases: 0, overruns: 0, flares: 0};
+          const stats = {gunShotsAtArmor: 0, gunHitsAtArmor: 0, heVolleys: 0, gunsKnockedOut: 0, maneuverPhases: 0, overruns: 0, flares: 0};
           const origLog = window.log;
           let armorAttack = false;
           const allLogs = [];
@@ -84,6 +84,8 @@ const SCENARIOS = [
             if (armorAttack && /^✅ .*Попадание!/.test(t)) { stats.gunShotsAtArmor++; stats.gunHitsAtArmor++; }
             if (armorAttack && /^❌ .*Промах \(d10=/.test(t)) stats.gunShotsAtArmor++;
             if (/утюжит окоп/.test(t)) stats.overruns++;
+            if (/^=== ОРУДИЯ \/ МИНОМЁТЫ ===/.test(t)) stats.heVolleys++;
+            if (/выведено из строя осколочным/.test(t)) stats.gunsKnockedOut++;
             if (/🚀/.test(t) && /ракет/.test(t)) stats.flares++;
             return origLog.apply(this, arguments);
           };

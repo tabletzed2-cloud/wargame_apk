@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.231
+// ⚡ BUILD-МАРКЕР: v13.232
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -288,6 +288,18 @@
     if (motion.id === 'stationary') return immobilized ? 2 : 1.5;
     return motion.id === 'maneuvering' ? -1.5 : 0;
   }
+  // Пригодность осколочного выстрела по цели без брони. Танк, САУ и миномёт бьют
+  // осколочными охотно (2,5 — чуть выше пулемёта); расчёт ПТО и ДОТ берегут орудие
+  // для техники и по обычной пехоте стреляют из винтовок (1,5), но по расчётам — да.
+  function heTargetBonus(shooter, target) {
+    if (typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(target)) return 2;
+    const shooterGuns = weaponCrewEntries(shooter, ['at_gun', 'tank_gun', 'mortar']);
+    const base = shooter.armor || shooter.isVehicle || (shooterGuns.length && shooterGuns.every(x => x.weapon.type === 'mortar')) ? 2.5 : 1.5;
+    const crew = weaponCrewEntries(target, ['at_gun', 'mg', 'mortar']);
+    const gun = crew.some(x => x.weapon.type === 'at_gun');
+    const support = crew.some(x => x.weapon.type === 'mg' || x.weapon.type === 'mortar');
+    return base + (gun ? 2 : support ? 1 : 0);
+  }
   function targetPriority(shooter, target, dist, actionId) {
     const initial = Math.max(1, (target.fighters || []).length);
     const remaining = (target.fighters || []).filter(f => f && Number(f.hp) > 0).length;
@@ -307,8 +319,15 @@
     // ⚡ v13.231: орудия бьют сначала по стоящей технике (4+), маневрирующую (5+ и −2)
     //    оставляют напоследок; обездвиженная машина — лёгкая цель.
     const motionBonus = vehicle && ['vehicle', 'ordnance'].includes(actionId) ? gunTargetMotionBonus(target) : 0;
+    // ⚡ v13.232: осколочные по пехоте и расчётам. Раньше «Орудия» по пехоте шли
+    //    как противотанковое действие не по назначению (0 вместо +2), и танк ИИ
+    //    всегда предпочитал спаренный пулемёт, а пушка (общая башня) молчала.
+    //    Осколочный по расчёту ПТО ещё и может вывести орудие из строя.
+    const heBonus = actionId === 'ordnance' && !vehicle ? heTargetBonus(shooter, target) : null;
+    // Бронебойный выстрел по технике (+1) остаётся главной задачей орудия.
+    const roleFit = heBonus !== null ? heBonus : (vehicle === antiArmor ? (vehicle && actionId === 'vehicle' ? 3 : 2) : (vehicle ? -2 : 0));
     return 5 + sapperBonus + specialBonus + motionBonus + Math.min(remaining, 10) * 0.25 + attrition * 2 +
-      (headquarters ? 1.5 : 0) + (vehicle === antiArmor ? 2 : (vehicle ? -2 : 0)) -
+      (headquarters ? 1.5 : 0) + roleFit -
       dist * 0.18 - threatened * 0.04 - Math.max(0, Number(actionId === 'smallArms' || actionId === 'sniper' ? shooter.ammoSmall : shooter.ammoOrdnance) < 4 ? 1 : 0);
   }
   function actionCanReachTarget(shooter, target, action, dist) {
@@ -664,7 +683,7 @@
     // от укрытия к укрытию: укрытие ценится почти как гекс продвижения
     return progress * 1.0 + cover * 0.45 + height * 0.25 - crowd * 2 - spent * 0.04 - (nearThreat <= 1 ? 1.5 : 0);
   }
-  function movementPlan(squad, shooterIndex) {
+  function movementPlan(squad, shooterIndex, forced) {
     const map = appData && appData.map;
     const start = position(squad, 'enemy');
     if (!map || !map.grid || !start || typeof getMovementCost !== 'function' || typeof getHexNeighbors !== 'function') return null;
@@ -700,6 +719,10 @@
     //    Прогоны ИИ против ИИ: стоявший на месте танк гиб от связок в 4 боях из 5.
     const standoff = !['fallback', 'breakthrough'].includes(localDoctrine) && closeAssaultDistance(squad, start.col, start.row) <= 1;
     if (standoff) doctrine = 'standoff';
+    // ⚡ v13.232: машина под огнём видимого орудия не стоит на месте (стоящую ПТО
+    //    бьёт с пристрелкой +2, ~90%) — сдвигается в укрытие или из-под линии огня.
+    const evasive = !standoff && forced === 'evasive' && !!(squad.armor || squad.isVehicle);
+    if (evasive) doctrine = 'evasive';
     const exits = (typeof tacticalMapEdgeHexKeys === 'function' ? tacticalMapEdgeHexKeys(map) : []);
     let exitKey = null;
     if (doctrine === 'breakthrough' && exits.length) {
@@ -729,7 +752,7 @@
     //    • Обороняющийся занимает окопы, здания, лес и высоты рядом со своим рубежом.
     let positional = null;
     const aiAttacking = battleIsAttacker();
-    if (standoff) { /* отъезд от пехоты с гранатами — своя ветка оценки ниже */ }
+    if (standoff || evasive) { /* отъезд от пехоты с гранатами / уход из-под орудия — свои ветки оценки ниже */ }
     else if (hunting) doctrine = 'assault'; // сближение с техникой — обычная ветка «assault» ниже
     else if (role === 'transport' && doctrine !== 'fallback' && doctrine !== 'breakthrough') {
       // ⚡ v13.228: БТР с десантом везёт пехоту к рубежу высадки (2 гекса от
@@ -804,6 +827,18 @@
       } else if (doctrine === 'standoff') {
         const nearestTarget = allVisibleTargets.length ? Math.min(...allVisibleTargets.map(x => hexGridDistance(col, row, x.pos.col, x.pos.row))) : 0;
         score = Math.min(assaultDist, 5) * 2 - Math.max(0, nearestTarget - 5) * 0.4 + cover * 0.2 - spent * 0.05;
+      } else if (doctrine === 'evasive') {
+        const guns = visibleGunThreats();
+        let exposed = 0, nearestGun = 99;
+        guns.forEach(g => {
+          const d = hexGridDistance(col, row, g.pos.col, g.pos.row);
+          nearestGun = Math.min(nearestGun, d);
+          const sight = typeof tacticalHasLineOfSight !== 'function' || tacticalHasLineOfSight({ col: g.pos.col, row: g.pos.row }, { col, row });
+          if (d <= g.reach && sight) exposed++;
+        });
+        const near = (c, r) => allVisibleTargets.length ? Math.min(...allVisibleTargets.map(x => hexGridDistance(c, r, x.pos.col, x.pos.row))) : 0;
+        const drift = Math.max(0, near(col, row) - near(start.col, start.row));
+        score = -exposed * 3 + cover * 0.4 + Math.min(nearestGun, 6) * 0.15 + Math.min(assaultDist, 4) * 0.4 - drift * 0.4 - spent * 0.05;
       } else if (doctrine === 'breakthrough') {
         const [exitCol, exitRow] = exitKey.split(',').map(Number);
         const exitDistance = hexGridDistance(col, row, exitCol, exitRow);
@@ -849,16 +884,24 @@
       exitKey: doctrine === 'breakthrough' ? exitKey : null,
       guardFor: doctrine === 'guard' && assignment ? assignment.guardFor : null };
   }
+  // Видимые орудия игрока (ПТО, танковые пушки, ДОТ) и их досягаемость.
+  // ⚡ v13.232: досягаемость — дальность орудия, но не дальше 10 гексов (раньше 5).
+  function visibleGunThreats() {
+    return (appData.squads || []).filter(target => alive(target) && targetVisible(target)).map(target => {
+      const guns = weaponCrewEntries(target, ['at_gun', 'tank_gun']);
+      const pos = position(target, 'player');
+      if (!guns.length || !pos) return null;
+      const reach = Math.max(5, Math.min(10, ...guns.map(x =>
+        typeof getTacticalCrewWeaponRange === 'function' ? Number(getTacticalCrewWeaponRange(x.weapon, target)) || 5 : Number(x.weapon.effectiveRange) || 5)));
+      return { target, pos, reach };
+    }).filter(Boolean);
+  }
   function aiShouldUseVehicleManeuvering(squad) {
     // ⚡ v13.230: манёвр включается только до начала движения.
     if (!squad || !squad.armor || squad.movedThisTurn) return false;
     const pos = position(squad, 'enemy');
     if (!pos) return false;
-    return (appData.squads || []).some(target => {
-      if (!targetVisible(target) || !weaponCrewEntries(target, ['at_gun', 'tank_gun']).length) return false;
-      const targetPos = position(target, 'player');
-      return targetPos && hexGridDistance(pos.col, pos.row, targetPos.col, targetPos.row) <= 5;
-    });
+    return visibleGunThreats().some(g => hexGridDistance(pos.col, pos.row, g.pos.col, g.pos.row) <= g.reach);
   }
   function deployDefensiveSmoke(squad, index) {
     const pos = position(squad, 'enemy');
@@ -1059,8 +1102,10 @@
       if (!alive(squad) || tacticalIsMeleeEngaged(squad)) break;
     }
     if (alive(squad) && !tacticalIsMeleeEngaged(squad)) {
-      if (aiShouldUseVehicleManeuvering(squad)) squad.tacticalManeuveringThisPhase = true;
+      const underGun = aiShouldUseVehicleManeuvering(squad);
+      if (underGun) squad.tacticalManeuveringThisPhase = true;
       let plan = movementPlan(squad, index);
+      if (!plan && underGun) plan = movementPlan(squad, index, 'evasive');
       if (plan && plan.doctrine === 'fallback' && deployDefensiveSmoke(squad, index)) {
         stats.smoke++;
         plan = movementPlan(squad, index);

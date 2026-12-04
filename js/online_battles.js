@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.231
+// ⚡ BUILD-МАРКЕР: v13.232
 // v13.062: monotonic turn handoff; synchronize routing and melee without stale phase rollback.
 // ⚡ v13.061: sync retreat state and attacker/defender phase in online battle snapshots.
 // ============================================================
@@ -235,6 +235,8 @@ function onlineBattleSnapshot(battle, status) {
         moraleIn: onlineSupPlain(battle.onlineMoraleIn),
         dmgOut: onlineDmgPlain(battle.onlineDmgOut),
         dmgIn: onlineDmgPlain(battle.onlineDmgIn),
+        // ⚡ v13.232: орудия соперника, выбитые нашими осколочными (идемпотентно).
+        crewOut: onlineCrewOutPlain(battle.onlineCrewOut),
         smokeClouds: (Array.isArray(tacticalMap.smokeClouds) ? tacticalMap.smokeClouds : []).map(cloud => ({
             id: cloud.id, center: cloud.center, hexes: Array.isArray(cloud.hexes) ? cloud.hexes.slice() : [],
             sourceSide: cloud.sourceSide || null, createdTurn: Number(cloud.createdTurn) || 1,
@@ -281,6 +283,34 @@ function onlineApplyPanzerblindeEvents(battle, events, mySquads) {
     return changed;
 }
 
+function onlineCrewOutPlain(map) {
+    const out = {};
+    Object.keys(map || {}).forEach(name => {
+        const list = (Array.isArray(map[name]) ? map[name] : [])
+            .filter(x => x && Number.isInteger(Number(x.i)) && Number(x.i) >= 0 && typeof x.w === 'string')
+            .map(x => ({ i: Number(x.i), w: x.w }));
+        if (list.length) out[name] = list;
+    });
+    return out;
+}
+// Применяет выбитые соперником орудия к своим отрядам: тот же ствол (индекс и имя).
+function onlineApplyCrewOut(mySquads, crewOut) {
+    let applied = 0;
+    Object.keys(crewOut || {}).forEach(name => {
+        const squad = (mySquads || []).find(s => s && s.name === name);
+        if (!squad || !Array.isArray(squad.crewInstances)) return;
+        (Array.isArray(crewOut[name]) ? crewOut[name] : []).forEach(x => {
+            const ci = x && squad.crewInstances[Number(x.i)];
+            if (!ci || ci.weaponName !== x.w || ci.status === 'destroyed') return;
+            ci.active = false;
+            ci.status = 'destroyed';
+            ci.destroyedByHe = true;
+            applied++;
+            try { log(`💥 «${squad.name}»: орудие «${ci.weaponName}» выведено из строя осколочным снарядом противника.`); } catch (err) {}
+        });
+    });
+    return applied;
+}
 function onlineSupPlain(map) {
     const out = {};
     Object.keys(map || {}).forEach(name => {
@@ -821,6 +851,7 @@ function onlineMergeOppBattle(battle, e) {
             // оппонент завершил прежний бой и начал НОВЫЙ на этом же гексе —
             // перепривязываемся, счётчики урона начинаем заново
             battle.onlineDmgIn = {}; battle.onlineDmgOut = {}; battle.onlineOppHpSeen = {};
+            battle.onlineCrewOut = {};
             battle.onlineOppFinished = false;
             try { log(`🌐 Противник начал новый бой на гексе (${battle.hexKey}) — ваш бой продолжается вместе с ним.`); } catch (err) {}
         }
@@ -1113,6 +1144,7 @@ function onlineMergeOppBattle(battle, e) {
         }
         try { log(`💫 Отряд «${name}» подавлен огнём противника (действие с карты боя). В своей фазе он не сможет перемещаться и будет стрелять со штрафом −2.`); } catch (err) {}
     });
+    if (onlineApplyCrewOut(mySquads, e.crewOut)) { changed = true; __onlineMergeMineChanged = true; }
     battle.onlineMoraleIn = battle.onlineMoraleIn || {};
     Object.entries(e.moraleOut || {}).forEach(([name, total]) => {
         const squad = mySquads.find(s => s && s.name === name);

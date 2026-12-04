@@ -7,6 +7,7 @@ const all = process.argv.includes('--all');
 const compareKnown = process.argv.includes('--known');
 const known = new Set(require('../test_harness/known-failures.json').failures.map(item => item.file));
 const selected = [
+  'regression_v13232_he.cjs',
   'regression_v13231_dot.cjs',
   'regression_v13230_maneuver.cjs',
   'regression_v13229_armor.cjs',

@@ -21,7 +21,7 @@ function makeCtx(extra) {
   return ctx;
 }
 
-ok('состояние бронецели для орудий: стоит → движется → маневрирует (−2)', () => {
+ok('состояние бронецели для орудий: стоит → движется → маневрирует (−3 с v13.232)', () => {
   const ctx = makeCtx();
   const run = s => vm.runInContext(s, ctx);
   run("var t={name:'Легкий танк CL/39 №1',armor:{},tacticalStationaryPhases:1}");
@@ -31,12 +31,12 @@ ok('состояние бронецели для орудий: стоит → д
   assert.equal(run('tacticalArmorTargetMotion(t).mod'), 0);
   run('t.tacticalManeuveringThisPhase=true');
   assert.equal(run('tacticalArmorTargetMotion(t).id'), 'maneuvering');
-  assert.equal(run('tacticalArmorTargetMotion(t).mod'), -2);
+  assert.equal(run('tacticalArmorTargetMotion(t).mod'), -3); // v13.232: −3 вместо −2
   // манёвр включён, но машина не двигалась — для орудий она стоит
   run('t.tacticalStationaryPhases=1');
   assert.equal(run('tacticalArmorTargetMotion(t).id'), 'stationary');
   assert.equal(run("tacticalArmorTargetMotion({name:'Стрелки'})"), null, 'пехота — не бронецель');
-  assert.match(run('tacticalArmorTargetMotionText({armor:{},tacticalStationaryPhases:0,tacticalManeuveringThisPhase:true})'), /5\+ и −2/);
+  assert.match(run('tacticalArmorTargetMotionText({armor:{},tacticalStationaryPhases:0,tacticalManeuveringThisPhase:true})'), /5\+ и −3/);
 });
 
 ok('скорость манёвра: ход ×1,5 ОД — около 2/3 обычной дальности', () => {

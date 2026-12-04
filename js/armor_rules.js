@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.231 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.232 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ═══════════════════════════════════════════════════════════════════════════
 // v13.229: БРОНЕТЕХНИКА И ДОТЫ — ХОД, ЭКИПАЖ, РЕЖИМЫ ОГНЯ
 //
@@ -52,7 +52,12 @@ const ARMOR_TRENCH_OVERRUN_MORALE = 20;
 //    −2 к меткости поверх штрафа «цель движется». Включается до начала движения;
 //    короткая остановка прерывает манёвр.
 const ARMOR_MANEUVER_COST_FACTOR = 1.5;
-const ARMOR_MANEUVER_TARGET_PENALTY = -2;
+// ⚡ v13.232: −3 вместо −2 — по просьбе игрока (ПТО выбивал маневрирующий танк
+//    слишком уверенно): маневрирующая цель — 5+ и −3, около 30% против 40%.
+const ARMOR_MANEUVER_TARGET_PENALTY = -3;
+// ⚡ v13.232: пулемёты бронетехники — 1d6+2 выстрела за очередь вместо 1d6.
+//    Прогоны ИИ против ИИ: одиночный танк почти не наносил потерь пехоте.
+const ARMOR_VEHICLE_MG_SHOT_BONUS = 2;
 const VEHICLE_FIRE_MODE_LABELS = {
   stationary: 'Стоя',
   halt: 'С короткой остановки',
@@ -289,7 +294,7 @@ function tacticalVehicleManeuverActive(squad) {
 }
 // Состояние бронецели для вражеских орудий: стоит / движется / маневрирует.
 // Сложность попадания (attackVehicle): стоит 4+, движется 5+ (на 4+ гексах ещё +1),
-// маневрирует — как «движется» и −2 к броску.
+// маневрирует — как «движется» и −3 к броску (ARMOR_MANEUVER_TARGET_PENALTY).
 function tacticalArmorTargetMotion(target) {
   if (!target || !(target.armor || target.isVehicle)) return null;
   if (tacticalVehicleManeuverActive(target)) return { id: 'maneuvering', label: 'маневрирует', mod: ARMOR_MANEUVER_TARGET_PENALTY };
@@ -299,11 +304,18 @@ function tacticalArmorTargetMotion(target) {
 function tacticalArmorTargetMotionText(target) {
   const motion = tacticalArmorTargetMotion(target);
   if (!motion) return '';
-  if (motion.id === 'maneuvering') return 'Цель маневрирует: попадание 5+ и −2 к броску (на 4+ гексах ещё труднее)';
+  if (motion.id === 'maneuvering') return `Цель маневрирует: попадание 5+ и ${String(ARMOR_MANEUVER_TARGET_PENALTY).replace('-', '−')} к броску (на 4+ гексах ещё труднее)`;
   if (motion.id === 'moving') return 'Цель движется: попадание 5+ (на 4+ гексах ещё +1)';
   return 'Цель стоит: попадание 4+';
 }
 // Шаг в режиме маневрирования дороже в 1,5 раза (≈ 2/3 обычной дальности).
+function armorManeuverPenaltyText() {
+  return String(ARMOR_MANEUVER_TARGET_PENALTY).replace('-', '−');
+}
+// Прибавка к числу выстрелов пулемёта машины (курсовой, спаренный, кормовой, БТР).
+function armorVehicleMgShotBonus(squad, weapon) {
+  return squad && (squad.armor || squad.isVehicle) && weapon && weapon.type === 'mg' ? ARMOR_VEHICLE_MG_SHOT_BONUS : 0;
+}
 function armorManeuverStepCost(squad, cost) {
   if (!Number.isFinite(cost) || !squad || !squad.tacticalManeuveringThisPhase) return cost;
   return cost * ARMOR_MANEUVER_COST_FACTOR;

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.231
+// ⚡ BUILD-МАРКЕР: v13.232
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1706,6 +1706,47 @@ function applyVehicleHitToEnemy(enemy, loc, penMM, res, shooterName) {
 
 // Вызывается из функций атаки вкладки «⚡ Бой» (после подсчёта результата).
 // Без выбранной цели (attackTargetEnemyIdx) — ничего не делает (старый порядок).
+// ⚡ v13.232: осколочный выстрел (орудие, миномёт, танковая пушка) по расчёту ПТО:
+//    каждое попадание с шансом 1 из 10 (d10 = 10) выводит из строя само орудие,
+//    даже если расчёт уцелел. ДОТ (бронированная амбразура) и техника не затрагиваются.
+const MAP_HE_GUN_KNOCKOUT_ROLL = 10;
+function mapActionHeGunKnockout(enemy, hits, res, shooterSide) {
+    if (!enemy || !(hits > 0) || mapActionEnemyIsVehicle(enemy) || mapActionEnemyIsDot(enemy)) return null;
+    const weapons = typeof getFactionCrewWeapons === 'function' ? (getFactionCrewWeapons(enemy.faction) || []) : [];
+    const fighters = enemy.fighters || [];
+    const index = (enemy.crewInstances || []).findIndex(ci => {
+        if (!ci || ci.active === false || ci.status === 'destroyed' || ci.deployed === false) return false;
+        const weapon = weapons.find(w => w && w.name === ci.weaponName);
+        return !!(weapon && weapon.type === 'at_gun' &&
+            (ci.fighterIndices || []).some(i => fighters[i] && Number(fighters[i].hp) > 0));
+    });
+    if (index < 0) return null;
+    const rolls = [];
+    for (let h = 0; h < hits; h++) {
+        const roll = typeof rollD10 === 'function' ? rollD10() : 1 + Math.floor(Math.random() * 10);
+        rolls.push(roll);
+        if (roll < MAP_HE_GUN_KNOCKOUT_ROLL) continue;
+        const ci = enemy.crewInstances[index];
+        ci.active = false;
+        ci.status = 'destroyed';
+        ci.destroyedByHe = true;
+        const note = `💥 орудие «${ci.weaponName}» выведено из строя осколочным снарядом (d10=${roll})`;
+        if (res && Array.isArray(res.notes)) res.notes.push(note);
+        try { log(`💥 «${enemy.name}»: ${note.replace('💥 ', '')}.`); } catch (e) {}
+        // Онлайн: орудие соперника выбито у нас — сообщаем владельцу отряда.
+        if (shooterSide === 'player') {
+            const battle = typeof getTacticalBattleRecord === 'function' ? getTacticalBattleRecord() : null;
+            if (battle) {
+                battle.onlineCrewOut = battle.onlineCrewOut || {};
+                const list = battle.onlineCrewOut[enemy.name] || (battle.onlineCrewOut[enemy.name] = []);
+                if (!list.some(x => x && x.i === index)) list.push({ i: index, w: ci.weaponName });
+            }
+        }
+        return { index, roll, rolls };
+    }
+    try { log(`🎲 Осколочные по орудию «${enemy.crewInstances[index].weaponName}»: d10=${rolls.join(', ')} — орудие цело (нужно ${MAP_HE_GUN_KNOCKOUT_ROLL}).`); } catch (e) {}
+    return { index: -1, rolls };
+}
 function reportAttackOutcome(kind, data) {
     data = data || {};
     if (!appData || !appData.map) return null;
@@ -1779,6 +1820,7 @@ function reportAttackOutcome(kind, data) {
             if (!((data.areaFire === true || hexOccupants.length > 1) && mapActionApplyAreaDamage(idx, data.damage, res, { mortar: isMortar }))) {
                 applyDamagePointsToEnemy(enemy, data.damage || 0, res);
             }
+            mapActionHeGunKnockout(enemy, data.hits || 0, res, shooterSide);
             break;
         }
         case 'ampulomet':
