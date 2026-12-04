@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.228
+// ⚡ BUILD-МАРКЕР: v13.229
 // Shared rule helpers: placement geometry, meeting entries, directional sight.
 function tacticalRuleNeighbors(key, size) {
   const [c,r] = String(key).split(',').map(Number);
@@ -99,6 +99,9 @@ function tacticalTurretWeapon(squad, crew, weapon) {
 }
 function tacticalAimedWeaponBonus(squad, crew, weapon, targetKey) {
   if(!tacticalTurretWeapon(squad,crew,weapon) || !targetKey)return 0;
+  // ⚡ v13.229: +1 за наведение — только у машины, которая в этой фазе стоит.
+  //    После движения «Остановка/наведение» даёт огонь с короткой остановки (−1).
+  if(squad.movedThisTurn)return 0;
   const pos=tacticalSquadHexPosition(squad);
   if(!pos)return 0;
   const night=typeof isNightTime==='function' && isNightTime() && !(typeof tacticalIlluminationActive==='function' && tacticalIlluminationActive());

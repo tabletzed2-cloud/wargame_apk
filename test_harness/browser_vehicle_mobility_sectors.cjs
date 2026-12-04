@@ -61,7 +61,7 @@ const root = path.resolve(__dirname, '..');
         check(squad.hexPos.join(',') === '4,3', template.name + ': actual map movement');
         check(appData.map.grid['4,3'].squadIds.includes(0), 'new cell membership');
         check(!appData.map.grid['3,3'].squadIds.includes(0), 'old cell membership removed');
-        check(getAP(0) === ap - 1, template.name + ': correct AP cost');
+        check(getAP(0) === ap - (/Landsverk/.test(template.name) ? 4 : 3), template.name + ': correct AP cost'); // v13.229: поле — колёсные 2 ОД, гусеничные 1,5 ОД
         check(!__tacticalMovement, 'movement lock released');
         results.push({name:template.name,apBefore:ap,apAfter:getAP(0)});
       }

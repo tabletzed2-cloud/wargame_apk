@@ -73,12 +73,13 @@ for(const patch of ['loser.currentMorale=1','loser.ammoSmall=1','loser.ammoOrdna
 run('foe.x=3;loser.currentMorale=0');assert.equal(run('tacticalSurrenderEligible([loser,{...loser,currentMorale:1}],[foe])'),false);
 load(HTML,['tacticalSideSquads']);run('appData.squads=[{currentMorale:100,fighters:[{hp:3}]}];appData.map.enemySquads=[{fighters:Array.from({length:8},()=>({hp:3}))}]');
 run('tacticalApplySuperiorityPressure("player")');assert.equal(run('appData.squads[0].currentMorale'),95);
-// 12. Prior OWN turn movement, aim mitigation and no stationary-turn penalty.
-load(HTML,['tacticalVehicleMovementAccuracyPenalty','tacticalAdvanceStationaryPhase']);ctx.tacticalVehicleAimBonus=()=>ctx.aim || 0;
-run('var v={armor:{},movedThisTurn:true};appData.squads=[v];appData.map.enemySquads=[];tacticalAdvanceStationaryPhase("player");v.movedThisTurn=false');
-assert.equal(run('tacticalVehicleMovementAccuracyPenalty(v,"mg")'),-2);ctx.aim=1;assert.equal(run('tacticalVehicleMovementAccuracyPenalty(v,"mg")'),-1);
-run('tacticalAdvanceStationaryPhase("enemy")');assert.equal(run('tacticalVehicleMovementAccuracyPenalty(v,"mg")'),-1);
-run('tacticalAdvanceStationaryPhase("player")');assert.equal(run('tacticalVehicleMovementAccuracyPenalty(v,"mg")'),0);
+// 12. ⚡ v13.229: fire mode of THIS phase — stationary 0, short halt −1, on the move
+//     gun −3 / turret MG −2 / bow MG −3; the old «moved last phase» MG penalty is gone.
+load(HTML,['tacticalVehicleMovementAccuracyPenalty','tacticalAdvanceStationaryPhase']);run(source('js/armor_rules.js'));
+run('var v={armor:{},movedThisTurn:true,crewInstances:[]};appData.squads=[v];appData.map.enemySquads=[];tacticalAdvanceStationaryPhase("player");v.movedThisTurn=false');
+assert.equal(run('tacticalVehicleMovementAccuracyPenalty(v,"mg")'),0);
+run('v.movedThisTurn=true');assert.equal(run('tacticalVehicleMovementAccuracyPenalty(v,"mg")'),-2);assert.equal(run('tacticalVehicleMovementAccuracyPenalty(v,"at_gun")'),-3);
+run('v.vehicleAim={hexKey:"1,1",fromKey:"0,0",bonus:1}');assert.equal(run('tacticalVehicleMovementAccuracyPenalty(v,"mg")'),-1);assert.equal(run('tacticalVehicleMovementAccuracyPenalty(v,"at_gun")'),-1);
 assert.match(HTML,/family.id === 'llanero' && type === 'mg'.*deg:90/);
 // 13. Highlight delegates to the same occupied-filtered edge as actual placement.
 assert.match(sliceFunction(placement,'drawPlacementZone'),/reinforcement \? placementReinforcementZone\(battle,selectedSquad\).keys/);

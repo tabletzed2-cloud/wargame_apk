@@ -1,6 +1,8 @@
-// ⚡ BUILD-МАРКЕР: v13.228
+// ⚡ BUILD-МАРКЕР: v13.229
 // Read-only presentation of known consequences. Never roll dice or simulate combat.
 function attackPreviewCost(squad, type) {
+    // ⚡ v13.229: оружие машины и амбразуры ДОТа стреляют без ОД — у каждого свой расчёт.
+    if (['smallArms', 'ordnance', 'vehicle', 'dotmg'].includes(type) && typeof tacticalFreeStationFire === 'function' && tacticalFreeStationFire(squad)) return 0;
     if (['smallArms', 'sniper', 'dotmg'].includes(type)) return 2;
     if (type === 'suppressiveFire') return tacticalSuppressiveFireCost(squad);
     if (['grenades', 'satchel', 'atGrenade', 'panzerblinde', 'molotovThrow'].includes(type)) return getActionCost(squad, 'special');
@@ -51,6 +53,11 @@ function buildMapAttackPreview(shooterIdx, enemyIdx, type, extra) {
             const cw = cws.find(w => w.name === ci.weaponName);
             if (!cw || !types.includes(cw.type)) return false;
             if (type === 'ordnance' && (ci.deployed === false || ev.dist > getTacticalCrewWeaponRange(cw, squad))) return false;
+            // ⚡ v13.229: у машины — расчёт своего оружия (у БТР — десант) и общая башня.
+            if (squad.armor && typeof tacticalCrewStationAlive === 'function') {
+                if (!tacticalCrewStationAlive(squad, ci)) return false;
+                if (typeof tacticalTurretShareBlock === 'function' && tacticalTurretShareBlock(squad, ci, cw)) return false;
+            } else
             if (!(ci.fighterIndices || []).some(i => squad.fighters[i] && squad.fighters[i].hp > 0 && !squad.fighters[i].isAway)) return false;
             const used = Number(squad.actionsThisTurn && squad.actionsThisTurn.shotCounts && squad.actionsThisTurn.shotCounts[ci.uniqueKey]) || 0;
             return used < getWeaponMaxShots(cw);
@@ -64,6 +71,11 @@ function buildMapAttackPreview(shooterIdx, enemyIdx, type, extra) {
 
     }
     if (typeof combatDistanceFacts === 'function') model.facts.push(...combatDistanceFacts(squad,target,type,ev.dist,extra));
+    // ⚡ v13.229: режим огня машины — «стоя / с короткой остановки / с ходу».
+    if (squad.armor && ['smallArms', 'ordnance', 'vehicle'].includes(type) && typeof tacticalVehicleFireMode === 'function') {
+        const mode = tacticalVehicleFireMode(squad);
+        if (mode) model.facts.push(`Режим огня: ${mode.label}` + (mode.id === 'stationary' ? ' — без штрафа' : mode.id === 'halt' ? ' — −1' : ' — орудие −3, башенный пулемёт −2, курсовой/кормовой −3'));
+    }
     model.cost = attackPreviewCost(squad, typeof mapResolvedAttackType === 'function' ? mapResolvedAttackType(type,squad,target,extra) : type);
     const ap = getAP(shooterIdx);
     if (model.cost != null) {

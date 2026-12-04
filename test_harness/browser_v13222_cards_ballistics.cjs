@@ -51,7 +51,7 @@ const root = path.resolve(__dirname,'..');
           if(shooter.armor)prepareTacticalVehicleWeaponAndFire(gun.uniqueKey,weapon.type);else {appData.map.selectedMoveSquadIdx=0;mapAction(action);}
           const preview=buildMapAttackPreview(0,0,action,{vehicleWeaponKey:gun.uniqueKey});check(preview.ok && (!againstArmor || preview.facts.join(' ').includes(expected+' мм')),'preview pen mismatch '+template.name+JSON.stringify(preview.reasons));
           const old10=rollD10,old6=rollD6,oldRandom=Math.random;let before=target.fighters.reduce((n,f)=>n+f.hp,0);try{rollD10=()=>10;rollD6=()=>6;Math.random=()=>0.1;mapPickTarget(0);}finally{rollD10=old10;rollD6=old6;Math.random=oldRandom;}
-          check(getAP(0)<20 && shooter.ammoOrdnance<100,'shot did not spend resources');
+          check((tacticalFreeStationFire(shooter)?getAP(0)===20:getAP(0)<20) && shooter.ammoOrdnance<100,'shot did not spend resources'); // v13.229: орудие машины стреляет без ОД
           check(target.isDestroyed || target.fighters.reduce((n,f)=>n+f.hp,0)<before,'long-range armor shot did not damage '+template.name+JSON.stringify({outcome:appData.map.lastAttackOutcome,target,log:document.getElementById('log').textContent.slice(-3500)}));
           summaries.push(template.name+': '+(againstArmor?expected+'mm':'infantry'));
         }

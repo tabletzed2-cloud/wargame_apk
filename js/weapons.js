@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.228
+// ⚡ BUILD-МАРКЕР: v13.229
 // v13.091: both factions use a four-hex effective range for 82-mm mortars.
 // ⚡ v13.059: current release weapons and awards.
 // ==================== ОРУЖИЕ И НАГРАДЫ ====================
