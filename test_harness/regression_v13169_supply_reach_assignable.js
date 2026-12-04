@@ -38,6 +38,7 @@ function ok(cond, name, extra) {
 const J = (s, code) => s.evalCtx(`JSON.stringify(${code})`);
 
 const REACH_FNS = [
+    'supplyAssetName', // v13.235: подписи средств снабжения
     'supplyAssetMobilityClass', 'supplyMobilityIsMotorized', 'supplyAssetsMobility', 'supplyMoveCost',
     'supplyDeliveryMobilityClasses', 'supplyDeliveryMoveCost', 'findSupplyRoute', 'supplyRouteCost',
     'supplyReachForMobility', 'supplyReachForAssets', 'supplyDropHexFor', 'supplyOutboundDestination',
@@ -159,6 +160,7 @@ console.log('— 3. панель снабжения: 0 и блокировка �
           function unitHasBureaucracy() { return false; }
           function supplyEtaLabel() { return 'ETA'; }
           function supplyAssetsLabel(a) { return (a || []).map(x => x.id).join(','); }
+          function supplyAssetName(id) { return (SUPPLY_ASSET_TYPES[id] || {}).name || id; } // v13.235
           function supplyConvoyVehicleSrc() { return null; }
           var supplyPanelSelection = 1;
           var supplyPanelAssetPicks = {};

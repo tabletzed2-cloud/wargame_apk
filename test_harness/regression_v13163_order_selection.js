@@ -28,9 +28,10 @@ function ok(cond, name, extra) {
 }
 
 // ── вытаскиваем нужные функции index.html в общий /tmp-модуль песочницы ──────
-const FNS = ['opOwnUnitAtPoint', 'tryMoveSelectedOpUnitToHex', 'drawOrderRoute', 'handleOpMapClick'];
+// v13.235: попадание по иконке считает operationalUnitAtPoint по раскладке иконок.
+const FNS = ['operationalUnitIconLayout', 'operationalUnitAtPoint', 'opOwnUnitAtPoint', 'tryMoveSelectedOpUnitToHex', 'drawOrderRoute', 'handleOpMapClick'];
 const parts = FNS.map(f => { try { return extractFn(HTML, f); } catch (e) { return ''; } });
-(sandboxPrelude = parts.join('\n\n'));
+(sandboxPrelude = 'var opUnitAnimPixel = {};\n' + parts.join('\n\n')); // v13.235: анимация иконок
 
 const SCALE_NOTE = 'OP_HEX_SIZE = 55, шаг по X = sqrt(3)*55';
 
@@ -81,8 +82,15 @@ console.log('== v13.163: выбор отряда после приказа и р
         { name: 'A', col: 5, row: 5 }, { name: 'B', col: 5, row: 5 }
     ];
     const stack = hexPoint(5, 5);
-    ok(s.evalCtx(`opOwnUnitAtPoint(${stack.x + 25}, ${stack.y}, 55).name`) === 'A',
-        'в стопке отрядов находится конкретный отряд по смещению 25*zoom');
+    // v13.235: стопка теперь раскладывается компактной сеткой иконок внутри гекса
+    //    (operationalUnitIconLayout): A слева, B справа от центра.
+    const layout = s.evalCtx('JSON.stringify(operationalUnitIconLayout(55, 18).map(e => ({name: e.unit.name, dx: e.dx})))');
+    const slots = JSON.parse(layout);
+    const slotA = slots.find(e => e.name === 'A'), slotB = slots.find(e => e.name === 'B');
+    ok(slotA && slotB && slotA.dx < 0 && slotB.dx > 0, 'в стопке иконки разведены по сторонам центра', layout);
+    ok(s.evalCtx(`opOwnUnitAtPoint(${stack.x} + ${slotA ? slotA.dx : 0}, ${stack.y}, 55).name`) === 'A' &&
+       s.evalCtx(`opOwnUnitAtPoint(${stack.x} + ${slotB ? slotB.dx : 0}, ${stack.y}, 55).name`) === 'B',
+        'в стопке отрядов клик по иконке находит именно этот отряд');
 }
 
 // ───────────── 2. клик по другому отряду не превращается в движение ────────

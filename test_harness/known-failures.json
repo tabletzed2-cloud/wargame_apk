@@ -67,18 +67,6 @@
       "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
     },
     {
-      "file": "regression_v13080.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
-      "file": "regression_v13081.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
-      "file": "regression_v13082.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
       "file": "regression_v13084.js",
       "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
     },
@@ -111,32 +99,12 @@
       "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
     },
     {
-      "file": "regression_v13102.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
       "file": "regression_v13103.js",
       "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
     },
     {
-      "file": "regression_v13106.js",
-      "reason": "operationalUnitInTacticalBattle is not defined"
-    },
-    {
       "file": "regression_v13108_playtest_fixes.js",
       "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
-      "file": "regression_v13110_requested_fixes.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
-      "file": "regression_v13111_requested_fixes.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
-      "file": "regression_v13119_artillery_notice.js",
-      "reason": "artillery shell notification integration missing: campaign.shellNotices.push({"
     },
     {
       "file": "regression_v13127_flare_armored_noise.js",
@@ -144,14 +112,6 @@
     },
     {
       "file": "regression_v13128_requested_fixes.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
-      "file": "regression_v13129_exact_ammo_morale_artillery.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
-      "file": "regression_v13131_order_ui_fixes.js",
       "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
     },
     {
@@ -163,24 +123,8 @@
       "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
     },
     {
-      "file": "regression_v13144_playtest_fixes.js",
-      "reason": "TACTICAL_CHAIN_SEARCH_BUDGET is not defined"
-    },
-    {
       "file": "regression_v13147_playtest_fixes.js",
       "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
-      "file": "regression_v13149_airf_supply_vehicles.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
-      "file": "regression_v13150_beve_daf_supply.js",
-      "reason": "supplyAssetName is not defined"
-    },
-    {
-      "file": "regression_v13155_playtest_fixes.js",
-      "reason": "operationalNoiseViewerSide is not defined"
     },
     {
       "file": "regression_v13156_playtest_fixes.js",
@@ -191,14 +135,6 @@
       "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
     },
     {
-      "file": "regression_v13157_recon.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
-      "file": "regression_v13158_moto_mortars.js",
-      "reason": "initializeInfantryAmmo is not defined"
-    },
-    {
       "file": "regression_v13159_motorcycle_platoon.js",
       "reason": "initializeInfantryAmmo is not defined"
     },
@@ -207,20 +143,8 @@
       "reason": "initializeInfantryAmmo is not defined"
     },
     {
-      "file": "regression_v13161_hidalgo_only_hq.js",
-      "reason": "initializeInfantryAmmo is not defined"
-    },
-    {
-      "file": "regression_v13161_riders_only_hq.js",
-      "reason": "initializeInfantryAmmo is not defined"
-    },
-    {
       "file": "regression_v13162_supply_convoy_icon.js",
       "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
-      "file": "regression_v13163_order_selection.js",
-      "reason": "operationalUnitAtPoint is not defined"
     },
     {
       "file": "regression_v13164_recon_hq_assets.js",
@@ -233,14 +157,6 @@
     {
       "file": "regression_v13169_supply_reach_assignable.js",
       "reason": "supplyAssetName is not defined"
-    },
-    {
-      "file": "regression_v13173_playtest_fixes.js",
-      "reason": "syncInfantryAmmoStrength is not defined"
-    },
-    {
-      "file": "regression_v13185_app_recovery.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
     }
   ]
 }

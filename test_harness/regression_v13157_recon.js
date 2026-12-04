@@ -330,7 +330,8 @@ appData.currentTime = 80;
        'п.10.1: ручное движение актива запрещено с сообщением');
     ok(/if \(unit\.reconMissionId\) return false;/.test(sliceOf('unitCanExecuteOrderType')),
        'п.10.5: актив на миссии приказов не принимает');
-    ok(/if \(!isEnemy && unit\.reconMissionId\) return;/.test(sliceOf('drawOperationalUnits')),
+    // v13.235: условие расширено — десант в БТР тоже не рисуется отдельной иконкой.
+    ok(/if \(!isEnemy && \(unit\.reconMissionId \|\| unit\.embarkedInBtr\)\) return;/.test(sliceOf('drawOperationalUnits')),
        'п.9.4: иконка актива не рисуется как боевой юнит');
     ok(/reconMissionsPanelHtml/.test(sliceOf('renderActiveOrders')), 'п.9.3: список активных миссий в панели приказов');
     ok(/handleReconRouteDraftClick\(clickX, clickY, size\)/.test(HTML), 'п.4.1: клики по карте собирают маршрут');

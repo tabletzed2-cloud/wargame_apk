@@ -33,6 +33,7 @@ appData.campaign.opUnits=[{squads:[oldMortar]}];migrateMediumMortarCrews();migra
 assert.equal(s.evalCtx('oldMortar.fighters.length'),5);
 assert.equal(s.evalCtx('oldMortar.fighters[0].hp'),1);
 assert.equal(s.evalCtx('oldMortar.fighters[1].hp'),0,'migration does not resurrect casualties');
+load(['infantryAmmoEligible','initializeInfantryAmmo','syncInfantryAmmoStrength']); // v13.235: пехотный БК считается по живым бойцам
 load(['unitAmmoStatus','supplyOrdnanceFull','supplyDistributeCargo']);
 s.run(`var sau=JSON.parse(JSON.stringify(SQUAD_TEMPLATES.find(t=>t.name==='САУ Brugge №1')));
 sau.ammoSmall=0;sau.ammoOrdnance=0;

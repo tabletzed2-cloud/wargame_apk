@@ -12,11 +12,12 @@ function test(name, fn) {
     catch (e) { failures.push(name + ': ' + e.message); console.log('✗', name, '—', e.message); }
 }
 test('v13.080: APP_VERSION', () => {
-    assert.match(HTML, /var APP_VERSION = 'v13\.080'/);
+    assert.match(HTML, /var APP_VERSION = 'v13\.\d{3}'/);
 });
 test('v13.080: кнопка выбора отряда при размещении', () => {
     assert.match(HTML, /👆 Выбор отряда/);
-    assert.match(HTML, /клик по уже стоящему своему отряду/);
+    // v13.235: подсказка переехала в title кнопки.
+    assert.match(HTML, /Кликом по отряду выбирать его, не размещая/);
 });
 test('v13.080: приказ escort', () => {
     assert.match(HTML, /value="escort"/);
@@ -24,7 +25,9 @@ test('v13.080: приказ escort', () => {
     assert.match(HTML, /function attachEscortVehiclesToBattle/);
 });
 test('v13.080: hardmode шаг без ручного управления', () => {
-    assert.match(HTML, /Ручное перемещение и обстрел недоступны/);
+    // v13.235: командный режим включён всегда; отдельной подсказки больше нет —
+    //    проверяем, что «Двигать» и «Обстрел» по-прежнему скрыты при hardOn.
+    assert.match(HTML, /battle && ap > 0 && canUnitShoot\(u\) && !hardOn/);
     assert.match(HTML, /battle && ap > 0 && !fixed && !u\.operationalRouted && !hardOn/);
 });
 test('v13.080: скрытное движение для move/attack/retreat/escort', () => {

@@ -26,7 +26,11 @@ const ctx = {
 ctx.appData = ctx; // placeholder replaced below
 const sandbox = { console, Math, log: ctx.log, saveData() {}, formatTime: () => '10:00', rollD6: () => 6, rollD10: () => 10,
   operationalHexFireRange: () => 10, getOpHexDistance: (c1, r1, c2, r2) => Math.max(Math.abs(c1 - c2), Math.abs(r1 - r2)), applyDamageToOpUnit: (u, d) => ({ damage: d, killed: d >= 6 ? 1 : 0 }), isMortarUnit: () => false, isArmoredUnit: () => false, opVictimHiddenFromPlayer: (u) => !!u.hidden,
-  mortarRoundsForUnit: () => 15, applyDamageToOpUnitCore: (u, d) => ({ damage: d, killed: d >= 6 ? 1 : 0 }) };
+  mortarRoundsForUnit: () => 15, applyDamageToOpUnitCore: (u, d) => ({ damage: d, killed: d >= 6 ? 1 : 0 }),
+  operationalUnitInTacticalBattle: () => false, // v13.235: юниты в тактическом бою пропускаются
+  applyOperationalArtilleryArmorHitsAtHex: () => [], // v13.235: попадания по технике — отдельная проверка (v13.129)
+  recordOperationalShelling: () => {} // v13.235: отметка обстрелянного гекса
+};
 sandbox.appData = { campaign: { currentTurn: 3, opMapGrid: {}, enemyOpUnits: [] } };
 vm.createContext(sandbox);
 vm.runInContext(code.replace(/applyDamageToOpUnit\(unit, damage\) \{/, 'applyDamageToOpUnit(unit, damage) {'), sandbox);

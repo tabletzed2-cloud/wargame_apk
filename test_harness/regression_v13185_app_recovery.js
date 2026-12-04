@@ -6,7 +6,8 @@ const path = require('path');
 const vm = require('vm');
 const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-const version = 'v13.185';
+// v13.235: проверяем согласованность версии во всех файлах с текущей APP_VERSION.
+const version = (fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/var APP_VERSION = '(v13\.\d+)';/) || [])[1];
 
 const scriptRe = /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
 let match;

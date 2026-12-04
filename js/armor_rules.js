@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.234 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.235 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ═══════════════════════════════════════════════════════════════════════════
 // v13.229: БРОНЕТЕХНИКА И ДОТЫ — ХОД, ЭКИПАЖ, РЕЖИМЫ ОГНЯ
 //
@@ -59,6 +59,13 @@ const ARMOR_MANEUVER_TARGET_PENALTY = -3;
 // ⚡ v13.233: пулемёты бронетехники — 1d10 выстрелов за очередь (v13.232: 1d6+2,
 //    раньше 1d6). Решение игрока: скорострельность танкового пулемёта — d10.
 const ARMOR_VEHICLE_MG_SHOT_DIE = 10;
+// ⚡ v13.234: попадание пулемёта машины, выпавшее на d10 = 10 (без модификаторов),
+//    наносит 2 урона вместо 1. Решение игрока (вариант 2 из предложенных).
+const ARMOR_VEHICLE_MG_HEAVY_ROLL = 10;
+const ARMOR_VEHICLE_MG_HEAVY_DAMAGE = 2;
+function armorVehicleMgHitDamage(roll) {
+  return Number(roll) >= ARMOR_VEHICLE_MG_HEAVY_ROLL ? ARMOR_VEHICLE_MG_HEAVY_DAMAGE : 1;
+}
 // ⚡ v13.233: дистанция стрельбы орудий по бронетехнике (к броску d10).
 //    Вблизи (1–5 гексов) попасть проще, на дальней дистанции — труднее.
 //    Заменяет прежний штраф «движущаяся цель на 4 и более гексов −1» (днём).
@@ -518,7 +525,7 @@ function armorRulesHelpRows(squad) {
     ['Режим огня', 'стоя — без штрафа (наведение +1 башенному оружию в зоне); с короткой остановки (3 ОД) — −1; с ходу — орудие −3, башенный/спаренный пулемёт −2, курсовой/кормовой −3.'],
     ['Маневрирование', `включается до начала движения: ход ×${String(ARMOR_MANEUVER_COST_FACTOR).replace('.', ',')} ОД, вражеские орудия ${armorManeuverPenaltyText()} к броску; остановка прерывает манёвр.`],
     ['Попадание орудий по технике', `цель стоит — 4+, движется — 5+, маневрирует — 5+ и ${armorManeuverPenaltyText()}. Дистанция (гексы): ${bands}. Выпавшая 1 — промах.`],
-    ['Пулемёты машины', `очередь 1d${ARMOR_VEHICLE_MG_SHOT_DIE}; каждый пулемёт — 2 очереди за фазу, огонь без ОД.`],
+    ['Пулемёты машины', `очередь 1d${ARMOR_VEHICLE_MG_SHOT_DIE}; каждый пулемёт — 2 очереди за фазу, огонь без ОД. Попадание — 1 урон, выпавшая ${ARMOR_VEHICLE_MG_HEAVY_ROLL} — ${ARMOR_VEHICLE_MG_HEAVY_DAMAGE}.`],
     ['Орудие и спаренный', `одна башня. Если жив весь расчёт орудия (танк — командир и заряжающий, САУ — ещё наводчик), спаренный даёт ${ARMOR_COAX_BURSTS_WITH_GUN} очередь и в фазе выстрела орудия; иначе за фазу стреляет что-то одно.`]
   ];
   if (squad && armorIsTacticalArmor(squad)) {
@@ -538,6 +545,34 @@ function armorRulesHelpHtml(squad) {
     `<ul style="margin:4px 0 0 16px;padding:0;color:#d5dde2">` +
     armorRulesHelpRows(squad).map(([title, text]) => `<li style="margin:2px 0"><b>${esc(title)}:</b> ${esc(text)}</li>`).join('') +
     `</ul></details>`;
+}
+// ⚡ v13.234: всплывающие подсказки (title) на панели машины.
+function armorFireModeTooltip() {
+  return 'Режим огня машины в этой фазе. Стоя — без штрафа, наведение (3 ОД) даёт +1 башенному оружию по целям в зоне. ' +
+    'С короткой остановки (3 ОД после движения) — −1 всему оружию, после неё можно ехать дальше. ' +
+    'С ходу — орудие −3, башенный и спаренный пулемёт −2, курсовой и кормовой −3.';
+}
+function armorTargetMotionTooltip() {
+  const bands = ARMOR_GUN_RANGE_BANDS.map((band, i) => {
+    const from = i ? ARMOR_GUN_RANGE_BANDS[i - 1].max + 1 : 1;
+    const to = Number.isFinite(band.max) ? (band.max === from ? String(from) : `${from}–${band.max}`) : `${from}+`;
+    return `${to}: ${band.mod > 0 ? '+' + band.mod : band.mod < 0 ? '−' + Math.abs(band.mod) : '0'}`;
+  }).join(', ');
+  return `Как вражеские орудия попадают по этой машине: стоит — 4+, движется — 5+, маневрирует — 5+ и ${armorManeuverPenaltyText()}. ` +
+    `Маневрирование включается до начала движения, ход стоит ×${String(ARMOR_MANEUVER_COST_FACTOR).replace('.', ',')} ОД, остановка прерывает манёвр. ` +
+    `Дистанция в гексах: ${bands}. Выпавшая 1 — промах.`;
+}
+function armorStationTooltip(squad, station) {
+  if (!station || !station.weapon) return '';
+  const parts = [];
+  if (station.weapon.type === 'mg') {
+    parts.push(`Очередь 1d${ARMOR_VEHICLE_MG_SHOT_DIE} выстрелов, ${station.max || 2} очереди за фазу. Попадание — 1 урон, выпавшая ${ARMOR_VEHICLE_MG_HEAVY_ROLL} — ${ARMOR_VEHICLE_MG_HEAVY_DAMAGE}.`);
+    if (/спар/i.test(String(station.label || ''))) parts.push(`Спаренный делит башню с орудием: при полном расчёте орудия даёт ${ARMOR_COAX_BURSTS_WITH_GUN} очередь и в фазе выстрела орудия, иначе за фазу стреляет что-то одно.`);
+  } else if (station.label === 'Орудие') {
+    parts.push('Один выстрел за фазу. По технике: стоящая цель 4+, движущаяся 5+, маневрирующая 5+ и ' + armorManeuverPenaltyText() + '; вблизи точнее, вдали хуже.');
+  }
+  if (!station.ready && station.reason) parts.push('Сейчас: ' + station.reason + '.');
+  return parts.join(' ');
 }
 // Подсказка в предпросмотре атаки по машине с открытой рубкой.
 function armorOpenTopPreviewText(target, actionId) {

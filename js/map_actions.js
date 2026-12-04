@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.234
+// ⚡ BUILD-МАРКЕР: v13.235
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1789,6 +1789,7 @@ function reportAttackOutcome(kind, data) {
             try { log(`🌫️ Дымовая завеса: цель не видна — в завесу выпущено ${blockedShots} выстр., попаданий вслепую ${partial}.`); } catch (e) {}
             if (Array.isArray(data.vehicleHits)) data.vehicleHits = data.vehicleHits.slice(0, partial);
             data.hits = partial;
+            data.heavyHits = 0; // вслепую — без усиленных попаданий
         } else {
             try { log('⛔ Дымовая завеса блокирует обнаружение и обстрел цели.'); } catch (e) {}
             return { blocked: true, target: enemy.name, damage: 0 };
@@ -1801,7 +1802,13 @@ function reportAttackOutcome(kind, data) {
     switch (kind) {
         case 'smallArms':
             if (mapActionEnemyIsVehicle(enemy)) {res.notes.push('Броня защищает экипаж от стрелкового огня.');break;}
-            applyDamagePointsToEnemy(enemy, data.hits || 0, res);
+            {
+                // ⚡ v13.234: попадание пулемёта машины на d10 = 10 — 2 урона вместо 1.
+                const hits = Number(data.hits) || 0;
+                const heavy = Math.min(hits, Math.max(0, Number(data.heavyHits) || 0));
+                if (heavy) res.notes.push(`пулемёт машины: ${heavy} попад. на d10 = 10 — по 2 урона`);
+                applyDamagePointsToEnemy(enemy, hits + heavy, res);
+            }
             break;
         case 'panzerblinde':
             if (data.hits > 0) res.notes.push('экипаж ослеплён на две собственные фазы');

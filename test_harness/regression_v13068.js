@@ -26,7 +26,8 @@ const CONSTS = [
   'SUPPLY_EVAC_POINTS', 'SUPPLY_CAPTURE_LOSS', 'SUPPLY_BUREAUCRACY_CARD', 'SUPPLY_BUREAUCRACY_DELAY'
 ];
 const FNS = [
-  'supplyAssetIds', 'ensureSupplyState', 'getSupplyUnit', 'supplyAssetCounts',
+  'infantryAmmoEligible', 'initializeInfantryAmmo', 'syncInfantryAmmoStrength', // v13.235: пехотный БК
+    'supplyAssetIds', 'ensureSupplyState', 'getSupplyUnit', 'supplyAssetCounts',
   'syncSupplyAssetsFromPlatoon', 'getSupplyDepotHex', 'supplyCargoOf', 'supplyAssetsMobility',
   // ⚡ v13.149: класс подвижности колонны (пешие / машина / горный вездеход TG-41)
   'supplyAssetMobilityClass', 'supplyMobilityIsMotorized',

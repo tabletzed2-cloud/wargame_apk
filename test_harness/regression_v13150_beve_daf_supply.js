@@ -18,7 +18,8 @@ function ok(condition, label, detail) {
 
 const CAR = 'Автомобиль DAF MC-V';
 const TRUCK = 'Грузовик DAF Trado II';
-const SUPPLY_HELPERS = ['supplyAssetIds', 'supplyAssetMobilityClass', 'supplyMobilityIsMotorized',
+const SUPPLY_HELPERS = ['supplyAssetName', // v13.235: подписи средств снабжения
+    'supplyAssetIds', 'supplyAssetMobilityClass', 'supplyMobilityIsMotorized',
     'supplyAssetsMobility', 'supplyMoveCost', 'supplyCargoOf', 'supplyAssetCounts', 'supplyAssetsLabel'];
 
 function supplySandbox() {
@@ -210,7 +211,7 @@ function cost(s, mobility, col, row) {
     // cloneTemplate находит шаблон по новому имени, даже если миграция ещё не прошла
     const c = createSandbox(freshAppData(), {prelude: sandboxPrelude});
     c.run(sliceConst(HTML, 'SUPPLY_SQUAD_RENAMES'));
-    for (const fn of ['supplySquadRenamed', 'assignUniqueCrewKeys', 'cloneTemplate']) c.run(sliceFunction(HTML, fn));
+    for (const fn of ['infantryAmmoEligible', 'initializeInfantryAmmo', 'supplySquadRenamed', 'assignUniqueCrewKeys', 'cloneTemplate']) c.run(sliceFunction(HTML, fn)); // v13.235: + пехотный БК
     c.run(`
       appData.templates = SQUAD_TEMPLATES.map(t => {
         const copy = JSON.parse(JSON.stringify(t));

@@ -104,7 +104,8 @@ test('новые тактические отряды наследуют опер
   route.run(`var routedSalvo=null; var opShootingState={shooter:{name:'САУ',isInBattle:false},targets:[]};
     function requireOperationalAmmo(){return true;} function isArmoredUnit(target){return !!target.armor;}
     function executeMortarSalvo(unit,targets,distance,rounds,die){routedSalvo={unit,targets,distance,rounds,die};}
-    function cancelOpShooting(){} function log(){};`);
+    function cancelOpShooting(){} function log(){};
+    function operationalUnitInTacticalBattle(){return false;} // v13.235: новая проверка «юнит в тактическом бою»`);
   route.run(`var farArmor={name:'Танк',armor:{front:20}}; executeOpShootAt([farArmor],4);`);
   assert(route.evalCtx("routedSalvo && routedSalvo.distance===4 && routedSalvo.rounds===7 && routedSalvo.die==='1d10'"), 'distance-four SAU fire actually routes through the artillery-salvo path');
   assert(HTML.includes("executeMortarSalvo(shooter, targetUnits, distance, 7 * Math.max(1, vehicles), '1d10')"), 'manual target selection uses the same long-range artillery route');

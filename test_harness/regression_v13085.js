@@ -7,8 +7,8 @@ const { sliceFunction, HTML, ROOT } = require('./extract');
 const UI = fs.readFileSync(path.join(ROOT, 'js/operational_ui.js'), 'utf8');
 
 (async () => {
-  assert.match(HTML, /var APP_VERSION = 'v13\.085'/);
-  assert.match(fs.readFileSync(path.join(ROOT, 'service-worker.js'), 'utf8'), /wargame-v13\.085/);
+  assert.match(HTML, /var APP_VERSION = 'v13\.\d{3}'/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'service-worker.js'), 'utf8'), /wargame-v13\.\d{3}/);
   assert.match(HTML, /src="js\/firebase-offline\.js"/);
   assert.ok(fs.statSync(path.join(ROOT, 'js/firebase-offline.js')).size > 100000);
 

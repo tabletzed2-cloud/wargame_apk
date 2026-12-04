@@ -24,7 +24,8 @@ function ok(condition, label, detail) {
     ok(/viewerSide/.test(add), 'маркер шума хранит сторону-адресата (viewerSide)');
 
     const draw = sliceFunction(HTML, 'drawOperationalNoiseMarkers');
-    ok(/viewerSide !== 'enemy'/.test(draw), 'маркеры своего шума не рисуются');
+    // v13.235: сторона маркера теперь берётся через operationalNoiseViewerSide(m).
+    ok(/operationalNoiseViewerSide\(m\) !== 'enemy'/.test(draw), 'маркеры своего шума не рисуются');
     ok(!/campaign\.opNoiseMarkers = \(campaign\.opNoiseMarkers \|\| \[\]\)\.filter\(m => m && Number\(m\.expiresTurn\) >= turn && m\.viewerSide !== 'enemy'\)/.test(draw),
         'маркеры своего шума не выбрасываются из массива (иначе пропадут из синхронизации)');
     ok(/visibleNoise/.test(draw), 'фильтр для отрисовки отделён от массива');
@@ -63,6 +64,7 @@ function ok(condition, label, detail) {
 
     // отрисовка не удаляет «чужие» маркеры из массива
     const d = createSandbox(freshAppData(), {prelude: sandboxPrelude});
+    d.run(sliceFunction(HTML, 'operationalNoiseViewerSide')); // v13.235: помощник стороны маркера
     d.run(sliceFunction(HTML, 'drawOperationalNoiseMarkers'));
     d.run(`
         var OP_HEX_SIZE = 30;
