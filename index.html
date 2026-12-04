@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.232 — операция</title>
+  <title>Боевой модуль v13.233 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -23,7 +23,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.232</h1>
+    <h1>⚔️ Боевой модуль v13.233</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -41,7 +41,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.232</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.233</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -88,7 +88,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.232 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.233 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -753,7 +753,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.232';
+var APP_VERSION = 'v13.233';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -18712,10 +18712,12 @@ function tacticalDistancePenalty(distance, effectiveRange, mode) {
   const excess = Math.max(0, Number(distance) - (Number(effectiveRange) || 0));
   return mode === 'incendiary' ? excess : Math.floor(excess / 2);
 }
+// ⚡ v13.233: днём дистанцию учитывает armorGunRangeModifier (вблизи +, вдали −);
+//    здесь остался только ночной штраф по движущейся цели на 4+ гексах (+1 к TN).
 function tacticalArmoredRangePenalty(squad, target, distance, night, moved) {
   const moving = moved === undefined ? !!(target && (Number.isFinite(Number(target.tacticalStationaryPhases))
     ? Number(target.tacticalStationaryPhases) < 1 : target.movedThisTurn || (target.vehicleList || []).some(v => v && v.movedThisTurn))) : moved;
-  return !squad.armor && distance >= 4 && moving ? (night ? 2 : 1) : 0;
+  return !squad.armor && night && distance >= 4 && moving ? 1 : 0;
 }
 // Catalogue holes in old saves are repaired only where the current catalogue
 // defines a value. Explicit edits (including zero) are never overwritten.
@@ -22760,8 +22762,9 @@ function suppressiveFire(hexKeys) {
     const alive = (ci.fighterIndices || []).filter(i=>currentSquad.fighters[i] && currentSquad.fighters[i].hp>0 && !currentSquad.fighters[i].isAway).length;
     if (!cw || !alive) return;
     const dice = alive >= (cw.crewSize || 1) ? (cw.fullCrewDice || alive) : (cw.minCrewDice || 1);
-    const shots = Array.from({length:dice},()=>rollD6()).reduce((a,b)=>a+b,0) +
-      (typeof armorVehicleMgShotBonus === 'function' ? armorVehicleMgShotBonus(currentSquad, cw) : 0);
+    // ⚡ v13.233: пулемёт машины — очередь 1d10.
+    const vehicleBurst = typeof armorVehicleMgBurst === 'function' ? armorVehicleMgBurst(currentSquad, cw) : null;
+    const shots = vehicleBurst !== null ? vehicleBurst : Array.from({length:dice},()=>rollD6()).reduce((a,b)=>a+b,0);
     suppressionShooters.push({f:{name:cw.name,hp:1},index:-1,weapon:{...cw,values:Array(6).fill(shots),isAutomatic:true}});
   });
   suppressionShooters.forEach(({f,index,weapon}) => {
@@ -25586,9 +25589,7 @@ function attackVehicle() {
   if (distancePenalty) {
     const pen = distancePenalty;
     hitTarget += pen;
-    log(tacNight
-      ? `🌙🚙 Цель движется в темноте (дистанция ${tacDistance}): нужно ${hitTarget}+ вместо ${hitTarget - pen}+ (штраф −2).`
-      : `🚙 Цель движется (дистанция ${tacDistance}): нужно ${hitTarget}+ вместо ${hitTarget - pen}+ (штраф −1).`);
+    log(`🌙🚙 Цель движется в темноте (дистанция ${tacDistance}): нужно ${hitTarget}+ вместо ${hitTarget - pen}+ (штраф −${pen}).`);
   }
   log('=== АТАКА ПО БРОНЕТЕХНИКЕ ===');
 
@@ -25608,10 +25609,13 @@ function attackVehicle() {
   //    сложности «цель движется» (5+). Стоит 4+ → движется 5+ → маневрирует 5+ и −3 (v13.232).
   const targetMotion = armoredTarget && typeof tacticalArmorTargetMotion === 'function' ? tacticalArmorTargetMotion(tacTgt) : null;
   const maneuveringTargetPenalty = targetMotion && targetMotion.id === 'maneuvering' ? targetMotion.mod : 0;
-  accMod += stationaryTargetBonus + maneuveringTargetPenalty;
+  // ⚡ v13.233: дистанция — вблизи (1–5 гексов) попасть проще, вдали труднее.
+  const gunRangeMod = armoredTarget && typeof armorGunRangeModifier === 'function' ? armorGunRangeModifier(tacDistance) : 0;
+  accMod += stationaryTargetBonus + maneuveringTargetPenalty + gunRangeMod;
 const modParts = [];
 if (stationaryTargetBonus) modParts.push('цель неподвижна +' + stationaryTargetBonus);
 if (maneuveringTargetPenalty) modParts.push('цель маневрирует ' + maneuveringTargetPenalty);
+if (gunRangeMod) modParts.push(`дистанция ${tacDistance} ${gunRangeMod > 0 ? '+' + gunRangeMod : gunRangeMod}`);
 if (accMod) modParts.push(`точность ${accMod > 0 ? '+' + accMod : accMod}`);
 if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`);
 
@@ -25634,7 +25638,8 @@ if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`
     for (let i = 0; i < shots; i++) {
       const roll = rollD10();
       const effRoll = roll + accMod + stationPenalty + tacticalAimedWeaponBonus(currentSquad, ci, cw, tacticalSelectedTargetHexKey(currentSquad));
-      if (effRoll >= hitTarget) {
+      // ⚡ v13.233: d10=1 — всегда промах (вблизи с бонусами шанс не доходит до 100 %).
+      if (roll > 1 && effRoll >= hitTarget) {
         const loc = rollD6(); const locName = ['Рикошет','Корпус','Гусеницы','Башня','Двигатель','Укладка/бак'][loc-1];
         log(`✅ ${cw.name}: Попадание! (d10=${roll}+${accMod}=${effRoll}) Локация: ${locName}. Пробитие ${penMM} мм.`);
         __vehHits.push({ loc: loc, pen: penMM });
@@ -26439,6 +26444,20 @@ function flamethrowerStrikeAtHex(hexKey) {
     targets.forEach(({ enemy }) => {
       const aliveFighters = (enemy.fighters || []).filter(f => f && Number(f.hp) > 0);
       if (!aliveFighters.length) return;
+      // ⚡ v13.233: бронетехника — экипаж закрытой машины струя не достаёт; в открытую
+      //    рубку (БТР Llanero, САУ Brugge) огонь попадает с шансом 7 из 10.
+      if (enemy.armor || enemy.isVehicle) {
+        const flameRes = { killed: [], wounded: [], notes: [], damage: 0 };
+        if (typeof armorIsOpenTop === 'function' && armorIsOpenTop(enemy) && typeof armorOpenTopCabinStrike === 'function') {
+          armorOpenTopCabinStrike(enemy, 'flamethrower', 1, flameRes);
+        } else {
+          log(`🛡️ «${enemy.name}»: закрытая броня — струя не достаёт экипаж.`);
+        }
+        applyMoralePoints(enemy, -FLAME_MORALE_HIT);
+        log(`💔 «${enemy.name}»: боевой дух −${FLAME_MORALE_HIT}.`);
+        try { if (typeof handleFighterDeath === 'function') handleFighterDeath(enemy); } catch (e) {}
+        return;
+      }
       const coverage = 0.5 + Math.random() * 0.4;                       // 50 %…90 %
       let hitCount = Math.max(1, Math.ceil(aliveFighters.length * coverage));
       hitCount = Math.min(hitCount, aliveFighters.length);
@@ -26778,9 +26797,10 @@ if (effRoll >= INCENDIARY_HIT_THRESHOLD) {
     log(`${thrower.name}: бутылка не попала (d10=${roll}, эффективно ${effRoll}).`);
   }
 // ⚡ v13.153 (п.32): поджог и ослепление применяются к выбранной машине,
-//    а не только пишутся в журнал.
-if ((molotovFires || molotovBlinds) && typeof reportAttackOutcome === 'function') {
-  try { reportAttackOutcome('molotovCrew', { hits: 1, fires: molotovFires, blinds: molotovBlinds }); } catch (e) {}
+//    а не только пишутся в журнал. ⚡ v13.233: любое попадание — ещё и бросок
+//    на урон людям в открытой рубке (БТР Llanero, САУ Brugge).
+if (effRoll >= INCENDIARY_HIT_THRESHOLD && typeof reportAttackOutcome === 'function') {
+  try { reportAttackOutcome('molotovCrew', { hits: 1, fires: molotovFires, blinds: molotovBlinds, source: 'molotov' }); } catch (e) {}
 }
 
   saveData();
@@ -27071,13 +27091,16 @@ shots = Math.max(0, shots); // не уходим в минус
         return;
       }
       let shots = 0;
-      if (cw.shotRule === 'sum_d6') {
+      // ⚡ v13.233: пулемёт машины — очередь 1d10 (v13.232: 1d6+2).
+      const vehicleBurst = isVehicle && typeof armorVehicleMgBurst === 'function' ? armorVehicleMgBurst(currentSquad, cw) : null;
+      if (vehicleBurst !== null) {
+        shots = vehicleBurst;
+        log(`🚙 ${cw.name}: очередь d10=${vehicleBurst}.`);
+      } else if (cw.shotRule === 'sum_d6') {
         let dice = cw.fullCrewDice || 3;
         if (alive < (cw.crewSize || 5)) dice = Math.max(cw.minCrewDice || 1, Math.floor(alive / ((cw.crewSize || 5) / (cw.fullCrewDice || 3))));
         for (let i = 0; i < dice; i++) shots += rollD6();
       }
-      // ⚡ v13.232: пулемёт машины — 1d6+2 выстрела за очередь.
-      if (isVehicle && typeof armorVehicleMgShotBonus === 'function') shots += armorVehicleMgShotBonus(currentSquad, cw);
       shots = Math.max(0, shots + shotMod);
       // Пулемёты всегда автоматические
 if (getScopedActiveCardsForSquad(currentSquad).some(c => (c.name === 'Грязь' || c.name === 'Грязное оружие'))) shots -= 1;

@@ -39,16 +39,14 @@ ok('маневрирующая цель: −3 к броску орудия; те
   assert.match(HTML, /маневрирует \(5\+ и \$\{\(typeof armorManeuverPenaltyText === 'function' \? armorManeuverPenaltyText\(\) : '−3'\)\}\)/);
 });
 
-ok('пулемёт машины: 1d6+2 выстрела за очередь (и на подавлении); у пехоты и пушки — без прибавки', () => {
-  const ctx = makeCtx();
+// v13.233: пулемёт машины стреляет очередью 1d10 (см. regression_v13233_armor.cjs).
+ok('пулемёт машины: очередь 1d10 (и на подавлении); у пехоты и пушки — по-старому', () => {
+  const ctx = makeCtx({rollD10: () => 7});
   vm.runInContext(ARMOR, ctx);
   const run = s => vm.runInContext(s, ctx);
-  assert.equal(run("armorVehicleMgShotBonus({armor:{}}, {type:'mg'})"), 2);
-  assert.equal(run("armorVehicleMgShotBonus({isVehicle:true}, {type:'mg'})"), 2);
-  assert.equal(run("armorVehicleMgShotBonus({name:'Пулемётный расчёт'}, {type:'mg'})"), 0);
-  assert.equal(run("armorVehicleMgShotBonus({armor:{}}, {type:'at_gun'})"), 0);
-  assert.match(HTML, /if \(isVehicle && typeof armorVehicleMgShotBonus === 'function'\) shots \+= armorVehicleMgShotBonus\(currentSquad, cw\);/);
-  assert.match(HTML, /reduce\(\(a,b\)=>a\+b,0\) \+\n\s+\(typeof armorVehicleMgShotBonus === 'function' \? armorVehicleMgShotBonus\(currentSquad, cw\) : 0\);/);
+  assert.equal(run("armorVehicleMgBurst({armor:{}}, {type:'mg'})"), 7);
+  assert.equal(run("armorVehicleMgBurst({name:'Пулемётный расчёт'}, {type:'mg'})"), null);
+  assert.equal(run("armorVehicleMgBurst({armor:{}}, {type:'at_gun'})"), null);
 });
 
 function heCtx(rolls, battle) {

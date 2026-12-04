@@ -9,8 +9,9 @@ for(let range=0;range<12;range++)for(let distance=0;distance<25;distance++) {
     assert.equal(run(`tacticalDistancePenalty(${distance},${range})`),distance>range?Math.floor((distance-range)/2):0);
     assert.equal(run(`tacticalDistancePenalty(${distance},${range},'incendiary')`),Math.max(0,distance-range));
 }
-assert.equal(run("tacticalArmoredRangePenalty({}, {movedThisTurn:true},4,false)"),1);
-assert.equal(run("tacticalArmoredRangePenalty({}, {movedThisTurn:true},4,true)"),2);
+// v13.233: днём дистанцию учитывает armorGunRangeModifier; здесь — только ночной штраф.
+assert.equal(run("tacticalArmoredRangePenalty({}, {movedThisTurn:true},4,false)"),0);
+assert.equal(run("tacticalArmoredRangePenalty({}, {movedThisTurn:true},4,true)"),1);
 assert.equal(run("tacticalArmoredRangePenalty({}, {movedThisTurn:true},3,true)"),0);
 assert.equal(run("tacticalArmoredRangePenalty({armor:{}}, {movedThisTurn:true},9,true)"),0);
 assert.equal(run("tacticalArmoredRangePenalty({}, {tacticalStationaryPhases:1},9,true)"),0);

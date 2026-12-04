@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.232 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.233 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ═══════════════════════════════════════════════════════════════════════════
 // v13.229: БРОНЕТЕХНИКА И ДОТЫ — ХОД, ЭКИПАЖ, РЕЖИМЫ ОГНЯ
 //
@@ -8,6 +8,7 @@
 //  • Каждое оружие обслуживает свой член экипажа (crewInstances.fighterIndices).
 //    За фазу орудие делает 1 атаку, каждый пулемёт — 2 очереди. Орудие и
 //    спаренный пулемёт делят одну башню: за фазу стреляет одно из двух.
+//    ⚡ v13.233: при полном расчёте орудия спаренный даёт ещё 1 очередь.
 //    Выбит один из двух человек расчёта орудия — выстрелов за атаку вдвое меньше
 //    (shotsReduced1), выбиты оба — орудие молчит. Выбит стрелок-радист — молчит
 //    курсовой пулемёт. Выбит механик-водитель — машина обездвижена.
@@ -55,9 +56,23 @@ const ARMOR_MANEUVER_COST_FACTOR = 1.5;
 // ⚡ v13.232: −3 вместо −2 — по просьбе игрока (ПТО выбивал маневрирующий танк
 //    слишком уверенно): маневрирующая цель — 5+ и −3, около 30% против 40%.
 const ARMOR_MANEUVER_TARGET_PENALTY = -3;
-// ⚡ v13.232: пулемёты бронетехники — 1d6+2 выстрела за очередь вместо 1d6.
-//    Прогоны ИИ против ИИ: одиночный танк почти не наносил потерь пехоте.
-const ARMOR_VEHICLE_MG_SHOT_BONUS = 2;
+// ⚡ v13.233: пулемёты бронетехники — 1d10 выстрелов за очередь (v13.232: 1d6+2,
+//    раньше 1d6). Решение игрока: скорострельность танкового пулемёта — d10.
+const ARMOR_VEHICLE_MG_SHOT_DIE = 10;
+// ⚡ v13.233: дистанция стрельбы орудий по бронетехнике (к броску d10).
+//    Вблизи (1–5 гексов) попасть проще, на дальней дистанции — труднее.
+//    Заменяет прежний штраф «движущаяся цель на 4 и более гексов −1» (днём).
+const ARMOR_GUN_RANGE_BANDS = [
+  { max: 2, mod: 2, label: 'в упор' },
+  { max: 5, mod: 1, label: 'близко' },
+  { max: 8, mod: 0, label: 'средняя дистанция' },
+  { max: 11, mod: -1, label: 'далеко' },
+  { max: Infinity, mod: -2, label: 'очень далеко' }
+];
+// ⚡ v13.233: спаренный пулемёт может дать одну очередь в фазе, когда стреляло
+//    орудие, — если весь расчёт орудия в башне жив (танк: командир и заряжающий;
+//    САУ Brugge: командир, заряжающий и наводчик).
+const ARMOR_COAX_BURSTS_WITH_GUN = 1;
 const VEHICLE_FIRE_MODE_LABELS = {
   stationary: 'Стоя',
   halt: 'С короткой остановки',
@@ -125,6 +140,17 @@ function armorWeaponRole(squad, crew, weapon) {
 function armorIsGunWeapon(weapon) {
   return !!(weapon && ['at_gun', 'tank_gun'].includes(weapon.type));
 }
+// Расчёт главного орудия (у танка — командир и заряжающий, у САУ Brugge — командир,
+// заряжающий и наводчик). Полный расчёт — все его номера живы.
+function armorGunCrewInstance(squad) {
+  return ((squad && squad.crewInstances) || []).find(crew => crew && armorIsGunWeapon(armorWeaponFor(squad, crew))) || null;
+}
+function armorTurretCrewFull(squad) {
+  const gun = armorGunCrewInstance(squad);
+  if (!gun || gun.active === false || gun.status === 'destroyed') return false;
+  const indices = gun.fighterIndices || [];
+  return indices.length > 0 && indices.every(index => armorFighterAlive(squad, index));
+}
 // Сколько человек расчёта у этого оружия живы. Пулемёт БТР обслуживает десант.
 function tacticalCrewStationAlive(squad, crew) {
   if (!squad || !crew) return 0;
@@ -134,7 +160,8 @@ function tacticalCrewStationAlive(squad, crew) {
   }
   return (crew.fighterIndices || []).filter(index => armorFighterAlive(squad, index)).length;
 }
-// Орудие и спаренный пулемёт — одна башня: за фазу стреляет что-то одно.
+// Орудие и спаренный пулемёт — одна башня. ⚡ v13.233: при полном расчёте орудия
+// за фазу стреляют оба, но спаренный — только одну очередь; при неполном — что-то одно.
 function tacticalTurretShareBlock(squad, crew, weapon) {
   if (!armorIsTacticalArmor(squad) || !crew) return null;
   weapon = weapon || armorWeaponFor(squad, crew);
@@ -143,15 +170,28 @@ function tacticalTurretShareBlock(squad, crew, weapon) {
   const coax = weapon.type === 'mg' && armorWeaponRole(squad, crew, weapon) === 'coax';
   if (!gun && !coax) return null;
   const counts = (squad.actionsThisTurn && squad.actionsThisTurn.shotCounts) || {};
-  const partnerFired = (squad.crewInstances || []).some(other => {
-    if (!other || other === crew || !(Number(counts[other.uniqueKey]) > 0)) return false;
+  let gunShots = 0, coaxBursts = 0;
+  (squad.crewInstances || []).forEach(other => {
+    if (!other || other === crew) return;
+    const used = Number(counts[other.uniqueKey]) || 0;
+    if (!(used > 0)) return;
     const otherWeapon = armorWeaponFor(squad, other);
-    if (!otherWeapon) return false;
-    return gun ? (otherWeapon.type === 'mg' && armorWeaponRole(squad, other, otherWeapon) === 'coax') : armorIsGunWeapon(otherWeapon);
+    if (!otherWeapon) return;
+    if (armorIsGunWeapon(otherWeapon)) gunShots += used;
+    else if (otherWeapon.type === 'mg' && armorWeaponRole(squad, other, otherWeapon) === 'coax') coaxBursts += used;
   });
-  if (!partnerFired) return null;
-  return gun ? 'в этой фазе стрелял спаренный пулемёт — орудие ждёт следующей фазы'
-    : 'в этой фазе стреляло орудие — спаренный пулемёт ждёт следующей фазы';
+  const ownUsed = Number(counts[crew.uniqueKey]) || 0;
+  const full = armorTurretCrewFull(squad);
+  if (gun) {
+    if (!coaxBursts) return null;
+    if (full && coaxBursts <= ARMOR_COAX_BURSTS_WITH_GUN) return null;
+    return full ? 'спаренный пулемёт дал больше одной очереди — орудие ждёт следующей фазы'
+      : 'в этой фазе стрелял спаренный пулемёт — орудие ждёт следующей фазы (расчёт башни неполный)';
+  }
+  if (!gunShots) return null;
+  if (full && ownUsed < ARMOR_COAX_BURSTS_WITH_GUN) return null;
+  return full ? 'при стрельбе орудия спаренный пулемёт даёт одну очередь за фазу — она уже дана'
+    : 'в этой фазе стреляло орудие — спаренный пулемёт ждёт следующей фазы (расчёт башни неполный)';
 }
 // Готово ли оружие к выстрелу: расчёт, БК, лимит фазы, общая башня.
 function tacticalCrewStationReady(squad, crew, weapon) {
@@ -293,8 +333,9 @@ function tacticalVehicleManeuverActive(squad) {
   return !!(squad && (squad.armor || squad.isVehicle) && squad.tacticalManeuveringThisPhase && armorMovedLastOwnPhase(squad));
 }
 // Состояние бронецели для вражеских орудий: стоит / движется / маневрирует.
-// Сложность попадания (attackVehicle): стоит 4+, движется 5+ (на 4+ гексах ещё +1),
-// маневрирует — как «движется» и −3 к броску (ARMOR_MANEUVER_TARGET_PENALTY).
+// Сложность попадания (attackVehicle): стоит 4+, движется 5+, маневрирует — как
+// «движется» и −3 к броску (ARMOR_MANEUVER_TARGET_PENALTY). ⚡ v13.233: дистанция —
+// отдельный модификатор armorGunRangeModifier (вблизи +, вдали −); d10=1 — промах.
 function tacticalArmorTargetMotion(target) {
   if (!target || !(target.armor || target.isVehicle)) return null;
   if (tacticalVehicleManeuverActive(target)) return { id: 'maneuvering', label: 'маневрирует', mod: ARMOR_MANEUVER_TARGET_PENALTY };
@@ -304,21 +345,145 @@ function tacticalArmorTargetMotion(target) {
 function tacticalArmorTargetMotionText(target) {
   const motion = tacticalArmorTargetMotion(target);
   if (!motion) return '';
-  if (motion.id === 'maneuvering') return `Цель маневрирует: попадание 5+ и ${String(ARMOR_MANEUVER_TARGET_PENALTY).replace('-', '−')} к броску (на 4+ гексах ещё труднее)`;
-  if (motion.id === 'moving') return 'Цель движется: попадание 5+ (на 4+ гексах ещё +1)';
+  if (motion.id === 'maneuvering') return `Цель маневрирует: попадание 5+ и ${String(ARMOR_MANEUVER_TARGET_PENALTY).replace('-', '−')} к броску`;
+  if (motion.id === 'moving') return 'Цель движется: попадание 5+';
   return 'Цель стоит: попадание 4+';
 }
 // Шаг в режиме маневрирования дороже в 1,5 раза (≈ 2/3 обычной дальности).
 function armorManeuverPenaltyText() {
   return String(ARMOR_MANEUVER_TARGET_PENALTY).replace('-', '−');
 }
-// Прибавка к числу выстрелов пулемёта машины (курсовой, спаренный, кормовой, БТР).
-function armorVehicleMgShotBonus(squad, weapon) {
-  return squad && (squad.armor || squad.isVehicle) && weapon && weapon.type === 'mg' ? ARMOR_VEHICLE_MG_SHOT_BONUS : 0;
+// Пулемёт машины (курсовой, спаренный, кормовой, БТР) стреляет очередью 1d10.
+function armorVehicleMgUsesD10(squad, weapon) {
+  return !!(squad && (squad.armor || squad.isVehicle) && weapon && weapon.type === 'mg');
+}
+function armorVehicleMgBurst(squad, weapon) {
+  if (!armorVehicleMgUsesD10(squad, weapon)) return null;
+  const roll = typeof rollD10 === 'function' ? rollD10() : 1 + Math.floor(Math.random() * ARMOR_VEHICLE_MG_SHOT_DIE);
+  return Math.max(1, Number(roll) || 1);
+}
+// Модификатор дистанции для орудия по бронецели: в упор +2, 3–5 гексов +1,
+// 6–8 — 0, 9–11 −1, дальше −2.
+function armorGunRangeBand(distance) {
+  const d = Math.max(0, Number(distance) || 0);
+  return ARMOR_GUN_RANGE_BANDS.find(band => d <= band.max) || ARMOR_GUN_RANGE_BANDS[ARMOR_GUN_RANGE_BANDS.length - 1];
+}
+function armorGunRangeModifier(distance) {
+  return armorGunRangeBand(distance).mod;
+}
+function armorGunRangeText(distance) {
+  const band = armorGunRangeBand(distance);
+  const mod = band.mod > 0 ? '+' + band.mod : band.mod < 0 ? '−' + Math.abs(band.mod) : '0';
+  return `Дистанция ${Number(distance) || 0} гекс. (${band.label}): ${mod} к броску орудия`;
 }
 function armorManeuverStepCost(squad, cost) {
   if (!Number.isFinite(cost) || !squad || !squad.tacticalManeuveringThisPhase) return cost;
   return cost * ARMOR_MANEUVER_COST_FACTOR;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// v13.233: ОТКРЫТАЯ РУБКА (БТР Llanero, САУ Brugge)
+//  • Экипаж и десант сверху не прикрыты. Попадание бутылки КС, бутылкомёта,
+//    ампуломёта или связки гранат по такой машине с шансом достаёт людей внутри:
+//    на каждое попадание бросается d10 (бутылки и ампуломёт — 7+, 40 %;
+//    связка — 6+, 50 %). Урон (d3 от бутылки/бутылкомёта, d4 от ампуломёта и
+//    связки) распределяется по живым членам экипажа и десанту.
+//  • Огнемёт по машине с открытой рубкой: 7 из 10 (d10 4+) — струя заливает
+//    рубку: как по пехоте, поражено 50–90 % людей, каждому 2–3 урона.
+//  • Закрытая машина (танк, бронеавтомобиль) экипаж от огня и связок не теряет:
+//    им остаются поджог, ослепление и пробитие брони.
+// ═══════════════════════════════════════════════════════════════════════════
+const ARMOR_OPEN_TOP_FAMILIES = ['llanero', 'brugge'];
+const ARMOR_OPEN_TOP_CABIN_HITS = {
+  molotov: { roll: 7, die: 3, label: 'бутылка КС' },
+  molotovCrew: { roll: 7, die: 3, label: 'бутылкомёт' },
+  ampulomet: { roll: 7, die: 4, label: 'ампуломёт' },
+  satchel: { roll: 6, die: 4, label: 'связка гранат' },
+  flamethrower: { roll: 4, flame: true, label: 'огнемёт' }
+};
+function armorIsOpenTop(squad) {
+  if (!squad || !(squad.armor || squad.isVehicle)) return false;
+  if (squad.openTop === true || squad.openTop === false) return squad.openTop;
+  return ARMOR_OPEN_TOP_FAMILIES.includes(armorFamilyId(squad));
+}
+// Список той же стороны, где стоит машина (десант лежит в нём скрытыми отрядами).
+function armorSideListOf(squad) {
+  const data = typeof appData !== 'undefined' ? appData : null;
+  if (!data) return [];
+  const enemies = (data.map && data.map.enemySquads) || [];
+  return enemies.includes(squad) ? enemies : (data.squads || []);
+}
+// Люди в открытой рубке: живой экипаж и десант внутри (скрытые пассажиры).
+function armorOpenTopOccupants(vehicle) {
+  const out = [];
+  if (!vehicle) return out;
+  (vehicle.fighters || []).forEach(f => { if (f && Number(f.hp) > 0 && !f.isAway) out.push({ squad: vehicle, fighter: f }); });
+  const list = armorSideListOf(vehicle);
+  const passengers = typeof tacticalBtrPassengerIndices === 'function' ? tacticalBtrPassengerIndices(vehicle) : [];
+  passengers.forEach(index => {
+    const p = list[index];
+    if (!p || p === vehicle || !p.hidden || p.isDestroyed || p.isRetreated) return;
+    (p.fighters || []).forEach(f => { if (f && Number(f.hp) > 0 && !f.isAway) out.push({ squad: p, fighter: f }); });
+  });
+  return out;
+}
+function armorCabinDamage(entry, points, res) {
+  if (!entry || !(points > 0)) return 0;
+  if (typeof applyDamagePointsToEnemy === 'function') {
+    return applyDamagePointsToEnemy(entry.squad, points, res, { targetFighter: entry.fighter }) || 0;
+  }
+  const before = Number(entry.fighter.hp) || 0;
+  entry.fighter.hp = Math.max(0, before - points);
+  return before - entry.fighter.hp;
+}
+// Попадания hits оружием source по машине vehicle: бросок на поражение людей в рубке.
+// Возвращает null, если машина закрытая или попаданий нет.
+function armorOpenTopCabinStrike(vehicle, source, hits, res) {
+  const rule = ARMOR_OPEN_TOP_CABIN_HITS[source];
+  hits = Math.max(0, Number(hits) || 0);
+  if (!rule || !hits || !armorIsOpenTop(vehicle)) return null;
+  res = res || { killed: [], wounded: [], notes: [], damage: 0 };
+  ['killed', 'wounded', 'notes'].forEach(k => { if (!Array.isArray(res[k])) res[k] = []; });
+  if (!Number.isFinite(res.damage)) res.damage = 0;
+  const d10 = () => (typeof rollD10 === 'function' ? rollD10() : 1 + Math.floor(Math.random() * 10));
+  const rolls = [];
+  let damage = 0, strikes = 0;
+  const damagedSquads = new Set();
+  for (let i = 0; i < hits; i++) {
+    const roll = d10();
+    rolls.push(roll);
+    if (roll < rule.roll) continue;
+    const occupants = armorOpenTopOccupants(vehicle);
+    if (!occupants.length) break;
+    strikes++;
+    if (rule.flame) {
+      const coverage = 0.5 + Math.random() * 0.4;
+      const count = Math.min(occupants.length, Math.max(1, Math.ceil(occupants.length * coverage)));
+      const order = occupants.slice();
+      for (let j = order.length - 1; j > 0; j--) { const k = Math.floor(Math.random() * (j + 1)); [order[j], order[k]] = [order[k], order[j]]; }
+      order.slice(0, count).forEach(entry => {
+        const dealt = armorCabinDamage(entry, Math.random() < 0.5 ? 2 : 3, res);
+        if (dealt) { damage += dealt; damagedSquads.add(entry.squad); }
+      });
+    } else {
+      const points = 1 + Math.floor(Math.random() * rule.die);
+      for (let j = 0; j < points; j++) {
+        const left = armorOpenTopOccupants(vehicle);
+        if (!left.length) break;
+        const entry = left[Math.floor(Math.random() * left.length)];
+        const dealt = armorCabinDamage(entry, 1, res);
+        if (dealt) { damage += dealt; damagedSquads.add(entry.squad); }
+      }
+    }
+  }
+  const passengersHit = [...damagedSquads].filter(sq => sq !== vehicle).map(sq => sq.name);
+  const summary = strikes
+    ? `🔥 Открытая рубка «${vehicle.name}»: ${rule.label} достаёт людей внутри (d10=${rolls.join(', ')}; нужно ${rule.roll}+) — урон ${damage}` +
+      (passengersHit.length ? `, задет десант: ${passengersHit.join(', ')}` : '') + '.'
+    : `🛡️ Открытая рубка «${vehicle.name}»: ${rule.label} людей внутри не задел (d10=${rolls.join(', ')}; нужно ${rule.roll}+).`;
+  try { log(summary); } catch (e) {}
+  if (strikes) res.notes.push(`открытая рубка: урон экипажу/десанту ${damage}`);
+  return { rolls, strikes, damage, passengers: passengersHit };
 }
 
 // «Остановка/наведение» (3 ОД хода): после движения — огонь с короткой остановки

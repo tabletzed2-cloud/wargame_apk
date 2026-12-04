@@ -120,9 +120,11 @@ ok('экипаж по ролям: выбит водитель — обездви
   assert.match(HTML, /armorSyncCrewLosses\(squad\)/, 'handleFighterDeath синхронизирует потери экипажа');
 });
 
-ok('башня: за фазу стреляет ЛИБО орудие, ЛИБО спаренный пулемёт; курсовой независим', () => {
+ok('башня: при неполном расчёте за фазу стреляет ЛИБО орудие, ЛИБО спаренный; курсовой независим', () => {
   const ctx = makeCtx();
   const t = cl39();
+  // v13.233: при полном расчёте башни спаренный даёт ещё 1 очередь — здесь заряжающий выбит.
+  t.fighters[2].hp = 0;
   ctx.t = t;
   const run = s => vm.runInContext(s, ctx);
   t.actionsThisTurn = {shotCounts: {gun_0: 1}};
@@ -132,6 +134,7 @@ ok('башня: за фазу стреляет ЛИБО орудие, ЛИБО �
   assert.match(run('tacticalCrewStationReady(t, t.crewInstances[0]).reason'), /спаренный пулемёт/);
   assert.equal(run('tacticalCrewStationReady(t, t.crewInstances[1]).ok'), true, 'вторая очередь спаренного');
   t.actionsThisTurn = {shotCounts: {}};
+  t.fighters[2].hp = 3;
   const summary = run('tacticalVehicleStationSummary(t).map(s => s.label + ":" + s.ready).join(",")');
   assert.equal(summary, 'Орудие:true,Спаренный:true,Курсовой:true');
   // все боевые пути проверяют общую башню

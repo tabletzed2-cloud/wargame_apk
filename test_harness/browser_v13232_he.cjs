@@ -62,7 +62,7 @@ const root = path.resolve(__dirname, '..');
         const gunKey = tank.crewInstances.find(ci => /53К/.test(ci.weaponName)).uniqueKey;
         const fireGun = idx => { prepareTacticalVehicleWeaponAndFire(gunKey, 'at_gun'); mapPickTarget(idx); };
 
-        // 1) Пулемёт машины: d6 = 1 → 1 + 2 = 3 выстрела; d10 = 1 — все мимо.
+        // 1) Пулемёт машины: очередь d10 = 1 → 1 выстрел (v13.233; в v13.232 было 1d6+2); d10 = 1 — мимо.
         newPhase();
         const mg = tank.crewInstances.find(ci => /Hotchkiss/.test(ci.weaponName) && tacticalVehicleWeaponCanTarget(tank, ci.weaponName, 'mg', '5,4', ci));
         const mgLogs = withDice(1, 1, () => { prepareTacticalVehicleWeaponAndFire(mg.uniqueKey, 'mg'); mapPickTarget(2); });
@@ -105,7 +105,8 @@ const root = path.resolve(__dirname, '..');
             firstHeTarget: firstHe >= 0 ? aiLogs[firstHe] : '', sample: aiLogs.filter(l => /Итог|ИИ/.test(l)).slice(0, 10)}
         };
       });
-      assert.equal(result.mgShots, 3, 'пулемёт машины: 1d6 + 2 выстрела ' + JSON.stringify(result.mgLog));
+      // v13.233: очередь пулемёта машины — 1d10 (здесь d10 = 1 → 1 выстрел).
+      assert.equal(result.mgShots, 1, 'пулемёт машины: очередь d10 ' + JSON.stringify(result.mgLog));
       assert.equal(result.knock.status, 'destroyed', 'd10 = 10: орудие ПТО выведено из строя');
       assert.equal(result.knock.active, false);
       assert.ok(result.knock.log, result.knock.outcome);
@@ -136,7 +137,7 @@ const root = path.resolve(__dirname, '..');
       assert.equal(online.active, false);
 
       assert.deepEqual(errors, [], errors.join('\n'));
-      console.log(`PASS v13.232 ${viewport.width}: vehicle MG 1d6+2, HE d10=10 knocks out an AT gun (9 keeps it), no check vs infantry, AI tank fires HE and picks the AT crew first; online knockout sync.`);
+      console.log(`PASS v13.232 ${viewport.width}: vehicle MG burst (1d10 since v13.233), HE d10=10 knocks out an AT gun (9 keeps it), no check vs infantry, AI tank fires HE and picks the AT crew first; online knockout sync.`);
       await browser.close(); browser = null;
     }
   } finally {

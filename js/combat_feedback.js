@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.232
+// ⚡ BUILD-МАРКЕР: v13.233
 // Presentation only: no dice, AP spending, target discovery or rule changes.
 function combatDetailedReportsEnabled() {
     try { return localStorage.getItem('wargame.detailedCombatReports') === 'true'; } catch (e) { return false; }
@@ -105,7 +105,10 @@ function combatDistanceFacts(squad, target, type, distance, extra) {
             const night=!tacticalIlluminationActive(currentTurn) && typeof getNightModifier==='function' && getNightModifier()<1;
             const penalty=tacticalArmoredRangePenalty(squad,target,distance,night);
             if (!tacticalPenetrationDistanceKnown(p.weapon,distance)) return `${name}: нет данных пробития на ${distance} гекс. — выстрел по броне недоступен.`;
-            return `${name}: пробитие на ${distance} гекс. — ${tacticalPenetrationAtDistance(p.weapon,distance)} мм (по таблице); штраф за дальность ${penalty?'−'+penalty+' (движущаяся цель)':'0'}.`;
+            // ⚡ v13.233: дистанция по бронецели — вблизи +, вдали − (armorGunRangeModifier).
+            const rangeMod=typeof armorGunRangeModifier==='function' ? armorGunRangeModifier(distance) : 0;
+            const rangeText=rangeMod>0 ? '+'+rangeMod+' (близко)' : rangeMod<0 ? '−'+Math.abs(rangeMod)+' (далеко)' : '0';
+            return `${name}: пробитие на ${distance} гекс. — ${tacticalPenetrationAtDistance(p.weapon,distance)} мм (по таблице); штраф за дальность ${rangeText}${penalty?'; ночью по движущейся цели −'+penalty:''}.`;
         }
         if (p.maximum) return `${name}: максимальная дальность ${Number.isFinite(p.range)?p.range:'вся карта'}${Number.isFinite(p.range)?' гекс.':''}; штраф точности за дальность 0${distance>p.range?' · вне дальности':''}.`;
         const penalty = tacticalDistancePenalty(distance,p.range,p.mode);

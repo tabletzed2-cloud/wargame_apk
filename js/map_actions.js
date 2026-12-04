@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.232
+// ⚡ BUILD-МАРКЕР: v13.233
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1747,6 +1747,15 @@ function mapActionHeGunKnockout(enemy, hits, res, shooterSide) {
     try { log(`🎲 Осколочные по орудию «${enemy.crewInstances[index].weaponName}»: d10=${rolls.join(', ')} — орудие цело (нужно ${MAP_HE_GUN_KNOCKOUT_ROLL}).`); } catch (e) {}
     return { index: -1, rolls };
 }
+// ⚡ v13.233: попадания по машине с открытой рубкой могут задеть экипаж и десант.
+function mapActionOpenTopStrike(enemy, source, hits, res) {
+    if (!(hits > 0) || !(enemy && (enemy.armor || enemy.isVehicle))) return null;
+    if (typeof armorIsOpenTop === 'function' && armorIsOpenTop(enemy) && typeof armorOpenTopCabinStrike === 'function') {
+        return armorOpenTopCabinStrike(enemy, source, hits, res);
+    }
+    if (res && Array.isArray(res.notes)) res.notes.push('закрытая машина — экипаж не задет');
+    return null;
+}
 function reportAttackOutcome(kind, data) {
     data = data || {};
     if (!appData || !appData.map) return null;
@@ -1824,7 +1833,6 @@ function reportAttackOutcome(kind, data) {
             break;
         }
         case 'ampulomet':
-            applyDamagePointsToEnemy(enemy, data.damage || 0, res);
             // ⚡ v13.153 (п.32): поджог ампуломётом — машина горит, дальше пожар
             //    живёт сам (ослепление экипажа, огонь в двигателе).
             if (data.fires) {
@@ -1832,6 +1840,10 @@ function reportAttackOutcome(kind, data) {
                 else enemy.burning = true;
                 res.notes.push('🔥 техника горит');
             }
+            // ⚡ v13.233: экипаж бронемашины огонь достаёт только через открытую рубку
+            //    (БТР Llanero, САУ Brugge); закрытую машину ампуломёт только поджигает.
+            if (enemy.armor || enemy.isVehicle) mapActionOpenTopStrike(enemy, 'ampulomet', data.hits || 0, res);
+            else applyDamagePointsToEnemy(enemy, data.damage || 0, res);
             break;
         case 'melee': {
             applyDamagePointsToEnemy(enemy, data.damage || 0, res);
@@ -1889,6 +1901,8 @@ function reportAttackOutcome(kind, data) {
         case 'atGrenade':
             (data.vehicleHits || []).forEach(h => applyVehicleHitToEnemy(enemy, h.loc, h.pen, res, shooterName));
             res.hits = (data.vehicleHits || []).length;
+            // ⚡ v13.233: связка гранат в открытую рубку — шанс ранить экипаж и десант.
+            if (kind === 'satchel') mapActionOpenTopStrike(enemy, 'satchel', res.hits, res);
             break;
         case 'molotovCrew':
             // ⚡ v13.153 (п.32): бутылкомёт поджигает машину; ослепление — тоже
@@ -1899,6 +1913,8 @@ function reportAttackOutcome(kind, data) {
                 res.notes.push('🔥 техника горит');
             }
             if (data.blinds) { enemy.blinded = true; res.notes.push('👁️ экипаж ослеплён пламенем'); }
+            // ⚡ v13.233: горящая смесь в открытой рубке — шанс урона экипажу и десанту.
+            mapActionOpenTopStrike(enemy, data.source === 'molotov' ? 'molotov' : 'molotovCrew', data.hits || 0, res);
             break;
         default:
             break;
