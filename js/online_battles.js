@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.230
+// ⚡ BUILD-МАРКЕР: v13.231
 // v13.062: monotonic turn handoff; synchronize routing and melee without stale phase rollback.
 // ⚡ v13.061: sync retreat state and attacker/defender phase in online battle snapshots.
 // ============================================================
@@ -197,6 +197,12 @@ function onlineBattleSnapshot(battle, status) {
             isVehicle: !!s.isVehicle,
             armor: s.armor || null,
             isImmobilized: !!s.isImmobilized,
+            // ⚡ v13.231: движение/манёвр машины — от них зависит меткость орудий
+            //    соперника (стоит 4+, движется 5+, маневрирует 5+ и −2). Раньше эти
+            //    поля не уходили в сеть, и у соперника любая машина считалась стоящей.
+            tacticalStationaryPhases: (s.armor || s.isVehicle) && Number.isFinite(Number(s.tacticalStationaryPhases)) ? Number(s.tacticalStationaryPhases) : null,
+            tacticalManeuveringThisPhase: !!((s.armor || s.isVehicle) && s.tacticalManeuveringThisPhase),
+            movedThisTurn: !!((s.armor || s.isVehicle) && s.movedThisTurn),
             modules: s.modules ? JSON.parse(JSON.stringify(s.modules)) : null,
             destroyed: !!s.destroyed,
             facing: s.facing || null,
@@ -992,6 +998,16 @@ function onlineMergeOppBattle(battle, e) {
             if (!!s[k] !== v) { s[k] = v; changed = true; }
         });
         if (cs.facing && s.facing !== cs.facing) { s.facing = cs.facing; changed = true; }
+        // ⚡ v13.231: движение и манёвр машины соперника (меткость моих орудий по ней).
+        if (s.armor || s.isVehicle) {
+            const phases = cs.tacticalStationaryPhases === null || cs.tacticalStationaryPhases === undefined ? null : Number(cs.tacticalStationaryPhases);
+            if (Number.isFinite(phases) && s.tacticalStationaryPhases !== phases) { s.tacticalStationaryPhases = phases; changed = true; }
+            ['tacticalManeuveringThisPhase', 'movedThisTurn'].forEach(k => {
+                if (cs[k] === undefined) return;
+                const v = !!cs[k];
+                if (!!s[k] !== v) { s[k] = v; changed = true; }
+            });
+        }
         if (cs.modules && typeof cs.modules === 'object') {
             if (JSON.stringify(s.modules || {}) !== JSON.stringify(cs.modules)) {
                 s.modules = JSON.parse(JSON.stringify(cs.modules));

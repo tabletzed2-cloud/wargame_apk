@@ -69,7 +69,8 @@ ok('ОД хода по типу машины: Landsverk 10 гексов доро
   vm.runInContext(sliceFunction(HTML, 'getMaxAP'), ctx);
   ctx.tacticalTaalkwetieApPenalty = () => 0;
   assert.equal(run("getMaxAP({name:'Бронеавтомобиль Landsverk 183 №1',armor:{},fighters:[{},{},{},{},{}]})"), 20);
-  assert.equal(run("getMaxAP({name:'ДОТ Van Hees',fighters:[{},{}]})"), 0);
+  // v13.231: у ДОТа 2 ОД наблюдения (бинокль, ракета); огонь по-прежнему без ОД.
+  assert.equal(run("getMaxAP({name:'ДОТ Van Hees',fighters:[{},{}]})"), 4);
   assert.equal(run("getMaxAP({name:'Стрелки',fighters:[{}]})"), 6);
 });
 

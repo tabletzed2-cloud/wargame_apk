@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.230 — операция</title>
+  <title>Боевой модуль v13.231 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -23,7 +23,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.230</h1>
+    <h1>⚔️ Боевой модуль v13.231</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -41,7 +41,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.230</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.231</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -88,7 +88,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.230 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.231 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -753,7 +753,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.230';
+var APP_VERSION = 'v13.231';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -11600,7 +11600,8 @@ function getMaxAP(squad) {
   let base;
   // ⚡ v13.229: ДОТ не двигается и стреляет без ОД (каждая амбразура сама);
   //    у бронетехники только «ОД хода» по типу машины, не по числу экипажа.
-  if ((squad.name || '').includes('ДОТ')) base = 0;
+  // ⚡ v13.231: у ДОТа 2 ОД наблюдения — бинокль и осветительная ракета.
+  if ((squad.name || '').includes('ДОТ')) base = (typeof DOT_OBSERVATION_AP !== 'undefined') ? DOT_OBSERVATION_AP : 0;
   else if (squad.armor && typeof armorHullAP === 'function') base = armorHullAP(squad);
   else if (squad.armor || squad.isVehicle || squad.mobilityType === 'vehicle' || squad.mobility === 'vehicle') base = 4 + (squad.fighters || []).length;
   else base = 6;
@@ -15793,7 +15794,7 @@ function syncBattleLossesToCampaign(battleId, options) {
                 'tacticalPtoAbandoned', 'tacticalPtoOriginalCrewMarked',
                 'tacticalOriginalRosterSize', 'tacticalMoraleMax', 'tacticalMoraleLegacyScale', 'tacticalMoraleScaleVersion', 'tacticalMoraleInitializedBattleId',
                 'appliedCards', 'effects', 'panzerblindeCharges', 'atRifleGrenades', 'flemishFury',
-                'flemishFuryUsed', 'crewInstances', 'thermiteCharges', 'smokeGrenades', 'flares',
+                'flemishFuryUsed', 'crewInstances', 'thermiteCharges', 'smokeGrenades', 'flares', 'dotFlareSupplyBattleKey',
                 'canCallMortar', 'adrenalineUsed', 'ammoRegenCounter', 'attackCounter',
                 // ⚡ v13.148 (п.2/п.3): рывок «Адреналина» и способность штаба — состояние боя
                 'adrenalineUsedBattleKey', 'adrenalineApPenaltyPending', 'geenDuibreedUsedBattleKey', 'ippSquadUsedBattleKey',
@@ -18438,6 +18439,8 @@ function tacticalSquadHasFired(squad) {
 }
 function tacticalCanCamouflage(squad) {
   if (!squad || !appData || !appData.map || tacticalRoundNumber() !== 1 || squad.camouflaged || tacticalSquadHasFired(squad)) return false;
+  // ⚡ v13.231: ДОТ — стационарное укрепление, не маскируется (его ОД — только наблюдение).
+  if (typeof tacticalSquadIsFixedFortification === 'function' && tacticalSquadIsFixedFortification(squad)) return false;
   const pos = typeof getBattleSquadHex === 'function' ? getBattleSquadHex(appData.map.grid, (appData.squads || []).indexOf(squad), false) : null;
   if (!pos) return false;
   const cell = appData.map.grid[pos.key] || {};
@@ -18901,6 +18904,8 @@ function spendAP(squadIndex, cost, action = 'ap', options) {
   }
   const squad = appData && appData.squads && appData.squads[squadIndex];
   if (squad && !tacticalActionAllowed(squad, action, true, options)) return false;
+  // ⚡ v13.231: ОД ДОТа — только на наблюдение (бинокль, осветительная ракета).
+  if (squad && typeof tacticalDotApBlocked === 'function' && tacticalDotApBlocked(squad, cost, options)) return false;
   if (actionPoints[squadIndex].ap < cost) return false;
   actionPoints[squadIndex].ap -= cost;
   const map = appData && appData.map;
@@ -18923,6 +18928,7 @@ function resetTacticalEnemyPhaseAP() {
       log(`💉 «${squad.name}»: последствия рывка — −2 ОД в этой фазе.`);
     }
     squad.tacticalAP = getMaxAP(squad);
+    if (typeof tacticalDotEnsureFlares === 'function') { try { tacticalDotEnsureFlares(squad); } catch (e) {} }
     // ⚡ v13.228: журнал выстрелов противника обнуляется в начале КАЖДОЙ его фазы
     //    (как у игрока в tacticalBeginPlayerTurn). Раньше лимит «орудие 1 / пулемёт 2»
     //    у вражеской техники копился весь бой: танк ИИ стрелял из пушки один раз
@@ -18958,6 +18964,7 @@ function spendTacticalSideAP(squad, cost, action, options) {
   }
   if (!options.ai || !appData || !appData.map || !Array.isArray(appData.map.enemySquads) || !appData.map.enemySquads.includes(squad)) return false;
   if (!tacticalActionAllowed(squad, action || 'ap', true, Object.assign({}, options, { side: 'enemy' }))) return false;
+  if (typeof tacticalDotApBlocked === 'function' && tacticalDotApBlocked(squad, amount, options)) return false;
   if (squad.tacticalAP === undefined || squad.tacticalAP === null || !Number.isFinite(Number(squad.tacticalAP))) {
     squad.tacticalAP = getMaxAP(squad);
   }
@@ -19048,6 +19055,8 @@ function runTacticalAIAction(squad, targetIndex, actionId, extra) {
   return { ok: true, spentAP: spent, outcome };
 }
     function resetAP() {
+  // ⚡ v13.231: ДОТ получает осветительные ракеты один раз за бой.
+  if (typeof tacticalDotEnsureFlares === 'function') appData.squads.forEach(s => { try { tacticalDotEnsureFlares(s); } catch (e) {} });
   appData.squads.forEach((s, idx) => {
     // ⚡ v13.227: наведение (подсветка зоны и +1 башенному оружию) не спадает в новой
     //    фазе — его снимает только новое наведение или начало движения машины.
@@ -21425,7 +21434,11 @@ function renderActiveCardButtons() {
 
   // ========== СПЕЦИАЛЬНАЯ ПАНЕЛЬ ==========
   if (currentSquad.flares > 0) {
-    specialHtml += `<button onclick="fireFlare()">🚀 Осветительная ракета (${currentSquad.flares} шт.)</button> `;
+    // ⚡ v13.231: у ДОТа ракеты работают только ночью — днём кнопка неактивна с причиной.
+    const flareBlock = (typeof tacticalFlareBlockReason === 'function') ? tacticalFlareBlockReason(currentSquad) : '';
+    specialHtml += flareBlock
+      ? `<button disabled title="${flareBlock}">🚀 Осветительная ракета (${currentSquad.flares} шт.) — ${flareBlock}</button> `
+      : `<button onclick="fireFlare()">🚀 Осветительная ракета (${currentSquad.flares} шт.)</button> `;
   }
   if (currentSquad.smokeGrenades >= 3 && !currentSquad.armor) {
     specialHtml += `<button onclick="deploySmokeScreen()">💨 Дымовая завеса (3 грн.)</button> `;
@@ -22562,6 +22575,12 @@ function tacticalFlarePhaseGuard(squad) {
 function fireFlare() {
   if (!tacticalActionAllowed(currentSquad, 'utility')) return;
   if (!currentSquad || currentSquad.flares <= 0) return;
+  // ⚡ v13.231: ДОТ пускает ракеты только ночью.
+  const flareBlock = (typeof tacticalFlareBlockReason === 'function') ? tacticalFlareBlockReason(currentSquad) : '';
+  if (flareBlock) {
+    log(`⛔ «${currentSquad.name}»: ${flareBlock}.`);
+    return;
+  }
   // ⚡ v13.151 (п.26): проверка лимита «одна ракета за фазу» (если модуль боя загружен).
   const flareGuard = (typeof tacticalFlarePhaseGuard === 'function')
     ? tacticalFlarePhaseGuard(currentSquad) : { ok: true, owner: null, turn: null };
@@ -22569,7 +22588,7 @@ function fireFlare() {
     log(`⛔ «${flareGuard.owner}» уже пускал осветительную ракету в этой фазе: за фазу разрешена только одна.`);
     return;
   }
-  if (!spendAP(currentSquadIndex, 2)) {
+  if (!spendAP(currentSquadIndex, 2, 'utility', { observation: true })) {
     log('Недостаточно ОД для запуска ракеты (требуется 1 ОД).');
     return;
   }

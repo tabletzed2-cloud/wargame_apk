@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.230
+// ⚡ BUILD-МАРКЕР: v13.231
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -84,6 +84,48 @@
     if (!cell) return false;
     const occupants = (cell.squadIds || []).map(i => (appData.squads || [])[i]).filter(alive);
     return occupants.length === 1 && targetVisible(occupants[0]) && !occupants[0].armor && !occupants[0].isVehicle;
+  }
+  // ⚡ v13.231: гусеничная машина ИИ утюжит окоп с видимой пехотой игрока
+  //    (−20 духа), когда та уже надломлена (дух ≤ 50%) — утюжка её добивает, — и
+  //    рядом нет противотанковых средств. Свежую пехоту с гранатами не утюжит:
+  //    связка гранат в упор уничтожает лёгкий танк.
+  function overrunBonus(squad, key) {
+    if (!squad || !squad.armor || typeof armorMobilityClass !== 'function' || armorMobilityClass(squad) !== 'tracked') return 0;
+    const grid = appData && appData.map && appData.map.grid;
+    const cell = grid && grid[key];
+    if (!cell || cell.type !== 'trenches' || !canEnterMeleeHex(key)) return 0;
+    const occupant = (cell.squadIds || []).map(i => (appData.squads || [])[i]).find(alive);
+    const scale = occupant && typeof tacticalMoraleScale === 'function' ? Number(tacticalMoraleScale(occupant)) || 0 : 0;
+    const morale = occupant ? Number(occupant.currentMorale) : NaN;
+    if (!(scale > 0) || !Number.isFinite(morale) || morale / scale > 0.5) return 0;
+    const [col, row] = key.split(',').map(Number);
+    const antiTankNear = (appData.squads || []).some(s => {
+      if (!alive(s) || !targetVisible(s)) return false;
+      const pos = position(s, 'player');
+      if (!pos || hexGridDistance(col, row, pos.col, pos.row) > 1) return false;
+      return weaponCrewEntries(s, ['at_gun', 'tank_gun']).length > 0 || Number(s.panzerblindeCharges) > 0 || Number(s.thermiteCharges) > 0;
+    });
+    return antiTankNear ? 0 : 3;
+  }
+  // ⚡ v13.231: дистанция техники ИИ до видимой пехоты игрока с ближними ПТ-средствами
+  //    (связка гранат и кумулятивная граната — 1 гекс, бутылка КС — 2 гекса).
+  //    Прогоны ИИ против ИИ (tools/ai_duel.cjs): танк, подъехавший к пехоте вплотную,
+  //    в 4 из 5 боёв погибал от связки гранат, не нанеся заметных потерь.
+  function closeAssaultDistance(squad, col, row) {
+    if (!squad || !(squad.armor || squad.isVehicle)) return 99;
+    // БТР с десантом обязан довезти пехоту до рубежа (высадка в 2 гексах от цели).
+    if (typeof tacticalBtrPassengerIndices === 'function' && tacticalBtrPassengerIndices(squad).length) return 99;
+    let nearest = 99;
+    (appData.squads || []).forEach(s => {
+      if (!alive(s) || !targetVisible(s) || s.armor || s.isVehicle) return;
+      if (typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(s)) return;
+      const closeAT = Number(s.grenades) > 0 || Number(s.atRifleGrenades) > 0 || Number(s.panzerblindeCharges) > 0 ||
+        Number(s.thermiteCharges) > 0 || /молотов|бутыл|КС/i.test(JSON.stringify(s.appliedCards || []));
+      if (!closeAT) return;
+      const pos = position(s, 'player');
+      if (pos) nearest = Math.min(nearest, hexGridDistance(col, row, pos.col, pos.row));
+    });
+    return nearest;
   }
   function weaponCrewEntries(squad, types) {
     const lib = (typeof getFactionCrewWeapons === 'function') ? getFactionCrewWeapons(squad.faction) || [] : [];
@@ -239,6 +281,13 @@
     }
     return out;
   }
+  function gunTargetMotionBonus(target) {
+    const motion = typeof tacticalArmorTargetMotion === 'function' ? tacticalArmorTargetMotion(target) : null;
+    if (!motion) return 0;
+    const immobilized = !!(target.isImmobilized || (typeof armorDriverDown === 'function' && armorDriverDown(target)));
+    if (motion.id === 'stationary') return immobilized ? 2 : 1.5;
+    return motion.id === 'maneuvering' ? -1.5 : 0;
+  }
   function targetPriority(shooter, target, dist, actionId) {
     const initial = Math.max(1, (target.fighters || []).length);
     const remaining = (target.fighters || []).filter(f => f && Number(f.hp) > 0).length;
@@ -255,7 +304,10 @@
     const closeAntiArmor = vehicle && ['satchel', 'molotovThrow', 'atGrenade'].includes(actionId)
       ? (actionId === 'satchel' ? 4 : 3) : 0;
     const specialBonus = (actionId === 'panzerblinde' ? 25 : actionId === 'thermite' ? 20 : actionId === 'flamethrower' ? 10 : 0) + closeAntiArmor;
-    return 5 + sapperBonus + specialBonus + Math.min(remaining, 10) * 0.25 + attrition * 2 +
+    // ⚡ v13.231: орудия бьют сначала по стоящей технике (4+), маневрирующую (5+ и −2)
+    //    оставляют напоследок; обездвиженная машина — лёгкая цель.
+    const motionBonus = vehicle && ['vehicle', 'ordnance'].includes(actionId) ? gunTargetMotionBonus(target) : 0;
+    return 5 + sapperBonus + specialBonus + motionBonus + Math.min(remaining, 10) * 0.25 + attrition * 2 +
       (headquarters ? 1.5 : 0) + (vehicle === antiArmor ? 2 : (vehicle ? -2 : 0)) -
       dist * 0.18 - threatened * 0.04 - Math.max(0, Number(actionId === 'smallArms' || actionId === 'sniper' ? shooter.ammoSmall : shooter.ammoOrdnance) < 4 ? 1 : 0);
   }
@@ -643,6 +695,11 @@
     }
     const allThreats = (appData.squads || []).map(target => ({ target, pos: position(target, 'player') }))
       .filter(x => alive(x.target) && x.pos);
+    // ⚡ v13.231: машина, к которой вплотную подошла пехота со связками гранат,
+    //    отъезжает подальше (пехота за фазу проходит 2–3 гекса и бросает связку) (огонь она уже открыла — стрельба в фазе идёт до хода).
+    //    Прогоны ИИ против ИИ: стоявший на месте танк гиб от связок в 4 боях из 5.
+    const standoff = !['fallback', 'breakthrough'].includes(localDoctrine) && closeAssaultDistance(squad, start.col, start.row) <= 1;
+    if (standoff) doctrine = 'standoff';
     const exits = (typeof tacticalMapEdgeHexKeys === 'function' ? tacticalMapEdgeHexKeys(map) : []);
     let exitKey = null;
     if (doctrine === 'breakthrough' && exits.length) {
@@ -672,7 +729,8 @@
     //    • Обороняющийся занимает окопы, здания, лес и высоты рядом со своим рубежом.
     let positional = null;
     const aiAttacking = battleIsAttacker();
-    if (hunting) doctrine = 'assault'; // сближение с техникой — обычная ветка «assault» ниже
+    if (standoff) { /* отъезд от пехоты с гранатами — своя ветка оценки ниже */ }
+    else if (hunting) doctrine = 'assault'; // сближение с техникой — обычная ветка «assault» ниже
     else if (role === 'transport' && doctrine !== 'fallback' && doctrine !== 'breakthrough') {
       // ⚡ v13.228: БТР с десантом везёт пехоту к рубежу высадки (2 гекса от
       //    обнаруженного противника), а не врезается в его позиции.
@@ -726,6 +784,11 @@
       const cover = typeof getTacticalCoverMod === 'function' ? getTacticalCoverMod(cell.type) : 0;
       const height = Math.min(Number(cell.level) || 0, 2);
       let score = 0;
+      // ⚡ v13.231: техника не подъезжает к пехоте с гранатами вплотную (кроме утюжки
+      //    надломленного отряда); отход и прорыв — без ограничения.
+      const assaultDist = doctrine === 'fallback' || doctrine === 'breakthrough' ? 99 : closeAssaultDistance(squad, col, row);
+      const overrun = overrunBonus(squad, key);
+      if (assaultDist <= 1 && !overrun) return;
       if (positional) {
         const scored = aiPositionalScore(positional, positionalGoal, squad, shooterIndex, start, key, col, row, cell, spent, role);
         if (scored === null) return;
@@ -738,6 +801,9 @@
           const pos = position(other, 'enemy'); return pos && hexGridDistance(col, row, pos.col, pos.row) <= 2;
         }).length;
         score = (after - before) * 2 + cover * 0.65 + height * 0.2 + Math.min(friendlySupport, 3) * 0.3 - spent * 0.08;
+      } else if (doctrine === 'standoff') {
+        const nearestTarget = allVisibleTargets.length ? Math.min(...allVisibleTargets.map(x => hexGridDistance(col, row, x.pos.col, x.pos.row))) : 0;
+        score = Math.min(assaultDist, 5) * 2 - Math.max(0, nearestTarget - 5) * 0.4 + cover * 0.2 - spent * 0.05;
       } else if (doctrine === 'breakthrough') {
         const [exitCol, exitRow] = exitKey.split(',').map(Number);
         const exitDistance = hexGridDistance(col, row, exitCol, exitRow);
@@ -767,7 +833,9 @@
         const exposurePenalty = nearbyDefenders * (doctrine === 'encircle' ? 0.55 : 0.28);
         score = -nearest * (aiAttacks ? 1.25 : 0.8) - exposurePenalty + cover * (role === 'rifle' ? 0.42 : 0.55) + height * 0.16 - spent * 0.06;
         if (doctrine === 'counterattack' && nearest <= 2) score -= 2;
+        score += overrun;
       }
+      if (!overrun && doctrine !== 'standoff') score -= assaultDist === 2 ? 2.5 : assaultDist === 3 ? 1 : 0;
       if (!chosen || score > chosen.score) chosen = { key, score, cost: spent };
     });
     if (!chosen || !previous.has(chosen.key)) return null;
@@ -1091,6 +1159,8 @@
     if (considerEnemyFlare()) stats.flares++;
     if (typeof syncLiveMapSupplyPoints==='function') syncLiveMapSupplyPoints();
     const squads = (appData.map.enemySquads || []).slice();
+    // ⚡ v13.231: ДОТ ночью пускает свою осветительную ракету (до бинокля — свет помогает обзору).
+    if (!stats.flares) squads.some((s,i)=>alive(s) && typeof tacticalDotAIFlare==='function' && tacticalDotAIFlare(s,i) && ++stats.flares);
     // Reconnaissance benefits the whole side, even rifle squads processed before HQ.
     squads.forEach((s,i)=>{if (alive(s) && typeof tacticalAIReconAction==='function' && tacticalAIReconAction(s,i)) stats.recon++;});
     const plan = buildPhasePlan(squads);

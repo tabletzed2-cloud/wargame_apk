@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.230 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.231 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ═══════════════════════════════════════════════════════════════════════════
 // v13.229: БРОНЕТЕХНИКА И ДОТЫ — ХОД, ЭКИПАЖ, РЕЖИМЫ ОГНЯ
 //
@@ -24,8 +24,9 @@
 //    только на 1 гекс вглубь (с опушки), окопы проходят; въезд на окоп с пехотой
 //    противника — этот отряд теряет 20 духа. На высоту — только уровень 1
 //    (талреп-якорь A.I.R.F. — уровень 2).
-//  • ДОТ не перемещается и ОД не имеет: каждая амбразура стреляет сама —
-//    орудие 1 атака, пулемёт 2 очереди за фазу.
+//  • ДОТ не перемещается; оружие ОД не тратит — каждая амбразура стреляет сама:
+//    орудие 1 атака, пулемёт 2 очереди за фазу. ⚡ v13.231: у ДОТа 2 ОД только
+//    на наблюдение — бинокль (1 ОД) и ночью осветительная ракета (1 ОД, 3 на бой).
 // ═══════════════════════════════════════════════════════════════════════════
 
 // Стоимости — в полу-ОД (как во всём тактическом бою): 2 = 1 ОД.
@@ -336,4 +337,92 @@ function tacticalVehicleHaltAt(squad, hexKey, options) {
       : `🎯 «${squad.name}»: наведение — башенное оружие +1 по целям в зоне наведения, обзор зоны расширен.`);
   } catch (e) {}
   return { ok: true, afterMove };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// v13.231: ДОТ — ОД НАБЛЮДЕНИЯ, БИНОКЛЬ И ОСВЕТИТЕЛЬНЫЕ РАКЕТЫ
+//  • Огонь амбразур по-прежнему без ОД. Для наблюдения у ДОТа 2 ОД за фазу:
+//    бинокль (1 ОД) и осветительная ракета (1 ОД). На другие действия эти ОД
+//    не тратятся (ДОТ не маскируется, не двигается, не перевязывает за ОД).
+//  • Каждый ДОТ получает 3 осветительные ракеты на бой; пускать их можно только
+//    ночью и не больше одной за фазу (как у штаба).
+// ═══════════════════════════════════════════════════════════════════════════
+const DOT_OBSERVATION_AP = 4;          // полу-ОД: 2 ОД
+const DOT_FLARES_PER_BATTLE = 3;
+function tacticalDotObservationSquad(squad) {
+  return !!squad && /ДОТ/.test(String(squad.name || ''));
+}
+// ОД ДОТа идут только на наблюдение (бинокль, ракета): такие вызовы передают
+// options.observation. Нулевая стоимость (огонь амбразур) не блокируется.
+function tacticalDotApBlocked(squad, cost, options) {
+  if (!tacticalDotObservationSquad(squad) || !(Number(cost) > 0)) return false;
+  return !(options && options.observation);
+}
+function tacticalBattleNightActive(squad) {
+  try {
+    const data = typeof appData !== 'undefined' ? appData : null;
+    if (data && (data.modifiers || []).some(m => m && m.active && /^ночь$/i.test(String(m.name || '').trim()))) return true;
+    if (squad && typeof getScopedActiveCardsForSquad === 'function' &&
+        (getScopedActiveCardsForSquad(squad) || []).some(c => c && c.name === 'Ночь')) return true;
+    return !!(typeof isNightTime === 'function' && isNightTime());
+  } catch (e) { return false; }
+}
+function tacticalCurrentBattleKey() {
+  const data = typeof appData !== 'undefined' ? appData : null;
+  if (!data) return 'battle';
+  return String(data.currentBattleId || data._tacticalMoraleStandaloneBattleId ||
+    (data.onlineStandalone && data.onlineStandalone.battleId) || 'battle');
+}
+// Выдача ракет ДОТу — один раз за бой (повторный вызов в том же бою ничего не меняет).
+function tacticalDotEnsureFlares(squad) {
+  if (!tacticalDotObservationSquad(squad) || squad.isDestroyed) return false;
+  const key = tacticalCurrentBattleKey();
+  if (squad.dotFlareSupplyBattleKey === key) return false;
+  squad.dotFlareSupplyBattleKey = key;
+  squad.flares = Math.max(DOT_FLARES_PER_BATTLE, Number(squad.flares) || 0);
+  return true;
+}
+// Причина, по которой отряд не может пустить ракету сейчас ('' — может).
+function tacticalFlareBlockReason(squad) {
+  if (!squad) return 'нет отряда';
+  if (!(Number(squad.flares) > 0)) return 'ракеты закончились';
+  if (tacticalDotObservationSquad(squad) && !tacticalBattleNightActive(squad)) return 'ДОТ пускает ракеты только ночью';
+  return '';
+}
+// ИИ: вражеский ДОТ ночью пускает ракету, если есть шум/следы противника или
+// противник не виден вовсе, а свет ещё не горит.
+function tacticalDotAIFlare(squad, index) {
+  const data = typeof appData !== 'undefined' ? appData : null;
+  const map = data && data.map;
+  if (!map || !tacticalDotObservationSquad(squad) || squad.isDestroyed) return false;
+  if (!(map.enemySquads || []).includes(squad)) return false;
+  tacticalDotEnsureFlares(squad);
+  if (tacticalFlareBlockReason(squad)) return false;
+  const turn = typeof currentTurn !== 'undefined' ? (Number(currentTurn) || 1) : 1;
+  if (typeof tacticalIlluminationActive === 'function' && tacticalIlluminationActive(turn)) return false;
+  const guard = typeof tacticalFlarePhaseGuard === 'function' ? tacticalFlarePhaseGuard(squad) : { ok: true };
+  if (!guard.ok) return false;
+  const aliveSquad = s => s && !s.isDestroyed && !s.isRetreated && !s.isSurrendered &&
+    (s.fighters || []).some(f => f && Number(f.hp) > 0);
+  const players = (data.squads || []).filter(aliveSquad);
+  if (!players.length) return false;
+  const noise = (map.tacticalNoiseMarkers || []).some(m => m && m.viewerSide === 'enemy' && Number(m.expiresTurn) >= turn);
+  const anyVisible = players.some(s => s.detected && !s.hidden && !s.camouflaged);
+  if (!noise && anyVisible) return false;
+  // Свет раскрывает и своих: не жжём ракету, если рядом свои скрытые отряды.
+  if ((map.enemySquads || []).some(s => s !== squad && aliveSquad(s) && (s.hidden || s.camouflaged))) return false;
+  const context = { side: 'enemy', ai: true, squad, index, observation: true };
+  if (typeof spendTacticalSideAP !== 'function' || !spendTacticalSideAP(squad, 2, 'utility', context)) return false;
+  squad.flares = Math.max(0, Number(squad.flares) - 1);
+  try {
+    const battle = typeof tacticalArtilleryRecord === 'function' ? tacticalArtilleryRecord() : null;
+    if (battle && guard.owner) {
+      battle.flareUsedPhaseByOwner = battle.flareUsedPhaseByOwner || {};
+      battle.flareUsedPhaseByOwner[guard.owner] = { turn: guard.turn };
+    }
+  } catch (e) {}
+  if (typeof createTacticalFlareEvent === 'function') createTacticalFlareEvent('enemy');
+  try { log(`🚀 «${squad.name}» пускает осветительную ракету: видимость повышена на две фазы (осталось ${squad.flares}).`); } catch (e) {}
+  try { if (typeof tacticalFlareRecheckDetection === 'function') tacticalFlareRecheckDetection('enemy'); } catch (e) {}
+  return true;
 }
