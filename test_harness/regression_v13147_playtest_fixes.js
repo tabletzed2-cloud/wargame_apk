@@ -22,7 +22,9 @@ function ok(condition, label, detail) {
 const BATTLE_HELPERS = [
     'battleUnitNamesForSide', 'battleRecordParticipantUnits', 'battleRecordLivingUnitOnHex',
     'battleLivingParticipantsOnHex', 'battleMostFrequentParticipantHex',
-    'battleEnsureParticipantSquads', 'repairBattleHexAnchor', 'repairAllBattleHexAnchors'
+    'battleEnsureParticipantSquads', 'repairBattleHexAnchor', 'repairAllBattleHexAnchors',
+    // v13.236: подкрепления копируются через общий помощник
+    'tacticalSetReinforcementArrival', 'battlePrepareReinforcementSquad', 'battleVehicleReinforcementSquad'
 ];
 {
     const prologue = BATTLE_HELPERS.map(n => sliceFunction(HTML, n)).join('\n\n');

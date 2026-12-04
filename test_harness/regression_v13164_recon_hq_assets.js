@@ -203,10 +203,12 @@ console.log('== v13.164: разведприказы — Hidalgo, развед. �
         'подвижность БА: дорога/трава/кусты 4');
     ok(s.evalCtx("getReconSpeed('armored_car', 'forest')") === 0,
         'в лес бронеавтомобиль не разведует (лес недоступен)');
-    ok(s.evalCtx('appData.campaign.reconAssets.beve_armored_car.total') === 1,
-        'слитая группа машин активом не считается — только отдельная машина',
+    // v13.235: слитый отряд машин — один актив целиком (уходит весь отряд).
+    ok(s.evalCtx('appData.campaign.reconAssets.beve_armored_car.total') === 2,
+        'отдельная машина и слитый отряд машин — по одному активу',
         s.evalCtx('appData.campaign.reconAssets.beve_armored_car.total'));
-    ok(s.evalCtx('getOwnReconAssetList(1).length') === 0, 'у слитой группы своих активов нет');
+    ok(s.evalCtx("getOwnReconAssetList(1).length === 1 && getOwnReconAssetList(1)[0].key === 'beve_armored_car'"),
+        'слитый отряд сам является одним развед-активом');
     ok(s.evalCtx('getOwnReconAssetList(2).length') === 0, 'танк развед-активом не считается');
 
     s.run('openReconMissionModalForAsset(0, "beve_armored_car");');

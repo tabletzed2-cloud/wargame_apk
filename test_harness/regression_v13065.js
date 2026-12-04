@@ -215,8 +215,10 @@ test('R43#9: карты-дебаффы обводятся красным', () =>
 });
 test('R43#7: стрельба по гексу со своими запрещена в оценке цели', () => {
   const ma = fs.readFileSync(ROOT + '/js/map_actions.js', 'utf8');
-  assert.match(ma, /tacticalEnemyHexHasFriendlies/);
-  assert.match(ma, /в гексе свои — бить нельзя/);
+  // v13.235: проверка в js/map_actions.js переписана без помощника (обе стороны);
+  //    модальное окно атаки по-прежнему использует tacticalEnemyHexHasFriendlies.
+  assert.match(ma, /в гексе цели стоят свои — огонь запрещён/);
+  assert.match(HTML, /const friend = tacticalEnemyHexHasFriendlies\(tgt\);/);
 });
 
 console.log(`\nИтог v13.065: PASS ${passed} · FAIL ${failures.length}`);

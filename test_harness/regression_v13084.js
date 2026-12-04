@@ -83,7 +83,8 @@ test('v13.084: wizard, fixed action bar, replacement checklist, and cached UI as
   assert.match(HTML, /Отдать приказы/);
   assert.doesNotMatch(HTML, /label: '⬜ Двинуть отряд'/);
   assert.doesNotMatch(HTML, /label: '⬜ Открыть огонь'/);
-  assert.match(UI_JS, /Перетащите карточки отрядов на гексы/);
+  // v13.235: подпись лотка размещения переписана — «Перетащите отряд за ⠿ или за иконку…».
+  assert.match(UI_JS, /Перетащите отряд за ⠿ или за иконку на карте/);
   assert.match(UI_JS, /pointerdown/);
   assert.match(HTML, /drawUnitNameLabels/);
   assert.match(HTML, /icons\.some\(icon => overlaps\(rect, icon\)\)/);
@@ -149,7 +150,8 @@ test('v13.084: contact radius and fire are limited to one shot per turn', () => 
     function isArmoredUnit(){ return false; }
     function executeOpShoot(){ shots++; opShootingState.shooter.firedThisTurn = true; }
     function executeOpShootAt(){ shots++; opShootingState.shooter.firedThisTurn = true; }
-    function isStaticOpUnit(){ return false; }`);
+    function isStaticOpUnit(){ return false; }
+    function operationalUnitInTacticalBattle(){ return false; } // v13.235`);
   s.run(sliceFunction(HTML, 'checkEnemyEncounter'));
   s.run(`var shooter = {name:'rifle', col:2, row:2, ap:4, behavior:'hold', firedThisTurn:false};
     var foe = {name:'foe', col:3, row:2, isDestroyed:false}; appData.campaign.enemyOpUnits = [foe];

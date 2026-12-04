@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.235
+// ⚡ BUILD-МАРКЕР: v13.236
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1803,10 +1803,10 @@ function reportAttackOutcome(kind, data) {
         case 'smallArms':
             if (mapActionEnemyIsVehicle(enemy)) {res.notes.push('Броня защищает экипаж от стрелкового огня.');break;}
             {
-                // ⚡ v13.234: попадание пулемёта машины на d10 = 10 — 2 урона вместо 1.
+                // ⚡ v13.236: очередь 10 и меткость 10 — 2 урона вместо 1 (armorVehicleMgHitDamage).
                 const hits = Number(data.hits) || 0;
                 const heavy = Math.min(hits, Math.max(0, Number(data.heavyHits) || 0));
-                if (heavy) res.notes.push(`пулемёт машины: ${heavy} попад. на d10 = 10 — по 2 урона`);
+                if (heavy) res.notes.push(`пулемёт машины: ${heavy} попад. (очередь 10, меткость 10) — по 2 урона`);
                 applyDamagePointsToEnemy(enemy, hits + heavy, res);
             }
             break;

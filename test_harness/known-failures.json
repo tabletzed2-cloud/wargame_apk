@@ -8,7 +8,7 @@
     },
     {
       "file": "regression_v13061.js",
-      "reason": "const not found: SUPPLY_SHOT_SPEND"
+      "reason": "const not found: SUPPLY_SHOT_SPEND (supply spending model was replaced)."
     },
     {
       "file": "regression_v13062.js",
@@ -23,20 +23,12 @@
       "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
     },
     {
-      "file": "regression_v13065.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
-      "file": "regression_v13067.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
       "file": "regression_v13068.js",
       "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
     },
     {
       "file": "regression_v13069.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "const not found: SUPPLY_SHOT_SPEND (supply spending model was replaced)."
     },
     {
       "file": "regression_v13071.js",
@@ -67,24 +59,12 @@
       "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
     },
     {
-      "file": "regression_v13084.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
       "file": "regression_v13085.js",
       "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
     },
     {
-      "file": "regression_v13089.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
-      "file": "regression_v13092.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
       "file": "regression_v13093_feature_18.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "Obsolete semantics: the tactical pause is now a 5-round (10-phase) window, time stays on the 10-minute grid and only battles that finished their window pause; needs a rewrite against the new rules."
     },
     {
       "file": "regression_v13096.js",
@@ -92,10 +72,6 @@
     },
     {
       "file": "regression_v13099.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
-      "file": "regression_v13100.js",
       "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
     },
     {
@@ -107,27 +83,7 @@
       "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
     },
     {
-      "file": "regression_v13127_flare_armored_noise.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
-      "file": "regression_v13128_requested_fixes.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
-      "file": "regression_v13135_cluster_cards_dismount.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
       "file": "regression_v13138_playtest_fixes.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
-      "file": "regression_v13147_playtest_fixes.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
-      "file": "regression_v13156_playtest_fixes.js",
       "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
     },
     {
@@ -135,28 +91,8 @@
       "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
     },
     {
-      "file": "regression_v13159_motorcycle_platoon.js",
-      "reason": "initializeInfantryAmmo is not defined"
-    },
-    {
-      "file": "regression_v13160_recon_split.js",
-      "reason": "initializeInfantryAmmo is not defined"
-    },
-    {
-      "file": "regression_v13162_supply_convoy_icon.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
-      "file": "regression_v13164_recon_hq_assets.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
       "file": "regression_v13168_recon_hidden_drift.js",
       "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
-    },
-    {
-      "file": "regression_v13169_supply_reach_assignable.js",
-      "reason": "supplyAssetName is not defined"
     }
   ]
 }

@@ -122,7 +122,7 @@ console.log('— 3. панель снабжения: 0 и блокировка �
             .map(n => sliceConst(HTML, n)).join('\n'));
         ['supplyAssetMobilityClass', 'supplyMobilityIsMotorized', 'supplyAssetsMobility', 'supplyMoveCost',
          'supplyDeliveryMobilityClasses', 'supplyDeliveryMoveCost', 'findSupplyRoute', 'supplyRouteCost',
-         'supplyReachForMobility', 'supplyReachForAssets', 'supplyDropHexFor', 'supplyOutboundDestination',
+         'supplyReachForMobility', 'supplyReachForMobilityCached' /* v13.235 */, 'supplyReachForAssets', 'supplyDropHexFor', 'supplyOutboundDestination',
          'getOpHexNeighbors', 'operationalHexHasActiveBattle', 'renderSupplyPanel',
          'supplyPanelDestinationInfo', 'supplyPanelReachFor', 'supplyPanelGetSelection', 'rememberSupplyAsset',
          'supplyPanelGetPicks', 'supplyDeliveryDestination'].forEach(fn => {
@@ -230,7 +230,10 @@ console.log('— 5. отправка: отказ без списания, лиш
          'supplyRouteCost', 'supplyReachForMobility', 'supplyReachForAssets', 'supplyDropHexFor',
          'supplyOutboundDestination', 'getOpHexNeighbors', 'operationalHexHasActiveBattle',
          'sendSupplyDelivery', 'supplyCargoOf', 'supplyUnitAmmoDeficits', 'unitAmmoStatus',
-         'supplyOrdnanceFull', 'supplyPendingCargoForUnit', 'supplyRearPoint'].forEach(fn => {
+         'supplyOrdnanceFull', 'supplyPendingCargoForUnit', 'supplyRearPoint',
+         // v13.236: боезапас пехоты считается через эти помощники
+         'infantryAmmoEligible', 'initializeInfantryAmmo', 'syncInfantryAmmoStrength',
+         'supplyReachForMobilityCached'].forEach(fn => {
             try { s.run(sliceFunction(HTML, fn)); } catch (e) { console.log('  (нет ' + fn + ')'); }
         });
         s.run(`
@@ -256,6 +259,7 @@ console.log('— 5. отправка: отказ без списания, лиш
           function supplyAssetsLabel(a) { return (a || []).map(x => x.id + '×' + x.count).join(', '); }
           function supplyConvoyVehicleSrc() { return null; }
           function supplyUnitHasIncompleteAmmo() { return true; }
+          function supplyAssetName(id) { return (SUPPLY_ASSET_TYPES[id] || {}).name || id; } // v13.236
         `);
         return s;
     }

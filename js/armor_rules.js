@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.235 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.236 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ═══════════════════════════════════════════════════════════════════════════
 // v13.229: БРОНЕТЕХНИКА И ДОТЫ — ХОД, ЭКИПАЖ, РЕЖИМЫ ОГНЯ
 //
@@ -59,12 +59,19 @@ const ARMOR_MANEUVER_TARGET_PENALTY = -3;
 // ⚡ v13.233: пулемёты бронетехники — 1d10 выстрелов за очередь (v13.232: 1d6+2,
 //    раньше 1d6). Решение игрока: скорострельность танкового пулемёта — d10.
 const ARMOR_VEHICLE_MG_SHOT_DIE = 10;
-// ⚡ v13.234: попадание пулемёта машины, выпавшее на d10 = 10 (без модификаторов),
-//    наносит 2 урона вместо 1. Решение игрока (вариант 2 из предложенных).
+// ⚡ v13.235 → v13.236: усиленная очередь. Только если скорострельность очереди
+//    выпала 10 (d10 = 10), каждый выстрел этой очереди с броском меткости d10 = 10
+//    (без модификаторов) наносит 2 урона; меткость ниже 10 — 1 урон. В очереди
+//    меньше 10 выстрелов каждое попадание — 1 урон. Уточнение игрока к варианту 2.
+const ARMOR_VEHICLE_MG_HEAVY_BURST = 10;
 const ARMOR_VEHICLE_MG_HEAVY_ROLL = 10;
 const ARMOR_VEHICLE_MG_HEAVY_DAMAGE = 2;
-function armorVehicleMgHitDamage(roll) {
-  return Number(roll) >= ARMOR_VEHICLE_MG_HEAVY_ROLL ? ARMOR_VEHICLE_MG_HEAVY_DAMAGE : 1;
+function armorVehicleMgHitDamage(roll, burst) {
+  return Number(burst) >= ARMOR_VEHICLE_MG_HEAVY_BURST && Number(roll) >= ARMOR_VEHICLE_MG_HEAVY_ROLL
+    ? ARMOR_VEHICLE_MG_HEAVY_DAMAGE : 1;
+}
+function armorVehicleMgDamageText() {
+  return `Попадание — 1 урон. Если скорострельность очереди выпала ${ARMOR_VEHICLE_MG_HEAVY_BURST}, выстрел с меткостью ${ARMOR_VEHICLE_MG_HEAVY_ROLL} — ${ARMOR_VEHICLE_MG_HEAVY_DAMAGE} урона.`;
 }
 // ⚡ v13.233: дистанция стрельбы орудий по бронетехнике (к броску d10).
 //    Вблизи (1–5 гексов) попасть проще, на дальней дистанции — труднее.
@@ -525,7 +532,7 @@ function armorRulesHelpRows(squad) {
     ['Режим огня', 'стоя — без штрафа (наведение +1 башенному оружию в зоне); с короткой остановки (3 ОД) — −1; с ходу — орудие −3, башенный/спаренный пулемёт −2, курсовой/кормовой −3.'],
     ['Маневрирование', `включается до начала движения: ход ×${String(ARMOR_MANEUVER_COST_FACTOR).replace('.', ',')} ОД, вражеские орудия ${armorManeuverPenaltyText()} к броску; остановка прерывает манёвр.`],
     ['Попадание орудий по технике', `цель стоит — 4+, движется — 5+, маневрирует — 5+ и ${armorManeuverPenaltyText()}. Дистанция (гексы): ${bands}. Выпавшая 1 — промах.`],
-    ['Пулемёты машины', `очередь 1d${ARMOR_VEHICLE_MG_SHOT_DIE}; каждый пулемёт — 2 очереди за фазу, огонь без ОД. Попадание — 1 урон, выпавшая ${ARMOR_VEHICLE_MG_HEAVY_ROLL} — ${ARMOR_VEHICLE_MG_HEAVY_DAMAGE}.`],
+    ['Пулемёты машины', `очередь 1d${ARMOR_VEHICLE_MG_SHOT_DIE}; каждый пулемёт — 2 очереди за фазу, огонь без ОД. ${armorVehicleMgDamageText()}`],
     ['Орудие и спаренный', `одна башня. Если жив весь расчёт орудия (танк — командир и заряжающий, САУ — ещё наводчик), спаренный даёт ${ARMOR_COAX_BURSTS_WITH_GUN} очередь и в фазе выстрела орудия; иначе за фазу стреляет что-то одно.`]
   ];
   if (squad && armorIsTacticalArmor(squad)) {
@@ -566,7 +573,7 @@ function armorStationTooltip(squad, station) {
   if (!station || !station.weapon) return '';
   const parts = [];
   if (station.weapon.type === 'mg') {
-    parts.push(`Очередь 1d${ARMOR_VEHICLE_MG_SHOT_DIE} выстрелов, ${station.max || 2} очереди за фазу. Попадание — 1 урон, выпавшая ${ARMOR_VEHICLE_MG_HEAVY_ROLL} — ${ARMOR_VEHICLE_MG_HEAVY_DAMAGE}.`);
+    parts.push(`Очередь 1d${ARMOR_VEHICLE_MG_SHOT_DIE} выстрелов, ${station.max || 2} очереди за фазу. ${armorVehicleMgDamageText()}`);
     if (/спар/i.test(String(station.label || ''))) parts.push(`Спаренный делит башню с орудием: при полном расчёте орудия даёт ${ARMOR_COAX_BURSTS_WITH_GUN} очередь и в фазе выстрела орудия, иначе за фазу стреляет что-то одно.`);
   } else if (station.label === 'Орудие') {
     parts.push('Один выстрел за фазу. По технике: стоящая цель 4+, движущаяся 5+, маневрирующая 5+ и ' + armorManeuverPenaltyText() + '; вблизи точнее, вдали хуже.');

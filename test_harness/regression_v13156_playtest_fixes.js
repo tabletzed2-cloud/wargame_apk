@@ -128,7 +128,9 @@ function ok(condition, label, detail) {
     ok(s.evalCtx('crewForest') === 5, 'лес для расчёта остался дороже камней', String(s.evalCtx('crewForest')));
 
     const panel = sliceFunction(HTML, 'renderActiveCardButtons');
-    ok(/Тяжёлая \/ камни/.test(panel), 'кнопка движения по камням подписана');
+    // v13.235: кнопки рельефа («Открытая / Лес / Дорога / Тяжёлая») убраны — движение кликом
+    //    по подсвеченным гексам, цена камней берётся из getActionCost (проверено выше).
+    ok(!/Тяжёлая \/ камни/.test(panel), 'отдельной кнопки «Тяжёлая / камни» больше нет — движение кликом');
 }
 
 // ─────────────── 33. Наведение бронетехники кликом ───────────────
@@ -164,7 +166,7 @@ function ok(condition, label, detail) {
     ok(/pushTacticalUndoSnapshot\('движение'\)/.test(move), 'снимок отмены — один на маршрут');
     const spend = sliceFunction(HTML, 'spendAP');
     ok(/internalMove/.test(spend), 'трата ОД в движении не перерисовывает всю панель');
-    ok(/if \(!internalMove\) updateUI\(\);/.test(spend), 'updateUI вызывается только вне внутреннего шага');
+    ok(/if \(!internalMove && options\.updateUI !== false\) updateUI\(\);/.test(spend), 'updateUI вызывается только вне внутреннего шага');
 }
 
 // ─────────────── 36. ИПП отряда ───────────────
@@ -173,7 +175,7 @@ function ok(condition, label, detail) {
     ok(/function tacticalIPPSquadStatus/.test(HTML), 'есть проверка доступности ИПП');
     const use = sliceFunction(HTML, 'tacticalUseIPPSquad');
     ok(/ippSquadUsedBattleKey/.test(use), 'ИПП отряда — один раз за бой');
-    ok(/spendAP/.test(use), 'ИПП отряда тратит ОД');
+    ok(/spendTacticalSideAP\(squad, IPP_SQUAD_AP_COST/.test(use), 'ИПП отряда тратит ОД');
     ok(/heal|hp/.test(use), 'ИПП отряда лечит раненых');
     const panel = sliceFunction(HTML, 'renderActiveCardButtons');
     ok(/ИПП отряда/.test(panel), 'кнопка ИПП есть в панели');
@@ -247,7 +249,8 @@ function ok(condition, label, detail) {
     const create = sliceFunction(HTML, 'createOrder');
     ok(/if \(orderType === 'company_order' && Array\.isArray\(options\.subUnitIds\)\) \{[\s\S]{0,200}cancelFireAtWillForUnit\(subId/.test(create),
         'при ретрансляции «огонь по готовности» снимается только у взводов-получателей');
-    ok(/\} else \{\s*try \{ cancelFireAtWillForUnit\(toUnitId, orderType\); \} catch \(e\) \{\}/.test(create),
+    // v13.235: ветка дополнена условием «не разведка» — штаб роты по-прежнему не снимает.
+    ok(/\} else if \(!order\.reconControl && !order\.reconDeployment\) \{\s*try \{ cancelFireAtWillForUnit\(toUnitId, orderType\); \} catch \(e\) \{\}/.test(create),
         'у самого штаба роты «огонь по готовности» не снимается');
 
     // функционально: приказ через штаб не трогает приказы штаба, но снимает «огонь по готовности» у взвода

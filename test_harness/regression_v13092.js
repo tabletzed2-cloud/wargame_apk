@@ -85,7 +85,8 @@ test('v13.092 (п.1): жест прокрутки двигает карту и �
   const start = OP_UI.indexOf('  const PAN_THRESHOLD = 7;');
   const end = OP_UI.indexOf('  function installCanvasDrag() {');
   assert(start > 0 && end > start, 'блок прокрутки найден в js/operational_ui.js');
-  const viewport = { scrollLeft: 100, scrollTop: 40 };
+  // v13.235: прокрутка теперь ограничивается размерами области (clampPanViewport).
+  const viewport = { scrollLeft: 100, scrollTop: 40, scrollWidth: 2000, clientWidth: 400, scrollHeight: 2000, clientHeight: 400 };
   const canvas = { classList: { set: new Set(),
     add(c) { this.set.add(c); }, remove(c) { this.set.delete(c); }, contains(c) { return this.set.has(c); } } };
   const sandbox = {
@@ -167,7 +168,7 @@ test('v13.092 (п.2): враг тоже встаёт по координатам
   assert.equal(s.evalCtx('btr'), '1,11', 'БТР врага — по стартовым позициям A.I.R.F.');
   assert.equal(s.evalCtx('auto'), true, 'кому гекса в data нет — тот доразмещается в зоне');
   assert(s.evalCtx('placed') >= 4, 'все вражеские отряды получили гексы');
-  assert.match(s.logs.join('\n'), /Стартовые позиции противника из js\/data\.js: 3 юнит\(ов\)/, 'в журнале — откуда позиции');
+  assert.match(s.logs.join('\n'), /Стартовые позиции противника по сценарию: 3 юнит\(ов\)/, 'в журнале — откуда позиции');
 });
 
 test('v13.092 (п.2): ДОТы врага (BeVe под ИИ) стоят на гексах стартовых позиций', () => {

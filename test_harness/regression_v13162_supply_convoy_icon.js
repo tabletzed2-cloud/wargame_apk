@@ -182,7 +182,8 @@ console.log('== v13.162: иконка транспорта колонны сна
     ok(/<img/.test(carHtml) && carHtml.includes('DAF MC-V'), 'у автомобиля в панели — картинка DAF MC-V', carHtml);
     const porterHtml = s.evalCtx(`supplyAssetIconHtml('porter')`);
     ok(!/<img/.test(porterHtml) && /🎒/.test(porterHtml), 'у носильщика остаётся эмодзи', porterHtml);
-    ok(/\$\{supplyAssetIconHtml\(id\)\}\$\{t\.name\}/.test(HTML), 'список средств снабжения использует новый значок');
+    // v13.235: название средства теперь берётся из supplyAssetName(id)
+    ok(/\$\{supplyAssetIconHtml\(id\)\}\$\{supplyAssetName\(id\)\}/.test(HTML), 'список средств снабжения использует новый значок');
     ok(/const convoySrc = \(typeof supplyConvoyVehicleSrc === 'function'\)/.test(HTML),
         'в списке «Колонны в пути» тоже показывается иконка транспорта');
 }

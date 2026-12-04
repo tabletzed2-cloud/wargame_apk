@@ -247,8 +247,9 @@ test('п.5: «Торговый дух» — 4 выбора, случайная �
 test('п.3–5: все три пути драфта используют общий триггер случайной карты', () => {
   // начальная раздача (commitInitialCampaignCardAssignments), боевой драфт
   // кампании (activateSelectedCampaignCards) и одиночный бой (activateSelectedCards)
-  // sliceFunction не матчит `async function` — срезаем по копии без async.
-  const HTML_SYNC = HTML.replace(/async function /g, 'function ');
+  // v13.235: sliceFunction теперь разбирает исходник целиком и сам находит
+  //    `async function`; копия без async ломала разбор (await вне async).
+  const HTML_SYNC = HTML;
   for (const fn of ['commitInitialCampaignCardAssignments', 'activateSelectedCampaignCards', 'activateSelectedCards']) {
     const body = sliceFunction(HTML_SYNC, fn);
     assert.ok(body.includes('cardSelectionNeedsDebuff('), `${fn} использует cardSelectionNeedsDebuff`);
@@ -259,7 +260,9 @@ test('п.3–5: все три пути драфта используют общ�
 
 test('п.4: блокировка «Мародёрство»/«Анархисты» сохранена', () => {
   assert.ok(HTML.includes('Мародёрство') && HTML.includes('Анархисты'), 'карты упоминаются');
-  assert.ok(/Мародёрство[^<]{0,80}Анархисты[^<]{0,40}не разыгрываются|Анархисты[^<]{0,80}не разыгрываются/.test(HTML),
+  // v13.213: «Анархисты» больше не блокируются — они делают 1–2 отряда автономными;
+  //    «Мародёрство» по-прежнему не разыгрывается.
+  assert.ok(/«Мародёрство» не разыгрывается, а «Анархисты» делают 1–2 отряда автономными/.test(HTML),
     'правило блокировки в текстах сохранено');
 });
 

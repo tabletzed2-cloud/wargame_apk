@@ -116,16 +116,17 @@ console.log('== v13.159: мотоциклетный взвод №4 ==');
     ok(cost(1) === 1, 'дорога: 1 ОД за гекс → 4 гекса за ход', cost(1));
     ok(cost(2) === 2, 'трава: 2 ОД за гекс → 2 гекса', cost(2));
     ok(cost(3) === 2, 'кусты: 2 ОД за гекс → 2 гекса', cost(3));
-    ok(cost(4) === 4, 'лес: 4 ОД за гекс → 1 гекс', cost(4));
+    // v13.235: колёсные (вкл. мотоциклы и велосипеды) в лес вне дороги не заходят.
+    ok(cost(4) === Infinity, 'лес вне дороги мотоциклам недоступен', cost(4));
     ok(cost(5) === Infinity, 'холм непроходим', cost(5));
     const hexes = (col) => Math.floor(4 / cost(col));
-    ok(hexes(1) === 4 && hexes(2) === 2 && hexes(3) === 2 && hexes(4) === 1,
-        'за 4 ОД: 4 / 2 / 2 / 1 гексов', `${hexes(1)}/${hexes(2)}/${hexes(3)}/${hexes(4)}`);
+    ok(hexes(1) === 4 && hexes(2) === 2 && hexes(3) === 2 && hexes(4) === 0,
+        'за 4 ОД: 4 / 2 / 2 / 0 гексов', `${hexes(1)}/${hexes(2)}/${hexes(3)}/${hexes(4)}`);
 
     // велосипедный взвод не изменился
     const bike = { name: '1-й самокатный взвод', type: 'bicycle_platoon', mobility: 'bicycle', maxAp: 4 };
-    ok(s.evalCtx(`getOpMoveCost(${JSON.stringify(bike)}, 0, 1, 4, 1)`) === 2,
-        'самокатный взвод по лесу — по-прежнему 2 ОД за гекс');
+    ok(s.evalCtx(`getOpMoveCost(${JSON.stringify(bike)}, 0, 1, 4, 1)`) === Infinity,
+        'самокатный взвод в лес вне дороги тоже не заходит (v13.235)');
 }
 
 // ───────────── 4. спешивание и пешая скорость ─────────────
@@ -152,7 +153,7 @@ console.log('== v13.159: мотоциклетный взвод №4 ==');
     s.run('globalThis.order2 = { status: "active" }; executeRemountOrder(moto, order2);');
     ok(s.evalCtx("moto.mobility") === 'motorcycle' && s.evalCtx('moto.dismounted') === false,
         'после посадки снова мотоциклетный');
-    ok(s.evalCtx('getOpMoveCost(moto, 0, 1, 4, 1)') === 4, 'и снова лес — 4 ОД');
+    ok(s.evalCtx('getOpMoveCost(moto, 0, 1, 4, 1)') === Infinity, 'и снова в лес не заходит');
 }
 
 // ───────────── 5. карточки применимы ─────────────

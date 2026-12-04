@@ -1,7 +1,8 @@
 'use strict';
-// v13.235 в реальном браузере:
-//  • пулемёт машины: попадание на выпавшей 10 — 2 урона (d10 = 9 → 9 попаданий,
-//    9 урона; d10 = 10 → 10 попаданий, 20 урона), в итоге «из них N на d10 = 10»;
+// v13.235–v13.236 в реальном браузере:
+//  • пулемёт машины: 2 урона только у выстрела с меткостью 10 в очереди со
+//    скорострельностью 10 (все d10 = 10 → 20 урона; очередь 9 и меткость 10 → 9;
+//    очередь 10 и меткость 9 → 10; все 9 → 9);
 //  • подсказки (title) на панели машины: режим огня, как машину видят вражеские
 //    орудия (манёвр, дистанция), станции оружия (очередь, спаренный, урон 2 на 10).
 const assert = require('node:assert/strict');
@@ -46,7 +47,8 @@ const root = path.resolve(__dirname, '..');
         };
         const withDice = (d10, d6, fn) => {
           const o10 = window.rollD10, o6 = window.rollD6, ol = window.log, logs = [];
-          window.rollD10 = () => d10; window.rollD6 = () => d6;
+          const q10 = Array.isArray(d10) ? d10.slice() : null; // [первый бросок, остальные…]
+          window.rollD10 = () => q10 ? (q10.length > 1 ? q10.shift() : q10[0]) : d10; window.rollD6 = () => d6;
           window.log = function (m) { logs.push(String(m)); return ol.apply(this, arguments); };
           try { fn(); } finally { window.rollD10 = o10; window.rollD6 = o6; window.log = ol; }
           return logs;
@@ -66,24 +68,28 @@ const root = path.resolve(__dirname, '..');
           const logs = withDice(d10, 1, () => { prepareTacticalVehicleWeaponAndFire(coax.uniqueKey, 'mg'); mapPickTarget(0); });
           return {lost: before - mgHp(), total: logs.find(l => /Всего выстрелов/.test(l)) || ''}; };
         const mg9 = mgBurst(9), mg10 = mgBurst(10);
+        const burst9acc10 = mgBurst([9, 10]); // скорострельность 9, меткость 10 → по 1 урону
+        const burst10acc9 = mgBurst([10, 9]); // скорострельность 10, меткость 9 → по 1 урону
         selectSquad(0); renderFieldVehiclePanel();
         const tips = {fire: (document.querySelector('#fieldVehiclePanel .armor-fire-mode') || {}).title || '',
           motion: (document.querySelector('#fieldVehiclePanel .armor-target-motion') || {}).title || '',
           station: [...document.querySelectorAll('#fieldVehiclePanel span[title]')].map(e => e.title).join(' | ')};
 
-        return {mg9, mg10, tips};
+        return {mg9, mg10, burst9acc10, burst10acc9, tips};
       });
       assert.equal(result.mg9.lost, 9, 'пулемёт, d10=9: 9 попаданий по 1 урону ' + JSON.stringify(result.mg9));
       assert.equal(result.mg10.lost, 20, 'пулемёт, d10=10: 10 попаданий по 2 урона ' + JSON.stringify(result.mg10));
-      assert.match(result.mg10.total, /из них 10 на d10 = 10 — по 2 урона/);
+      assert.match(result.mg10.total, /из них 10 — очередь 10 и меткость 10, по 2 урона/);
+      assert.equal(result.burst9acc10.lost, 9, 'очередь 9, меткость 10: по 1 урону ' + JSON.stringify(result.burst9acc10));
+      assert.equal(result.burst10acc9.lost, 10, 'очередь 10, меткость 9: по 1 урону ' + JSON.stringify(result.burst10acc9));
       assert.match(result.tips.fire, /С ходу — орудие −3/);
       assert.match(result.tips.motion, /маневрирует — 5\+ и −3/);
       assert.match(result.tips.motion, /9–11: −1/);
       assert.match(result.tips.station, /Спаренный делит башню с орудием/);
-      assert.match(result.tips.station, /выпавшая 10 — 2/);
+      assert.match(result.tips.station, /Если скорострельность очереди выпала 10, выстрел с меткостью 10 — 2 урона/);
 
       assert.deepEqual(errors, [], errors.join('\n'));
-      console.log(`PASS v13.235 ${viewport.width}: vehicle MG hit on a natural 10 deals 2 damage; fire-mode, target-motion and weapon-station tooltips.`);
+      console.log(`PASS v13.235 ${viewport.width}: vehicle MG: 2 damage only for accuracy 10 in a burst of 10; fire-mode, target-motion and weapon-station tooltips.`);
       await browser.close(); browser = null;
     }
   } finally {
