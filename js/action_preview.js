@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.229
+// ⚡ BUILD-МАРКЕР: v13.230
 // Read-only presentation of known consequences. Never roll dice or simulate combat.
 function attackPreviewCost(squad, type) {
     // ⚡ v13.229: оружие машины и амбразуры ДОТа стреляют без ОД — у каждого свой расчёт.
@@ -75,6 +75,11 @@ function buildMapAttackPreview(shooterIdx, enemyIdx, type, extra) {
     if (squad.armor && ['smallArms', 'ordnance', 'vehicle'].includes(type) && typeof tacticalVehicleFireMode === 'function') {
         const mode = tacticalVehicleFireMode(squad);
         if (mode) model.facts.push(`Режим огня: ${mode.label}` + (mode.id === 'stationary' ? ' — без штрафа' : mode.id === 'halt' ? ' — −1' : ' — орудие −3, башенный пулемёт −2, курсовой/кормовой −3'));
+    }
+    // ⚡ v13.230: состояние бронецели для орудий — стоит / движется / маневрирует.
+    if (['ordnance', 'vehicle'].includes(type) && (target.armor || target.isVehicle) && typeof tacticalArmorTargetMotionText === 'function') {
+        const motionText = tacticalArmorTargetMotionText(target);
+        if (motionText) model.facts.push(motionText);
     }
     model.cost = attackPreviewCost(squad, typeof mapResolvedAttackType === 'function' ? mapResolvedAttackType(type,squad,target,extra) : type);
     const ap = getAP(shooterIdx);

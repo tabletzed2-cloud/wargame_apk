@@ -239,7 +239,8 @@ test('9: самокатчики быстрее пехоты, мотоцикли�
 test('10: PTO accuracy counts a completed stationary phase; maneuvering is a vehicle-only defense', () => {
   const attack = sliceFunction(HTML, 'attackVehicle');
   assert.match(attack, /Number\(tacTgt && tacTgt\.tacticalStationaryPhases\) >= 1 \? 2 : 0/);
-  assert.match(attack, /tacticalManeuveringThisPhase \? -1 : 0/);
+  // v13.230: маневрирующая цель — −2 для любого орудия (tacticalArmorTargetMotion).
+  assert.match(attack, /targetMotion && targetMotion\.id === 'maneuvering' \? targetMotion\.mod : 0/);
   assert.match(sliceFunction(HTML, 'nextTurn'), /tacticalAdvanceStationaryPhase\(completedSide\)/);
   assert.match(sliceFunction(HTML, 'renderActiveCardButtons'), /setTacticalVehicleManeuvering/);
   assert.match(TACTICAL_AI, /aiShouldUseVehicleManeuvering/);

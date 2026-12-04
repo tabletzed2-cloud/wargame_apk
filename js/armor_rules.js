@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.229 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.230 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ═══════════════════════════════════════════════════════════════════════════
 // v13.229: БРОНЕТЕХНИКА И ДОТЫ — ХОД, ЭКИПАЖ, РЕЖИМЫ ОГНЯ
 //
@@ -47,6 +47,11 @@ const ARMOR_HULL_AP = { landsverk: 20, cl39: 18, llanero: 18, brugge: 14 };
 const ARMOR_DEFAULT_HULL_AP = { wheeled: 20, tracked: 16 };
 const ARMOR_FOREST_TYPES = ['forest', 'shelled_forest', 'fallen_forest'];
 const ARMOR_TRENCH_OVERRUN_MORALE = 20;
+// ⚡ v13.230: маневрирование (зигзаг, смена скорости): ход ×1,5 ОД, вражеские орудия
+//    −2 к меткости поверх штрафа «цель движется». Включается до начала движения;
+//    короткая остановка прерывает манёвр.
+const ARMOR_MANEUVER_COST_FACTOR = 1.5;
+const ARMOR_MANEUVER_TARGET_PENALTY = -2;
 const VEHICLE_FIRE_MODE_LABELS = {
   stationary: 'Стоя',
   halt: 'С короткой остановки',
@@ -270,6 +275,39 @@ function tacticalResolveTrenchOverrun(vehicle, side, hexKey, mapLike) {
   return affected;
 }
 
+// ─────────────────────────── маневрирование ───────────────────────────
+// Двигалась ли машина в свою последнюю фазу (по ней стреляют в фазе противника,
+// когда movedThisTurn уже сброшен — поэтому опираемся на tacticalStationaryPhases).
+function armorMovedLastOwnPhase(squad) {
+  if (!squad) return false;
+  const phases = Number(squad.tacticalStationaryPhases);
+  return Number.isFinite(phases) ? phases < 1 : !!squad.movedThisTurn;
+}
+function tacticalVehicleManeuverActive(squad) {
+  return !!(squad && (squad.armor || squad.isVehicle) && squad.tacticalManeuveringThisPhase && armorMovedLastOwnPhase(squad));
+}
+// Состояние бронецели для вражеских орудий: стоит / движется / маневрирует.
+// Сложность попадания (attackVehicle): стоит 4+, движется 5+ (на 4+ гексах ещё +1),
+// маневрирует — как «движется» и −2 к броску.
+function tacticalArmorTargetMotion(target) {
+  if (!target || !(target.armor || target.isVehicle)) return null;
+  if (tacticalVehicleManeuverActive(target)) return { id: 'maneuvering', label: 'маневрирует', mod: ARMOR_MANEUVER_TARGET_PENALTY };
+  if (armorMovedLastOwnPhase(target)) return { id: 'moving', label: 'движется', mod: 0 };
+  return { id: 'stationary', label: 'стоит', mod: 0 };
+}
+function tacticalArmorTargetMotionText(target) {
+  const motion = tacticalArmorTargetMotion(target);
+  if (!motion) return '';
+  if (motion.id === 'maneuvering') return 'Цель маневрирует: попадание 5+ и −2 к броску (на 4+ гексах ещё труднее)';
+  if (motion.id === 'moving') return 'Цель движется: попадание 5+ (на 4+ гексах ещё +1)';
+  return 'Цель стоит: попадание 4+';
+}
+// Шаг в режиме маневрирования дороже в 1,5 раза (≈ 2/3 обычной дальности).
+function armorManeuverStepCost(squad, cost) {
+  if (!Number.isFinite(cost) || !squad || !squad.tacticalManeuveringThisPhase) return cost;
+  return cost * ARMOR_MANEUVER_COST_FACTOR;
+}
+
 // «Остановка/наведение» (3 ОД хода): после движения — огонь с короткой остановки
 // (−1 вместо −3), без движения — наведение (+1 башенному оружию в зоне).
 function tacticalVehicleHaltAt(squad, hexKey, options) {
@@ -284,6 +322,11 @@ function tacticalVehicleHaltAt(squad, hexKey, options) {
     : (typeof spendAP === 'function' && spendAP(options.index, cost, 'utility'));
   if (!spent) return { ok: false, reason: 'Недостаточно ОД для остановки/наведения (3 ОД).' };
   const afterMove = !!squad.movedThisTurn;
+  // ⚡ v13.230: остановка прерывает манёвр — для вражеских орудий машина «движется».
+  if (afterMove && squad.tacticalManeuveringThisPhase) {
+    squad.tacticalManeuveringThisPhase = false;
+    try { log(`↪️ «${squad.name}»: остановка прерывает маневрирование — вражеские орудия стреляют как по движущейся цели.`); } catch (e) {}
+  }
   squad.vehicleAim = { hexKey: String(hexKey), fromKey: pos.key, bonus: 1, afterMove };
   if (typeof tacticalHexDirectionFromTo === 'function') squad.turretFacing = tacticalHexDirectionFromTo(pos.key, hexKey) || squad.turretFacing;
   if (typeof tacticalRevealVehicleAimZone === 'function') { try { tacticalRevealVehicleAimZone(squad); } catch (e) {} }

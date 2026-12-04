@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.229
+// ⚡ BUILD-МАРКЕР: v13.230
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -782,7 +782,8 @@
       guardFor: doctrine === 'guard' && assignment ? assignment.guardFor : null };
   }
   function aiShouldUseVehicleManeuvering(squad) {
-    if (!squad || !squad.armor) return false;
+    // ⚡ v13.230: манёвр включается только до начала движения.
+    if (!squad || !squad.armor || squad.movedThisTurn) return false;
     const pos = position(squad, 'enemy');
     if (!pos) return false;
     return (appData.squads || []).some(target => {
@@ -1022,6 +1023,8 @@
   //    наведения на эту цель ещё нет и ОД хватает.
   function aiVehicleHalt(squad, index, shot) {
     if (!squad || !squad.armor || !shot || !shot.target || typeof tacticalVehicleHaltAt !== 'function') return false;
+    // ⚡ v13.230: маневрирующая под огнём орудий машина не останавливается — стреляет с ходу.
+    if (squad.movedThisTurn && squad.tacticalManeuveringThisPhase) return false;
     const cost = typeof VEHICLE_AIM_AP_COST !== 'undefined' ? VEHICLE_AIM_AP_COST : 6;
     if (getTacticalSideAP(squad, 'enemy') < cost) return false;
     const target = position(shot.target, 'player');

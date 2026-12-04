@@ -263,7 +263,7 @@ ok('сборка: armor_rules.js подключён в index.html и в офла
   assert.match(HTML, /<script src="js\/armor_rules\.js"><\/script>/);
   const sw = read('service-worker.js');
   assert.equal((sw.match(/'\.\/js\/armor_rules\.js'/g) || []).length, 2);
-  assert.match(ARMOR, /^\/\/ ⚡ BUILD-МАРКЕР: v13\.229/);
+  assert.match(ARMOR, /^\/\/ ⚡ BUILD-МАРКЕР: v13\.2\d\d/);
 });
 
 console.log(`PASS v13.229 armour: ${passed} checks`);

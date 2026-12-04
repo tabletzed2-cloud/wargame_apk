@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.229 — операция</title>
+  <title>Боевой модуль v13.230 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -23,7 +23,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.229</h1>
+    <h1>⚔️ Боевой модуль v13.230</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -41,7 +41,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.229</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.230</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -88,7 +88,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.229 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.230 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -753,7 +753,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.229';
+var APP_VERSION = 'v13.230';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -20561,11 +20561,16 @@ function changeCrewStatus(ciIndex, newStatus) {
 function setTacticalVehicleManeuvering(enabled) {
   if (!currentSquad || !currentSquad.armor || !appData || !appData.map) return;
   if (getTacticalActiveSide() !== 'player' || !tacticalActionAllowed(currentSquad, 'move')) return;
+  // ⚡ v13.230: манёвр — это весь ход машины в фазе: включается до начала движения.
+  if (enabled && currentSquad.movedThisTurn && !currentSquad.tacticalManeuveringThisPhase) {
+    log(`${currentSquad.name}: маневрирование включается до начала движения в этой фазе.`);
+    return;
+  }
   currentSquad.tacticalManeuveringThisPhase = !!enabled;
   const idx = appData.squads.indexOf(currentSquad);
   const pos = idx >= 0 && typeof getBattleSquadHex === 'function' ? getBattleSquadHex(appData.map.grid, idx, false) : null;
   if (pos && typeof recalcReachable === 'function') recalcReachable(currentSquad, pos.key);
-  try { log(`${currentSquad.name}: режим маневрирования ${enabled ? 'включён (−1 к меткости вражеского ПТО, движение медленнее)' : 'выключен'}.`); } catch (e) {}
+  try { log(`${currentSquad.name}: режим маневрирования ${enabled ? 'включён (вражеские орудия −2 к меткости, ход ×1,5 ОД; остановка прерывает манёвр)' : 'выключен'}.`); } catch (e) {}
   try { saveData(); renderActiveCardButtons(); updateUI(); redrawMap(); } catch (e) {}
 }
 
@@ -21141,12 +21146,14 @@ function renderFieldVehiclePanel() {
     (driverDown ? `<div style="margin:4px 0;color:#e74c3c">🛞 Машина обездвижена — оружие продолжает стрелять.</div>` : '') +
     (stationHtml ? `<div style="margin:4px 0">🔫 Оружие (без ОД, у каждого свой расчёт): ${stationHtml}</div>` : '') +
     `<div style="margin:4px 0;color:${squad.movedThisTurn && !squad.vehicleAim ? '#ffb347' : '#8ee89a'}">${escapeCardHtml(typeof tacticalVehicleFireModeText === 'function' ? tacticalVehicleFireModeText(squad) : '')}</div>` +
+    // ⚡ v13.230: как машину видят вражеские орудия после этой фазы.
+    `<div style="margin:4px 0;color:#aeb9bf">🛡️ Для вражеских орудий: <b>${squad.tacticalManeuveringThisPhase ? (squad.movedThisTurn ? 'маневрирует (5+ и −2)' : 'манёвр включён — начните движение') : squad.movedThisTurn ? 'движется (5+)' : 'стоит (4+)'}</b></div>` +
     `<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center"><b>🔄 ${setupFacing ? 'Курс при размещении (без ОД)' : 'Разворот (1 ОД)'}:</b>`;
   TACTICAL_FIRE_SECTOR_OPTIONS.forEach(opt => {
     const active = opt.id === facing;
     html += `<button onclick="vehicleTurn('${opt.id}')" ${(!canTurn || active) ? 'disabled' : ''} style="min-width:46px;background:${active ? '#7d6608' : '#34495e'}" title="Повернуть на ${opt.label || opt.id}">${VEHICLE_DIRECTION_LABELS[opt.id] || opt.id}</button>`;
   });
-  const haltLabel = squad.movedThisTurn ? '🛑 Короткая остановка и наведение (3 ОД: огонь −1 вместо −3)' : '🎯 Остановка/наведение (3 ОД: +1 башенному оружию в зоне)';
+  const haltLabel = squad.movedThisTurn ? ('🛑 Короткая остановка и наведение (3 ОД: огонь −1 вместо −3)' + (squad.tacticalManeuveringThisPhase ? ' — прервёт манёвр' : '')) : '🎯 Остановка/наведение (3 ОД: +1 башенному оружию в зоне)';
   html += `</div><div style="margin-top:6px"><button onclick="vehicleAcquireTarget()" ${ap >= VEHICLE_AIM_AP_COST && !setupFacing ? '' : 'disabled'} title="Выберите гекс: после движения — огонь с короткой остановки (−1), без движения — +1 башенному оружию по целям в зоне. После остановки можно ехать дальше.">${haltLabel}</button>`;
   if (squad.vehicleAim && (typeof tacticalVehicleAimActive !== 'function' || tacticalVehicleAimActive(squad))) html += squad.movedThisTurn
     ? ` <b style="color:#f1c40f">Короткая остановка сделана: огонь −1</b>`
@@ -21171,7 +21178,9 @@ function renderActiveCardButtons() {
   }
   if (currentSquad.armor && getAP(currentSquadIndex) > 0) {
     const maneuvering = !!currentSquad.tacticalManeuveringThisPhase;
-    moveHtml += `<button onclick="setTacticalVehicleManeuvering(${!maneuvering})" style="background:${maneuvering ? '#8e44ad' : '#555'};font-weight:700;border:2px solid ${maneuvering ? '#d7a4ff' : '#8e44ad'};" title="Медленнее на 0,5 ОД за гекс, но вражеское ПТО получает −1 к меткости">${maneuvering ? '↪️ Маневрирование: ВКЛ' : '↪️ Маневрирование'}</button> `;
+    // ⚡ v13.230: включается только до начала движения; после него можно лишь выключить.
+    const lockedOn = !maneuvering && !!currentSquad.movedThisTurn;
+    moveHtml += `<button onclick="setTacticalVehicleManeuvering(${!maneuvering})" ${lockedOn ? 'disabled' : ''} style="background:${maneuvering ? '#8e44ad' : '#555'};font-weight:700;border:2px solid ${maneuvering ? '#d7a4ff' : '#8e44ad'};" title="Зигзаг и смена скорости: ход ×1,5 ОД (≈ 2/3 дальности), вражеские орудия −2 к меткости. Включается до начала движения; остановка прерывает манёвр.">${maneuvering ? '↪️ Маневрирование: ВКЛ (ход ×1,5, орудия врага −2)' : lockedOn ? '↪️ Маневрирование — только до начала движения' : '↪️ Маневрирование (ход ×1,5, орудия врага −2)'}</button> `;
   }
   let specialHtml = '';
   if (!currentSquad.armor && tacticalIsPtoCrewSquad(currentSquad) && !currentSquad.tacticalPtoAbandoned) {
@@ -23528,7 +23537,10 @@ function getMovementCost(squad, fromKey, toKey, isCrouch, apBudget) {
       if (toLevel > 1 && !hasWinch) return Infinity;
       if (toLevel > 2) return Infinity;
       // ⚡ v13.229: бронетехника — цена местности + подъём (js/armor_rules.js).
-      if (squad.armor && typeof armorTerrainStepCost === 'function') return armorTerrainStepCost(squad, fromHex, toHex);
+      if (squad.armor && typeof armorTerrainStepCost === 'function') {
+        const climbCost = armorTerrainStepCost(squad, fromHex, toHex);
+        return typeof armorManeuverStepCost === 'function' ? armorManeuverStepCost(squad, climbCost) : climbCost;
+      }
       return 4;
     } else {
       return 4;
@@ -23592,7 +23604,11 @@ function getMovementCost(squad, fromKey, toKey, isCrouch, apBudget) {
 
   if (!Number.isFinite(baseCost)) return Infinity;
   if (typeof tacticalIsSlowWeaponCrew === 'function' && tacticalIsSlowWeaponCrew(squad)) baseCost += 1; // пулемётный и ПТО расчёты перемещаются медленнее пехоты
-  if (isVehicleUnit && squad.tacticalManeuveringThisPhase) baseCost += 1; // медленный оборонительный манёвр
+  // ⚡ v13.230: маневрирование бронетехники — ход ×1,5 ОД (≈ 2/3 обычной дальности).
+  if (isVehicleUnit && squad.tacticalManeuveringThisPhase) {
+    if (squad.armor && typeof armorManeuverStepCost === 'function') baseCost = armorManeuverStepCost(squad, baseCost);
+    else baseCost += 1; // медленный оборонительный манёвр
+  }
   return baseCost;
 }
 // ========== ОПЕРАЦИОННАЯ КАРТА ==========
@@ -25568,11 +25584,14 @@ function attackVehicle() {
   accMod += getTacticalMoraleSuppressionAccuracyPenalty(currentSquad);
   const ptoShooter = tacticalCrewWeaponsByType(currentSquad, ['at_gun']).length > 0;
   const stationaryTargetBonus = ptoShooter && armoredTarget && Number(tacTgt && tacTgt.tacticalStationaryPhases) >= 1 ? 2 : 0;
-  const maneuveringTargetPenalty = ptoShooter && armoredTarget && tacTgt && tacTgt.tacticalManeuveringThisPhase ? -1 : 0;
+  // ⚡ v13.230: маневрирующая цель — −2 для ЛЮБОГО орудия (ПТО, танк, САУ, ДОТ), поверх
+  //    сложности «цель движется» (5+). Стоит 4+ → движется 5+ → маневрирует 5+ и −2.
+  const targetMotion = armoredTarget && typeof tacticalArmorTargetMotion === 'function' ? tacticalArmorTargetMotion(tacTgt) : null;
+  const maneuveringTargetPenalty = targetMotion && targetMotion.id === 'maneuvering' ? targetMotion.mod : 0;
   accMod += stationaryTargetBonus + maneuveringTargetPenalty;
 const modParts = [];
 if (stationaryTargetBonus) modParts.push('цель неподвижна +' + stationaryTargetBonus);
-if (maneuveringTargetPenalty) modParts.push('маневрирование цели −1');
+if (maneuveringTargetPenalty) modParts.push('цель маневрирует ' + maneuveringTargetPenalty);
 if (accMod) modParts.push(`точность ${accMod > 0 ? '+' + accMod : accMod}`);
 if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`);
 
