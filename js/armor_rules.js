@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.233 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.234 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ═══════════════════════════════════════════════════════════════════════════
 // v13.229: БРОНЕТЕХНИКА И ДОТЫ — ХОД, ЭКИПАЖ, РЕЖИМЫ ОГНЯ
 //
@@ -388,19 +388,31 @@ function armorManeuverStepCost(squad, cost) {
 //    на каждое попадание бросается d10 (бутылки и ампуломёт — 7+, 40 %;
 //    связка — 6+, 50 %). Урон (d3 от бутылки/бутылкомёта, d4 от ампуломёта и
 //    связки) распределяется по живым членам экипажа и десанту.
+//    ⚡ v13.234: на 8+ — сильный удар: бутылки 2d3, ампуломёт 2d4, связка 3d4.
 //  • Огнемёт по машине с открытой рубкой: 7 из 10 (d10 4+) — струя заливает
 //    рубку: как по пехоте, поражено 50–90 % людей, каждому 2–3 урона.
 //  • Закрытая машина (танк, бронеавтомобиль) экипаж от огня и связок не теряет:
 //    им остаются поджог, ослепление и пробитие брони.
 // ═══════════════════════════════════════════════════════════════════════════
 const ARMOR_OPEN_TOP_FAMILIES = ['llanero', 'brugge'];
+// ⚡ v13.234: на 8+ удар в рубку сильнее — бутылки/бутылкомёт 2d3, ампуломёт 2d4,
+//    связка гранат 3d4 (решение игрока: на 8+ больше урона, связке — ещё больше).
 const ARMOR_OPEN_TOP_CABIN_HITS = {
-  molotov: { roll: 7, die: 3, label: 'бутылка КС' },
-  molotovCrew: { roll: 7, die: 3, label: 'бутылкомёт' },
-  ampulomet: { roll: 7, die: 4, label: 'ампуломёт' },
-  satchel: { roll: 6, die: 4, label: 'связка гранат' },
+  molotov: { roll: 7, die: 3, label: 'бутылка КС', heavy: { roll: 8, dice: 2 } },
+  molotovCrew: { roll: 7, die: 3, label: 'бутылкомёт', heavy: { roll: 8, dice: 2 } },
+  ampulomet: { roll: 7, die: 4, label: 'ампуломёт', heavy: { roll: 8, dice: 2 } },
+  satchel: { roll: 6, die: 4, label: 'связка гранат', heavy: { roll: 8, dice: 3 } },
   flamethrower: { roll: 4, flame: true, label: 'огнемёт' }
 };
+// Урон одного удара в рубку: обычный — 1 кубик, на 8+ — rule.heavy.dice кубиков.
+function armorOpenTopCabinDice(rule, roll) {
+  if (!rule || rule.flame) return 0;
+  return rule.heavy && Number(roll) >= rule.heavy.roll ? rule.heavy.dice : 1;
+}
+function armorOpenTopCabinDamageText(rule, roll) {
+  const dice = armorOpenTopCabinDice(rule, roll);
+  return dice ? `${dice > 1 ? dice : ''}d${rule.die}` : '';
+}
 function armorIsOpenTop(squad) {
   if (!squad || !(squad.armor || squad.isVehicle)) return false;
   if (squad.openTop === true || squad.openTop === false) return squad.openTop;
@@ -447,8 +459,9 @@ function armorOpenTopCabinStrike(vehicle, source, hits, res) {
   if (!Number.isFinite(res.damage)) res.damage = 0;
   const d10 = () => (typeof rollD10 === 'function' ? rollD10() : 1 + Math.floor(Math.random() * 10));
   const rolls = [];
-  let damage = 0, strikes = 0;
+  let damage = 0, strikes = 0, heavy = 0;
   const damagedSquads = new Set();
+  const details = [];
   for (let i = 0; i < hits; i++) {
     const roll = d10();
     rolls.push(roll);
@@ -466,7 +479,11 @@ function armorOpenTopCabinStrike(vehicle, source, hits, res) {
         if (dealt) { damage += dealt; damagedSquads.add(entry.squad); }
       });
     } else {
-      const points = 1 + Math.floor(Math.random() * rule.die);
+      const dice = armorOpenTopCabinDice(rule, roll);
+      if (dice > 1) heavy++;
+      let points = 0;
+      for (let j = 0; j < dice; j++) points += 1 + Math.floor(Math.random() * rule.die);
+      details.push(`d10=${roll}: ${armorOpenTopCabinDamageText(rule, roll)}=${points}${dice > 1 ? ' (сильный удар)' : ''}`);
       for (let j = 0; j < points; j++) {
         const left = armorOpenTopOccupants(vehicle);
         if (!left.length) break;
@@ -478,12 +495,60 @@ function armorOpenTopCabinStrike(vehicle, source, hits, res) {
   }
   const passengersHit = [...damagedSquads].filter(sq => sq !== vehicle).map(sq => sq.name);
   const summary = strikes
-    ? `🔥 Открытая рубка «${vehicle.name}»: ${rule.label} достаёт людей внутри (d10=${rolls.join(', ')}; нужно ${rule.roll}+) — урон ${damage}` +
+    ? `🔥 Открытая рубка «${vehicle.name}»: ${rule.label} достаёт людей внутри (d10=${rolls.join(', ')}; нужно ${rule.roll}+` +
+      (rule.heavy ? `, на ${rule.heavy.roll}+ — ${rule.heavy.dice}d${rule.die}` : '') + `)` +
+      (details.length ? ` [${details.join('; ')}]` : '') + ` — урон ${damage}` +
       (passengersHit.length ? `, задет десант: ${passengersHit.join(', ')}` : '') + '.'
     : `🛡️ Открытая рубка «${vehicle.name}»: ${rule.label} людей внутри не задел (d10=${rolls.join(', ')}; нужно ${rule.roll}+).`;
   try { log(summary); } catch (e) {}
   if (strikes) res.notes.push(`открытая рубка: урон экипажу/десанту ${damage}`);
-  return { rolls, strikes, damage, passengers: passengersHit };
+  return { rolls, strikes, heavy, damage, passengers: passengersHit };
+}
+
+// ⚡ v13.234: справка по правилам бронетехники для панели машины (свёрнутый блок).
+//    Все числа берутся из констант правил, чтобы справка не расходилась с игрой.
+function armorRulesHelpRows(squad) {
+  const sign = v => v > 0 ? '+' + v : v < 0 ? '−' + Math.abs(v) : '0';
+  const bands = ARMOR_GUN_RANGE_BANDS.map((band, i) => {
+    const from = i ? ARMOR_GUN_RANGE_BANDS[i - 1].max + 1 : 1;
+    const to = Number.isFinite(band.max) ? (band.max === from ? String(from) : `${from}–${band.max}`) : `${from}+`;
+    return `${to} — ${sign(band.mod)}`;
+  }).join(', ');
+  const rows = [
+    ['Режим огня', 'стоя — без штрафа (наведение +1 башенному оружию в зоне); с короткой остановки (3 ОД) — −1; с ходу — орудие −3, башенный/спаренный пулемёт −2, курсовой/кормовой −3.'],
+    ['Маневрирование', `включается до начала движения: ход ×${String(ARMOR_MANEUVER_COST_FACTOR).replace('.', ',')} ОД, вражеские орудия ${armorManeuverPenaltyText()} к броску; остановка прерывает манёвр.`],
+    ['Попадание орудий по технике', `цель стоит — 4+, движется — 5+, маневрирует — 5+ и ${armorManeuverPenaltyText()}. Дистанция (гексы): ${bands}. Выпавшая 1 — промах.`],
+    ['Пулемёты машины', `очередь 1d${ARMOR_VEHICLE_MG_SHOT_DIE}; каждый пулемёт — 2 очереди за фазу, огонь без ОД.`],
+    ['Орудие и спаренный', `одна башня. Если жив весь расчёт орудия (танк — командир и заряжающий, САУ — ещё наводчик), спаренный даёт ${ARMOR_COAX_BURSTS_WITH_GUN} очередь и в фазе выстрела орудия; иначе за фазу стреляет что-то одно.`]
+  ];
+  if (squad && armorIsTacticalArmor(squad)) {
+    const gun = armorGunCrewInstance(squad);
+    if (gun) rows.push(['Расчёт башни сейчас', armorTurretCrewFull(squad) ? 'полный — орудие и 1 очередь спаренного за фазу' : 'неполный — орудие ИЛИ спаренный за фазу']);
+  }
+  const cabin = Object.values(ARMOR_OPEN_TOP_CABIN_HITS).map(rule => rule.flame
+    ? `${rule.label} ${rule.roll}+ — струя в рубку (50–90 % людей, по 2–3 урона)`
+    : `${rule.label} ${rule.roll}+ — d${rule.die}, на ${rule.heavy.roll}+ — ${rule.heavy.dice}d${rule.die}`).join('; ');
+  rows.push(['Открытая рубка (БТР Llanero, САУ Brugge)', (squad && armorIsOpenTop(squad) ? 'у этой машины рубка открыта: ' : 'у закрытых машин экипаж от огня и связок не страдает; у открытых: ') +
+    `бросок d10 на каждое попадание — ${cabin}. Урон делится между экипажем и десантом.`]);
+  return rows;
+}
+function armorRulesHelpHtml(squad) {
+  const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  return `<details class="armor-rules-help" style="margin-top:6px"><summary style="cursor:pointer;color:#8ecbff">ℹ️ Правила бронетехники</summary>` +
+    `<ul style="margin:4px 0 0 16px;padding:0;color:#d5dde2">` +
+    armorRulesHelpRows(squad).map(([title, text]) => `<li style="margin:2px 0"><b>${esc(title)}:</b> ${esc(text)}</li>`).join('') +
+    `</ul></details>`;
+}
+// Подсказка в предпросмотре атаки по машине с открытой рубкой.
+function armorOpenTopPreviewText(target, actionId) {
+  const source = actionId === 'molotovThrow' ? 'molotov' : actionId;
+  const rule = ARMOR_OPEN_TOP_CABIN_HITS[source];
+  if (!rule || !target || !(target.armor || target.isVehicle)) return '';
+  if (!armorIsOpenTop(target)) return 'Закрытая машина: экипаж от этого оружия не страдает.';
+  const inside = armorOpenTopOccupants(target).length;
+  return rule.flame
+    ? `Открытая рубка: на ${rule.roll}+ струя заливает рубку — в рубке ${inside} чел.`
+    : `Открытая рубка: на каждое попадание d10 ${rule.roll}+ — урон d${rule.die} людям внутри, на ${rule.heavy.roll}+ — ${rule.heavy.dice}d${rule.die} (в рубке ${inside} чел.)`;
 }
 
 // «Остановка/наведение» (3 ОД хода): после движения — огонь с короткой остановки

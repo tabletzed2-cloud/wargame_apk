@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.233
+// ⚡ BUILD-МАРКЕР: v13.234
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -341,7 +341,9 @@ function mapActionEvalTarget(def, shooterIdx, enemyIdx, extra, shooterSide) {
     if (def.id === 'melee' && tacticalIsMeleeEngaged(shooterSquad) && shooterSquad.meleeOpponentName && shooterSquad.meleeOpponentName !== enemy.name) { out.reason = 'продолжайте текущую рукопашную'; return out; }
     const isVeh = mapActionEnemyIsVehicle(enemy);
     if (def.targets === 'vehicle' && !isVeh) { out.reason = 'цель — не техника'; return out; }
-    if (def.targets === 'infantry' && isVeh) { out.reason = 'по технике так нельзя'; return out; }
+    // ⚡ v13.234: огнемёт (ИИ) может бить по машине с открытой рубкой — струя в рубку.
+    const flameOpenTop = def.id === 'flamethrower' && isVeh && typeof armorIsOpenTop === 'function' && armorIsOpenTop(enemy);
+    if (def.targets === 'infantry' && isVeh && !flameOpenTop) { out.reason = 'по технике так нельзя'; return out; }
     if ((def.id === 'suppressiveFire' || def.id === 'coordinatedSuppressiveFollowup') && mapActionEnemyIsDot(enemy)) {
         out.reason = 'подавление ДОТа недоступно'; return out;
     }
@@ -1946,7 +1948,8 @@ function reportAttackOutcome(kind, data) {
             recordTacticalAwardEnemyDefeat(currentSquad, enemy, idx);
         }
     }
-    const label = (mapActionDefById(kind) || { label: kind }).label;
+    // ⚡ v13.234: брошенная бутылка КС идёт через 'molotovCrew', но подписывается своим действием.
+    const label = (mapActionDefById(kind === 'molotovCrew' && data.source === 'molotov' ? 'molotovThrow' : kind) || { label: kind }).label;
     let text = `${label} → ${res.areaFire ? res.target : `«${enemy.name}»`}: попаданий ${res.hits}`;
     if (res.damage) text += `, урон ${res.damage}`;
     if (res.killed.length) text += `, погибло ${res.killed.length}`;

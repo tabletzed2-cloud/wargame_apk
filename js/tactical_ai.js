@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.233
+// ⚡ BUILD-МАРКЕР: v13.234
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -300,6 +300,13 @@
     const support = crew.some(x => x.weapon.type === 'mg' || x.weapon.type === 'mortar');
     return base + (gun ? 2 : support ? 1 : 0);
   }
+  function openTopTargetBonus(target, actionId) {
+    if (!['molotovThrow', 'molotovCrew', 'ampulomet', 'satchel', 'flamethrower'].includes(actionId)) return 0;
+    if (!(target && (target.armor || target.isVehicle)) || typeof armorIsOpenTop !== 'function' || !armorIsOpenTop(target)) return 0;
+    const inside = typeof armorOpenTopOccupants === 'function' ? armorOpenTopOccupants(target).length : 1;
+    // огнемёт по технике вне назначения (−2) — открытой рубке он как раз опасен
+    return (actionId === 'flamethrower' ? 4 : 2) + Math.min(3, inside) * 0.5;
+  }
   function targetPriority(shooter, target, dist, actionId) {
     const initial = Math.max(1, (target.fighters || []).length);
     const remaining = (target.fighters || []).filter(f => f && Number(f.hp) > 0).length;
@@ -326,7 +333,10 @@
     const heBonus = actionId === 'ordnance' && !vehicle ? heTargetBonus(shooter, target) : null;
     // Бронебойный выстрел по технике (+1) остаётся главной задачей орудия.
     const roleFit = heBonus !== null ? heBonus : (vehicle === antiArmor ? (vehicle && actionId === 'vehicle' ? 3 : 2) : (vehicle ? -2 : 0));
-    return 5 + sapperBonus + specialBonus + motionBonus + Math.min(remaining, 10) * 0.25 + attrition * 2 +
+    // ⚡ v13.234: открытая рубка (БТР Llanero, САУ Brugge) — бутылки, бутылкомёт,
+    //    ампуломёт, связка и огнемёт ранят экипаж и десант: такие машины — цель первой очереди.
+    const openTopBonus = openTopTargetBonus(target, actionId);
+    return 5 + sapperBonus + specialBonus + motionBonus + openTopBonus + Math.min(remaining, 10) * 0.25 + attrition * 2 +
       (headquarters ? 1.5 : 0) + roleFit -
       dist * 0.18 - threatened * 0.04 - Math.max(0, Number(actionId === 'smallArms' || actionId === 'sniper' ? shooter.ammoSmall : shooter.ammoOrdnance) < 4 ? 1 : 0);
   }

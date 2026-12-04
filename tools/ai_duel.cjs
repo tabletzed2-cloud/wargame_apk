@@ -27,7 +27,14 @@ const SCENARIOS = [
     defender: {faction: 'A.I.R.F.', units: ['infantry_platoon']}},
   {id: 'tanks-vs-infantry', title: 'A.I.R.F. танки атакуют BeVe пехоту без ПТО',
     attacker: {faction: 'A.I.R.F.', units: ['tank_platoon']},
-    defender: {faction: 'BeVe', units: ['infantry_platoon']}}
+    defender: {faction: 'BeVe', units: ['infantry_platoon']}},
+  // ⚡ v13.234: машины с открытой рубкой против пехоты с бутылками КС и связками.
+  {id: 'btr-vs-molotov', title: 'A.I.R.F. БТР Llanero + пехота атакуют BeVe пехоту с бутылками КС',
+    attacker: {faction: 'A.I.R.F.', units: ['btr_platoon', 'infantry_platoon']},
+    defender: {faction: 'BeVe', units: ['infantry_platoon'], molotov: true}},
+  {id: 'sau-vs-molotov', title: 'BeVe САУ Brugge + пехота атакуют A.I.R.F. пехоту с бутылками КС',
+    attacker: {faction: 'BeVe', units: ['sau_battery', 'infantry_platoon']},
+    defender: {faction: 'A.I.R.F.', units: ['infantry_platoon'], molotov: true}}
 ];
 
 (async () => {
@@ -70,10 +77,17 @@ const SCENARIOS = [
           openTab(null, 'mapTab'); refreshPlayerInterface();
           Object.assign(standaloneSetupState(), {attackerSide: 'player', entryDirs: ['W']});
           standaloneStartBattle();
+          // бутылки КС у обороняющейся пехоты (как карта «Коктейль Молотова»)
+          if (sc.defender.molotov) appData.map.enemySquads.forEach(s => {
+            if (!s || s.armor || /ДОТ/.test(s.name || '')) return;
+            s.effects = Object.assign({}, s.effects, {molotov: true});
+            s.grenades = Math.max(Number(s.grenades) || 0, 6);
+          });
           const snapshot = list => list.map(s => ({name: s.name, armor: !!s.armor,
             fighters: (s.fighters || []).filter(f => f && Number(f.hp) > 0).length}));
           const startA = snapshot(appData.squads), startB = snapshot(appData.map.enemySquads);
-          const stats = {gunShotsAtArmor: 0, gunHitsAtArmor: 0, heVolleys: 0, gunsKnockedOut: 0, maneuverPhases: 0, overruns: 0, flares: 0};
+          const stats = {gunShotsAtArmor: 0, gunHitsAtArmor: 0, heVolleys: 0, gunsKnockedOut: 0, maneuverPhases: 0, overruns: 0, flares: 0,
+            openTopChecks: 0, openTopStrikes: 0, openTopHeavy: 0, openTopDamage: 0, closedCrewSafe: 0};
           const origLog = window.log;
           let armorAttack = false;
           const allLogs = [];
@@ -87,6 +101,13 @@ const SCENARIOS = [
             if (/^=== ОРУДИЯ \/ МИНОМЁТЫ ===/.test(t)) stats.heVolleys++;
             if (/выведено из строя осколочным/.test(t)) stats.gunsKnockedOut++;
             if (/🚀/.test(t) && /ракет/.test(t)) stats.flares++;
+            if (/Открытая рубка «/.test(t)) {
+              stats.openTopChecks++;
+              if (/достаёт людей внутри/.test(t)) stats.openTopStrikes++;
+              stats.openTopHeavy += (t.match(/сильный удар/g) || []).length;
+              const dmg = t.match(/— урон (\d+)/); if (dmg) stats.openTopDamage += Number(dmg[1]);
+            }
+            if (/закрытая машина — экипаж не задет|закрытая броня — струя/.test(t)) stats.closedCrewSafe++;
             return origLog.apply(this, arguments);
           };
           // ИИ включает манёвр только когда ВИДИТ орудие в 5 гексах — замаскированный ПТО
