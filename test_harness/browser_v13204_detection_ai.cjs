@@ -98,7 +98,7 @@ const root = path.resolve(__dirname, '..');
       const shot=tacticalEnemyAI.selectShot(vehicle,0);
       check(shot && shot.id==='smallArms' && shot.extra.vehicleWeaponKey==='ai-mg','AI selects mounted MG without shells');
       const mgResult=runTacticalAIAction(vehicle,0,shot.id,shot.extra);
-      check(mgResult.ok && mgResult.spentAP && vehicle.ammoSmall<20,'actual enemy dispatch fires selected mounted MG');
+      check(mgResult.ok && mgResult.spentAP===0 && vehicle.ammoSmall<20,'actual enemy dispatch fires selected mounted MG without AP (v13.229) '+JSON.stringify(mgResult));
       // Operational logistics uses the real roster capacities, route terrain,
       // finite stock and ordinary cargo distribution (no operational stubs).
       appData.currentBattleId=null;

@@ -141,7 +141,8 @@ const root = path.resolve(__dirname,'..');
       assert.equal(await page.locator('#attackPreviewConfirm').isEnabled(),true,'mounted cannon can fire across this tactical map');
       const before=await page.evaluate(()=>[getAP(0),appData.squads[0].ammoOrdnance]);
       await page.locator('#attackPreviewConfirm').click();
-      assert(await page.evaluate(before=>getAP(0)<before[0] && appData.squads[0].ammoOrdnance<before[1],before),'actual cannon fire spends AP and shells');
+      // v13.229: оружие машины стреляет без ОД — у каждого ствола свой расчёт.
+      assert(await page.evaluate(before=>getAP(0)===before[0] && appData.squads[0].ammoOrdnance<before[1],before),'actual cannon fire spends shells, not AP');
       const los=await page.evaluate(()=>{
         const gun=appData.squads[0].crewInstances.find(ci=>/Bofors/.test(ci.weaponName));
         appData.squads[0].actionsThisTurn={};appData.map.selectedVehicleFireWeaponKey=gun.uniqueKey;
@@ -176,7 +177,7 @@ const root = path.resolve(__dirname,'..');
         return {allowed:allowed.ok,allowedReason:allowed.reason,wrongSector:wrongSector.ok,reason:wrongSector.reason,spent:before.ap-getAP(0),ammo:before.ammo-squad.ammoSmall,shells:before.shells-squad.ammoOrdnance,kind:appData.map.lastAttackOutcome?.kind};
       });
       assert(machineGun.allowed,'mounted MG also reaches the distant target '+JSON.stringify(machineGun));assert.equal(machineGun.wrongSector,false);assert.match(machineGun.reason,/сектора/);
-      assert.equal(machineGun.spent,2);assert(machineGun.ammo>0);assert.equal(machineGun.shells,0);assert.equal(machineGun.kind,'smallArms');
+      assert.equal(machineGun.spent,0);assert(machineGun.ammo>0);assert.equal(machineGun.shells,0);assert.equal(machineGun.kind,'smallArms');
       assert.deepEqual(errors,[],'no uncaught runtime errors');
       console.log(`PASS v13.220 ${viewport.width}: real saved-DOT reload, explicit solo deployment, stock 49-man BTR boarding/contact/unload, header exits, locked zero-AP setup course, full-map gun/armor/MG fire, AP/ammo and forest/ridge/sector gates.`);
       await browser.close();browser=null;

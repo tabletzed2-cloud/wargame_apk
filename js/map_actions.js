@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.227
+// ⚡ BUILD-МАРКЕР: v13.230
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -445,7 +445,9 @@ function renderMapActionPanel() {
     let html = `<div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:6px;">` +
         (squad.icon ? `<img src="${esc(safeImageUrl(squad.icon))}" alt="" style="height:32px; border-radius:4px;">` : '') +
         `<b style="color:#f1c40f;">${esc(squad.name)}</b>` +
-        `<span>ОД: <b>${fmtAp(ap)}</b>/${fmtAp(maxAp)}</span>` +
+        // ⚡ v13.229: у машины — «ОД хода» (огонь без ОД), у ДОТа ОД нет.
+        (/ДОТ/.test(String(squad.name || '')) ? `<span>Огонь без ОД</span>` :
+            `<span>${squad.armor ? 'ОД хода' : 'ОД'}: <b>${fmtAp(ap)}</b>/${fmtAp(maxAp)}</span>`) +
         `<span>Бойцов: <b>${alive}</b>/${total}</span>` +
         `<span>Дух: ${morale}/${squad.baseMorale}</span>` +
         `<span>${squad.detected ? 'Позиция раскрыта' : 'Не обнаружен'}</span>` +
@@ -560,7 +562,8 @@ function renderMapActionPanel() {
             html += `<button onclick="selectSquad(${idx}); retreatFromMelee();" ${tacticalActionAllowed(squad, 'retreatMelee', true) ? '' : 'disabled'}>↩ Отступить из рукопашной</button>`;
         }
         const meleeEngaged = typeof tacticalIsMeleeEngaged === 'function' && tacticalIsMeleeEngaged(squad);
-        if (squad.armor || squad.isVehicle) html += mapVehicleFireButtons(squad,idx,ap<=0 || routed || !pos || phaseLocked || meleeEngaged);
+        // ⚡ v13.229: оружие машины не зависит от ОД хода — у каждого ствола свой стрелок.
+        if (squad.armor || squad.isVehicle) html += mapVehicleFireButtons(squad,idx,(!squad.armor && ap<=0) || routed || !pos || phaseLocked || meleeEngaged);
         MAP_ACTION_DEFS.forEach(def => {
         if ((squad.armor || squad.isVehicle) && ['smallArms','ordnance','vehicle'].includes(def.id)) return;
         // Player utility controls retain manual DOT-part / hex selection.
@@ -580,7 +583,7 @@ function renderMapActionPanel() {
                 meleeEngaged && !isMeleeAction ? 'Отряд связан рукопашной' : !actionAllowed ? (__tacticalActionRefusal || 'Действие запрещено') :
                 cost != null && ap < cost ? `Нужно ${fmtAp(cost)} ОД, доступно ${fmtAp(ap)}` : noAmmo ? 'Нет снарядов' : noGrenades ? 'Нет гранат' : '';
             // Reason is visible on touch screens, not only in a hover tooltip.
-            html += `<button onclick="mapAction('${def.id}')" ${reason ? 'disabled' : ''}>${mapActionFormatActionLabel(def, squad)}${cost!=null ? ` · ${fmtAp(cost)} ОД` : ''}${reason ? ` — ${esc(reason)}` : ''}</button>`;
+            html += `<button onclick="mapAction('${def.id}')" ${reason ? 'disabled' : ''}>${mapActionFormatActionLabel(def, squad)}${cost!=null ? (cost===0 ? ' · без ОД' : ` · ${fmtAp(cost)} ОД`) : ''}${reason ? ` — ${esc(reason)}` : ''}</button>`;
         });
         // ⚡ v13.225: при пустом магазине кнопка стрельбы не исчезает молча —
         //    игрок видит причину и следующий шаг.
@@ -637,14 +640,16 @@ function renderMapActionPanel() {
                 const cw = cws.find(w => w.name === ci.weaponName);
                 if (!cw || cw.type !== 'mg') return;
                 const dotAllowed = typeof tacticalActionAllowed !== 'function' || tacticalActionAllowed(squad, 'shoot', true);
-                html += `<button onclick="mapAction('dotmg', ${ciIdx})" ${ap < 2 || phaseLocked || meleeEngaged || !dotAllowed ? 'disabled' : ''}>Пулемёт ${ciIdx + 1}-й амбразуры</button>`;
+                // ⚡ v13.229: амбразура стреляет без ОД — 2 очереди за фазу.
+                const dotLeft = typeof getWeaponShotCount === 'function' ? Math.max(0, getWeaponMaxShots(cw) - getWeaponShotCount(squad, ci.uniqueKey)) : 2;
+                html += `<button onclick="mapAction('dotmg', ${ciIdx})" ${dotLeft <= 0 || phaseLocked || meleeEngaged || !dotAllowed ? 'disabled' : ''}>Пулемёт ${ciIdx + 1}-й амбразуры · ${dotLeft}/${getWeaponMaxShots(cw)}</button>`;
             });
         }
         html += `</div>`;
         html += `<div style="margin-top:6px; color:#aaa; font-size:0.85rem;">🚶 Движение: клик по подсвеченному гексу` +
             (phaseLocked ? ' — <span style="color:#e67e22;">сейчас фаза противника</span>' : '') +
             (meleeEngaged ? ' — <span style="color:#e67e22;">связан рукопашной</span>' : '') +
-            (ap <= 0 ? ' — <span style="color:#e74c3c;">ОД закончились</span>' : '') +
+            (ap <= 0 && !/ДОТ/.test(String(squad.name || '')) ? ' — <span style="color:#e74c3c;">' + (squad.armor ? 'ОД хода закончились (оружие стреляет)' : 'ОД закончились') + '</span>' : '') +
             (routed ? ' — <span style="color:#e74c3c;">отряд бежит (дух ≤ 1)</span>' : '') +
             (!pos ? ' — <span style="color:#e74c3c;">сначала разместите отряд («🏷️ Разместить»)</span>' : '') +
             `</div>`;
@@ -752,7 +757,9 @@ function mapShowQuickActionMenu(idx, hexKey, clientX, clientY) {
         try { show = def.show(squad); } catch (e) { show = false; }
         if (!show) return;
         const isMelee = def.id === 'melee';
-        const disabled = disableBase || ap <= 0 || (meleeEngaged && !isMelee) ||
+        // ⚡ v13.229: стрельба машины/ДОТа не зависит от ОД.
+        const freeFire = !isMelee && typeof tacticalFreeStationFire === 'function' && tacticalFreeStationFire(squad);
+        const disabled = disableBase || (ap <= 0 && !freeFire) || (meleeEngaged && !isMelee) ||
             !((isMelee ? meleeAllowed : attackAllowed));
         html += button(`attack:${def.id}`, mapActionFormatActionLabel(def, squad), disabled);
         actionCount++;
@@ -793,7 +800,8 @@ function mapShowQuickActionMenu(idx, hexKey, clientX, clientY) {
             const cw = cws.find(w => w.name === ci.weaponName);
             if (!cw || cw.type !== 'mg') return;
             const dotAllowed = typeof tacticalActionAllowed !== 'function' || tacticalActionAllowed(squad, 'shoot', true);
-            html += button(`dotmg:${ciIdx}`, `🏰 Пулемёт ${ciIdx + 1}-й амбразуры`, disableBase || ap < 2 || meleeEngaged || !dotAllowed);
+            const dotLeft = typeof getWeaponShotCount === 'function' ? Math.max(0, getWeaponMaxShots(cw) - getWeaponShotCount(squad, ci.uniqueKey)) : 2;
+            html += button(`dotmg:${ciIdx}`, `🏰 Пулемёт ${ciIdx + 1}-й амбразуры · ${dotLeft}/${getWeaponMaxShots(cw)}`, disableBase || dotLeft <= 0 || meleeEngaged || !dotAllowed);
             actionCount++;
         });
     }
@@ -866,7 +874,7 @@ function mapTargetFirstOptions(idx, hexKey) {
         let reason = '';
         let target = null;
         if (squad.isRouting) reason = 'отряд бежит';
-        else if (ap <= 0) reason = 'нет ОД';
+        else if (ap <= 0 && !(!isMelee && typeof tacticalFreeStationFire === 'function' && tacticalFreeStationFire(squad))) reason = 'нет ОД';
         else if (meleeEngaged && !isMelee) reason = 'связан рукопашной';
         else if (!allowed) reason = 'действие сейчас недоступно';
         else {
@@ -1942,14 +1950,19 @@ function mapVehicleFireButtons(squad,index,locked) {
     return (squad.crewInstances || []).map(ci=>{
         const weapon=weapons.find(w=>w && w.name===ci.weaponName);
         if (!weapon || !['mg','at_gun','tank_gun','mortar'].includes(weapon.type)) return '';
-        const alive=(ci.fighterIndices || []).some(i=>squad.fighters[i]?.hp>0 && !squad.fighters[i].isAway);
+        // ⚡ v13.229: готовность ствола — свой расчёт, БК, лимит фазы, общая башня орудия
+        //    и спаренного пулемёта; причина видна прямо на кнопке.
+        const ready=typeof tacticalCrewStationReady==='function' ? tacticalCrewStationReady(squad,ci,weapon) : null;
+        const alive=ready ? true : (ci.fighterIndices || []).some(i=>squad.fighters[i]?.hp>0 && !squad.fighters[i].isAway);
         const ammo=Number(squad[weapon.type==='mg'?'ammoSmall':'ammoOrdnance'])>0;
         const shots=typeof getWeaponShotCount!=='function' || getWeaponShotCount(squad,ci.uniqueKey)<getWeaponMaxShots(weapon);
         const allowed=typeof tacticalActionAllowed!=='function' || tacticalActionAllowed(squad,'shoot',true);
-        const disabled=locked || !allowed || !alive || !ammo || !shots || ci.active===false || ci.deployed===false ||
-            ['destroyed','blinded'].includes(ci.status) || !tacticalBtrCanFire(squad);
+        const disabled=locked || !allowed || (ready ? !ready.ok : (!alive || !ammo || !shots || ci.active===false || ci.deployed===false ||
+            ['destroyed','blinded'].includes(ci.status) || !tacticalBtrCanFire(squad)));
         const sector=tacticalVehicleWeaponSectorLabel(squad,weapon.name,weapon.type,ci);
+        const left=typeof getWeaponShotCount==='function' ? Math.max(0,getWeaponMaxShots(weapon)-getWeaponShotCount(squad,ci.uniqueKey)) : null;
+        const note=ready && !ready.ok ? ` — ${ready.reason}` : (left!=null && weapon.type==='mg' ? ` · ${left}/${getWeaponMaxShots(weapon)}` : '');
         const call=`selectSquad(${index});prepareTacticalVehicleWeaponAndFire(${JSON.stringify(ci.uniqueKey)},${JSON.stringify(weapon.type)})`;
-        return `<button ${disabled?'disabled':`onclick="${esc(call)}"`}>${esc(weapon.name)} · ${esc(sector)}</button>`;
+        return `<button ${disabled?'disabled':`onclick="${esc(call)}"`}>${esc(weapon.name)} · ${esc(sector)}${esc(note)}</button>`;
     }).join('');
 }

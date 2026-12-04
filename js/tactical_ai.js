@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.227
+// ⚡ BUILD-МАРКЕР: v13.230
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -29,7 +29,27 @@
   function targetVisible(squad) {
     return !!(squad && squad.detected && squad.hidden !== true && !squad.camouflaged && alive(squad));
   }
-  function disembarkBtrPassengerWhenUseful(carrier) {
+  // ⚡ v13.228: когда БТР высаживает десант. Раньше — только если обнаруженный
+  //    противник уже в 2 гексах; без обнаруженных целей десант не выходил никогда.
+  //    Теперь десант выходит: в 2 гексах от обнаруженного противника; у объекта
+  //    атаки (2 гекса), если противник не обнаружен; когда БТР обездвижен/не может
+  //    ехать дальше; с 5-го раунда — в любом случае, чтобы пехота не «каталась» весь бой.
+  function transportShouldDismount(carrier, pos, options) {
+    options = options || {};
+    if (options.force) return true;
+    const visible = (appData.squads || []).map(target => targetVisible(target) && position(target, 'player')).filter(Boolean);
+    if (visible.some(t => hexGridDistance(pos.col, pos.row, t.col, t.row) <= 2)) return true;
+    if (carrier.isImmobilized) return true;
+    const round = typeof tacticalRoundNumber === 'function' ? Number(tacticalRoundNumber()) || 1
+      : (typeof currentTurn !== 'undefined' ? Math.ceil((Number(currentTurn) || 1) / 2) : 1);
+    if (round >= 5) return true;
+    if (!visible.length) {
+      const goal = aiAdvanceObjective([], pos);
+      if (goal && hexGridDistance(pos.col, pos.row, goal.col, goal.row) <= 2) return true;
+    }
+    return false;
+  }
+  function disembarkBtrPassengerWhenUseful(carrier, options) {
     if (!carrier || !/БТР|BTR/i.test(String(carrier.name || '')) || carrier.embarkedSquadIndex == null) return false;
     const map = appData && appData.map;
     const carrierIndex = (map && map.enemySquads || []).indexOf(carrier);
@@ -37,12 +57,7 @@
     const passenger = (map && map.enemySquads || [])[passengerIndex];
     const pos = carrierIndex >= 0 ? position(carrier, 'enemy') : null;
     if (!map || !map.grid || !passenger || !pos || !alive(passenger)) return false;
-    const nearbyTarget = (appData.squads || []).some(target => {
-      if (!targetVisible(target)) return false;
-      const targetPos = position(target, 'player');
-      return targetPos && hexGridDistance(pos.col, pos.row, targetPos.col, targetPos.row) <= 2;
-    });
-    if (!nearbyTarget) return false;
+    if (!transportShouldDismount(carrier, pos, options)) return false;
     const cost = typeof getActionCost === 'function' ? getActionCost(carrier, 'load') : 1;
     const ap = getTacticalSideAP(carrier, 'enemy');
     if (!(cost > 0) || ap < cost) return false;
@@ -177,7 +192,10 @@
     const dot = typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(squad);
     if (dot) {
       weaponCrewEntries(squad, ['mg']).forEach(x => {
-        if (Number(squad.ammoSmall) > 0) out.push({ id: 'dotmg', extra: x.index, reserve: Number(squad.ammoSmall) });
+        // ⚡ v13.229: амбразура стреляет без ОД — 2 очереди за фазу.
+        const used = typeof getWeaponShotCount === 'function' ? getWeaponShotCount(squad, x.ci.uniqueKey) : 0;
+        const max = typeof getWeaponMaxShots === 'function' ? getWeaponMaxShots(x.weapon) : 2;
+        if (Number(squad.ammoSmall) > 0 && used < max) out.push({ id: 'dotmg', extra: x.index, reserve: Number(squad.ammoSmall) });
       });
     } else {
       if (!squad.armor && Number(squad.grenades) > 0) {
@@ -190,6 +208,11 @@
       if (!squad.armor) out.push({ id: 'melee', reserve: 0 });
       if (squad.armor && Number(squad.ammoSmall)>0 && tacticalBtrCanFire(squad)) {
         weaponCrewEntries(squad,['mg']).forEach(x=>{
+          // ⚡ v13.229: свой стрелок у каждого пулемёта, общая башня орудия и спаренного.
+          if (typeof tacticalCrewStationReady === 'function') {
+            if (tacticalCrewStationReady(squad, x.ci, x.weapon).ok) out.push({id:'smallArms',extra:{vehicleWeaponKey:x.ci.uniqueKey},reserve:Number(squad.ammoSmall)});
+            return;
+          }
           const used=typeof getWeaponShotCount==='function'?getWeaponShotCount(squad,x.ci.uniqueKey):0;
           const max=typeof getWeaponMaxShots==='function'?getWeaponMaxShots(x.weapon):1;
           if (used<max) out.push({id:'smallArms',extra:{vehicleWeaponKey:x.ci.uniqueKey},reserve:Number(squad.ammoSmall)});
@@ -244,15 +267,20 @@
       if (!crew || !weapon || !pos || !tacticalVehicleWeaponCanTarget(shooter,weapon.name,weapon.type,pos.key,crew)) return false;
     }
     if (['panzerblinde','thermite','flamethrower'].includes(action.id)) return dist <= 1;
-    if (action.id === 'vehicle') return !!shooter.armor || dist <= 8;
-    if (action.id === 'ordnance') {
-      const usable = weaponCrewEntries(shooter, ['at_gun', 'mortar', 'tank_gun']).filter(x => {
+    // ⚡ v13.228: «по технике» тоже требует готового орудия (лимит выстрелов, дальность).
+    //    Раньше у машины ИИ это действие считалось доступным всегда: после выстрела
+    //    пушки ИИ выбирал его снова, получал отказ и прекращал ход — танк не стрелял
+    //    и не ехал дальше.
+    if (action.id === 'ordnance' || action.id === 'vehicle') {
+      const types = action.id === 'vehicle' ? ['at_gun', 'tank_gun'] : ['at_gun', 'mortar', 'tank_gun'];
+      const usable = weaponCrewEntries(shooter, types).filter(x => {
         if (x.weapon.type === 'mortar' && (target.armor || target.isVehicle)) return false;
         const maxRange = typeof getTacticalCrewWeaponRange === 'function'
           ? getTacticalCrewWeaponRange(x.weapon, shooter) : Number(x.weapon.effectiveRange || 99);
         const used = typeof getWeaponShotCount === 'function' ? getWeaponShotCount(shooter, x.ci.uniqueKey) : 0;
         const shots = typeof getWeaponMaxShots === 'function' ? getWeaponMaxShots(x.weapon) : 1;
-        return dist <= maxRange && used < shots;
+        const shared = shooter.armor && typeof tacticalTurretShareBlock === 'function' && tacticalTurretShareBlock(shooter, x.ci, x.weapon);
+        return dist <= maxRange && used < shots && !shared;
       });
       return usable.length > 0;
     }
@@ -272,8 +300,9 @@
     }
     return dist <= 8;
   }
-  function selectShot(squad, shooterIndex) {
-    const options = actionOptions(squad);
+  function shotKey(action) { return `${action.id}|${JSON.stringify(action.extra ?? null)}`; }
+  function selectShot(squad, shooterIndex, exclude) {
+    const options = actionOptions(squad).filter(action => !(exclude && exclude.has(shotKey(action))));
     const candidates = [];
     options.forEach(action => {
       let available = [];
@@ -295,7 +324,7 @@
           const estimate = Number(armor.side ?? armor.front ?? armor.rear) || 10;
           extra = Math.min(Number(squad.grenades) || 1, Math.max(1, Math.ceil(estimate / 7) + 1));
         }
-        candidates.push({ ...action, extra, target: item.squad, targetIndex: item.idx, distance, score });
+        candidates.push({ ...action, extra, key: shotKey(action), target: item.squad, targetIndex: item.idx, distance, score });
       });
     });
     candidates.sort((a, b) => b.score - a.score);
@@ -563,6 +592,13 @@
     if (progress < 1) return null;
     const threats = (appData.squads || []).filter(targetVisible).map(t => position(t, 'player')).filter(Boolean);
     const nearThreat = threats.length ? Math.min(...threats.map(t => hexGridDistance(col, row, t.col, t.row))) : 99;
+    if (mode === 'transport') {
+      if (nearThreat < 2) return null;
+      const exposedToGuns = (appData.squads || []).filter(t => targetVisible(t) &&
+        (weaponCrewEntries(t, ['at_gun', 'tank_gun']).length || t.armor)).map(t => position(t, 'player')).filter(Boolean)
+        .filter(t => hexGridDistance(col, row, t.col, t.row) <= 4).length;
+      return progress * 1.0 + cover * 0.35 - exposedToGuns * 0.8 - spent * 0.02;
+    }
     if (mode === 'advance-support') {
       // огневая поддержка идёт за стрелками и останавливается на дистанции огня
       const riflemen = (appData.map.enemySquads || []).filter((s, i) => i !== selfIndex && alive(s) && ['rifle', 'sapper', 'recon'].includes(squadRole(s)))
@@ -637,7 +673,11 @@
     let positional = null;
     const aiAttacking = battleIsAttacker();
     if (hunting) doctrine = 'assault'; // сближение с техникой — обычная ветка «assault» ниже
-    else if (doctrine === 'support') {
+    else if (role === 'transport' && doctrine !== 'fallback' && doctrine !== 'breakthrough') {
+      // ⚡ v13.228: БТР с десантом везёт пехоту к рубежу высадки (2 гекса от
+      //    обнаруженного противника), а не врезается в его позиции.
+      positional = 'transport';
+    } else if (doctrine === 'support') {
       if (aiAttacking && !selectShot(squad, shooterIndex)) positional = 'advance-support';
       else return null;
     } else if (doctrine === 'hold' || (doctrine === 'counterattack' && supportRole)) {
@@ -742,7 +782,8 @@
       guardFor: doctrine === 'guard' && assignment ? assignment.guardFor : null };
   }
   function aiShouldUseVehicleManeuvering(squad) {
-    if (!squad || !squad.armor) return false;
+    // ⚡ v13.230: манёвр включается только до начала движения.
+    if (!squad || !squad.armor || squad.movedThisTurn) return false;
     const pos = position(squad, 'enemy');
     if (!pos) return false;
     return (appData.squads || []).some(target => {
@@ -808,6 +849,7 @@
       squad.hexPos = next.split(',').map(Number);
       if (typeof tacticalResolveArmoredWeaponContact === 'function') {
         try { tacticalResolveArmoredWeaponContact(squad, 'enemy', next, map); } catch (e) {}
+        try { if (typeof tacticalResolveTrenchOverrun === 'function') tacticalResolveTrenchOverrun(squad, 'enemy', next, map); } catch (e) {}
       }
       if (typeof tacticalMarkSquadMoved === 'function') tacticalMarkSquadMoved(squad);
       else squad.movedThisTurn = true;
@@ -912,9 +954,19 @@
     // A loaded carrier's task is delivery, not spending its movement AP on MG fire.
     const delivering = squadRole(squad) === 'transport';
     let fired = 0;
-    while (!delivering && fired < MAX_ACTIONS_PER_SQUAD && getTacticalSideAP(squad, 'enemy') > 0 && !tacticalIsMeleeEngaged(squad)) {
-      const shot = selectShot(squad, index);
+    // Отказ одного действия (лимит ствола, сектор, БК) не завершает ход отряда:
+    // это действие исключается, и ИИ пробует следующее лучшее.
+    const refused = new Set();
+    // ⚡ v13.229: машина и ДОТ стреляют без ОД — каждое оружие своим расчётом; лимит —
+    //    готовность станций (1 атака орудия, 2 очереди пулемёта за фазу).
+    const freeFire = typeof tacticalFreeStationFire === 'function' && tacticalFreeStationFire(squad);
+    const maxActions = freeFire ? 8 : MAX_ACTIONS_PER_SQUAD;
+    const canAct = () => freeFire || getTacticalSideAP(squad, 'enemy') > 0;
+    while (!delivering && fired < maxActions && canAct() && !tacticalIsMeleeEngaged(squad)) {
+      const shot = selectShot(squad, index, refused);
       if (!shot) break;
+      // Стоящая машина обороны с запасом ОД сначала наводится (+1 башенному оружию).
+      if (freeFire && squad.armor && !squad.movedThisTurn && chooseDoctrine(squad) === 'hold') aiVehicleHalt(squad, index, shot);
       // An attacking maneuver unit must not spend its last movement AP on
       // repeated distant volleys. Keep one legal approach step, then fire again.
       if (battleIsAttacker() && shot.distance > 3 && ['rifle','sapper','vehicle','transport'].includes(squadRole(squad))) {
@@ -927,11 +979,15 @@
         }
       }
       const result = runTacticalAIAction(squad, shot.targetIndex, shot.id, shot.extra);
-      if (!result || !result.ok) break;
+      if (!result || !result.ok) {
+        refused.add(shot.key);
+        if (refused.size >= 4) break;
+        continue;
+      }
       stats.attacks++;
       fired++;
       if (shot.id === 'suppressiveFire') applyCoordinatedSuppression(squad, shot.target);
-      if (!result.spentAP) break;
+      if (!result.spentAP && !freeFire) break;
       if (!alive(squad) || tacticalIsMeleeEngaged(squad)) break;
     }
     if (alive(squad) && !tacticalIsMeleeEngaged(squad)) {
@@ -941,20 +997,74 @@
         stats.smoke++;
         plan = movementPlan(squad, index);
       }
-      if (plan && moveSquad(squad, index, plan)) stats.moves++;
+      const movedNow = !!(plan && moveSquad(squad, index, plan));
+      if (movedNow) stats.moves++;
       tryAdrenalineStep(squad,index,stats);
-      disembarkBtrPassengerWhenUseful(squad);
+      // БТР, который больше не может продвинуться к рубежу, высаживает десант на месте.
+      disembarkBtrPassengerWhenUseful(squad, { force: delivering && !movedNow });
       let followup = 0;
-      while (followup < 2 && getTacticalSideAP(squad, 'enemy') > 0 && !tacticalIsMeleeEngaged(squad)) {
-        const shot = selectShot(squad, index);
+      while (followup < (freeFire ? 8 : 2) && canAct() && !tacticalIsMeleeEngaged(squad)) {
+        const shot = selectShot(squad, index, refused);
         if (!shot) break;
+        // ⚡ v13.229: после движения машина делает короткую остановку (3 ОД):
+        //    огонь с −1 вместо −3 «с ходу».
+        if (freeFire && squad.armor && squad.movedThisTurn) aiVehicleHalt(squad, index, shot);
         const result = runTacticalAIAction(squad, shot.targetIndex, shot.id, shot.extra);
-        if (!result || !result.ok || !result.spentAP) break;
+        if (!result || !result.ok) { refused.add(shot.key); if (refused.size >= 4) break; continue; }
+        if (!result.spentAP && !freeFire) break;
         stats.attacks++;
         if (shot.id === 'suppressiveFire') applyCoordinatedSuppression(squad, shot.target);
         followup++;
       }
+      faceArmorThreat(squad, index);
     }
+  }
+  // ⚡ v13.229: «Остановка/наведение» машины ИИ (3 ОД хода) по гексу цели, если
+  //    наведения на эту цель ещё нет и ОД хватает.
+  function aiVehicleHalt(squad, index, shot) {
+    if (!squad || !squad.armor || !shot || !shot.target || typeof tacticalVehicleHaltAt !== 'function') return false;
+    // ⚡ v13.230: маневрирующая под огнём орудий машина не останавливается — стреляет с ходу.
+    if (squad.movedThisTurn && squad.tacticalManeuveringThisPhase) return false;
+    const cost = typeof VEHICLE_AIM_AP_COST !== 'undefined' ? VEHICLE_AIM_AP_COST : 6;
+    if (getTacticalSideAP(squad, 'enemy') < cost) return false;
+    const target = position(shot.target, 'player');
+    const own = position(squad, 'enemy');
+    if (!target || !own) return false;
+    const aim = squad.vehicleAim;
+    if (aim && aim.fromKey === own.key && typeof tacticalAimZoneKeys === 'function') {
+      const night = typeof isNightTime === 'function' && isNightTime();
+      if (tacticalAimZoneKeys(squad, own.key, night, appData.map.grid, typeof TACTICAL_MAP_SIZE === 'number' ? TACTICAL_MAP_SIZE : 20).includes(target.key)) return false;
+    }
+    const context = { side: 'enemy', ai: true, squad, index };
+    if (!tacticalActionAllowed(squad, 'utility', true, context)) return false;
+    return !!tacticalVehicleHaltAt(squad, target.key, context).ok;
+  }
+  // ⚡ v13.228: машина ИИ с остатком ОД разворачивается лбом к ближайшей
+  //    обнаруженной противотанковой угрозе (орудие, ПТО, техника с пушкой),
+  //    а не подставляет борт или корму, как раньше.
+  function faceArmorThreat(squad, index) {
+    if (!squad || !squad.armor || !alive(squad) || squad.isImmobilized ||
+        typeof vehicleSetFacing !== 'function' || typeof tacticalHexInFireSector !== 'function' ||
+        typeof TACTICAL_FIRE_SECTOR_OPTIONS === 'undefined') return false;
+    const pos = position(squad, 'enemy');
+    if (!pos) return false;
+    const cost = typeof getActionCost === 'function' ? getActionCost(squad, 'turn') : 2;
+    if (getTacticalSideAP(squad, 'enemy') < cost) return false;
+    const threat = (appData.squads || []).map(t => ({ t, pos: targetVisible(t) && position(t, 'player') }))
+      .filter(x => x.pos && weaponCrewEntries(x.t, ['at_gun', 'tank_gun']).length)
+      .map(x => ({ ...x, d: hexGridDistance(pos.col, pos.row, x.pos.col, x.pos.row) }))
+      .filter(x => x.d >= 1 && x.d <= 10).sort((a, b) => a.d - b.d)[0];
+    if (!threat) return false;
+    const facing = typeof vehicleFacingDir === 'function' ? vehicleFacingDir(squad) : squad.facing;
+    if (facing && tacticalHexInFireSector(pos.key, threat.pos.key, facing, 120)) return false;
+    const dir = TACTICAL_FIRE_SECTOR_OPTIONS.find(o => tacticalHexInFireSector(pos.key, threat.pos.key, o.id, 60)) ||
+      TACTICAL_FIRE_SECTOR_OPTIONS.find(o => tacticalHexInFireSector(pos.key, threat.pos.key, o.id, 120));
+    if (!dir || dir.id === facing) return false;
+    const context = { side: 'enemy', ai: true, squad, index };
+    if (!tacticalActionAllowed(squad, 'utility', true, context) || !spendTacticalSideAP(squad, cost, 'utility', context)) return false;
+    vehicleSetFacing(squad, dir.id);
+    log(`🧭 «${squad.name}» развернулся лбом к «${threat.t.name}».`);
+    return true;
   }
   function considerEnemyFlare() {
     if (!appData || !appData.enemyFlareAvailable || Number(appData.enemyFlareTurn) !== (Number(currentTurn) || 1) ||
@@ -1038,6 +1148,8 @@
     chooseDoctrine,
     prepareStealthManeuver,
     deployDefensiveSmoke,
+    faceArmorThreat,
+    actionOptions,
     moveSquad,
     applyCoordinatedSuppression,
     considerEnemyFlare

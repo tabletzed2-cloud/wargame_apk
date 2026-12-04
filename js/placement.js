@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.227
+// ⚡ BUILD-МАРКЕР: v13.230
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
@@ -1412,4 +1412,49 @@ function standaloneDeploymentPlan(list, side, attackerEdgeKeys, isAttacker) {
         result.push({ idx, key, squad, role });
     });
     return result;
+}
+
+// ⚡ v13.228: ИИ-атакующий в одиночном бою сажает пехоту в свои БТР перед боем
+//    (до 10 бойцов на машину, несколько небольших отрядов могут ехать вместе).
+//    Тяжёлые расчёты (миномёты, ПТО), штабы и укрепления остаются пешими.
+function standaloneAIEmbarkTransports() {
+    const setup = typeof standaloneSetupState === 'function' ? standaloneSetupState() : {};
+    if (setup.attackerSide !== 'enemy' || !appData || !appData.map || !appData.map.grid) return 0;
+    const map = appData.map, grid = map.grid, list = map.enemySquads || [];
+    const alive = s => s && !s.isDestroyed && !s.isRetreated && !s.isSurrendered && (s.fighters || []).some(f => f && Number(f.hp) > 0);
+    const posOf = idx => typeof getBattleSquadHex === 'function' ? getBattleSquadHex(grid, idx, true) : null;
+    const weapons = s => (typeof getFactionCrewWeapons === 'function' ? getFactionCrewWeapons(s.faction) || [] : []);
+    const heavy = s => (s.crewInstances || []).some(ci => { const w = weapons(s).find(x => x && x.name === ci.weaponName); return w && ['mortar', 'at_gun', 'tank_gun'].includes(w.type); });
+    const seated = new Set();
+    list.forEach(host => (typeof tacticalBtrPassengerIndices === 'function' ? tacticalBtrPassengerIndices(host) : []).forEach(i => seated.add(i)));
+    const carriers = list.map((s, idx) => ({ s, idx, pos: posOf(idx) }))
+        .filter(x => alive(x.s) && x.s.armor && /БТР|BTR/i.test(String(x.s.name || '')) && x.s.embarkedSquadIndex == null && x.pos);
+    if (!carriers.length) return 0;
+    const priority = s => /штаб|командир|hq/i.test(String(s.name || '')) ? 3 : /пулем/i.test(String(s.name || '')) ? 1 : 0;
+    const candidates = list.map((s, idx) => ({ s, idx, pos: posOf(idx), size: (s.fighters || []).filter(f => f && Number(f.hp) > 0).length }))
+        .filter(x => alive(x.s) && x.pos && !x.s.armor && !x.s.isVehicle && !x.s.hidden && !seated.has(x.idx) &&
+            x.size > 0 && x.size <= 10 && !standaloneSquadIsFortification(x.s) && !heavy(x.s) && priority(x.s) < 3);
+    let loaded = 0;
+    carriers.forEach(carrier => {
+        let seats = 10;
+        const load = [];
+        candidates.filter(c => !seated.has(c.idx))
+            .sort((a, b) => priority(a.s) - priority(b.s) ||
+                hexGridDistance(carrier.pos.col, carrier.pos.row, a.pos.col, a.pos.row) - hexGridDistance(carrier.pos.col, carrier.pos.row, b.pos.col, b.pos.row) ||
+                b.size - a.size)
+            .forEach(c => { if (c.size <= seats) { load.push(c); seats -= c.size; seated.add(c.idx); } });
+        if (!load.length) return;
+        const host = carrier.s;
+        host.embarkedAdditionalPassengers = [];
+        load.forEach((c, j) => {
+            if (!j) { host.embarkedSquadIndex = c.idx; host.embarkedSquadName = c.s.name; host.embarkedSquadOwner = c.s.opUnitName || null; }
+            else host.embarkedAdditionalPassengers.push({ index: c.idx, name: c.s.name, owner: c.s.opUnitName || null });
+            Object.values(grid).forEach(cell => { if (cell && Array.isArray(cell.enemySquadIds)) cell.enemySquadIds = cell.enemySquadIds.filter(i => i !== c.idx); });
+            delete c.s.hexPos;
+            c.s.hidden = true;
+            loaded++;
+        });
+        try { log(`🚌 ИИ: в «${host.name}» сели ${load.map(c => '«' + c.s.name + '»').join(', ')} (${10 - seats} бойц.).`); } catch (e) {}
+    });
+    return loaded;
 }

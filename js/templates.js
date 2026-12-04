@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.227 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.230 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // v13.062: AIRF reconnaissance platoon HQ icon.
 // ⚡ v13.059: current release squad templates.
 // ==================== ШАБЛОНЫ ОТРЯДОВ ====================
@@ -235,7 +235,7 @@ const SQUAD_TEMPLATES = [
           ],
           "crewInstances":[
             {"weaponName": "37-мм Bofors", "fighterIndices": [3, 4], "active": true },
-            {"weaponName": "Пулемёт Schwarzlose танковый", "sectorRole": "bow", "fighterIndices": [0], "active": true },
+            {"weaponName": "Пулемёт Schwarzlose танковый", "sectorRole": "bow", "fighterIndices": [1], "active": true },
             {"weaponName": "Пулемёт Schwarzlose танковый", "sectorRole": "coax", "fighterIndices": [3, 4], "active": true },
             {"weaponName": "Пулемёт Schwarzlose танковый", "sectorRole": "rear", "fighterIndices": [2], "active": true }
           ],
@@ -250,7 +250,7 @@ const SQUAD_TEMPLATES = [
           ],
           "crewInstances":[
             {"weaponName": "37-мм Bofors", "fighterIndices": [3, 4], "active": true },
-            {"weaponName": "Пулемёт Schwarzlose танковый", "sectorRole": "bow", "fighterIndices": [0], "active": true },
+            {"weaponName": "Пулемёт Schwarzlose танковый", "sectorRole": "bow", "fighterIndices": [1], "active": true },
             {"weaponName": "Пулемёт Schwarzlose танковый", "sectorRole": "coax", "fighterIndices": [3, 4], "active": true },
             {"weaponName": "Пулемёт Schwarzlose танковый", "sectorRole": "rear", "fighterIndices": [2], "active": true }
           ],
@@ -265,7 +265,7 @@ const SQUAD_TEMPLATES = [
           ],
           "crewInstances":[
             {"weaponName": "37-мм Bofors", "fighterIndices": [3, 4], "active": true },
-            {"weaponName": "Пулемёт Schwarzlose танковый", "sectorRole": "bow", "fighterIndices": [0], "active": true },
+            {"weaponName": "Пулемёт Schwarzlose танковый", "sectorRole": "bow", "fighterIndices": [1], "active": true },
             {"weaponName": "Пулемёт Schwarzlose танковый", "sectorRole": "coax", "fighterIndices": [3, 4], "active": true },
             {"weaponName": "Пулемёт Schwarzlose танковый", "sectorRole": "rear", "fighterIndices": [2], "active": true }
           ],
@@ -319,7 +319,8 @@ const SQUAD_TEMPLATES = [
             {"name":"Лейтенант","weapon":"Пистолет Star M1914","hp":3,"maxHp":3}],
           "crewInstances":[
             {"weaponName": "45-мм 53К танковая", "fighterIndices": [2, 3], "active": true },
-            {"weaponName": "Пулемёт Hotchkiss танковый", "sectorRole": "coax", "fighterIndices": [2, 3], "active": true } ],
+            {"weaponName": "Пулемёт Hotchkiss танковый", "sectorRole": "coax", "fighterIndices": [2, 3], "active": true },
+            {"weaponName": "Пулемёт Hotchkiss танковый", "sectorRole": "bow", "fighterIndices": [1], "active": true } ],
           "armor": { "front": 40, "side": 30, "rear": 15, "turret": 40 }},
           
                      {"name":"Легкий танк CL/39 №2","faction":"A.I.R.F.","baseMorale":8,"currentMorale":8,"icon":"images/AIRF/лт аирф CL39 №2.png","ammoSmall":40,"ammoOrdnance":40,"grenades":0,"fighters":[
@@ -330,7 +331,8 @@ const SQUAD_TEMPLATES = [
             ],
           "crewInstances":[
             {"weaponName": "45-мм 53К танковая", "fighterIndices": [2, 3], "active": true },
-            {"weaponName": "Пулемёт Hotchkiss танковый", "sectorRole": "coax", "fighterIndices": [2, 3], "active": true }
+            {"weaponName": "Пулемёт Hotchkiss танковый", "sectorRole": "coax", "fighterIndices": [2, 3], "active": true },
+            {"weaponName": "Пулемёт Hotchkiss танковый", "sectorRole": "bow", "fighterIndices": [1], "active": true }
           ],
           "armor": { "front": 40, "side": 30, "rear": 15, "turret": 40 }},
                      {"name":"Легкий танк CL/39 №3","faction":"A.I.R.F.","baseMorale":8,"currentMorale":8,"icon":"images/AIRF/лт аирф CL39 №3.png","ammoSmall":40,"ammoOrdnance":40,"grenades":0,"fighters":[
@@ -341,7 +343,8 @@ const SQUAD_TEMPLATES = [
             ],
           "crewInstances":[
             {"weaponName": "45-мм 53К танковая", "fighterIndices": [2, 3], "active": true },
-            {"weaponName": "Пулемёт Hotchkiss танковый", "sectorRole": "coax", "fighterIndices": [2, 3], "active": true }
+            {"weaponName": "Пулемёт Hotchkiss танковый", "sectorRole": "coax", "fighterIndices": [2, 3], "active": true },
+            {"weaponName": "Пулемёт Hotchkiss танковый", "sectorRole": "bow", "fighterIndices": [1], "active": true }
           ],
           "armor": { "front": 40, "side": 30, "rear": 15, "turret": 40 }},
                      {"name":"Легкий танк CL/39 №4","faction":"A.I.R.F.","baseMorale":8,"currentMorale":8,"icon":"images/AIRF/лт аирф CL39 №4.png","ammoSmall":40,"ammoOrdnance":40,"grenades":0,"fighters":[
@@ -352,7 +355,8 @@ const SQUAD_TEMPLATES = [
             ],
           "crewInstances":[
             {"weaponName": "45-мм 53К танковая", "fighterIndices": [2, 3], "active": true },
-            {"weaponName": "Пулемёт Hotchkiss танковый", "sectorRole": "coax", "fighterIndices": [2, 3], "active": true }
+            {"weaponName": "Пулемёт Hotchkiss танковый", "sectorRole": "coax", "fighterIndices": [2, 3], "active": true },
+            {"weaponName": "Пулемёт Hotchkiss танковый", "sectorRole": "bow", "fighterIndices": [1], "active": true }
           ],
           "armor": { "front": 40, "side": 30, "rear": 15, "turret": 40 }},
                      {"name":"Легкий танк CL/39 №5","faction":"A.I.R.F.","baseMorale":8,"currentMorale":8,"icon":"images/AIRF/лт аирф CL39 №5.png","ammoSmall":40,"ammoOrdnance":40,"grenades":0,"fighters":[
@@ -363,7 +367,8 @@ const SQUAD_TEMPLATES = [
             ],
           "crewInstances":[
             {"weaponName": "45-мм 53К танковая", "fighterIndices": [2, 3], "active": true },
-            {"weaponName": "Пулемёт Hotchkiss танковый", "sectorRole": "coax", "fighterIndices": [2, 3], "active": true }
+            {"weaponName": "Пулемёт Hotchkiss танковый", "sectorRole": "coax", "fighterIndices": [2, 3], "active": true },
+            {"weaponName": "Пулемёт Hotchkiss танковый", "sectorRole": "bow", "fighterIndices": [1], "active": true }
           ],
           "armor": { "front": 40, "side": 30, "rear": 15, "turret": 40 }},
         
