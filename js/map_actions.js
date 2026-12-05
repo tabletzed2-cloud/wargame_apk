@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.238
+// ⚡ BUILD-МАРКЕР: v13.239
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -483,6 +483,8 @@ function renderMapActionPanel() {
             ? `<span>Атак осталось: ${Math.max(0, getMaxShots(squad) - getShotsUsed(squad))}</span>` : '') +
         (squad.armor ? '' : `<span>Патроны: ${squad.ammoSmall || 0} · Гранаты: ${squad.grenades || 0}</span>`) +
         (squad.ammoOrdnance ? `<span>Снаряды: ${squad.ammoOrdnance}</span>` : '') +
+        // ⚡ v13.239: карта «Длинное дыхание» видна у отряда, пока не сработала.
+        (squad.effects && squad.effects.lastBreath ? `<span class="map-card-ready" title="При гибели отряда каждый боец бросает d6: на 5–6 — 1 урон ближайшей вражеской пехоте в радиусе 1 гекса.">🫁 Длинное дыхание готово</span>` : '') +
         // v13.225: подавление показывается подписью-меткой ниже (тот же значок, что на карте).
         (typeof tacticalSquadStatusChipsHtml === 'function' ? '' :
         (squad.suppressed ? `<span style="color:#f39c12;">💫 подавлен огнём: без движения, стрельба −2</span>` :

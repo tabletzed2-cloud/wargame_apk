@@ -432,3 +432,79 @@
 #standaloneEnemyRoster .standalone-enemy-place-hint, #standaloneEnemyPlaceStatus { color: #bbb; font-size: .8rem; margin: 4px 0; }
 #standaloneEnemyRoster select { max-width: 100%; min-width: 0; }
 #standaloneVictoryStay { background: #455a64; }
+
+/* v13.239: мастер одиночного боя — шаги, иконки каталога, отклик кнопок, вкладки только в песочнице. */
+body.standalone-setup:not(.player-sandbox) #battleApp > .tab,
+body.standalone-setup:not(.player-sandbox) #legacyBattleRoster,
+body.standalone-setup:not(.player-sandbox) .standalone-sandbox-only,
+body.standalone-setup:not(.player-sandbox) #battleTab > :not(#standalonePrepPanel):not(#log),
+body.standalone-setup:not(.player-sandbox) #tacticalRoundBar button[onclick="nextTurn()"],
+body.standalone-setup:not(.player-sandbox) #tacticalRoundProgress,
+body.standalone-setup:not(.player-sandbox) #tacticalRoundLabel,
+body.standalone-setup:not(.player-sandbox) #tacticalRoundSide { display: none !important; }
+body.standalone-live:not(.player-sandbox) #battleApp .tablinks:not([onclick*="'battleTab'"]):not([onclick*="'mapTab'"]) { display: none !important; }
+.standalone-stepper { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; padding: 0; counter-reset: none; }
+.standalone-stepper li { flex: 1 1 0; min-width: 72px; }
+.standalone-stepper button { overflow: hidden; text-overflow: ellipsis; width: 100%; min-height: 40px; padding: 6px 8px; border-radius: 999px; border: 1px solid #496173; background: #1b2731; color: #9fb3c2; font-weight: 700; font-size: .82rem; white-space: nowrap !important; }
+.standalone-stepper li.is-done button { background: #1e3b2b; border-color: #2ecc71; color: #b9f3cf; cursor: pointer; }
+.standalone-stepper li.is-current button { background: #f1c40f !important; border-color: #f1c40f; color: #1b1b1b !important; opacity: 1 !important; }
+.standalone-stepper li.is-todo button:not(:disabled) { border-style: dashed; color: #edf5fa; cursor: pointer; }
+.standalone-stepper button:disabled { cursor: default; }
+.standalone-stepper li.is-todo button:disabled { opacity: .55; }
+.standalone-step-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.standalone-step-head b { color: #f1c40f; font-size: 1.02rem; }
+.standalone-step-head span { color: #c9d6df; font-size: .85rem; line-height: 1.35; }
+#standaloneWizardNavPrep { position: sticky; bottom: 0; z-index: 5; margin-top: 8px; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, #1d2731 30%); }
+.standalone-wizard-nav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.standalone-wizard-nav button { min-height: 44px; }
+.standalone-wizard-nav .standalone-wizard-next { background: #27ae60; color: #fff; font-weight: 800; font-size: 1rem; border: 0; border-radius: 8px; }
+.standalone-wizard-nav .standalone-wizard-next[data-wizard-next="battle"] { background: #f39c12; color: #1b1b1b; }
+.standalone-wizard-nav .standalone-wizard-next:disabled { background: #4a5560; color: #c9d1d8; }
+.standalone-wizard-nav .standalone-wizard-back { background: transparent; border: 1px solid #7f8c8d; color: #dfe6eb; border-radius: 8px; }
+.standalone-wizard-note { flex-basis: 100%; color: #c9d6df; font-size: .8rem; }
+.standalone-wizard-section { border-top: 1px solid #34495e; padding-top: 8px; margin-top: 8px; }
+.standalone-wizard-section h4 { margin: 0 0 6px; color: #5dade2; }
+.standalone-wizard-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.standalone-wizard-row button, .standalone-map-edit { min-height: 40px; }
+.standalone-choice { background: #3b4752; }
+.standalone-choice[aria-pressed="true"] { background: #2980b9; color: #fff; box-shadow: 0 0 0 2px #85c1e9 inset; }
+.standalone-choice.small { font-size: .78rem; padding: 4px 9px; }
+.standalone-wizard-muted { color: #aab7c4; font-size: .8rem; margin: 4px 0; }
+.standalone-map-current { font-weight: 700; color: #edf5fa; }
+.standalone-map-edit[aria-pressed="true"] { background: #f39c12; color: #1b1b1b; }
+#standaloneWizardMapSlot #repoMapLoadPanel { margin-top: 6px !important; border-top: 0 !important; padding-top: 0 !important; }
+.standalone-wizard-tray .battle-placement-chip.is-selected { outline: 3px solid #f1c40f; outline-offset: 1px; }
+.standalone-wizard-enemy #standaloneEnemyRoster .standalone-enemy-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+.standalone-wizard-enemy #standaloneEnemyRoster .standalone-enemy-row > span { flex: 1 1 160px; font-size: .84rem; }
+.standalone-wizard-enemy #standaloneEnemyRoster button[aria-pressed="true"] { background: #f1c40f; color: #1b1b1b; }
+.standalone-place-next-enemy { background: #c0392b; color: #fff; font-weight: 700; }
+#battleBuilderStatus { margin: 8px 0 0; padding: 6px 10px; border-radius: 6px; background: #1e3b2b; border: 1px solid #2ecc71; color: #b9f3cf; font-weight: 700; }
+.battle-builder-row-head { display: flex; gap: 10px; align-items: flex-start; }
+.battle-builder-row-title { min-width: 0; flex: 1; }
+.battle-builder-icon { flex: 0 0 56px; width: 56px; height: 56px; border-radius: 8px; overflow: hidden; background: #10181f; border: 1px solid #496173; display: inline-flex; align-items: center; justify-content: center; font-size: 1.8rem; }
+.battle-builder-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.battle-builder-squad-line { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+.battle-builder-squad-line img { width: 28px; height: 28px; object-fit: cover; border-radius: 4px; flex: 0 0 auto; }
+.battle-builder-added-badge { display: inline-block; margin-top: 2px; padding: 1px 8px; border-radius: 999px; background: #1e3b2b; border: 1px solid #2ecc71; color: #b9f3cf; font-size: .76rem; font-weight: 700; }
+.battle-builder-columns article.is-in-force { border-color: #2e8b57; }
+.battle-builder-columns button.battle-builder-add { transition: transform .08s ease, background-color .2s ease, box-shadow .2s ease; }
+.battle-builder-columns button.battle-builder-add:active, .battle-builder-columns button.battle-builder-add.is-pressed { transform: scale(.95); filter: brightness(1.2); }
+.battle-builder-columns button.battle-builder-add.is-added { background: #27ae60 !important; color: #fff; box-shadow: 0 0 0 3px rgba(46,204,113,.45); animation: battle-builder-added .6s ease-out; }
+@keyframes battle-builder-added { 0% { transform: scale(.92); box-shadow: 0 0 0 0 rgba(46,204,113,.8); } 100% { transform: scale(1); box-shadow: 0 0 0 3px rgba(46,204,113,.45); } }
+@media (prefers-reduced-motion: reduce) { .battle-builder-columns button.battle-builder-add.is-added { animation: none; } }
+.battle-builder-cards-btn { background: #8e44ad; color: #fff; }
+.map-card-ready { color: #7fe3a2; font-weight: 700; }
+@media (max-width: 640px) {
+  .battle-builder-icon { flex-basis: 44px; width: 44px; height: 44px; }
+  .standalone-stepper li { min-width: 0; }
+  .standalone-stepper button { font-size: .72rem; padding: 6px 4px; }
+}
+#playerTacticalActions #standaloneSetupPanel.standalone-wizard-panel { max-height: none; overflow: visible; }
+.standalone-wizard-panel .standalone-wizard-nav { position: sticky; bottom: 0; z-index: 3; background: #1d2340; padding: 8px 0 4px; margin-bottom: 0; }
+.standalone-wizard-nav .standalone-wizard-back { flex: 0 0 auto; }
+.standalone-wizard-nav .standalone-wizard-next { flex: 1 1 150px; }
+/* v13.239: начатый одиночный бой — как бой кампании: выбор отряда кликом сам включает движение. */
+.standalone-live:not(.player-sandbox) #playerTacticalTools button[onclick="setMapMode('place')"],
+.standalone-live:not(.player-sandbox) #playerTacticalTools button[onclick="setMapMode('move')"],
+.standalone-live:not(.player-sandbox) #playerTacticalTools button[onclick="setMapMode('view')"],
+.standalone-live:not(.player-sandbox) #playerTacticalTools #squadToPlaceToolbarSlot { display: none !important; }
