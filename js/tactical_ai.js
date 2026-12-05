@@ -157,7 +157,7 @@
     return !!(battle && battle.placement && battle.placement.battleMode === 'meeting' || map && map.battleMode === 'meeting') || side === 'enemy';
   }
   function camouflageCost() {
-    return typeof TACTICAL_CAMOUFLAGE_AP !== 'undefined' ? Number(TACTICAL_CAMOUFLAGE_AP) || 6 : 6;
+    return typeof TACTICAL_CAMOUFLAGE_AP !== 'undefined' ? Number(TACTICAL_CAMOUFLAGE_AP) || 2 : 2;
   }
   function stealthPreparationAvailable(squad) {
     const map = appData && appData.map;
@@ -171,7 +171,7 @@
     const terrain = String((map.grid[pos.key] || {}).type || '').toLowerCase();
     if (!['forest', 'shelled_forest', 'rocks', 'bushes', 'rock', 'bush'].includes(terrain)) return false;
     const visibleTargets = (appData.squads || []).some(target => targetVisible(target));
-    // ⚡ v13.241: маскировка — 3 ОД (весь запас фазы), как у игрока.
+    // ⚡ v13.241: маскировка — 1 ОД, как у игрока; после движения/стрельбы в фазе — нельзя.
     return !visibleTargets && getTacticalSideAP(squad, 'enemy') >= camouflageCost();
   }
   function prepareStealthManeuver(squad, index) {

@@ -1,6 +1,6 @@
 'use strict';
 // v13.241: маскировка —
-//  • стоит 3 ОД (6 полу-ОД) — весь запас пехоты на фазу; у ИИ так же;
+//  • стоит 1 ОД (2 полу-ОД); у ИИ так же;
 //  • отряд, который в этой фазе двигался или стрелял, замаскироваться не может (только 1-й раунд);
 //  • любой выстрел (гранаты, снайпер, бутылки…) и рукопашная снимают маскировку у обеих сторон,
 //    движение — тоже.
@@ -35,17 +35,17 @@ function camoHarness(ap, extra) {
   return ctx;
 }
 
-ok('маскировка: 3 ОД (6 полу-ОД) — весь запас фазы', () => {
+ok('маскировка: 1 ОД (2 полу-ОД)', () => {
   const full = camoHarness(6);
   assert.equal(vm.runInContext('tacticalCamouflageSelectedSquad()', full), true);
-  assert.deepEqual(Array.from(full.spent), [6]);
-  assert.equal(vm.runInContext('currentSquad.camouflaged && actionPoints[0].ap === 0', full), true);
-  assert.match(full.logs.join('\n'), /замаскировался \(3 ОД\)/);
-  const low = camoHarness(5);
-  assert.equal(vm.runInContext('tacticalCamouflageSelectedSquad()', low), false, 'меньше 3 ОД — отказ');
+  assert.deepEqual(Array.from(full.spent), [2]);
+  assert.equal(vm.runInContext('currentSquad.camouflaged && actionPoints[0].ap === 4', full), true);
+  assert.match(full.logs.join('\n'), /замаскировался \(1 ОД\)/);
+  const low = camoHarness(1);
+  assert.equal(vm.runInContext('tacticalCamouflageSelectedSquad()', low), false, 'меньше 1 ОД — отказ');
   assert.equal(vm.runInContext('!!currentSquad.camouflaged', low), false);
   assert.deepEqual(Array.from(low.spent), [], 'ОД не списаны');
-  assert.match(low.logs.join('\n'), /нужно 3 ОД/);
+  assert.match(low.logs.join('\n'), /нужно 1 ОД/);
 });
 
 ok('маскировка: после движения или стрельбы в этой фазе — нельзя', () => {
@@ -87,19 +87,20 @@ ok('выстрел любым оружием и рукопашная снима�
   assert.match(ctx.logs.join('\n'), /раскрыт: атака/);
 });
 
-ok('ИИ: маскировка тоже 3 ОД, движение ИИ снимает маскировку', () => {
-  assert.match(AI, /function camouflageCost\(\) \{\n    return typeof TACTICAL_CAMOUFLAGE_AP !== 'undefined' \? Number\(TACTICAL_CAMOUFLAGE_AP\) \|\| 6 : 6;/);
+ok('ИИ: маскировка тоже 1 ОД, движение ИИ снимает маскировку', () => {
+  assert.match(AI, /function camouflageCost\(\) \{\n    return typeof TACTICAL_CAMOUFLAGE_AP !== 'undefined' \? Number\(TACTICAL_CAMOUFLAGE_AP\) \|\| 2 : 2;/);
   assert.match(AI, /getTacticalSideAP\(squad, 'enemy'\) >= camouflageCost\(\)/);
   assert.match(AI, /spendTacticalSideAP\(squad, camouflageCost\(\), 'utility'/);
   assert.match(AI, /tacticalBreakCamouflage\(squad, 'движение'\)/);
   assert.doesNotMatch(AI, /getTacticalSideAP\(squad, 'enemy'\) >= 2;/);
 });
 
-ok('кнопки: «🎭 Замаскироваться (3 ОД)», неактивна при запасе меньше 3 ОД', () => {
-  assert.equal((ACTIONS.match(/Замаскироваться \(3 ОД\)/g) || []).length, 2);
-  assert.doesNotMatch(ACTIONS, /Замаскироваться \(1 ОД\)/);
+ok('кнопки: «🎭 Замаскироваться (1 ОД)», неактивна при запасе меньше 1 ОД', () => {
+  assert.equal((ACTIONS.match(/Замаскироваться \(1 ОД\)/g) || []).length, 2);
+  assert.doesNotMatch(ACTIONS, /Замаскироваться \(3 ОД\)/);
+  assert.match(HTML, /var TACTICAL_CAMOUFLAGE_AP = 2;/);
   assert.match(ACTIONS, /const camoDisabled = \(utilityDisabled \|\| ap < camoCost\) \? 'disabled' : '';/);
-  assert.match(ACTIONS, /ap < \(typeof TACTICAL_CAMOUFLAGE_AP !== 'undefined' \? TACTICAL_CAMOUFLAGE_AP : 6\)/);
+  assert.match(ACTIONS, /ap < \(typeof TACTICAL_CAMOUFLAGE_AP !== 'undefined' \? TACTICAL_CAMOUFLAGE_AP : 2\)/);
 });
 
 console.log(`regression v13.241 camouflage: ${passed}/5 passed`);

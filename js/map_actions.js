@@ -671,9 +671,9 @@ function renderMapActionPanel() {
         const utilityAllowed = typeof tacticalActionAllowed !== 'function' || tacticalActionAllowed(squad, 'utility', true);
         const utilityDisabled = (ap < 2 || routed || !pos || phaseLocked || meleeEngaged || !utilityAllowed) ? 'disabled' : '';
         if (typeof tacticalCanCamouflage === 'function' && tacticalCanCamouflage(squad)) {
-            const camoCost = typeof TACTICAL_CAMOUFLAGE_AP !== 'undefined' ? TACTICAL_CAMOUFLAGE_AP : 6;
+            const camoCost = typeof TACTICAL_CAMOUFLAGE_AP !== 'undefined' ? TACTICAL_CAMOUFLAGE_AP : 2;
             const camoDisabled = (utilityDisabled || ap < camoCost) ? 'disabled' : '';
-            html += `<button onclick="selectSquad(${idx}); tacticalCamouflageSelectedSquad();" ${camoDisabled} title="3 ОД — весь запас фазы: только в первом раунде, если отряд в этой фазе не двигался и не стрелял, в лесу, на камнях или в кустах; раскрывается при движении или стрельбе">🎭 Замаскироваться (3 ОД)</button>`;
+            html += `<button onclick="selectSquad(${idx}); tacticalCamouflageSelectedSquad();" ${camoDisabled} title="1 ОД: только в первом раунде, если отряд в этой фазе не двигался и не стрелял, в лесу, на камнях или в кустах; раскрывается при движении или стрельбе">🎭 Замаскироваться (1 ОД)</button>`;
         }
         if (mapActionCanUseBinoculars(squad)) {
             html += `<button onclick="mapBeginBinoculars()" ${utilityDisabled} title="1 ОД: выбрать гекс и обнаружить скрытые в нём отряды">🔭 Бинокль (1 ОД)</button>`;
@@ -862,8 +862,8 @@ function mapShowQuickActionMenu(idx, hexKey, clientX, clientY) {
         actionCount++;
     }
     if (typeof tacticalCanCamouflage === 'function' && tacticalCanCamouflage(squad)) {
-        html += button('camouflage', '🎭 Замаскироваться (3 ОД)', disableBase || ap < (typeof TACTICAL_CAMOUFLAGE_AP !== 'undefined' ? TACTICAL_CAMOUFLAGE_AP : 6) || meleeEngaged || !utilityAllowed,
-            '3 ОД — весь запас фазы: только в первом раунде, если отряд в этой фазе не двигался и не стрелял, в лесу, на камнях или в кустах');
+        html += button('camouflage', '🎭 Замаскироваться (1 ОД)', disableBase || ap < (typeof TACTICAL_CAMOUFLAGE_AP !== 'undefined' ? TACTICAL_CAMOUFLAGE_AP : 2) || meleeEngaged || !utilityAllowed,
+            '1 ОД: только в первом раунде, если отряд в этой фазе не двигался и не стрелял, в лесу, на камнях или в кустах');
         actionCount++;
     }
     if (mapActionCanUseBinoculars(squad)) {

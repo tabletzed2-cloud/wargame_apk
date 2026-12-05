@@ -57,7 +57,7 @@ test('маскировка доступна только в первом рау�
     var canForest=tacticalCanCamouflage(currentSquad); var didMask=tacticalCamouflageSelectedSquad();
     var savedDetected=currentSquad.detected; autoDetectOneSquad(currentSquad,'player');
   `);
-  assert(s.evalCtx('canForest && didMask && currentSquad.camouflaged && spent===6'), 'forest camouflage costs 3 OD (v13.241) and applies');
+  assert(s.evalCtx('canForest && didMask && currentSquad.camouflaged && spent===2'), 'forest camouflage costs one OD and applies');
   assert(s.evalCtx('currentSquad.detected===false'), 'camouflaged squad does not become detected');
   s.run(`currentSquad.camouflaged=false; currentSquad.movedThisTurn=true; var movedCannotMask=tacticalCanCamouflage(currentSquad); currentSquad.movedThisTurn=false; currentSquad.actionsThisTurn.shots=1; var firedCannotMask=tacticalCanCamouflage(currentSquad);`);
   assert(s.evalCtx('!movedCannotMask && !firedCannotMask'), 'movement or any shot in the round prevents concealment');

@@ -1,7 +1,7 @@
 'use strict';
 // v13.241 в реальном браузере — маскировка:
-//  • «🎭 Замаскироваться» стоит 3 ОД (весь запас фазы): с полным запасом кнопка работает,
-//    после траты ОД или движения в этой фазе — нет (и у ИИ тоже);
+//  • «🎭 Замаскироваться» стоит 1 ОД: кнопка работает, если ОД хватает и отряд в этой фазе
+//    не двигался и не стрелял; иначе — нет (и у ИИ тоже);
 //  • замаскированный отряд противника раскрывается выстрелом и движением;
 //  • свой замаскированный отряд раскрывается выстрелом.
 const assert = require('node:assert/strict');
@@ -80,24 +80,24 @@ const root = path.resolve(__dirname, '..');
         return getAP(i);
       }, [i, key]);
 
-      // ── 1. Полный запас (3 ОД) — маскировка за весь запас фазы.
+      // ── 1. Маскировка за 1 ОД.
       assert.equal(await selectInForest(ids.a, '8,8'), 6);
       assert.equal(await camoBtn().count(), 1, 'кнопка маскировки есть');
-      assert.match(await camoBtn().innerText(), /Замаскироваться \(3 ОД\)/);
+      assert.match(await camoBtn().innerText(), /Замаскироваться \(1 ОД\)/);
       assert.equal(await camoBtn().isDisabled(), false);
       await camoBtn().evaluate(b => b.click());
       const after = await page.evaluate(i => ({camo: appData.squads[i].camouflaged, ap: getAP(i), log: document.getElementById('log').innerText.slice(-300)}), ids.a);
       assert.equal(after.camo, true, JSON.stringify(after));
-      assert.equal(after.ap, 0, 'маскировка забрала все 3 ОД');
-      assert.match(after.log, /замаскировался \(3 ОД\)/);
+      assert.equal(after.ap, 4, 'маскировка стоит 1 ОД (2 полу-ОД)');
+      assert.match(after.log, /замаскировался \(1 ОД\)/);
 
-      // ── 2. Потратил ОД в этой фазе — кнопка неактивна, прямой вызов отказывает.
+      // ── 2. Осталось меньше 1 ОД — кнопка неактивна, прямой вызов отказывает.
       await selectInForest(ids.b, '8,10');
-      const spent = await page.evaluate(i => { spendAP(i, 1, 'utility'); renderMapActionPanel(); const d = document.querySelector('#battleMapActionPanel details'); if (d) d.open = true; return getAP(i); }, ids.b);
-      assert.equal(spent, 5);
-      assert.equal(await camoBtn().isDisabled(), true, 'меньше 3 ОД — кнопка неактивна');
+      const spent = await page.evaluate(i => { spendAP(i, 5, 'utility'); renderMapActionPanel(); const d = document.querySelector('#battleMapActionPanel details'); if (d) d.open = true; return getAP(i); }, ids.b);
+      assert.equal(spent, 1);
+      assert.equal(await camoBtn().isDisabled(), true, 'меньше 1 ОД — кнопка неактивна');
       assert.equal(await page.evaluate(i => { mapSelectSquadOnMap(i); return tacticalCamouflageSelectedSquad() || appData.squads[i].camouflaged; }, ids.b), false);
-      assert.match(await page.evaluate(() => document.getElementById('log').innerText.slice(-200)), /нужно 3 ОД/);
+      assert.match(await page.evaluate(() => document.getElementById('log').innerText.slice(-200)), /нужно 1 ОД/);
 
       // ── 3. Двигался в этой фазе — маскировки нет (настоящий шаг по карте в соседний лес).
       await selectInForest(ids.c, '10,8');
@@ -129,24 +129,27 @@ const root = path.resolve(__dirname, '..');
       assert.equal(ownShot.before, true);
       assert.equal(ownShot.after, false, 'выстрел снял маскировку: ' + JSON.stringify(ownShot));
 
-      // ── 5. ИИ: маскировка тоже 3 ОД — с 5 ОД не маскируется, с 6 — да.
+      // ── 5. ИИ: маскировка тоже 1 ОД — с 1 полу-ОД не маскируется, с 2 — да; после выстрела — нет.
       const aiCamo = await page.evaluate(({fa, fb}) => {
         appData.squads.forEach((s, i) => { s.detected = false; s.hidden = true; });
         appData.map.attackerSide = 'enemy';
         const foe = appData.map.enemySquads[fb]; appData.map.grid['14,8'].type = 'forest'; __put('enemy', fb, '14,8');
-        Object.assign(foe, {camouflaged: false, movedThisTurn: false, firedThisTurn: false, actionsThisTurn: {}, tacticalAP: 5});
+        Object.assign(foe, {camouflaged: false, movedThisTurn: false, firedThisTurn: false, actionsThisTurn: {}, tacticalAP: 1});
         appData.map.activeSide = 'enemy';
         try {
           const role = tacticalEnemyAI.squadRole(foe);
           const low = tacticalEnemyAI.prepareStealthManeuver(foe, fb);
-          foe.tacticalAP = 6;
+          foe.tacticalAP = 6; foe.actionsThisTurn = {shots: 1};
+          const fired = tacticalEnemyAI.prepareStealthManeuver(foe, fb);
+          foe.actionsThisTurn = {}; foe.tacticalAP = 2;
           const full = tacticalEnemyAI.prepareStealthManeuver(foe, fb);
-          return {role, low, full, camo: foe.camouflaged, ap: foe.tacticalAP};
+          return {role, low, fired, full, camo: foe.camouflaged, ap: foe.tacticalAP};
         } finally { appData.map.activeSide = 'player'; appData.map.attackerSide = 'player'; }
       }, ids);
-      assert.equal(aiCamo.low, false, 'ИИ с 5 полу-ОД не маскируется: ' + JSON.stringify(aiCamo));
+      assert.equal(aiCamo.low, false, 'ИИ с 1 полу-ОД не маскируется: ' + JSON.stringify(aiCamo));
       assert.equal(aiCamo.full, true, JSON.stringify(aiCamo));
-      assert.equal(aiCamo.ap, 0, 'ИИ потратил весь запас');
+      assert.equal(aiCamo.fired, false, 'ИИ, стрелявший в этой фазе, не маскируется');
+      assert.equal(aiCamo.ap, 0, 'ИИ потратил 1 ОД');
 
       // ── 6. Замаскированный противник выстрелил — раскрыт.
       const foeShot = await page.evaluate(({a, fa}) => {
@@ -181,7 +184,7 @@ const root = path.resolve(__dirname, '..');
       assert.match(foeMove.log, /раскрыт: движение/);
 
       assert.deepEqual(errors, [], errors.join('\n'));
-      console.log(`PASS v13.241 ${viewport.width}: camouflage costs 3 AP (whole phase), refused after spending AP or moving this phase (player button and AI), own and enemy camouflage broken by firing, enemy camouflage broken by moving.`);
+      console.log(`PASS v13.241 ${viewport.width}: camouflage costs 1 AP, refused without AP or after moving/firing this phase (player button and AI), own and enemy camouflage broken by firing, enemy camouflage broken by moving.`);
       await browser.close(); browser = null;
     }
   } finally {

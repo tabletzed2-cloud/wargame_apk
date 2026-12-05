@@ -18462,9 +18462,9 @@ function tacticalBreakCamouflage(squad, reason) {
   try { if (reason) log(`🎭 «${squad.name}» раскрыт: ${reason}.`); } catch (e) {}
   return true;
 }
-// ⚡ v13.241: маскировка стоит 3 ОД (6 полу-ОД) — весь запас пехоты на фазу.
-//    Отряд, который в этой фазе двигался или стрелял, замаскироваться не может.
-var TACTICAL_CAMOUFLAGE_AP = 6;
+// ⚡ v13.241: маскировка стоит 1 ОД (2 полу-ОД). Отряд, который в этой фазе
+//    двигался или стрелял, замаскироваться не может.
+var TACTICAL_CAMOUFLAGE_AP = 2;
 function tacticalCamouflageSelectedSquad() {
   const squad = typeof currentSquad !== 'undefined' ? currentSquad : null;
   const idx = typeof currentSquadIndex !== 'undefined' ? currentSquadIndex : -1;
@@ -18473,16 +18473,16 @@ function tacticalCamouflageSelectedSquad() {
     log('⛔ Маскировка доступна только в первом раунде, если отряд в этой фазе не двигался и не стрелял, — в лесу, на камнях или в кустах.');
     return false;
   }
-  const cost = typeof TACTICAL_CAMOUFLAGE_AP !== 'undefined' ? TACTICAL_CAMOUFLAGE_AP : 6;
+  const cost = typeof TACTICAL_CAMOUFLAGE_AP !== 'undefined' ? TACTICAL_CAMOUFLAGE_AP : 2;
   if (typeof getAP === 'function' && Number(getAP(idx)) < cost) {
-    log(`⛔ «${squad.name}»: для маскировки нужно 3 ОД (весь запас фазы).`);
+    log(`⛔ «${squad.name}»: для маскировки нужно 1 ОД.`);
     return false;
   }
   if (typeof spendAP === 'function' && !spendAP(idx, cost, 'utility')) return false;
   squad.camouflaged = true;
   squad.detected = false;
   squad.camouflagedAt = { turn: Number(currentTurn) || 1, hex: Array.isArray(squad.hexPos) ? squad.hexPos.join(',') : null };
-  log(`🎭 «${squad.name}» замаскировался (3 ОД). Маскировка прекратится при движении или стрельбе.`);
+  log(`🎭 «${squad.name}» замаскировался (1 ОД). Маскировка прекратится при движении или стрельбе.`);
   try { saveData(); updateUI(); redrawMap(); if (typeof renderMapActionPanel === 'function') renderMapActionPanel(); } catch (e) {}
   return true;
 }
