@@ -21778,6 +21778,7 @@ function activateMortarStrike() {
 const TACTICAL_ARTY_AP_COST = 2;        // 2 полу-ОД = 1 ОД за вызов
 const TACTICAL_ARTY_ARRIVE_DELAY = 1;   // залп — в начале следующего хода игрока
 const TACTICAL_ARTY_HIT_THRESHOLD = 7;  // d10 ≥ 7 — попадание в заданный гекс; 1–6 — снос
+const TACTICAL_ARTY_SAU_DOT_EMBRASURE_ROLL = 10; // ⚡ v13.244: снаряд налёта САУ выводит амбразуру ДОТа только на d10 = 10
 const TACTICAL_ARTY_MORTAR_SHELLS = 6;  // залп 82-мм миномётной батареи
 const TACTICAL_ARTY_SAU_SHELLS = 4;     // залп САУ
 
@@ -22183,25 +22184,31 @@ function tacticalArtilleryResolveCall(call, battle) {
     );
     if (!damageable.length) {
       // ⚡ v13.216 (п.12): артогонь по гексу с ДОТом — только амбразуры (расчёт цел).
-      // ⚡ v13.244 (решение игрока): артобстрел и САУ амбразуры повреждают; выведенная
-      //    амбразура теперь действительно молчит — её расчёт ослеплён (tacticalDisableDotEmbrasure).
-      let embHits = 0;
+      // ⚡ v13.244 (решение игрока): у САУ калибр мал — снаряд налёта батареи САУ выводит
+      //    амбразуру только на d10 = 10 (расчёт амбразуры ослеплён, HP цел); миномётный
+      //    налёт ДОТу не вредит вовсе.
+      if (!call.isSau) {
+        log(`   🏰 Снаряд ${i + 1}: в гексе ${finalHex} только ДОТ — миномётный налёт ДОТу не вредит.`);
+        continue;
+      }
       occupants.forEach(entry => {
         const dot = entry.squad;
         if (!dot || !(typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(dot))) return;
         const maxEmb = (typeof dotEmbrasureCount === 'function') ? dotEmbrasureCount(dot) : 3;
         const disabled = Math.max(0, Math.min(maxEmb, Math.floor(Number(dot.embrasuresDisabled) || 0)));
         if (disabled >= maxEmb) return;
-        if (Math.random() >= hitChance) return;
+        const embRoll = (typeof rollD10 === 'function') ? rollD10() : 1 + Math.floor(Math.random() * 10);
+        if (embRoll < TACTICAL_ARTY_SAU_DOT_EMBRASURE_ROLL) {
+          log(`   🏰 «${dot.name}»: снаряд САУ, d10=${embRoll} — амбразура цела (нужно ${TACTICAL_ARTY_SAU_DOT_EMBRASURE_ROLL}).`);
+          return;
+        }
         if (typeof tacticalDisableDotEmbrasure === 'function') {
-          if (!tacticalDisableDotEmbrasure(dot, `Артобстрел «${call.batteryName}»: снаряд повредил амбразуру ДОТа «${dot.name}»`)) return;
+          if (!tacticalDisableDotEmbrasure(dot, `Налёт САУ «${call.batteryName}»: снаряд повредил амбразуру ДОТа «${dot.name}» (d10=${embRoll})`)) return;
         } else {
           dot.embrasuresDisabled = disabled + 1;
         }
-        embHits++;
-        log(`   🏰 «${dot.name}»: снаряд повредил амбразуру (${Math.min(maxEmb, Math.floor(Number(dot.embrasuresDisabled) || 0))}/${maxEmb} выведено), расчёт цел.`);
+        log(`   🏰 «${dot.name}»: снаряд САУ повредил амбразуру (${Math.min(maxEmb, Math.floor(Number(dot.embrasuresDisabled) || 0))}/${maxEmb} выведено), расчёт цел.`);
       });
-      if (!embHits) log(`   🏰 Снаряд ${i + 1}: в гексе ${finalHex} только ДОТы — амбразуры целы.`);
       continue;
     }
     // Каждая машина в гексе попадания получает собственную независимую
@@ -27434,13 +27441,13 @@ function attackOrdnance() {
   const ordnanceSkipsDot = s => (typeof mapOrdnanceSkipsDot === 'function') ? mapOrdnanceSkipsDot(s) : tacticalIsDotSquad(s);
   const ordnanceTargetList = (typeof tacticalSquadIsPlayerSide === 'function' && !tacticalSquadIsPlayerSide(currentSquad)) ? (appData.squads || []) : ((appData.map && appData.map.enemySquads) || []);
   const ordnanceTarget = Number.isInteger(dotTargetIdx) && dotTargetIdx >= 0 ? ordnanceTargetList[dotTargetIdx] : null;
-  //    Исключение — САУ: её снаряды выводят амбразуры ДОТа (расчёт цел), как и артобстрел.
+  //    Исключение — САУ: её попадание на d10 = 10 выводит амбразуру ДОТа (расчёт цел).
   const sauVsDot = !!(ordnanceTarget && ordnanceSkipsDot(ordnanceTarget) && typeof mapOrdnanceCanStrikeDot === 'function' && mapOrdnanceCanStrikeDot(currentSquad));
   if (ordnanceTarget && ordnanceSkipsDot(ordnanceTarget) && !sauVsDot) {
     const othersInHex = allTargetHexOccupants.filter(s => !ordnanceSkipsDot(s));
     const msg = othersInHex.length
       ? `⛔ Орудия и миномёты не повреждают ДОТ и его расчёт — выберите целью пехоту в этом гексе («${othersInHex[0].name}»).`
-      : '⛔ Орудия и миномёты не повреждают ДОТ и его расчёт — амбразуры выводят САУ и артобстрел, а также связка гранат и термит; расчёт — штурм после подрыва двери.';
+      : '⛔ Орудия и миномёты не повреждают ДОТ и его расчёт — амбразуры выводят связка гранат и термит (САУ и налёт САУ — только на d10 = 10); расчёт — штурм после подрыва двери.';
     log(msg);
     const mi = document.getElementById('mapInfo'); if (mi) { mi.textContent = msg; mi.style.color = '#e74c3c'; }
     return;

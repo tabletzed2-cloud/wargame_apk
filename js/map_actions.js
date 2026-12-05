@@ -34,10 +34,9 @@ var MAP_ORDNANCE_DOT_IMMUNE_REASON = 'орудия и миномёты не по
 function mapOrdnanceSkipsDot(squad) {
     return typeof mapActionEnemyIsDot === 'function' ? mapActionEnemyIsDot(squad) : /ДОТ|дзот|бункер/i.test(String(squad && squad.name || ''));
 }
-// ⚡ v13.244 (решение игрока): САУ (и артобстрел) могут повредить АМБРАЗУРЫ ДОТа; расчёт цел.
-//    Каждое попадание САУ по ДОТу — d10 ≥ 5 (60 %, как попадание снаряда артобстрела):
-//    одна амбразура выведена, её расчёт ослеплён.
-var MAP_SAU_DOT_EMBRASURE_ROLL = 5;
+// ⚡ v13.244 (решение игрока): у САУ калибр мал — каждое попадание САУ по ДОТу даёт бросок
+//    d10, и только на 10 одна амбразура выведена (её расчёт ослеплён); расчёт HP не теряет.
+var MAP_SAU_DOT_EMBRASURE_ROLL = 10;
 function mapOrdnanceCanStrikeDot(shooter) {
     if (!shooter) return false;
     return shooter.type === 'sau_battery' || shooter.unitType === 'sau_battery' || /(^|[^А-ЯЁа-яё])САУ([^А-ЯЁа-яё]|$)/.test(String(shooter.name || ''));
@@ -56,8 +55,8 @@ function mapSauStrikeDotEmbrasures(dot, hits, res, shooterName) {
             : false;
         if (done) out++;
     }
-    const note = out ? `🏰 САУ: выведено амбразур — ${out} (d10=${rolls.join(', ')}, нужно ${MAP_SAU_DOT_EMBRASURE_ROLL}+), расчёт ДОТа цел`
-        : `🏰 САУ: амбразуры ДОТа целы (d10=${rolls.join(', ')}, нужно ${MAP_SAU_DOT_EMBRASURE_ROLL}+), расчёт не пострадал`;
+    const note = out ? `🏰 САУ: выведено амбразур — ${out} (d10=${rolls.join(', ')}, нужно ${MAP_SAU_DOT_EMBRASURE_ROLL}), расчёт ДОТа цел`
+        : `🏰 САУ: амбразуры ДОТа целы (d10=${rolls.join(', ')}, нужно ${MAP_SAU_DOT_EMBRASURE_ROLL}), расчёт не пострадал`;
     if (res && Array.isArray(res.notes)) res.notes.push(note);
     if (!out) { try { log(`🏰 «${dot.name}»: ${note.replace('🏰 ', '')}.`); } catch (e) {} }
     return out;
@@ -446,9 +445,9 @@ function mapActionEvalTarget(def, shooterIdx, enemyIdx, extra, shooterSide) {
     }
     // ⚡ v13.243: обычные орудия и миномёты (осколочно-фугасный огонь «Орудия / миномёты»)
     //    не повреждают ни ДОТ, ни его расчёт — снаряды на него не тратятся (и у ИИ).
-    //    Исключение — САУ: её снаряды выводят амбразуры (не расчёт), как и артобстрел.
+    //    Исключение — САУ: её попадание на d10 = 10 выводит амбразуру (не расчёт).
     if (def.id === 'ordnance' && mapActionEnemyIsDot(enemy) && !mapOrdnanceCanStrikeDot(shooters[shooterIdx])) {
-        out.reason = MAP_ORDNANCE_DOT_IMMUNE_REASON + ' (амбразуры — только САУ и артобстрел)'; return out;
+        out.reason = MAP_ORDNANCE_DOT_IMMUNE_REASON + ' (амбразуру — только САУ на d10 = 10)'; return out;
     }
     let maxDist = def.maxDist;
     const shooter = shooters[shooterIdx];

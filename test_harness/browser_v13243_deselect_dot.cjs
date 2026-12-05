@@ -169,7 +169,7 @@ const root = path.resolve(__dirname, '..');
         return out;
       });
       dotRes.rows.slice(0, 4).forEach(r => {
-        assert.equal(r.reason, 'орудия и миномёты не повреждают ДОТ и его расчёт (амбразуры — только САУ и артобстрел)', JSON.stringify(r));
+        assert.equal(r.reason, 'орудия и миномёты не повреждают ДОТ и его расчёт (амбразуру — только САУ на d10 = 10)', JSON.stringify(r));
         assert.equal(r.spent, 0, 'снаряды по ДОТу не тратятся: ' + JSON.stringify(r));
         assert.equal(r.dot, dotRes.start, 'ДОТ цел: ' + JSON.stringify(r));
         assert.match(r.info, /Орудия и миномёты не повреждают ДОТ/);

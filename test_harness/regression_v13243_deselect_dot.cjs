@@ -3,7 +3,8 @@
 //  1. Снять выбор с отряда (одиночный бой и тактика): плашка «✖ Снять выбор» поверх карты,
 //     «✖» в шапке панели, повторное нажатие на выбранный отряд, Esc.
 //  2. Обычные орудия и миномёты не повреждают ДОТ и его расчёт (игрок, ИИ, обстрел гекса,
-//     подорванная дверь). САУ и артобстрел могут вывести амбразуры (расчёт цел).
+//     подорванная дверь). САУ и налёт САУ выводят амбразуру только на d10 = 10 (расчёт цел);
+//     миномётный налёт ДОТу не вредит.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -161,14 +162,17 @@ ok('правило подключено: цель, стрельба, итог, �
   assert.match(rep, /else if \(mapOrdnanceSkipsDot\(enemy\)\) \{/);
   // Решение игрока: артобстрел и САУ амбразуры повреждают — и выведенная амбразура молчит.
   const arty = sliceFunction(HTML, 'tacticalArtilleryResolveCall');
-  assert.match(arty, /tacticalDisableDotEmbrasure\(dot, `Артобстрел «\$\{call\.batteryName\}»: снаряд повредил амбразуру ДОТа/, 'артобстрел ослепляет расчёт амбразуры');
+  assert.match(arty, /if \(!call\.isSau\) \{\s*log\(`[^`]*миномётный налёт ДОТу не вредит/, 'миномётный налёт ДОТу не вредит');
+  assert.match(arty, /embRoll < TACTICAL_ARTY_SAU_DOT_EMBRASURE_ROLL/, 'налёт САУ — бросок d10 по амбразуре');
+  assert.match(arty, /tacticalDisableDotEmbrasure\(dot, `Налёт САУ «\$\{call\.batteryName\}»: снаряд повредил амбразуру ДОТа/, 'налёт САУ ослепляет расчёт амбразуры');
+  assert.match(HTML, /const TACTICAL_ARTY_SAU_DOT_EMBRASURE_ROLL = 10;/, 'налёт САУ — только на 10');
   assert.match(ord, /sauVsDot = /, 'САУ стреляет по ДОТу');
   assert.match(rep, /mapOrdnanceSkipsDot\(enemy\) && mapOrdnanceCanStrikeDot\(shooter\)\) \{\s*mapSauStrikeDotEmbrasures/);
   const knock = sliceFunction(MA, 'mapActionHeGunKnockout');
   assert.match(knock, /mapActionEnemyIsDot\(enemy\)\) return null/, 'осколочные не выбивают орудия ДОТа');
 });
 
-ok('САУ: попадание по ДОТу (d10 5+) выводит амбразуру, расчёт цел; другие орудия — нет', () => {
+ok('САУ: попадание по ДОТу выводит амбразуру только на d10 = 10, расчёт цел; другие орудия — нет', () => {
   const ctx = dotCtx();
   vm.runInContext(MA.match(/var MAP_SAU_DOT_EMBRASURE_ROLL = .*;/)[0], ctx);
   ['mapOrdnanceCanStrikeDot', 'mapSauStrikeDotEmbrasures'].forEach(n => vm.runInContext(sliceFunction(MA, n), ctx));
@@ -184,15 +188,18 @@ ok('САУ: попадание по ДОТу (d10 5+) выводит амбра�
   assert.equal(vm.runInContext(`mapOrdnanceCanStrikeDot({name: 'Легкий танк CL/39 №1'})`, ctx), false);
   assert.equal(vm.runInContext(`mapOrdnanceCanStrikeDot({name: 'Миномет 82-мм №1'})`, ctx), false);
   const out = norm(vm.runInContext(`
-    const d = dotWithCrews(); rolls = [4, 5, 10]; const res = newRes('ordnance');
-    const n = mapSauStrikeDotEmbrasures(d, 3, res, 'САУ Brugge');
+    const d = dotWithCrews(); rolls = [5, 9, 10, 10]; const res = newRes('ordnance');
+    const n = mapSauStrikeDotEmbrasures(d, 4, res, 'САУ Brugge');
     ({n, status: d.crewInstances.map(c => c.status || ''), hp: d.fighters.map(f => f.hp), emb: d.embrasuresDisabled, note: res.notes[0]})
   `, ctx));
-  assert.equal(out.n, 2, 'd10 4 — мимо амбразуры, 5 и 10 — две амбразуры');
+  assert.equal(out.n, 2, 'd10 5 и 9 — амбразура цела (калибр мал), два раза 10 — две амбразуры');
   assert.deepEqual(out.status, ['', 'blinded', 'blinded'], 'сначала пулемётные амбразуры');
   assert.equal(out.emb, 2);
   assert.deepEqual(out.hp, [3, 3, 3, 3, 3, 3], 'расчёт цел');
   assert.match(out.note, /выведено амбразур — 2/);
+  const miss = norm(vm.runInContext(`const d3 = dotWithCrews(); rolls = [9]; const r3 = newRes('ordnance'); ({n: mapSauStrikeDotEmbrasures(d3, 1, r3, 'САУ'), emb: d3.embrasuresDisabled || 0, note: r3.notes[0]})`, ctx));
+  assert.equal(miss.n, 0); assert.equal(miss.emb, 0); assert.match(miss.note, /амбразуры ДОТа целы \(d10=9, нужно 10\)/);
+  assert.equal(vm.runInContext('MAP_SAU_DOT_EMBRASURE_ROLL', ctx), 10);
 });
 
 console.log(`regression v13.243 deselect + DOT gun immunity: ${passed}/8 passed`);

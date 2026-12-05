@@ -1,9 +1,8 @@
 'use strict';
 // v13.244 в реальном браузере (одиночный бой, 390 px и 1440 px):
-//  Артобстрел (батарея САУ и миномётная батарея) по гексу с ДОТом выводит АМБРАЗУРЫ:
+//  Налёт батареи САУ по гексу с ДОТом выводит АМБРАЗУРУ только на d10 = 10 (калибр мал):
 //  расчёт выведенной амбразуры ослеплён и молчит, бойцы ДОТа HP не теряют. Когда все
-//  амбразуры выведены, ДОТ не стреляет. Обычные орудия/миномёты отряда ДОТ по-прежнему
-//  не повреждают (v13.243).
+//  амбразуры выведены, ДОТ не стреляет. Миномётный налёт ДОТу не вредит вовсе.
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright-core');
 const pkg = require('@sparticuz/chromium');
@@ -63,31 +62,35 @@ const root = path.resolve(__dirname, '..');
         const snap = () => ({hp: dot.fighters.map(f => f.hp), status: dot.crewInstances.map(c => c.status || ''), emb: Number(dot.embrasuresDisabled) || 0,
           refusal: tacticalDotFireRefusal(dot, '10,7')});
         const out = {start: snap(), rows: []};
-        // Все снаряды — прямое попадание, каждое попадание по ДОТу выводит амбразуру.
-        window.rollD10 = () => 10; const realRandom = Math.random; Math.random = () => 0;
+        // Все снаряды — прямое попадание (d10 ≥ 7); тот же d10 идёт и в бросок по амбразуре.
+        let roll = 10; window.rollD10 = () => roll; const realRandom = Math.random; Math.random = () => 0;
         const battle = {pendingArtillery: []};
-        const strike = (batteryName, isSau, shells) => {
-          tacticalArtilleryResolveCall({id: 'test-' + batteryName, batteryName, isSau, shells, targetHex: '10,5', calledTurn: 1, arriveTurn: 1, resolved: false}, battle);
-          out.rows.push(Object.assign({batteryName}, snap()));
+        const strike = (label, batteryName, isSau, shells, r) => {
+          roll = r;
+          tacticalArtilleryResolveCall({id: 'test-' + label, batteryName, isSau, shells, targetHex: '10,5', calledTurn: 1, arriveTurn: 1, resolved: false}, battle);
+          out.rows.push(Object.assign({label}, snap()));
         };
-        strike('Батарея САУ (3 САУ)', true, 1);
-        strike('Миномет 82-мм №1', false, 1);
-        strike('Батарея САУ (3 САУ)', true, 6);
+        strike('mortar10', 'Миномет 82-мм №1', false, 6, 10);
+        strike('sau9', 'Батарея САУ (3 САУ)', true, 6, 9);
+        strike('sau10', 'Батарея САУ (3 САУ)', true, 1, 10);
+        strike('sau10x6', 'Батарея САУ (3 САУ)', true, 6, 10);
         Math.random = realRandom;
         return out;
       });
       assert.equal(res.start.emb, 0); assert.equal(res.start.refusal, null, 'до налёта ДОТ стреляет');
       const total = res.start.status.length;
-      const [sau, mortar, last] = res.rows;
-      assert.equal(sau.emb, 1, 'снаряд батареи САУ вывел амбразуру: ' + JSON.stringify(sau));
-      assert.equal(sau.status.filter(s => s === 'blinded').length, 1, 'расчёт амбразуры ослеплён: ' + JSON.stringify(sau));
-      assert.equal(mortar.emb, 2, 'снаряд миномётной батареи вывел вторую амбразуру: ' + JSON.stringify(mortar));
+      const [mortar, sau9, sau10, last] = res.rows;
+      assert.equal(mortar.emb, 0, 'миномётный налёт ДОТу не вредит: ' + JSON.stringify(mortar));
+      assert.deepEqual(mortar.status, res.start.status);
+      assert.equal(sau9.emb, 0, 'налёт САУ, d10 = 9 — амбразуры целы: ' + JSON.stringify(sau9));
+      assert.equal(sau10.emb, 1, 'налёт САУ, d10 = 10 — амбразура выведена: ' + JSON.stringify(sau10));
+      assert.equal(sau10.status.filter(s => s === 'blinded').length, 1, 'расчёт амбразуры ослеплён: ' + JSON.stringify(sau10));
       assert.equal(last.status.filter(s => s === 'blinded').length, total, 'выведены все амбразуры: ' + JSON.stringify(last));
       assert.ok(last.emb >= total);
       assert.match(String(last.refusal), /Все амбразуры ДОТа выведены/, 'ДОТ без амбразур не стреляет');
       res.rows.forEach(r => assert.deepEqual(r.hp, res.start.hp, 'расчёт ДОТа HP не теряет: ' + JSON.stringify(r)));
       assert.deepEqual(errors, [], errors.join('\n'));
-      console.log(`PASS v13.244 ${viewport.width}: SAU-battery and mortar-battery strikes knock out DOT embrasures one by one (crew blinded, no HP loss); a DOT with every embrasure out stops firing.`);
+      console.log(`PASS v13.244 ${viewport.width}: mortar strikes never harm a DOT; SAU-battery shells knock out an embrasure only on d10 = 10 (crew blinded, no HP loss); a DOT with every embrasure out stops firing.`);
       await browser.close(); browser = null;
     }
   } finally {
