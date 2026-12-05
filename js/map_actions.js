@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.240
+// ⚡ BUILD-МАРКЕР: v13.241
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -671,7 +671,9 @@ function renderMapActionPanel() {
         const utilityAllowed = typeof tacticalActionAllowed !== 'function' || tacticalActionAllowed(squad, 'utility', true);
         const utilityDisabled = (ap < 2 || routed || !pos || phaseLocked || meleeEngaged || !utilityAllowed) ? 'disabled' : '';
         if (typeof tacticalCanCamouflage === 'function' && tacticalCanCamouflage(squad)) {
-            html += `<button onclick="selectSquad(${idx}); tacticalCamouflageSelectedSquad();" ${utilityDisabled} title="1 ОД: доступно в первом раунде до движения/стрельбы в лесу, на камнях или в кустах; раскрывается при движении или стрельбе">🎭 Замаскироваться (1 ОД)</button>`;
+            const camoCost = typeof TACTICAL_CAMOUFLAGE_AP !== 'undefined' ? TACTICAL_CAMOUFLAGE_AP : 6;
+            const camoDisabled = (utilityDisabled || ap < camoCost) ? 'disabled' : '';
+            html += `<button onclick="selectSquad(${idx}); tacticalCamouflageSelectedSquad();" ${camoDisabled} title="3 ОД — весь запас фазы: только в первом раунде, если отряд в этой фазе не двигался и не стрелял, в лесу, на камнях или в кустах; раскрывается при движении или стрельбе">🎭 Замаскироваться (3 ОД)</button>`;
         }
         if (mapActionCanUseBinoculars(squad)) {
             html += `<button onclick="mapBeginBinoculars()" ${utilityDisabled} title="1 ОД: выбрать гекс и обнаружить скрытые в нём отряды">🔭 Бинокль (1 ОД)</button>`;
@@ -860,8 +862,8 @@ function mapShowQuickActionMenu(idx, hexKey, clientX, clientY) {
         actionCount++;
     }
     if (typeof tacticalCanCamouflage === 'function' && tacticalCanCamouflage(squad)) {
-        html += button('camouflage', '🎭 Замаскироваться (1 ОД)', disableBase || ap < 2 || meleeEngaged || !utilityAllowed,
-            'Только в первом раунде до движения/стрельбы, в лесу, на камнях или в кустах');
+        html += button('camouflage', '🎭 Замаскироваться (3 ОД)', disableBase || ap < (typeof TACTICAL_CAMOUFLAGE_AP !== 'undefined' ? TACTICAL_CAMOUFLAGE_AP : 6) || meleeEngaged || !utilityAllowed,
+            '3 ОД — весь запас фазы: только в первом раунде, если отряд в этой фазе не двигался и не стрелял, в лесу, на камнях или в кустах');
         actionCount++;
     }
     if (mapActionCanUseBinoculars(squad)) {
@@ -1578,6 +1580,8 @@ function tacticalRevealShooterByFire(shooter) {
     const list = enemySide ? map.enemySquads : (appData.squads || []);
     const pos = getBattleSquadHex(map.grid, list.indexOf(shooter), enemySide);
     if (!pos) return false;
+    // ⚡ v13.241: выстрел всегда снимает маскировку — у обеих сторон и любым оружием.
+    if (shooter.camouflaged && typeof tacticalBreakCamouflage === 'function') { try { tacticalBreakCamouflage(shooter, 'стрельба'); } catch (e) {} }
     const wasHidden = !shooter.detected || !!shooter.hidden;
     shooter.detected = true;
     shooter.hidden = false;
@@ -1601,8 +1605,12 @@ function mapRunAttack(type, extra) {
     const before = mapActionShotFingerprint(shooter);
     try { return mapRunAttackResolve(type, extra); }
     finally {
-        if (shooter && type !== 'melee' && mapActionShotFingerprint(shooter) !== before) {
-            try { tacticalRevealShooterByFire(shooter); } catch (e) { console.warn('fire reveal:', e && e.message); }
+        if (shooter && mapActionShotFingerprint(shooter) !== before) {
+            if (type !== 'melee') {
+                try { tacticalRevealShooterByFire(shooter); } catch (e) { console.warn('fire reveal:', e && e.message); }
+            } else if (shooter.camouflaged && typeof tacticalBreakCamouflage === 'function') {
+                try { tacticalBreakCamouflage(shooter, 'атака'); } catch (e) {}
+            }
         }
     }
 }

@@ -47,7 +47,7 @@ test('маскировка доступна только в первом рау�
   const s = createSandbox(freshAppData());
   for (const fn of ['tacticalRoundNumber','tacticalSquadHasFired','tacticalCanCamouflage','tacticalBreakCamouflage','tacticalCamouflageSelectedSquad','autoDetectOneSquad']) s.run(sliceFunction(HTML, fn));
   s.run(`
-    var currentTurn=1, currentSquadIndex=0, actionPoints=[{ap:3}], spent=0;
+    var currentTurn=1, currentSquadIndex=0, actionPoints=[{ap:6}], spent=0; function getAP(i){return actionPoints[i].ap;}
     function getTacticalBattleRecord(){return {};} function getTacticalRoundProgress(){return {round:1};}
     function getBattleSquadHex(){return {key:'0,0',col:0,row:0};}
     function tacticalActionAllowed(){return true;} function spendAP(i,n){spent=n;actionPoints[i].ap-=n;return true;}
@@ -57,7 +57,7 @@ test('маскировка доступна только в первом рау�
     var canForest=tacticalCanCamouflage(currentSquad); var didMask=tacticalCamouflageSelectedSquad();
     var savedDetected=currentSquad.detected; autoDetectOneSquad(currentSquad,'player');
   `);
-  assert(s.evalCtx('canForest && didMask && currentSquad.camouflaged && spent===2'), 'forest camouflage costs one OD and applies');
+  assert(s.evalCtx('canForest && didMask && currentSquad.camouflaged && spent===6'), 'forest camouflage costs 3 OD (v13.241) and applies');
   assert(s.evalCtx('currentSquad.detected===false'), 'camouflaged squad does not become detected');
   s.run(`currentSquad.camouflaged=false; currentSquad.movedThisTurn=true; var movedCannotMask=tacticalCanCamouflage(currentSquad); currentSquad.movedThisTurn=false; currentSquad.actionsThisTurn.shots=1; var firedCannotMask=tacticalCanCamouflage(currentSquad);`);
   assert(s.evalCtx('!movedCannotMask && !firedCannotMask'), 'movement or any shot in the round prevents concealment');

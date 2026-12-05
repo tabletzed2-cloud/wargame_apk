@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.240
+// ⚡ BUILD-МАРКЕР: v13.241
 // Standalone preparation only. Campaign rosters are never reused as draft storage.
 function standaloneMapEditable() {
     if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) return onlineStandaloneCanDraft() && ONLINE.role === 'p1';

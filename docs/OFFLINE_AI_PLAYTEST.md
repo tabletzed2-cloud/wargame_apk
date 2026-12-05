@@ -92,6 +92,14 @@ LD_LIBRARY_PATH=node_modules/.chromium-libs/lib node tools/ai_duel.cjs [прог
 - **Уход из-под орудия.** Если плана движения нет, а орудие видно, машина ищет гекс вне линии огня или в укрытии (`movementPlan(..., 'evasive')`).
 - **`tools/ai_duel.cjs`** считает ещё осколочные залпы (`heVolleys`) и выбитые осколочными орудия (`gunsKnockedOut`).
 
+## v13.241: маскировка ИИ — 3 ОД, раскрытие выстрелом и движением
+
+- **Цена.** `stealthPreparationAvailable / prepareStealthManeuver` требуют и тратят `TACTICAL_CAMOUFLAGE_AP` (6 полу-ОД = 3 ОД, весь запас пехоты), как у игрока. Если ИИ в фазе уже двигался, стрелял или потратил ОД (бинокль, снабжение), он не маскируется.
+- **Раскрытие.**
+  - Обёртка `mapRunAttack` снимает маскировку после любой состоявшейся атаки — у ИИ и у игрока: `tacticalRevealShooterByFire` для огня, `tacticalBreakCamouflage(…, 'атака')` для рукопашной. Раньше это делали только стрелковое, орудие и ПТО; гранаты, снайпер, бутылки и огнемёт маскировку не снимали.
+  - Движение ИИ (`moveSquad`) снимает маскировку, как и раньше.
+- **Регрессии.** `node test_harness/regression_v13241_camouflage.cjs`, браузер — `npm run test:browser -- browser_v13241_camouflage.cjs`.
+
 ## v13.240: линия огня ПТО, обнаружение, стрелявший виден
 
 - **ПТО ИИ и лес.** `selectShot` берёт цели из `mapActionAvailableTargetsForSide`, а `mapActionEvalTarget` отсеивает цели без линии огня для расчётов `at_gun / tank_gun` (`mapActionDirectGunLineBlocked`). Поэтому ИИ, как и игрок, не стреляет сквозь лес. Миномёты не затронуты.

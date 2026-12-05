@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.240
+// ⚡ BUILD-МАРКЕР: v13.241
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -156,6 +156,9 @@
     const side = (battle && battle.placement && battle.placement.attackerSide) || (map && map.attackerSide) || 'player';
     return !!(battle && battle.placement && battle.placement.battleMode === 'meeting' || map && map.battleMode === 'meeting') || side === 'enemy';
   }
+  function camouflageCost() {
+    return typeof TACTICAL_CAMOUFLAGE_AP !== 'undefined' ? Number(TACTICAL_CAMOUFLAGE_AP) || 6 : 6;
+  }
   function stealthPreparationAvailable(squad) {
     const map = appData && appData.map;
     const pos = position(squad, 'enemy');
@@ -168,13 +171,14 @@
     const terrain = String((map.grid[pos.key] || {}).type || '').toLowerCase();
     if (!['forest', 'shelled_forest', 'rocks', 'bushes', 'rock', 'bush'].includes(terrain)) return false;
     const visibleTargets = (appData.squads || []).some(target => targetVisible(target));
-    return !visibleTargets && getTacticalSideAP(squad, 'enemy') >= 2;
+    // ⚡ v13.241: маскировка — 3 ОД (весь запас фазы), как у игрока.
+    return !visibleTargets && getTacticalSideAP(squad, 'enemy') >= camouflageCost();
   }
   function prepareStealthManeuver(squad, index) {
     if (!stealthPreparationAvailable(squad) || !tacticalActionAllowed(squad, 'utility', true,
         { side: 'enemy', ai: true, squad, index })) return false;
     const pos = position(squad, 'enemy');
-    if (!pos || !spendTacticalSideAP(squad, 2, 'utility', { side: 'enemy', ai: true, squad, index })) return false;
+    if (!pos || !spendTacticalSideAP(squad, camouflageCost(), 'utility', { side: 'enemy', ai: true, squad, index })) return false;
     squad.camouflaged = true;
     squad.hidden = false;
     squad.detected = false;

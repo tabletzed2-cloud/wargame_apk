@@ -131,7 +131,7 @@ function makeContext({ attackerSide = 'player', own, players, grid, extra = {} }
 // suitable terrain for an ambush; attacking/moving later reveals them normally.
 {
   const own = unit('Штурмовое отделение', [1, 1]);
-  own.tacticalAP = 2;
+  own.tacticalAP = 6; // v13.241: маскировка — 3 ОД (6 полу-ОД)
   const context = makeContext({ attackerSide: 'enemy', own, players: [], grid: {
     '1,1': { enemySquadIds: [0], type: 'forest' }
   } });
