@@ -47,7 +47,7 @@ test('маскировка доступна только в первом рау�
   const s = createSandbox(freshAppData());
   for (const fn of ['tacticalRoundNumber','tacticalSquadHasFired','tacticalCanCamouflage','tacticalBreakCamouflage','tacticalCamouflageSelectedSquad','autoDetectOneSquad']) s.run(sliceFunction(HTML, fn));
   s.run(`
-    var currentTurn=1, currentSquadIndex=0, actionPoints=[{ap:3}], spent=0;
+    var currentTurn=1, currentSquadIndex=0, actionPoints=[{ap:6}], spent=0; function getAP(i){return actionPoints[i].ap;}
     function getTacticalBattleRecord(){return {};} function getTacticalRoundProgress(){return {round:1};}
     function getBattleSquadHex(){return {key:'0,0',col:0,row:0};}
     function tacticalActionAllowed(){return true;} function spendAP(i,n){spent=n;actionPoints[i].ap-=n;return true;}

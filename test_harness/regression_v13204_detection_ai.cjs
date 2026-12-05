@@ -26,7 +26,11 @@ assert.equal(run('tacticalMovementContactChecks(observer).detected'),2);
 for(const name of ['far','armor','camo','dead'])assert.equal(run(`${name}.detected`),false,name+' unchanged');
 assert.equal(run('two.hidden'),false);assert.equal(run('two.noiseMarker'),false);
 assert.equal(run('tacticalMovementContactChecks(observer).checked'),0,'revealed units never rerolled');
-run('near.detected=false;Math.random=()=>0.995;');assert.equal(run('tacticalMovementContactChecks(observer).detected'),0,'1% adjacent escape');
+// v13.240: днём соседний гекс на виду — обнаружение всегда; 1 % «проскочить» остался только ночью.
+run('near.detected=false;Math.random=()=>0.995;');assert.equal(run('tacticalMovementContactChecks(observer).detected'),1,'daylight: adjacent always detected (v13.240)');
+ctx.isNightTime=()=>true;ctx.tacticalIlluminationActive=()=>false;
+run('near.detected=false;Math.random=()=>0.995;');assert.equal(run('tacticalMovementContactChecks(observer).detected'),0,'night: 1% adjacent escape');
+delete ctx.isNightTime;delete ctx.tacticalIlluminationActive;
 ctx.tacticalObserverCanSeeHex=()=>false;
 run('Math.random=()=>0;');assert.equal(run('tacticalMovementContactChecks(observer).detected'),0,'no discovery through smoke/blocked LOS');ctx.tacticalObserverCanSeeHex=()=>true;
 run("place([near],[observer]);near.detected=false;");assert.equal(run('tacticalMovementContactChecks(observer).detected'),1,'enemy movement detects player too');
