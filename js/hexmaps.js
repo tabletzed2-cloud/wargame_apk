@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.241 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.244 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ⚡ v13.066: start fortifications are DOT-only (trenches are standard on the
 //    maps), DOTs are placed as real units with their own icons, and every
 //    platoon HQ hex gets an ammo point marker.
@@ -958,8 +958,11 @@ function tacticalWeaponFireSector(squad, crewIndex) {
     return dotSectorAxisValid(value) ? value : null;
 }
 function tacticalDotHasConfiguredSectors(squad) {
-    return !!squad && !!squad.fixedTacticalPosition &&
-        !!(squad.fixedTacticalPosition.weaponSectors && Object.keys(squad.fixedTacticalPosition.weaponSectors).length);
+    if (!squad) return false;
+    if (squad.fixedTacticalPosition && squad.fixedTacticalPosition.weaponSectors &&
+        Object.keys(squad.fixedTacticalPosition.weaponSectors).length) return true;
+    // ⚡ v13.242: ДОТ одиночного боя хранит сектора прямо в отряде (без оперативной позиции).
+    return !!(squad.weaponSectors && typeof squad.weaponSectors === 'object' && Object.keys(squad.weaponSectors).length);
 }
 // ⚡ v13.156 (п.9): ОСЬ СЕКТОРА ОБСТРЕЛА — ЛЮБОЙ КЛИКНУТЫЙ ГЕКС.
 //    Раньше направление амбразуры сводилось к одному из шести смежных
@@ -1035,7 +1038,7 @@ function operationalDotSectorAllows(unit, targetCol, targetRow) {
     if (typeof hexGridDistance === 'function' &&
         hexGridDistance(Number(unit.col), Number(unit.row), Number(targetCol), Number(targetRow)) > DOT_FIRE_RANGE_HEXES) return false;
     return dotSquads.some(squad => {
-        const sectors = (squad.fixedTacticalPosition && squad.fixedTacticalPosition.weaponSectors) || {};
+        const sectors = (squad.fixedTacticalPosition && squad.fixedTacticalPosition.weaponSectors) || squad.weaponSectors || {};
         return Object.keys(sectors).some(key => {
             const crewIndex = Number(key);
             return tacticalHexInFireSector(fromKey, targetKey, sectors[key], dotSectorWidthDeg(squad, crewIndex));

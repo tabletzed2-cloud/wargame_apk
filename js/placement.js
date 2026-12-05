@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.241
+// ⚡ BUILD-МАРКЕР: v13.244
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
@@ -680,6 +680,8 @@ function installBattlePlacementTray() {
         const btn = event.target && event.target.closest ? event.target.closest('[data-battle-place-unit]') : null;
         if (!event.target || (event.button || 0) > 0) return;
         let idx, ambush=false, enemy=false, fromButton=false;
+        // ⚡ v13.242: выбор оси сектора ДОТа — нажатие по карте уходит в handleHexAction, не в перетаскивание.
+        if (event.target.id === 'gameMap' && typeof standaloneDotSectorPickActive === 'function' && standaloneDotSectorPickActive()) return;
         // ⚡ v13.227: кнопку «📍» отряда противника из панели подготовки можно перетащить на карту
         const enemyBtn = !btn && event.target.closest ? event.target.closest('[data-battle-place-enemy]') : null;
         if (enemyBtn) {
