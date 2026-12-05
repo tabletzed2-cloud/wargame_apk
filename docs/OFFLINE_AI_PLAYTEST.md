@@ -92,10 +92,16 @@ LD_LIBRARY_PATH=node_modules/.chromium-libs/lib node tools/ai_duel.cjs [прог
 - **Уход из-под орудия.** Если плана движения нет, а орудие видно, машина ищет гекс вне линии огня или в укрытии (`movementPlan(..., 'evasive')`).
 - **`tools/ai_duel.cjs`** считает ещё осколочные залпы (`heVolleys`) и выбитые осколочными орудия (`gunsKnockedOut`).
 
+## v13.244: САУ и артобстрел выводят амбразуры ДОТа
+
+- **Артобстрел.** `tacticalArtilleryResolveCall`: снаряд в гексе, где стоит только ДОТ, с шансом 60 % (30 % по окопам) вызывает `tacticalDisableDotEmbrasure`. Расчёт амбразуры получает `status: 'blinded'`, `embrasuresDisabled` растёт, HP бойцов не меняется.
+- **САУ.** `mapActionEvalTarget` пропускает `ordnance` по ДОТу, если стреляет САУ (`mapOrdnanceCanStrikeDot`). Поэтому ИИ-САУ может выбрать ДОТ целью. `reportAttackOutcome` бросает d10 на каждое попадание и при 5+ выводит одну амбразуру (`mapSauStrikeDotEmbrasures`).
+- **Регрессии.** `node test_harness/regression_v13243_deselect_dot.cjs` (8), `node test_harness/regression_v13216_playtest.cjs` (п.12), браузер — `npm run test:browser -- browser_v13244_arty_dot_embrasure.cjs`.
+
 ## v13.243: ИИ не стреляет по ДОТу из орудий и миномётов
 
 - **Отбор целей.** `mapActionEvalTarget` отказывает действию `ordnance` по ДОТу («орудия и миномёты не повреждают ДОТ и его расчёт»), поэтому `selectShot` ИИ такую цель не выбирает и снаряды не тратит.
-- **Урон.** Даже если выстрел всё же прошёл (обстрел гекса, подорванная дверь), `reportAttackOutcome` / `mapActionApplyAreaDamage({ordnance: true})` не начисляют урон ДОТу. Артобстрел (`tacticalArtilleryResolveCall`) амбразуры больше не выводит.
+- **Урон.** Даже если выстрел всё же прошёл (обстрел гекса, подорванная дверь), `reportAttackOutcome` / `mapActionApplyAreaDamage({ordnance: true})` не начисляют урон ДОТу. Исключения (v13.244) — САУ и артобстрел: они выводят амбразуры, но не ранят расчёт.
 - **Регрессии.** `node test_harness/regression_v13243_deselect_dot.cjs`, браузер — `npm run test:browser -- browser_v13243_deselect_dot.cjs` (фаза ИИ: миномёт и CL/39 против ДОТа игрока).
 
 ## v13.242: ДОТ ИИ в одиночном бою соблюдает сектора амбразур

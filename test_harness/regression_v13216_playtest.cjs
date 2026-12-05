@@ -155,8 +155,8 @@ test('п.11: трассы рисуются только внутри карты'
   assert.equal(JSON.stringify(kept), JSON.stringify(['15,3', '7,2', '19,19']), 'точки вне карты отброшены');
 });
 
-// ── п.12: ДОТ — расчёт укрыт; v13.243: артиллерия не бьёт и амбразуры ──
-test('п.12: расчёт ДОТа укрыт; v13.243 — арт не повреждает и амбразуры', () => {
+// ── п.12: ДОТ — расчёт укрыт, артиллерия бьёт только амбразуры ──
+test('п.12: расчёт ДОТа укрыт, арт повреждает амбразуры', () => {
   const dmg = sliceFunction(MAP_ACTIONS, 'applyDamagePointsToEnemy');
   assert.match(dmg, /typeof mapActionEnemyIsDot === 'function'/, 'гвард ДОТа устойчив к изолированному контексту');
   const ctx = sandbox({
@@ -166,9 +166,8 @@ test('п.12: расчёт ДОТа укрыт; v13.243 — арт не повр�
   ctx.dotEnemy = { name: 'ДОТ', fighters: [{ hp: 3 }], dotDoorDestroyed: false };
   assert.equal(vm.runInContext('applyDamagePointsToEnemy(dotEnemy, 5, null, { silent: true })', ctx), 0, 'расчёт ДОТа не несёт потерь');
   const arty = sliceFunction(HTML, 'tacticalArtilleryResolveCall');
-  // ⚡ v13.243 (решение игрока): орудия и миномёты ДОТ не повреждают — и амбразуры тоже.
-  assert.match(arty, /орудия и миномёты не повреждают ДОТ и его расчёт/, 'арт по гексу только с ДОТом — без урона');
-  assert.doesNotMatch(arty, /embrasuresDisabled/, 'арт не выводит амбразуры');
+  assert.match(arty, /снаряд повредил амбразуру/, 'арт по ДОТу бьёт амбразуры');
+  assert.match(arty, /dot\.embrasuresDisabled = disabled \+ 1/);
 });
 
 console.log(`\nv13.216 playtest wave regressions: ${passed} passed`);

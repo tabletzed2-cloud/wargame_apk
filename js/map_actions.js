@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.243
+// ⚡ BUILD-МАРКЕР: v13.244
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -33,6 +33,34 @@ function formatTacticalAP(value) {
 var MAP_ORDNANCE_DOT_IMMUNE_REASON = 'орудия и миномёты не повреждают ДОТ и его расчёт';
 function mapOrdnanceSkipsDot(squad) {
     return typeof mapActionEnemyIsDot === 'function' ? mapActionEnemyIsDot(squad) : /ДОТ|дзот|бункер/i.test(String(squad && squad.name || ''));
+}
+// ⚡ v13.244 (решение игрока): САУ (и артобстрел) могут повредить АМБРАЗУРЫ ДОТа; расчёт цел.
+//    Каждое попадание САУ по ДОТу — d10 ≥ 5 (60 %, как попадание снаряда артобстрела):
+//    одна амбразура выведена, её расчёт ослеплён.
+var MAP_SAU_DOT_EMBRASURE_ROLL = 5;
+function mapOrdnanceCanStrikeDot(shooter) {
+    if (!shooter) return false;
+    return shooter.type === 'sau_battery' || shooter.unitType === 'sau_battery' || /(^|[^А-ЯЁа-яё])САУ([^А-ЯЁа-яё]|$)/.test(String(shooter.name || ''));
+}
+function mapSauStrikeDotEmbrasures(dot, hits, res, shooterName) {
+    const n = Math.max(0, Math.floor(Number(hits) || 0));
+    if (!dot || !n) return 0;
+    let out = 0;
+    const rolls = [];
+    for (let h = 0; h < n; h++) {
+        const roll = typeof rollD10 === 'function' ? rollD10() : 1 + Math.floor(Math.random() * 10);
+        rolls.push(roll);
+        if (roll < MAP_SAU_DOT_EMBRASURE_ROLL) continue;
+        const done = typeof tacticalDisableDotEmbrasure === 'function'
+            ? tacticalDisableDotEmbrasure(dot, `САУ${shooterName ? ` «${shooterName}»` : ''}: снаряд повредил амбразуру ДОТа «${dot.name}» (d10=${roll})`)
+            : false;
+        if (done) out++;
+    }
+    const note = out ? `🏰 САУ: выведено амбразур — ${out} (d10=${rolls.join(', ')}, нужно ${MAP_SAU_DOT_EMBRASURE_ROLL}+), расчёт ДОТа цел`
+        : `🏰 САУ: амбразуры ДОТа целы (d10=${rolls.join(', ')}, нужно ${MAP_SAU_DOT_EMBRASURE_ROLL}+), расчёт не пострадал`;
+    if (res && Array.isArray(res.notes)) res.notes.push(note);
+    if (!out) { try { log(`🏰 «${dot.name}»: ${note.replace('🏰 ', '')}.`); } catch (e) {} }
+    return out;
 }
 var MAP_ACTION_LOC_NAMES = ['Рикошет', 'Корпус', 'Гусеницы', 'Башня', 'Двигатель', 'Укладка/бак'];
 var MAP_ACTION_LOC_KEYS = ['ricochet', 'hull', 'suspension', 'turret', 'engine', 'ammo'];
@@ -418,8 +446,9 @@ function mapActionEvalTarget(def, shooterIdx, enemyIdx, extra, shooterSide) {
     }
     // ⚡ v13.243: обычные орудия и миномёты (осколочно-фугасный огонь «Орудия / миномёты»)
     //    не повреждают ни ДОТ, ни его расчёт — снаряды на него не тратятся (и у ИИ).
-    if (def.id === 'ordnance' && mapActionEnemyIsDot(enemy)) {
-        out.reason = MAP_ORDNANCE_DOT_IMMUNE_REASON; return out;
+    //    Исключение — САУ: её снаряды выводят амбразуры (не расчёт), как и артобстрел.
+    if (def.id === 'ordnance' && mapActionEnemyIsDot(enemy) && !mapOrdnanceCanStrikeDot(shooters[shooterIdx])) {
+        out.reason = MAP_ORDNANCE_DOT_IMMUNE_REASON + ' (амбразуры — только САУ и артобстрел)'; return out;
     }
     let maxDist = def.maxDist;
     const shooter = shooters[shooterIdx];
@@ -2007,8 +2036,11 @@ function reportAttackOutcome(kind, data) {
             const appliedArea = (data.areaFire === true || hexOccupants.length > 1) && hexOccupants.length > 0 &&
                 mapActionApplyAreaDamage(idx, data.damage, res, { mortar: isMortar, ordnance: true });
             if (!appliedArea) {
-                // ⚡ v13.243: по ДОТу (даже с подорванной дверью) орудия и миномёты урона не наносят.
-                if (mapOrdnanceSkipsDot(enemy)) {
+                // ⚡ v13.243: по ДОТу (даже с подорванной дверью) орудия и миномёты урона не наносят;
+                //    САУ может вывести амбразуры (расчёт цел).
+                if (mapOrdnanceSkipsDot(enemy) && mapOrdnanceCanStrikeDot(shooter)) {
+                    mapSauStrikeDotEmbrasures(enemy, data.hits || 0, res, shooterName);
+                } else if (mapOrdnanceSkipsDot(enemy)) {
                     res.notes.push('🏰 ' + MAP_ORDNANCE_DOT_IMMUNE_REASON);
                     try { log(`🏰 «${enemy.name}»: ${MAP_ORDNANCE_DOT_IMMUNE_REASON} — снаряды не причинили вреда.`); } catch (e) {}
                 } else applyDamagePointsToEnemy(enemy, data.damage || 0, res);
