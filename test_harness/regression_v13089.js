@@ -69,9 +69,10 @@ test('v13.089 (п.4): срок в подтверждении и в панели 
   const soon = s.evalCtx(`describeOrderEta({ status: 'active', startTimeMin: 1430 })`);
   assert.match(soon, /через 1 ход/, soon);
   // панель приказов считает ETA той же функцией
-  const src = HTML.slice(HTML.indexOf('сколько ещё раз нужно нажать «Завершить ход»'));
-  assert.match(src.slice(0, 1200), /orderStartDelayMinutes\(order, timeAtExec\)/);
-  assert.doesNotMatch(src.slice(0, 1200), /if \(diff < 0\) diff \+= 1440;/);
+  // v13.235: расчёт живёт в getOrderEta (старого комментария-ориентира больше нет).
+  const src = sliceFunction(HTML, 'getOrderEta');
+  assert.match(src, /orderStartDelayMinutes\(order, timeAtExec\)/);
+  assert.doesNotMatch(src, /if \(diff < 0\) diff \+= 1440;/);
 });
 
 test('v13.089 (п.4): время начала по умолчанию — текущее время операции', () => {
@@ -122,7 +123,9 @@ test('v13.089 (п.2): проверка используется во всех т
   assert.match(validate, /enemiesBlockingSignalAt\(to\.col, to\.row\)/);
   assert.doesNotMatch(validate, /!enemy\.hidden/, 'старой проверки по флагу hidden не осталось');
   const intact = sliceFunction(HTML, 'checkPhoneLinesIntact');
-  assert.match(intact, /e\.detected !== false/, 'линию рвёт только обнаруженный враг');
+  // v13.235: кабель рвёт враг, который фактически прошёл по трассе (сместился за ход),
+  //    а не просто «обнаруженный» — стоящий враг линию не рвёт.
+  assert.match(intact, /Number\(e\.prevCol\) !== Number\(e\.col\) \|\| Number\(e\.prevRow\) !== Number\(e\.row\)/, 'линию рвёт только сместившийся враг');
   assert.match(intact, /!e\.isInBattle/, 'воюющий враг линию не рвёт');
 });
 
@@ -136,7 +139,8 @@ test('v13.089 (п.1): таблица «может выполнить прика�
     var truck = { name:'Тягач', mobility:'vehicle', type:'truck', squads:[{fighters:[{hp:5}]}] };
     var sau = { name:'САУ', mobility:'vehicle', type:'sau_battery', squads:[] };
     var bike = { name:'Самокаты', mobility:'bicycle', type:'bicycle_platoon', squads:[{fighters:[{hp:5}]}] };`);
-  ['move', 'attack', 'defend', 'recon', 'hold', 'retreat', 'ambush'].forEach((type) => {
+  // v13.235: «recon» получают только развед-активы (reconCanReceiveMission) — проверяется в v13.164.
+  ['move', 'attack', 'defend', 'hold', 'retreat', 'ambush'].forEach((type) => {
     assert.equal(s.evalCtx(`unitCanExecuteOrderType(inf, '${type}')`), true, 'пехота: ' + type);
     assert.equal(s.evalCtx(`unitCanExecuteOrderType(truck, '${type}')`), true, 'техника: ' + type);
   });

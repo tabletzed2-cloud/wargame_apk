@@ -51,7 +51,8 @@ function writeReconHelpers() {
     ['RECON_PLATOON_SQUAD_TEMPLATES', 'MOTORCYCLE_SQUAD_RE', 'MOTORCYCLE_RIDER_RE', 'OP_HQ_RECON_SQUADS'].forEach(c => {
         try { parts.push(extractConst(HTML, c)); } catch (e) {}
     });
-    ['isBicyclePlatoonPreset', 'isMotorcyclePlatoonPreset', 'motorcyclePresetPlatoon',
+    ['infantryAmmoEligible', 'initializeInfantryAmmo', 'syncInfantryAmmoStrength', // v13.235: пехотный БК
+        'isBicyclePlatoonPreset', 'isMotorcyclePlatoonPreset', 'motorcyclePresetPlatoon',
         'syncReconPlatoonTemplates', 'syncReconPlatoonSquads', 'isBattalionHqUnit', 'pruneOpUnitRiders', 'opHqReconSquadSpecs', 'opHqReconSquadMatches'].forEach(fn => {
         try { parts.push(extractFn(HTML, fn)); } catch (e) {}
     });
@@ -63,7 +64,7 @@ function loadReconHelpers() { /* already in the explicit sandboxPrelude */ }
 function sandboxWithTemplates() {
     const s = createSandbox(freshAppData(), {prelude: sandboxPrelude});
     s.run('appData.templates = SQUAD_TEMPLATES.map(t => JSON.parse(JSON.stringify(t)));');
-    ['generateBattalion', 'cloneTemplate', 'getPresetSignature', 'assignUniqueCrewKeys'].forEach(fn => {
+    ['infantryAmmoEligible', 'initializeInfantryAmmo', 'generateBattalion', 'cloneTemplate', 'getPresetSignature', 'assignUniqueCrewKeys'].forEach(fn => { // v13.235: + пехотный БК
         const src = sliceFunction(fn);
         if (src) s.run(src);
     });
@@ -349,6 +350,7 @@ const MORTAR_TEMPLATES = [
 {
     const FNS = [
         'buildOperationalUnits', 'getPresetSignature', 'getBattalionSignature',
+        'infantryAmmoEligible', 'initializeInfantryAmmo', // v13.235: пехотный БК
         'generateBattalion', 'cloneTemplate', 'assignUniqueCrewKeys',
         'isBicyclePlatoonPreset', 'isMotorcyclePlatoonPreset', 'motorcyclePresetPlatoon',
         'syncReconPlatoonTemplates', 'syncReconPlatoonSquads', 'isBattalionHqUnit', 'pruneOpUnitRiders', 'opHqReconSquadSpecs', 'opHqReconSquadMatches',

@@ -18,6 +18,7 @@ function ok(cond, name, extra) {
 }
 
 const FNS = [
+    'infantryAmmoEligible', 'initializeInfantryAmmo', 'syncInfantryAmmoStrength', // v13.235: пехотный БК
     'isBattalionHqUnit', 'pruneOpUnitRiders', 'opHqReconSquadSpecs', 'opHqReconSquadMatches', 'opReconSquadInstance', 'opRepairSquadFighters', 'syncReconPlatoonSquads', 'syncReconPlatoonTemplates',
     'isBicyclePlatoonPreset', 'isMotorcyclePlatoonPreset', 'motorcyclePresetPlatoon',
     'generateBattalion', 'cloneTemplate', 'getPresetSignature', 'getBattalionSignature',

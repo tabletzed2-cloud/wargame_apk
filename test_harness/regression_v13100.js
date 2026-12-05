@@ -25,7 +25,8 @@ console.log('== v13.100: пункты 1–11 ==');
 
 // ─────────────────────────── п.1: карта гекса сразу при «окопаться»/«расчистить» ───────────────────────────
 {
-  ok(/function openHexEditorForIssuedOrder\(/.test(OPUI) && /openHexEditorForBattle\(/.test(OPUI),
+  // v13.235: приказ теперь ставит черновик правки (beginPendingHexEditDraft), редактор открывается из js/hexmaps.js.
+  ok(/function openHexEditorForIssuedOrder\(/.test(OPUI) && /beginPendingHexEditDraft\(hexKey, kind, unitName\)/.test(OPUI),
     'п.1: приказ открывает редактор гекса (openHexEditorForIssuedOrder)');
   ok(/dig_in[\s\S]{0,1800}beginPendingHexEditDraft/.test(OPUI) && /prep_positions[\s\S]{0,1800}beginPendingHexEditDraft/.test(OPUI),
     'п.1: и «окопаться», и «расчистить местность» открывают черновик правок на гексе выполнения');
@@ -248,7 +249,9 @@ console.log('== v13.100: пункты 1–11 ==');
   const stale = marked.filter(rel => !read(rel).split('\n')[0].includes('⚡ BUILD-МАРКЕР: ' + app));
   ok(stale.length === 0, 'build-маркеры модулей синхронизированы', stale.join(', '));
   ok(SW.split('\n')[0].includes('⚡ BUILD-МАРКЕР: ' + app), 'service-worker: маркер сборки в шапке');
-  ok(/Боевой модуль v13\.104/.test(HTML) && /appVersionBadge/.test(HTML), 'интерфейс показывает v13.104');
+  // v13.235: версия больше не зашита — проверяем, что заголовок совпадает с APP_VERSION.
+  { const v = (HTML.match(/var APP_VERSION = '(v13\.\d+)'/) || [])[1];
+    ok(!!v && HTML.includes('Боевой модуль ' + v) && /appVersionBadge/.test(HTML), 'интерфейс показывает текущую APP_VERSION'); }
 }
 
 console.log(`\nИтог v13.100: PASS ${pass} · FAIL ${fail}`);

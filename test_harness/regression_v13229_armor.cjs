@@ -69,7 +69,8 @@ ok('ОД хода по типу машины: Landsverk 10 гексов доро
   vm.runInContext(sliceFunction(HTML, 'getMaxAP'), ctx);
   ctx.tacticalTaalkwetieApPenalty = () => 0;
   assert.equal(run("getMaxAP({name:'Бронеавтомобиль Landsverk 183 №1',armor:{},fighters:[{},{},{},{},{}]})"), 20);
-  assert.equal(run("getMaxAP({name:'ДОТ Van Hees',fighters:[{},{}]})"), 0);
+  // v13.231: у ДОТа 2 ОД наблюдения (бинокль, ракета); огонь по-прежнему без ОД.
+  assert.equal(run("getMaxAP({name:'ДОТ Van Hees',fighters:[{},{}]})"), 4);
   assert.equal(run("getMaxAP({name:'Стрелки',fighters:[{}]})"), 6);
 });
 
@@ -119,9 +120,11 @@ ok('экипаж по ролям: выбит водитель — обездви
   assert.match(HTML, /armorSyncCrewLosses\(squad\)/, 'handleFighterDeath синхронизирует потери экипажа');
 });
 
-ok('башня: за фазу стреляет ЛИБО орудие, ЛИБО спаренный пулемёт; курсовой независим', () => {
+ok('башня: при неполном расчёте за фазу стреляет ЛИБО орудие, ЛИБО спаренный; курсовой независим', () => {
   const ctx = makeCtx();
   const t = cl39();
+  // v13.233: при полном расчёте башни спаренный даёт ещё 1 очередь — здесь заряжающий выбит.
+  t.fighters[2].hp = 0;
   ctx.t = t;
   const run = s => vm.runInContext(s, ctx);
   t.actionsThisTurn = {shotCounts: {gun_0: 1}};
@@ -131,6 +134,7 @@ ok('башня: за фазу стреляет ЛИБО орудие, ЛИБО �
   assert.match(run('tacticalCrewStationReady(t, t.crewInstances[0]).reason'), /спаренный пулемёт/);
   assert.equal(run('tacticalCrewStationReady(t, t.crewInstances[1]).ok'), true, 'вторая очередь спаренного');
   t.actionsThisTurn = {shotCounts: {}};
+  t.fighters[2].hp = 3;
   const summary = run('tacticalVehicleStationSummary(t).map(s => s.label + ":" + s.ready).join(",")');
   assert.equal(summary, 'Орудие:true,Спаренный:true,Курсовой:true');
   // все боевые пути проверяют общую башню

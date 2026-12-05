@@ -1,9 +1,9 @@
-// ⚡ BUILD-МАРКЕР: v13.230
+// ⚡ BUILD-МАРКЕР: v13.238
 // Read-only presentation of known consequences. Never roll dice or simulate combat.
 function attackPreviewCost(squad, type) {
     // ⚡ v13.229: оружие машины и амбразуры ДОТа стреляют без ОД — у каждого свой расчёт.
     if (['smallArms', 'ordnance', 'vehicle', 'dotmg'].includes(type) && typeof tacticalFreeStationFire === 'function' && tacticalFreeStationFire(squad)) return 0;
-    if (['smallArms', 'sniper', 'dotmg'].includes(type)) return 2;
+    if (['smallArms', 'sniper', 'sniperDriver', 'dotmg'].includes(type)) return 2;
     if (type === 'suppressiveFire') return tacticalSuppressiveFireCost(squad);
     if (['grenades', 'satchel', 'atGrenade', 'panzerblinde', 'molotovThrow'].includes(type)) return getActionCost(squad, 'special');
     if (type === 'ordnance' && /ДОТ|САУ/.test(squad.name || '')) return 4;
@@ -76,6 +76,11 @@ function buildMapAttackPreview(shooterIdx, enemyIdx, type, extra) {
         const mode = tacticalVehicleFireMode(squad);
         if (mode) model.facts.push(`Режим огня: ${mode.label}` + (mode.id === 'stationary' ? ' — без штрафа' : mode.id === 'halt' ? ' — −1' : ' — орудие −3, башенный пулемёт −2, курсовой/кормовой −3'));
     }
+    // ⚡ v13.234: открытая рубка — шанс ранить экипаж и десант (или «закрытая машина»).
+    if (['molotovThrow', 'molotovCrew', 'ampulomet', 'satchel'].includes(type) && typeof armorOpenTopPreviewText === 'function') {
+        const cabinText = armorOpenTopPreviewText(target, type);
+        if (cabinText) model.facts.push(cabinText);
+    }
     // ⚡ v13.230: состояние бронецели для орудий — стоит / движется / маневрирует.
     if (['ordnance', 'vehicle'].includes(type) && (target.armor || target.isVehicle) && typeof tacticalArmorTargetMotionText === 'function') {
         const motionText = tacticalArmorTargetMotionText(target);
@@ -87,11 +92,11 @@ function buildMapAttackPreview(shooterIdx, enemyIdx, type, extra) {
         model.facts.push(`Стоимость: ${formatTacticalAP(model.cost)} ОД · сейчас ${formatTacticalAP(ap)} · после ${ap >= model.cost ? formatTacticalAP(ap - model.cost) : '—'}`);
         if (ap < model.cost) model.reasons.push('Недостаточно ОД для этого действия.');
     }
-    const smallAmmo = ['smallArms', 'sniper', 'dotmg', 'suppressiveFire'].includes(type);
+    const smallAmmo = ['smallArms', 'sniper', 'sniperDriver', 'dotmg', 'suppressiveFire'].includes(type);
     const ordnanceAmmo = ['ordnance', 'vehicle', 'molotovCrew', 'ampulomet'].includes(type);
     if (smallAmmo || ordnanceAmmo) {
         const available = Number(squad[smallAmmo ? 'ammoSmall' : 'ammoOrdnance']) || 0;
-        model.facts.push(`Запас: ${available} ${smallAmmo ? 'патронов' : 'снарядов'}; ${type === 'sniper' ? 'базовый расход 1 патрон (до карточной экономии)' : 'расход зависит от действующего оружия и бросков'}.`);
+        model.facts.push(`Запас: ${available} ${smallAmmo ? 'патронов' : 'снарядов'}; ${['sniper', 'sniperDriver'].includes(type) ? 'базовый расход 1 патрон (до карточной экономии)' : 'расход зависит от действующего оружия и бросков'}.`);
         if (available <= 0 && !(type === 'smallArms' && squad.effects && squad.effects.desperateSalvo)) model.reasons.push('Нет боеприпасов.');
     }
     if (type === 'grenades') {
@@ -100,7 +105,12 @@ function buildMapAttackPreview(shooterIdx, enemyIdx, type, extra) {
         if (count <= 0) model.reasons.push('Нет гранат.');
         if (squad.effects && squad.effects.dynamic && squad.effects.dynamic.active) model.warnings.push('Динамит может ранить и убить собственного бойца.');
     }
-    if (type === 'satchel') {
+    if (type === 'satchel' && mapActionEnemyIsDot(target)) {
+        // ⚡ v13.238: связка по ДОТу — фиксированно 10 гранат, 60 %, часть выбирается в окне.
+        const need = typeof DOT_SABOTAGE_GRENADES !== 'undefined' ? DOT_SABOTAGE_GRENADES : 10;
+        model.facts.push(`Связка по ДОТу: ${need} гранат, успех 60 % (d10 5+). Амбразуру или дверь выберете в следующем окне. Промах — гранаты потрачены, ДОТ цел. Термит надёжнее.`);
+        if ((Number(squad.grenades) || 0) < need) model.reasons.push(`Нужно ${need} гранат.`);
+    } else if (type === 'satchel') {
         const count = extra == null ? 1 : Number(extra);
         if (!Number.isInteger(count) || count < 1 || count > (Number(squad.grenades) || 0)) model.reasons.push('Укажите доступное целое число гранат в связке.');
         else model.facts.push(`Базовый расход: ${count} гранат (до карточной экономии) · ${mapActionEnemyIsDot(target) ? count >= 3 ? 'подрыв двери ДОТа' : 'вывод амбразуры ДОТа' : `пробитие ${count * 7} мм при попадании`}.`);
@@ -108,6 +118,16 @@ function buildMapAttackPreview(shooterIdx, enemyIdx, type, extra) {
     if (type === 'molotovThrow') {
         model.facts.push('Расход: 1 бутылка КС. Попадание 5+, поджог техники 7+, ослепление 5–6; дальше 3 гексов — штраф.');
         if (!(Number(squad.grenades) > 0)) model.reasons.push('Нет бутылок КС.');
+    }
+    // ⚡ v13.238: прицельный выстрел орудия по технике (долгое нажатие на кнопку).
+    if (['ordnance', 'vehicle'].includes(type) && (target.armor || target.isVehicle) && typeof armorAimSpot === 'function') {
+        const spot = armorAimSpot(extra);
+        model.facts.push(spot.id === 'auto'
+            ? 'Прицел: авто — локация попадания d6. Долгое нажатие на кнопку выстрела — башня/корпус/ходовая.'
+            : `Прицел: ${spot.label.toLowerCase()} ${spot.penalty} к броску — ${spot.hint}.`);
+    }
+    if (type === 'sniperDriver' && typeof armorSniperDriverChanceText === 'function') {
+        model.facts.push(`Выстрел по мехводу: ${armorSniperDriverChanceText()} — механик-водитель выбит, машина обездвижена.`);
     }
     if (type === 'panzerblinde') model.facts.push('Расход: 1 ослепляющая граната. d10 ≥ 6: техника не двигается и не стреляет две собственные фазы.');
     if (type === 'atGrenade') {
@@ -117,6 +137,7 @@ function buildMapAttackPreview(shooterIdx, enemyIdx, type, extra) {
     const effects = {
         smallArms: 'Попадания наносят урон пехоте; итог зависит от бросков, оружия и модификаторов.',
         sniper: 'Попадание: 3 урона одному бойцу; промах не наносит урона.',
+        sniperDriver: 'Шанс 5 %: механик-водитель выбит, машина обездвижена; иначе патрон потрачен впустую.',
         suppressiveFire: 'Огонь на подавление: результат и потери определяются действующими правилами атаки.',
         coordinatedSuppressiveFollowup: 'Вторая цель подавляется без дополнительных затрат ОД и патронов.',
         melee: 'Вступление в рукопашную. Потери обеих сторон рассчитываются в конце хода.',

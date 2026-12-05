@@ -40,7 +40,8 @@ test('invalid operational anti-tank shots do not spend campaign ammunition', () 
   const armorCheck = body.indexOf('const armorTargets = getArmorUnits(targets)');
   const noTargetCheck = body.indexOf('if (armorTargets.length === 0)');
   const gunCheck = body.indexOf('if (gunCount === 0)');
-  const spend = body.indexOf("consumeOperationalAmmo(shooter, 'ordnance')");
+  // v13.235: списание теперь по фактическим выстрелам — consumeOperationalAmmo(shooter, 'ordnance', actualShotsFired).
+  const spend = body.indexOf("consumeOperationalAmmo(shooter, 'ordnance', actualShotsFired)");
   assert(armorCheck >= 0 && noTargetCheck > armorCheck && gunCheck > noTargetCheck && spend > gunCheck, 'ammo is consumed only after valid armor target and active gun are confirmed');
 });
 

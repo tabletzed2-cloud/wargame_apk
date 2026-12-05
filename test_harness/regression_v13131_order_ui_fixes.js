@@ -55,7 +55,11 @@ test('#3: relayed sub-orders own independent copies of series waypoints', () => 
   `);
   s.run(sliceFunction(HTML, 'executeCompanyOrder'));
   s.run('executeCompanyOrder(company, order);');
+  // v13.235: штаб роты теперь выполняет и собственную копию приказа (toUnitId 0) —
+  //    здесь проверяем только приказы взводов.
   s.run(`
+    var companyCopies = captured.filter(o => o.toUnitId === 0).length;
+    captured = captured.filter(o => o.toUnitId !== 0);
     var a = captured[0], b = captured[1];
     var shared = a.series[0].waypoints === b.series[0].waypoints;
     var sharedWithParent = a.series[0].waypoints === order.series[0].waypoints;
@@ -63,6 +67,7 @@ test('#3: relayed sub-orders own independent copies of series waypoints', () => 
     var bKeptRoute = b.series[0].waypoints.length === 2;
   `);
   equal(s.evalCtx('captured.length'), 2, 'both platoons receive their own sub-order');
+  equal(s.evalCtx('companyCopies'), 1, 'the company HQ executes its own copy once');
   equal(s.evalCtx('shared'), false, 'the two sub-orders do not share a waypoints array');
   equal(s.evalCtx('sharedWithParent'), false, 'sub-orders do not share waypoints with the parent');
   equal(s.evalCtx('bKeptRoute'), true, "mutating one platoon's route leaves the other intact");

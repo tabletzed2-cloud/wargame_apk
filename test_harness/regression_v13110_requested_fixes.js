@@ -68,7 +68,8 @@ test('tactical fog and binoculars share terrain LOS, and online map editor contr
   const actions = read('js/map_actions.js');
   const css = read('css/operational_ui.css');
   assert(html.includes('window.tacticalHasLineOfSight = tacticalHasLineOfSight'), 'tactical LOS is exposed to action handling');
-  assert(html.includes('const elevated=height > eye'), 'only higher intermediate elevations block tactical visibility');
+  // v13.235: проверка переписана как if (height > eye) { … } (гребень, v13.2xx).
+  assert(html.includes('if (height > eye)'), 'only higher intermediate elevations block tactical visibility');
   assert(actions.includes('window.tacticalHasLineOfSight'), 'binoculars reject obstructed sight lines');
   assert(html.includes("ctx.fillStyle = 'rgba(0,0,0,0.40)'"), 'fog is lighter than before');
   assert(css.includes('#battleApp.online-player-mode .online-editor-control'), 'online player cannot use editor-only map actions');

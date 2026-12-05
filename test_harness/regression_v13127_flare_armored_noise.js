@@ -23,6 +23,8 @@ function tacticalHarness({distance = 3, los = false} = {}) {
     function isNightTime(){return false;}
     function tacticalSameHexContactDetect(){return false;}
     function tacticalSmokeAllEnemyObserversBlocked(){return false;}
+    function autoTacticalDetectionMod(){return 0;} // v13.235: общий бросок обнаружения
+    function rollD10(){return 1;} // неудачный общий бросок
     function log(){}
     window.tacticalHasLineOfSight=function(){return lineIsClear;};
     var viewer={name:'Пехота',fighters:[{hp:3}],visionRange:6};
@@ -51,13 +53,18 @@ test('движущаяся тактическая броня вне прямой
 
 test('неподвижная тактическая броня не создаёт шумовых маркеров', () => {
   const s = tacticalHarness({distance:3, los:false});
-  s.run('appData.map.tacticalNoiseMarkers=[]; tank.movedThisTurn=false; tank.noiseMarker=true; var stationary=tacticalResolveArmoredContact(tank);');
-  assert(s.evalCtx("stationary.result === 'hidden' && stationary.stationary === true"), 'stationary vehicle remains unidentified and silent');
+  s.run('appData.map.tacticalNoiseMarkers=[]; tank.movedThisTurn=false; tank.noiseMarker=false; var stationary=tacticalResolveArmoredContact(tank);');
+  // v13.235: стоящую броню вне прямой видимости правило больше не прячет насильно —
+  //    решает общий бросок обнаружения (null), но шума она по-прежнему не создаёт.
+  assert(s.evalCtx('stationary === null'), 'stationary vehicle is left to the common detection roll');
   assert(s.evalCtx('appData.map.tacticalNoiseMarkers.length === 0 && tank.noiseMarker === false'), 'no source or decoy marker is created');
 });
 
 test('тактическая броня дальше радиуса 4 без линии видимости не раскрывается и не создаёт шум', () => {
   const s = tacticalHarness({distance:5, los:false});
+  // v13.235: дальше 4 гексов правило брони ничего не навязывает (null) — дальше общий
+  //    бросок с модификаторами дистанции/видимости; при неудачном броске — ни обнаружения, ни шума.
+  assert(s.evalCtx('tacticalResolveArmoredContact(tank) === null'), 'armor rule does not force detection or noise beyond range four');
   assert(s.evalCtx('tank.detected === false && appData.map.tacticalNoiseMarkers.length === 0'), 'no detection/noise beyond range four');
 });
 

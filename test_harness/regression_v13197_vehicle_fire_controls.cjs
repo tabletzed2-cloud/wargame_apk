@@ -47,7 +47,8 @@ assert.doesNotMatch(html, /if \(isReload && campaignCanResume\(\)\) returnToCamp
 // The selected crew key constrains each vehicle attack path to one gun/MG.
 assert.match(html, /isVehicle && appData\.map && appData\.map\.selectedVehicleFireWeaponKey && ci\.uniqueKey !== appData\.map\.selectedVehicleFireWeaponKey/);
 assert.match(html, /currentSquad\.armor && appData\.map && appData\.map\.selectedVehicleFireWeaponKey && ci\.uniqueKey !== appData\.map\.selectedVehicleFireWeaponKey/);
-assert.match(html, /function prepareTacticalVehicleWeaponAndFire\(uniqueKey, weaponType\)/);
+// v13.238: третий параметр aimLoc — прицел из меню долгого нажатия.
+assert.match(html, /function prepareTacticalVehicleWeaponAndFire\(uniqueKey, weaponType(, aimLoc)?\)/);
 
 // Every requested vehicle template has a mechanic-driver, and coaxial guns
 // share the physical main-gun crew rather than consuming a second crew.

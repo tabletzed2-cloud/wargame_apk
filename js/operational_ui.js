@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.230 — offline enemy visibility follows detection rules.
+// ⚡ BUILD-МАРКЕР: v13.238 — offline enemy visibility follows detection rules.
 (function () {
   'use strict';
 

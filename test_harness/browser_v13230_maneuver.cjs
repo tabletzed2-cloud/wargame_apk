@@ -1,6 +1,6 @@
 'use strict';
 // v13.230: маневрирование техники в реальном браузере — дальность хода ×2/3,
-// реальный выстрел орудия по маневрирующей цели получает −2, по стоящей — нет;
+// реальный выстрел орудия по маневрирующей цели получает −3 (v13.232; было −2), по стоящей — нет;
 // кнопка манёвра блокируется после начала движения; остановка прерывает манёвр.
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright-core');
@@ -89,19 +89,19 @@ const root = path.resolve(__dirname, '..');
       assert.equal(result.locked, true, 'после начала движения манёвр не включить');
       assert.equal(result.lateEnable, false);
       assert.equal(result.vsManeuver.kind, 'vehicle');
-      assert.ok(result.vsManeuver.logs.some(l => /цель маневрирует -2/.test(l)), JSON.stringify(result.vsManeuver.logs.slice(0, 12)));
+      assert.ok(result.vsManeuver.logs.some(l => /цель маневрирует -3/.test(l)), JSON.stringify(result.vsManeuver.logs.slice(0, 12)));
       assert.match(result.vsManeuver.preview, /Цель маневрирует/);
       assert.ok(!result.vsStationary.logs.some(l => /маневрирует/.test(l)), 'по стоящей цели штрафа нет');
       assert.match(result.vsStationary.preview, /Цель стоит/);
       assert.ok(result.vsStationary.logs.some(l => /TN=4/.test(l)) && result.vsManeuver.logs.some(l => /TN=5/.test(l)), 'стоит 4+, движется/маневрирует 5+');
-      assert.match(result.panel, /маневрирует \(5\+ и −2\)/);
+      assert.match(result.panel, /маневрирует \(5\+ и −3\)/);
       assert.match(result.panel, /прервёт манёвр/);
       assert.equal(result.afterHalt, false, 'остановка прерывает манёвр');
       assert.equal(result.motion, 'moving');
 
       assert.deepEqual(errors, [], errors.join('\n'));
       await browser.close(); browser = null;
-      console.log(`PASS v13.230 ${viewport.width}: maneuver reach ×2/3, real gun shot −2 vs maneuvering target only, TN 4/5, pre-move toggle lock, halt ends the maneuver.`);
+      console.log(`PASS v13.230 ${viewport.width}: maneuver reach ×2/3, real gun shot −3 vs maneuvering target only, TN 4/5, pre-move toggle lock, halt ends the maneuver.`);
     }
   } finally {
     if (browser) await browser.close();

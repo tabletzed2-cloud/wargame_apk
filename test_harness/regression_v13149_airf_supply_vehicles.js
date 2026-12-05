@@ -96,8 +96,9 @@ const VICUNA = 'Легкий грузовик CLg-37 «Викунья»';
     ok(cost('halftrack', '4,1') === 2, 'вездеход заезжает на камни (горы)', String(cost('halftrack', '4,1')));
     ok(cost('foot', '3,1') === 3, 'пешие тоже проходят холм (3 за гекс, как пехота)');
     ok(Number.isFinite(cost('vehicle', '3,1')) === false, 'машина на холм не заезжает');
-    ok(cost('halftrack', '1,1') === 1 && cost('foot', '1,1') === 2,
-        'по дороге вездеход идёт вдвое быстрее пеших', `${cost('halftrack', '1,1')} / ${cost('foot', '1,1')}`);
+    // ⚡ v13.183: дорога без штрафов — 1 ОД за гекс и технике, и пешим.
+    ok(cost('halftrack', '1,1') === 1 && cost('foot', '1,1') === 1,
+        'по дороге вездеход и пешие — 1 ОД (v13.183)', `${cost('halftrack', '1,1')} / ${cost('foot', '1,1')}`);
     ok(cost('halftrack', '2,1') === 1, 'по траве — тоже вдвое быстрее');
     ok(Number.isFinite(cost('halftrack', '5,1')), 'лес проходим (в отличие от машины)', String(cost('halftrack', '5,1')));
     ok(cost('halftrack', '6,1') === Infinity, 'вода непроходима');

@@ -18,6 +18,7 @@ function ok(cond, name, extra) {
 }
 
 const FNS = [
+    'infantryAmmoEligible', 'initializeInfantryAmmo', 'syncInfantryAmmoStrength', // v13.235: пехотный БК
     'splitReconPlatoon', 'mergeReconPlatoonParts', 'syncSplitPlatoonCards', 'reconSplitRecords',
     'isReconPlatoonUnit', 'isReconPlatoonPart', 'reapplyReconPlatoonSplits',
     'pruneExtraArmoredCars', 'armoredCarPresetNames', 'cloneJsonSafe',
@@ -313,10 +314,11 @@ console.log('== v13.160: развед. взвод, мотоциклисты, б�
     ok(onMap.includes('Бронеавтомобиль Landsverk 183 №1'), 'машина из пресета осталась');
     ok(onMap.some(n => /Отряд/.test(n)), 'слитая группа машин не тронута', onMap.join(', '));
     s.run('initReconAssets();');
-    // ⚡ v13.164: развед-активом считается ТОЛЬКО отдельная машина (№1),
-    //    слитая группа «Отряд Бронеавтомобиль (2шт)» — нет.
-    ok(s.evalCtx('appData.campaign.reconAssets.beve_armored_car.total') === 1,
-        'бронеавтомобили считаются развед-активами поштучно (v13.164)',
+    // ⚡ v13.164: отдельная машина (№1) — актив.
+    // v13.235: слитая группа «Отряд Бронеавтомобиль (2шт)» теперь тоже ОДИН актив
+    //    (в миссию уходит весь отряд, см. reconStandaloneKeyForUnit) — итого 2.
+    ok(s.evalCtx('appData.campaign.reconAssets.beve_armored_car.total') === 2,
+        'бронеавтомобили: отдельная машина и слитый отряд — по одному активу',
         s.evalCtx('appData.campaign.reconAssets.beve_armored_car.total'));
     ok(/beve_armored_car/.test(RECON_SRC), 'в js/recon.js есть актив бронеавтомобиля');
 }

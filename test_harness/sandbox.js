@@ -177,8 +177,15 @@ function createSandbox(appData, options = {}) {
     for (const name of ['safeLogHtml', 'safeImageUrl', 'persistAppData', 'escapeCardHtml', 'supplyDangerKeys', 'getOpHexNeighbors', 'operationalAmmoSquads',
         'supplySquadTemplate', 'supplySquadCapacity', 'supplyAmmoSquads', 'supplyRecipientIconHtml',
         'renderCampaignFieldStatus', 'campaignPrisonerCount', 'showCampaignFieldNotice', 'recordEnemyPrisoners',
-        'tacticalHexIconLayout', 'tacticalCellIconLayout', 'recordOperationalShelling']) {
+        'tacticalHexIconLayout', 'tacticalCellIconLayout', 'recordOperationalShelling',
+        // v13.236: helpers that later versions call from many sliced functions
+        'operationalUnitInTacticalBattle', 'notifyUnitVehicleStatusOnSelect',
+        'infantryAmmoEligible', 'initializeInfantryAmmo', 'syncInfantryAmmoStrength']) {
         vm.runInContext(sliceFunction(htmlSource, name), ctx);
+    }
+    {
+        const mapActionsSource = fs.readFileSync(path.join(ROOT, 'js/map_actions.js'), 'utf8');
+        for (const name of ['mapActionEnemyIsVehicle']) vm.runInContext(sliceFunction(mapActionsSource, name), ctx);
     }
     vm.runInContext('var supplyDangerPicking = false;', ctx);
     // js-модули игры

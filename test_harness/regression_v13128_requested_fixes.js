@@ -13,6 +13,7 @@ function assert(value, message) { if (!value) throw new Error(message || 'assert
 
 test('операционная карточка юнита — выдвижная, скрываемая, содержит иконку, состав, мораль и боезапас', () => {
   const s = createSandbox(freshAppData());
+  s.run(sliceFunction(HTML, 'routedReplenishMarkup')); // v13.235: карточка зовёт помощника пополнения
   s.run(sliceFunction(HTML, 'showOpUnitInfoPopup'));
   s.run(sliceFunction(HTML, 'closeOpUnitInfoPopup'));
   s.run(`var drawer=null; document.getElementById=(id)=>id==='opUnitInfoPopup'?drawer:null;
@@ -184,7 +185,7 @@ test('тактический артналёт: d10 задаёт снос, поп
 
 test('снайпер наносит 3 урона одному случайному бойцу без переноса остатка', () => {
   const s = createSandbox(freshAppData());
-  for (const fn of ['mapActionTacticalSide','mapActionEnemyAlive','applyDamagePointsToEnemy','reportAttackOutcome']) s.run(sliceFunction(mapActions, fn));
+  for (const fn of ['mapActionTacticalSide','mapActionSideOfSquad','mapActionEnemyAlive','applyDamagePointsToEnemy','reportAttackOutcome']) s.run(sliceFunction(mapActions, fn));
   s.run(`
     appData.map={attackTargetEnemyIdx:0,enemySquads:[]};
     var enemy={name:'Цель',fighters:[{name:'Раненый',hp:1},{name:'Целый',hp:3}]};
@@ -224,7 +225,8 @@ test('приказы взводам штаба роты получают нез�
     var parent={id:99,status:'active',subUnitIds:[1,2],orderType:'move',waypoints:[{col:4,row:4},{col:5,row:5}],targetHex:'5,5'};
     executeCompanyOrder(company,parent); childCalls[0].waypoints.shift();
   `);
-  assert(s.evalCtx("childCalls.length===2 && childCalls[0].type==='move' && childCalls[1].type==='move'"), 'both subordinate platoons receive and immediately start the order');
+  // v13.235: штаб роты теперь выполняет и собственную копию приказа (toUnitId 0) — она идёт третьей.
+  assert(s.evalCtx("childCalls.length===3 && childCalls[0].toUnitId===1 && childCalls[1].toUnitId===2 && childCalls[2].toUnitId===0 && childCalls.every(c => c.type==='move')"), 'both subordinate platoons receive and immediately start the order');
   assert(s.evalCtx("childCalls[0].waypoints!==childCalls[1].waypoints && childCalls[1].waypoints.length===2 && parent.status==='completed'"), 'a platoon entering combat cannot consume or reset its sibling route');
   assert(HTML.includes("((b && b.type === 'company_order') ? 1 : 0) - ((a && a.type === 'company_order') ? 1 : 0)"), 'company relay pass precedes the HQ order');
 });

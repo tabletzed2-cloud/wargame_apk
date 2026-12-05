@@ -199,7 +199,8 @@ test('R45#2: новым людям добавляется боезапас (8 п
     globalThis.__companyAmmo = appData.campaign.opUnits[1].squads[0].ammoSmall;
     globalThis.__companyGren = appData.campaign.opUnits[1].squads[0].grenades;
   `);
-  assert.equal(s.evalCtx('__companyAmmo'), 32 + 5 * 8, 'патроны ротного штаба');
+  // v13.2xx: пехотная норма — 15 патронов на человека (см. ensureHQStaffComposition).
+  assert.equal(s.evalCtx('__companyAmmo'), 32 + 5 * 15, 'патроны ротного штаба');
   assert.equal(s.evalCtx('__companyGren'), 8 + 5 * 2, 'гранаты ротного штаба');
 });
 
@@ -266,6 +267,8 @@ test('R45#1: отзыв связистов убирает пару из штат
   s.run(RECIPIENTS);
   deliver(s, 'radio', 1, 'r1');
   s.run(`
+    // v13.094: на этапе распределения связи отзыв мгновенный — здесь проверяем игру (этап orders).
+    appData.campaign.opSetupStage = 'orders';
     requestSignalRecall('radio', 0);
     const back = hardMode.signalPlatoon.transfers[hardMode.signalPlatoon.transfers.length - 1];
     globalThis.__backStatus = back && back.status;
@@ -405,7 +408,8 @@ test('R45#1: личный состав в списке батальона счи
 
 // ───────────────────────── 5. Отображение и оформление ─────────────────────────
 test('R45: связисты видны в личном составе штаба с должностью и устройством', () => {
-  assert.match(HTML, /📡 \$\{f\.name\} \(\$\{f\.signalDeviceType === 'radio' \? 'рация' : 'телефон'\}\)/);
+  // v13.235: имя бойца теперь экранируется (escapeCardHtml).
+  assert.match(HTML, /📡 \$\{escapeCardHtml\(f\.name\)\} \(\$\{f\.signalDeviceType === 'radio' \? 'рация' : 'телефон'\}\)/);
   assert.match(HTML, /f\.name === 'Заместитель'\) f\.name = deputy\.name;/);
   assert.match(HTML, /f\.name = 'Посыльный ' \+ posNumbers;/);
 });

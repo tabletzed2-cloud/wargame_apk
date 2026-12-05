@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.230 — операция</title>
+  <title>Боевой модуль v13.238 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -23,7 +23,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.230</h1>
+    <h1>⚔️ Боевой модуль v13.238</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -41,7 +41,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.230</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.238</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -88,7 +88,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.230 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.238 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -753,7 +753,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.230';
+var APP_VERSION = 'v13.238';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -11600,7 +11600,8 @@ function getMaxAP(squad) {
   let base;
   // ⚡ v13.229: ДОТ не двигается и стреляет без ОД (каждая амбразура сама);
   //    у бронетехники только «ОД хода» по типу машины, не по числу экипажа.
-  if ((squad.name || '').includes('ДОТ')) base = 0;
+  // ⚡ v13.231: у ДОТа 2 ОД наблюдения — бинокль и осветительная ракета.
+  if ((squad.name || '').includes('ДОТ')) base = (typeof DOT_OBSERVATION_AP !== 'undefined') ? DOT_OBSERVATION_AP : 0;
   else if (squad.armor && typeof armorHullAP === 'function') base = armorHullAP(squad);
   else if (squad.armor || squad.isVehicle || squad.mobilityType === 'vehicle' || squad.mobility === 'vehicle') base = 4 + (squad.fighters || []).length;
   else base = 6;
@@ -15793,7 +15794,7 @@ function syncBattleLossesToCampaign(battleId, options) {
                 'tacticalPtoAbandoned', 'tacticalPtoOriginalCrewMarked',
                 'tacticalOriginalRosterSize', 'tacticalMoraleMax', 'tacticalMoraleLegacyScale', 'tacticalMoraleScaleVersion', 'tacticalMoraleInitializedBattleId',
                 'appliedCards', 'effects', 'panzerblindeCharges', 'atRifleGrenades', 'flemishFury',
-                'flemishFuryUsed', 'crewInstances', 'thermiteCharges', 'smokeGrenades', 'flares',
+                'flemishFuryUsed', 'crewInstances', 'thermiteCharges', 'smokeGrenades', 'flares', 'dotFlareSupplyBattleKey',
                 'canCallMortar', 'adrenalineUsed', 'ammoRegenCounter', 'attackCounter',
                 // ⚡ v13.148 (п.2/п.3): рывок «Адреналина» и способность штаба — состояние боя
                 'adrenalineUsedBattleKey', 'adrenalineApPenaltyPending', 'geenDuibreedUsedBattleKey', 'ippSquadUsedBattleKey',
@@ -18438,6 +18439,8 @@ function tacticalSquadHasFired(squad) {
 }
 function tacticalCanCamouflage(squad) {
   if (!squad || !appData || !appData.map || tacticalRoundNumber() !== 1 || squad.camouflaged || tacticalSquadHasFired(squad)) return false;
+  // ⚡ v13.231: ДОТ — стационарное укрепление, не маскируется (его ОД — только наблюдение).
+  if (typeof tacticalSquadIsFixedFortification === 'function' && tacticalSquadIsFixedFortification(squad)) return false;
   const pos = typeof getBattleSquadHex === 'function' ? getBattleSquadHex(appData.map.grid, (appData.squads || []).indexOf(squad), false) : null;
   if (!pos) return false;
   const cell = appData.map.grid[pos.key] || {};
@@ -18709,10 +18712,12 @@ function tacticalDistancePenalty(distance, effectiveRange, mode) {
   const excess = Math.max(0, Number(distance) - (Number(effectiveRange) || 0));
   return mode === 'incendiary' ? excess : Math.floor(excess / 2);
 }
+// ⚡ v13.233: днём дистанцию учитывает armorGunRangeModifier (вблизи +, вдали −);
+//    здесь остался только ночной штраф по движущейся цели на 4+ гексах (+1 к TN).
 function tacticalArmoredRangePenalty(squad, target, distance, night, moved) {
   const moving = moved === undefined ? !!(target && (Number.isFinite(Number(target.tacticalStationaryPhases))
     ? Number(target.tacticalStationaryPhases) < 1 : target.movedThisTurn || (target.vehicleList || []).some(v => v && v.movedThisTurn))) : moved;
-  return !squad.armor && distance >= 4 && moving ? (night ? 2 : 1) : 0;
+  return !squad.armor && night && distance >= 4 && moving ? 1 : 0;
 }
 // Catalogue holes in old saves are repaired only where the current catalogue
 // defines a value. Explicit edits (including zero) are never overwritten.
@@ -18901,6 +18906,8 @@ function spendAP(squadIndex, cost, action = 'ap', options) {
   }
   const squad = appData && appData.squads && appData.squads[squadIndex];
   if (squad && !tacticalActionAllowed(squad, action, true, options)) return false;
+  // ⚡ v13.231: ОД ДОТа — только на наблюдение (бинокль, осветительная ракета).
+  if (squad && typeof tacticalDotApBlocked === 'function' && tacticalDotApBlocked(squad, cost, options)) return false;
   if (actionPoints[squadIndex].ap < cost) return false;
   actionPoints[squadIndex].ap -= cost;
   const map = appData && appData.map;
@@ -18923,6 +18930,7 @@ function resetTacticalEnemyPhaseAP() {
       log(`💉 «${squad.name}»: последствия рывка — −2 ОД в этой фазе.`);
     }
     squad.tacticalAP = getMaxAP(squad);
+    if (typeof tacticalDotEnsureFlares === 'function') { try { tacticalDotEnsureFlares(squad); } catch (e) {} }
     // ⚡ v13.228: журнал выстрелов противника обнуляется в начале КАЖДОЙ его фазы
     //    (как у игрока в tacticalBeginPlayerTurn). Раньше лимит «орудие 1 / пулемёт 2»
     //    у вражеской техники копился весь бой: танк ИИ стрелял из пушки один раз
@@ -18958,6 +18966,7 @@ function spendTacticalSideAP(squad, cost, action, options) {
   }
   if (!options.ai || !appData || !appData.map || !Array.isArray(appData.map.enemySquads) || !appData.map.enemySquads.includes(squad)) return false;
   if (!tacticalActionAllowed(squad, action || 'ap', true, Object.assign({}, options, { side: 'enemy' }))) return false;
+  if (typeof tacticalDotApBlocked === 'function' && tacticalDotApBlocked(squad, amount, options)) return false;
   if (squad.tacticalAP === undefined || squad.tacticalAP === null || !Number.isFinite(Number(squad.tacticalAP))) {
     squad.tacticalAP = getMaxAP(squad);
   }
@@ -19048,6 +19057,8 @@ function runTacticalAIAction(squad, targetIndex, actionId, extra) {
   return { ok: true, spentAP: spent, outcome };
 }
     function resetAP() {
+  // ⚡ v13.231: ДОТ получает осветительные ракеты один раз за бой.
+  if (typeof tacticalDotEnsureFlares === 'function') appData.squads.forEach(s => { try { tacticalDotEnsureFlares(s); } catch (e) {} });
   appData.squads.forEach((s, idx) => {
     // ⚡ v13.227: наведение (подсветка зоны и +1 башенному оружию) не спадает в новой
     //    фазе — его снимает только новое наведение или начало движения машины.
@@ -20373,8 +20384,21 @@ function syncTacticalCrewSuccession(squad) {
 }
 
 
+// ⚡ v13.238: выбранная цель атаки (сторона противника стрелка) — для проверок снайпера.
+function tacticalSniperSelectedTarget() {
+  const map = (typeof appData !== 'undefined' && appData) ? appData.map : null;
+  const idx = map && Number.isInteger(map.attackTargetEnemyIdx) ? map.attackTargetEnemyIdx : null;
+  if (idx === null || !currentSquad) return null;
+  const side = typeof mapActionSideOfSquad === 'function' ? mapActionSideOfSquad(currentSquad) : 'player';
+  const list = side === 'enemy' ? (appData.squads || []) : (map.enemySquads || []);
+  return list[idx] || null;
+}
 function sniperShot() {
   if (!currentSquad || !tacticalActionAllowed(currentSquad, 'shoot')) return;
+  // ⚡ v13.238: обычный снайперский выстрел по технике запрещён — и в открытую рубку тоже.
+  //    По машине снайпер стреляет только отдельным действием «🎯 Снайпер: по мехводу».
+  { const __t = tacticalSniperSelectedTarget();
+    if (__t && (__t.armor || __t.isVehicle)) { log('⛔ Снайпер не стреляет в рубку и по экипажу машины — используйте «🎯 Снайпер: по мехводу» (5 %).'); return; } }
   // ⚡ v13.049 (R34#3): цель в лесу глубже 2 гексов — стрелковым оружием нельзя
   { const __fb = (typeof checkSmallArmsForestBlock === 'function') ? checkSmallArmsForestBlock() : null;
     if (__fb) { reportForestBlock(__fb); return; } }
@@ -20445,6 +20469,39 @@ if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`
   // ⚡ v13.054 (R39#4): цель выбрана на карте/в модалке — применяем результат к ней
   if (typeof reportAttackOutcome === 'function') reportAttackOutcome('sniper', { hits: (effRoll >= cover) ? 1 : 0, damage: damage });
 
+  saveData();
+  updateUI();
+}
+
+// ⚡ v13.238: «🎯 Снайпер: по мехводу» — прицельный выстрел в смотровую щель механика-водителя.
+//    Шанс 5 % (d20 = 20): механик-водитель выбит, машина обездвижена (оружие стреляет).
+//    1 ОД и 1 патрон, как обычный снайперский выстрел; цель — только бронетехника в
+//    пределах дальности винтовки.
+function sniperDriverShot() {
+  if (!currentSquad || !tacticalActionAllowed(currentSquad, 'shoot')) return;
+  const target = tacticalSniperSelectedTarget();
+  if (!target || !(target.armor || target.isVehicle)) { log('⛔ Выстрел по мехводу — только по бронетехнике.'); return; }
+  const driverInfo = typeof armorSniperDriverTarget === 'function' ? armorSniperDriverTarget(target) : { ok: false, reason: 'нет правил брони' };
+  if (!driverInfo.ok) { log(`⛔ Выстрел по мехводу невозможен: ${driverInfo.reason}.`); return; }
+  const sniper = currentSquad.fighters.find(f => {
+    if (f.hp <= 0 || f.isAway) return false;
+    const w = getFactionWeapons(currentSquad.faction).find(w => w.name === f.weapon);
+    return w && w.sniper;
+  });
+  if (!sniper) { log('Нет боеспособного снайпера.'); return; }
+  const sniperWeapon = getFactionWeapons(currentSquad.faction).find(w => w.name === sniper.weapon);
+  const dist = getTacticalTargetDistance(5);
+  const range = Number(sniperWeapon && sniperWeapon.effectiveRange) || 0;
+  if (range && dist > range) { log(`⛔ Мехвод слишком далеко: ${dist} гекс. > ${range} (дальность винтовки). ОД не потрачены.`); return; }
+  if (Number(currentSquad.ammoSmall) <= 0) { log('Нет патронов — выстрел по мехводу невозможен, ОД не потрачены.'); return; }
+  if (!spendAP(currentSquadIndex, 2)) { log('Недостаточно ОД для выстрела по мехводу (требуется 1 ОД).'); return; }
+  spendTacticalAmmo(currentSquad, 'ammoSmall', 1);
+  const shot = armorSniperDriverRoll(typeof rollD20 === 'function' ? rollD20() : undefined);
+  log(`=== СНАЙПЕР ПО МЕХВОДУ (${sniper.name} → «${target.name}») ===`);
+  log(shot.hit
+    ? `🎯 d${ARMOR_SNIPER_DRIVER_DIE}=${shot.roll}: пуля в смотровую щель — механик-водитель выбит!`
+    : `❌ d${ARMOR_SNIPER_DRIVER_DIE}=${shot.roll}: нужно ${ARMOR_SNIPER_DRIVER_ROLL} — мехвод не задет.`);
+  if (typeof reportAttackOutcome === 'function') reportAttackOutcome('sniperDriver', { hits: shot.hit ? 1 : 0, roll: shot.roll });
   saveData();
   updateUI();
 }
@@ -20570,7 +20627,7 @@ function setTacticalVehicleManeuvering(enabled) {
   const idx = appData.squads.indexOf(currentSquad);
   const pos = idx >= 0 && typeof getBattleSquadHex === 'function' ? getBattleSquadHex(appData.map.grid, idx, false) : null;
   if (pos && typeof recalcReachable === 'function') recalcReachable(currentSquad, pos.key);
-  try { log(`${currentSquad.name}: режим маневрирования ${enabled ? 'включён (вражеские орудия −2 к меткости, ход ×1,5 ОД; остановка прерывает манёвр)' : 'выключен'}.`); } catch (e) {}
+  try { log(`${currentSquad.name}: режим маневрирования ${enabled ? `включён (вражеские орудия ${(typeof armorManeuverPenaltyText === 'function' ? armorManeuverPenaltyText() : '−3')} к меткости, ход ×1,5 ОД; остановка прерывает манёвр)` : 'выключен'}.`); } catch (e) {}
   try { saveData(); renderActiveCardButtons(); updateUI(); redrawMap(); } catch (e) {}
 }
 
@@ -20645,7 +20702,8 @@ function toggleCrouchMove() {
 // ═══════════════════════════════════════════════════════════════════════
 const VEHICLE_TURN_AP_COST = 2;          // 1 ОД = 2 полу-ОД
 const VEHICLE_AIM_AP_COST = 6;           // ⚡ v13.229: «Остановка/наведение» — 3 ОД хода
-const DOT_SABOTAGE_GRENADES = 8;         // связка на амбразуру или дверь ДОТа
+const DOT_SABOTAGE_GRENADES = 10;        // ⚡ v13.238: связка на амбразуру или дверь ДОТа — 10 гранат
+const DOT_SATCHEL_SUCCESS_MIN = 5;       // ⚡ v13.238: d10 5+ — 60 %; промах — гранаты потрачены, ДОТ цел
 const DOT_SMOKE_GRENADES = 3;            // дым в амбразуры ДОТа
 
 // Секторы оружия по семействам машин (угол — от курса машины).
@@ -20775,14 +20833,15 @@ function tacticalVehicleWeaponSectorLabel(squad, weaponName, weaponType, crewIns
     if (spec.role === 'bow') return 'Курсовой пулемёт';
     return 'пулемёт кругового обстрела';
 }
-function prepareTacticalVehicleWeaponAndFire(uniqueKey, weaponType) {
+function prepareTacticalVehicleWeaponAndFire(uniqueKey, weaponType, aimLoc) {
     if (!currentSquad || !currentSquad.armor || !appData.map) return;
     if (!tacticalBtrCanFire(currentSquad)) {log('⛔ Без десанта БТР не стреляет.');return;}
     appData.map.selectedVehicleFireWeaponKey = uniqueKey;
     if (typeof redrawMap === 'function') redrawMap();
     const weapon = ['at_gun', 'tank_gun', 'mortar'].includes(weaponType) ? 'ordnance' : 'smallArms';
     appData.map.selectedMoveSquadIdx = currentSquadIndex;
-    mapAction(weapon, {vehicleWeaponKey:uniqueKey});
+    // ⚡ v13.238: aimLoc — прицел из меню долгого нажатия ('turret' | 'hull' | 'track').
+    mapAction(weapon, aimLoc ? {vehicleWeaponKey:uniqueKey, aimLoc:aimLoc} : {vehicleWeaponKey:uniqueKey});
 }
 function setTacticalDotFireWeapon(uniqueKey) {
     if (!currentSquad || !appData.map || !Array.isArray(currentSquad.crewInstances)) return false;
@@ -21020,6 +21079,123 @@ function tacticalSpendSabotageGrenades(squad, count) {
     return true;
 }
 // ─── ШТУРМ ДОТА: подрыв амбразуры / двери ───
+// ⚡ v13.238: ЕДИНОЕ правило связки по ДОТу (кнопки спецдействий, «🧨 Связка гранат»
+//    с карты и ИИ): 10 гранат, успех 60 % (d10 5+); игрок сам выбирает амбразуру или
+//    дверь. Промах — гранаты и ОД потрачены, ДОТ цел. Слабее термита: термит
+//    срабатывает на d6 2–6 и выжигает амбразуру насовсем, связка лишь ослепляет расчёт.
+function tacticalSatchelDotAutoPart(dotSquad) {
+    const parts = typeof thermiteDotParts === 'function' ? thermiteDotParts(dotSquad) : [];
+    return parts.find(p => !p.disabled && p.kind === 'embrasure') || parts.find(p => !p.disabled) || null;
+}
+// Вывод ИМЕННО выбранной амбразуры (расчёт ослеплён — как раньше у связки).
+function tacticalDisableDotEmbrasureAt(dotSquad, ciIdx, reason) {
+    const ci = dotSquad && (dotSquad.crewInstances || [])[Number(ciIdx)];
+    if (!ci) return false;
+    const alive = (ci.fighterIndices || []).some(i => dotSquad.fighters && dotSquad.fighters[i] && Number(dotSquad.fighters[i].hp) > 0);
+    if (ci.active === false || ci.status === 'destroyed' || ci.status === 'blinded' || !alive) return false;
+    ci.status = 'blinded';
+    dotSquad.embrasuresDisabled = (Number(dotSquad.embrasuresDisabled) || 0) + 1;
+    log(`💥 ${reason}: амбразура ${Number(ciIdx) + 1} «${ci.weaponName}» выведена из строя (расчёт ослеплён).`);
+    return true;
+}
+// Одна попытка подрыва. part: 'door' | 'embrasure'. options.roll — для тестов.
+function tacticalSatchelDotAttempt(squad, squadIdx, dotSquad, part, embrasureIndex, options) {
+    options = options || {};
+    const need = DOT_SABOTAGE_GRENADES;
+    if (!squad || !dotSquad) return { ok: false, reason: 'нет цели' };
+    if (squad.armor) return { ok: false, reason: 'техника не использует связки гранат' };
+    const grenades = Number(squad.grenades) || 0;
+    if (grenades < need) {
+        log(`⛔ Нужна связка из ${need} гранат (у отряда ${grenades}).`);
+        try { if (typeof window !== 'undefined' && typeof window.toast === 'function') window.toast(`🧨 Нужно ${need} гранат (есть ${grenades})`, 'warn'); } catch (e) {}
+        return { ok: false, reason: `нужно ${need} гранат` };
+    }
+    const parts = typeof thermiteDotParts === 'function' ? thermiteDotParts(dotSquad) : [];
+    const chosen = part === 'door' ? parts.find(p => p.kind === 'door')
+        : parts.find(p => p.kind === 'embrasure' && Number(p.embrasureIndex) === Number(embrasureIndex));
+    if (!chosen || chosen.disabled) {
+        log(part === 'door' ? `ℹ️ Дверь ДОТа «${dotSquad.name}» уже подорвана — можно идти в рукопашную.` : '⛔ Эта амбразура уже выведена — выберите другую.');
+        return { ok: false, reason: 'часть ДОТа уже выведена' };
+    }
+    // spendAP сам перенаправляет списание на ИИ-сторону в контексте действия ИИ.
+    const spent = spendAP(squadIdx, getActionCost(squad, 'special'));
+    if (!spent) { log('Недостаточно ОД для подрыва связкой.'); return { ok: false, reason: 'нет ОД' }; }
+    tacticalSpendSabotageGrenades(squad, need);
+    const roll = Number.isFinite(Number(options.roll)) && options.roll !== null ? Number(options.roll) : rollD10();
+    const what = part === 'door' ? 'дверь' : `амбразуру ${Number(embrasureIndex) + 1}`;
+    if (roll < DOT_SATCHEL_SUCCESS_MIN) {
+        log(`❌ ${squad.name}: связка из ${need} гранат в ${what} ДОТа «${dotSquad.name}» — d10=${roll}, нужно ${DOT_SATCHEL_SUCCESS_MIN}+. Взрыв не причинил вреда, гранаты потрачены. Осталось гранат: ${squad.grenades}.`);
+        try { if (typeof window !== 'undefined' && typeof window.toast === 'function') window.toast('❌ Связка не взяла ДОТ — гранаты потрачены', 'warn'); } catch (e) {}
+        return { ok: true, success: false, roll, part };
+    }
+    if (part === 'door') {
+        dotSquad.dotDoorDestroyed = true;
+        dotSquad.dotDoorBlownTurn = (typeof currentTurn !== 'undefined') ? currentTurn : null;
+        log(`🚪 ${squad.name}: связка из ${need} гранат (d10=${roll}) — дверь ДОТа «${dotSquad.name}» подорвана! Расчёт ДОТа теперь уязвим в рукопашной. Осталось гранат: ${squad.grenades}.`);
+        try { if (typeof window !== 'undefined' && typeof window.toast === 'function') window.toast('🚪 Дверь ДОТа подорвана — можно идти в рукопашную', 'success'); } catch (e) {}
+    } else {
+        tacticalDisableDotEmbrasureAt(dotSquad, embrasureIndex, `Связка из ${need} гранат (d10=${roll}) по ДОТу «${dotSquad.name}»`);
+        log(`🧨 ${squad.name}: амбразура ${Number(embrasureIndex) + 1} ДОТа «${dotSquad.name}» выведена. Осталось гранат: ${squad.grenades}.`);
+        try { if (typeof window !== 'undefined' && typeof window.toast === 'function') window.toast(`💥 Амбразура ${Number(embrasureIndex) + 1} ДОТа выведена из строя`, 'success'); } catch (e) {}
+    }
+    return { ok: true, success: true, roll, part };
+}
+// Окно выбора части ДОТа для связки (то же модальное окно, что у термита).
+function openSatchelDotPicker(dotIndex) {
+    const modal = typeof ensureThermiteModal === 'function' ? ensureThermiteModal() : null;
+    const host = typeof thermiteModalContent === 'function' ? thermiteModalContent() : null;
+    const squad = (typeof currentSquad !== 'undefined') ? currentSquad : null;
+    const side = squad && typeof mapActionSideOfSquad === 'function' ? mapActionSideOfSquad(squad) : 'player';
+    const list = side === 'enemy' ? (appData.squads || []) : ((appData.map && appData.map.enemySquads) || []);
+    const dot = list[dotIndex];
+    if (!modal || !host || !squad || !dot || typeof host.appendChild !== 'function') return false;
+    host.innerHTML = '';
+    const title = document.createElement('h3');
+    title.textContent = `🧨 Связка гранат по ДОТу «${dot.name}»`;
+    host.appendChild(title);
+    const info = document.createElement('div');
+    info.style.cssText = 'font-size:0.85rem; color:#bbb; margin-bottom:10px; line-height:1.4;';
+    info.textContent = `Связка из ${DOT_SABOTAGE_GRENADES} гранат (у отряда ${Number(squad.grenades) || 0}). Успех 60 % (d10 ${DOT_SATCHEL_SUCCESS_MIN}+): амбразура замолкает или дверь подорвана. ` +
+        'Промах — гранаты и ОД потрачены, ДОТ цел. Термитный заряд надёжнее.';
+    host.appendChild(info);
+    const addButton = (label, color, handler, disabled) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'satchel-dot-part';
+        btn.textContent = label;
+        btn.style.cssText = `display:block; width:100%; text-align:left; margin:4px 0; background:${color};` + (disabled ? ' opacity:0.45;' : '');
+        btn.disabled = !!disabled;
+        if (!disabled && typeof btn.addEventListener === 'function') btn.addEventListener('click', handler);
+        host.appendChild(btn);
+        return btn;
+    };
+    thermiteDotParts(dot).forEach(part => addButton(part.label.replace('подорвать (открывает путь в рукопашную)', 'подорвать — путь в рукопашную'),
+        '#c0392b', () => satchelDotCommitChoice(dotIndex, part.kind, part.embrasureIndex), part.disabled));
+    addButton('✖ Отмена (гранаты и ОД не тратятся)', '#555', () => closeThermitePicker(), false);
+    if (modal.classList) modal.classList.add('active');
+    return true;
+}
+function satchelDotCommitChoice(dotIndex, part, embrasureIndex) {
+    if (typeof closeThermitePicker === 'function') closeThermitePicker();
+    const squad = (typeof currentSquad !== 'undefined') ? currentSquad : null;
+    if (!squad) return false;
+    const side = typeof mapActionSideOfSquad === 'function' ? mapActionSideOfSquad(squad) : 'player';
+    const list = side === 'enemy' ? (appData.squads || []) : ((appData.map && appData.map.enemySquads) || []);
+    const dot = list[dotIndex];
+    if (!dot) return false;
+    const result = tacticalSatchelDotAttempt(squad, currentSquadIndex, dot, part, embrasureIndex);
+    if (result.ok && appData.map) {
+        appData.map.lastAttackOutcome = { kind: 'satchelDot', target: dot.name, hits: result.success ? 1 : 0, damage: 0,
+            notes: [result.success ? (part === 'door' ? 'дверь ДОТа подорвана' : `амбразура ${Number(embrasureIndex) + 1} выведена`) : `промах (d10=${result.roll})`],
+            text: result.success ? `🧨 Связка по ДОТу «${dot.name}»: успех (d10=${result.roll}).` : `❌ Связка по ДОТу «${dot.name}»: d10=${result.roll} — ДОТ цел, гранаты потрачены.` };
+    }
+    try { saveData(); } catch (e) {}
+    try { updateUI(); } catch (e) {}
+    try { if (typeof renderMapActionPanel === 'function') renderMapActionPanel(); } catch (e) {}
+    try { if (typeof redrawMap === 'function') redrawMap(); } catch (e) {}
+    return result.ok;
+}
+// Кнопки спецдействий (отряд в гексе ДОТа): амбразура — окно выбора, дверь — сразу.
 function sabotageDotEmbrasure() {
     if (!currentSquad || currentSquad.armor) { log('⛔ Подрыв амбразуры — только для пехоты.'); return; }
     if (typeof tacticalActionAllowed === 'function' && !tacticalActionAllowed(currentSquad, 'special')) return;
@@ -21028,14 +21204,12 @@ function sabotageDotEmbrasure() {
     const grenades = Number(currentSquad.grenades) || 0;
     if (grenades < DOT_SABOTAGE_GRENADES) {
         log(`⛔ Нужна связка из ${DOT_SABOTAGE_GRENADES} гранат (у отряда ${grenades}).`);
-        try { if (typeof window !== 'undefined' && typeof window.toast === 'function') window.toast(`🧨 Нужно ${DOT_SABOTAGE_GRENADES} гранат (есть ${grenades})`, 'warn'); } catch (e) {}
         return;
     }
-    if (!spendAP(currentSquadIndex, getActionCost(currentSquad, 'special'))) { log('Недостаточно ОД для подрыва амбразуры.'); return; }
-    tacticalSpendSabotageGrenades(currentSquad, DOT_SABOTAGE_GRENADES);
-    const disabled = tacticalDisableDotEmbrasure(target.enemy, `Связка из ${DOT_SABOTAGE_GRENADES} гранат по ДОТу «${target.enemy.name}»`);
-    log(`🧨 ${currentSquad.name}: связка из ${DOT_SABOTAGE_GRENADES} гранат — амбразура ДОТа «${target.enemy.name}» ${disabled ? 'выведена из строя' : 'уже выведена (живых расчётов не осталось)'}. Осталось гранат: ${currentSquad.grenades}.`);
-    try { if (typeof window !== 'undefined' && typeof window.toast === 'function') window.toast('💥 Амбразура ДОТа выведена из строя', 'success'); } catch (e) {}
+    if (openSatchelDotPicker(target.index)) return;
+    const part = tacticalSatchelDotAutoPart(target.enemy);
+    if (!part) { log('ℹ️ У ДОТа уже выведены все амбразуры и дверь.'); return; }
+    tacticalSatchelDotAttempt(currentSquad, currentSquadIndex, target.enemy, part.kind, part.embrasureIndex);
     saveData(); updateUI(); redrawMap();
 }
 function sabotageDotDoor() {
@@ -21044,18 +21218,7 @@ function sabotageDotDoor() {
     const target = tacticalDotInSameHexWithSquad(currentSquad);
     if (!target) { log('⛔ Подрыв двери возможен только в одном гексе с ДОТом.'); return; }
     if (target.enemy.dotDoorDestroyed) { log(`ℹ️ Дверь ДОТа «${target.enemy.name}» уже подорвана — можно идти в рукопашную.`); return; }
-    const grenades = Number(currentSquad.grenades) || 0;
-    if (grenades < DOT_SABOTAGE_GRENADES) {
-        log(`⛔ Нужна связка из ${DOT_SABOTAGE_GRENADES} гранат (у отряда ${grenades}).`);
-        try { if (typeof window !== 'undefined' && typeof window.toast === 'function') window.toast(`🧨 Нужно ${DOT_SABOTAGE_GRENADES} гранат (есть ${grenades})`, 'warn'); } catch (e) {}
-        return;
-    }
-    if (!spendAP(currentSquadIndex, getActionCost(currentSquad, 'special'))) { log('Недостаточно ОД для подрыва двери.'); return; }
-    tacticalSpendSabotageGrenades(currentSquad, DOT_SABOTAGE_GRENADES);
-    target.enemy.dotDoorDestroyed = true;
-    target.enemy.dotDoorBlownTurn = (typeof currentTurn !== 'undefined') ? currentTurn : null;
-    log(`🚪 ${currentSquad.name}: связка из ${DOT_SABOTAGE_GRENADES} гранат — дверь ДОТа «${target.enemy.name}» подорвана! Расчёт ДОТа теперь уязвим в рукопашной. Осталось гранат: ${currentSquad.grenades}.`);
-    try { if (typeof window !== 'undefined' && typeof window.toast === 'function') window.toast('🚪 Дверь ДОТа подорвана — можно идти в рукопашную', 'success'); } catch (e) {}
+    tacticalSatchelDotAttempt(currentSquad, currentSquadIndex, target.enemy, 'door', null);
     saveData(); updateUI(); redrawMap();
 }
 // ─── ШТУРМ ДОТА: дым в амбразуры (ослепление) ───
@@ -21134,7 +21297,8 @@ function renderFieldVehiclePanel() {
   const stations = typeof tacticalVehicleStationSummary === 'function' ? tacticalVehicleStationSummary(squad) : [];
   const stationHtml = stations.map(st => {
     const mark = st.ready ? (st.weapon.type === 'mg' ? `${st.left}/${st.max}` : '✓') : (st.reason === 'уже стреляло в этой фазе' ? '✗' : `⛔ ${st.reason}`);
-    return `<span style="color:${st.ready ? '#8ee89a' : '#ffb347'}">${escapeCardHtml(st.label)} ${escapeCardHtml(mark)}</span>`;
+    const stationTip = typeof armorStationTooltip === 'function' ? armorStationTooltip(squad, st) : '';
+    return `<span style="color:${st.ready ? '#8ee89a' : '#ffb347'}"${stationTip ? ` title="${escapeCardHtml(stationTip)}"` : ''}>${escapeCardHtml(st.label)} ${escapeCardHtml(mark)}</span>`;
   }).join(' · ');
   const mobility = typeof armorMobilityClass === 'function' ? armorMobilityClass(squad) : null;
   const mobilityText = mobility === 'wheeled' ? 'колёсная: дорога 1 ОД/гекс, поле 2 ОД, без леса и окопов'
@@ -21145,9 +21309,9 @@ function renderFieldVehiclePanel() {
     `<div style="margin:4px 0">Текущий курс: <b>${facingLabel}</b> · <b>Ход: ${fmtHull(ap)}/${fmtHull(maxAp)}</b> ОД${mobilityText ? ` <span style="color:#aeb9bf">(${mobilityText})</span>` : ''}</div>` +
     (driverDown ? `<div style="margin:4px 0;color:#e74c3c">🛞 Машина обездвижена — оружие продолжает стрелять.</div>` : '') +
     (stationHtml ? `<div style="margin:4px 0">🔫 Оружие (без ОД, у каждого свой расчёт): ${stationHtml}</div>` : '') +
-    `<div style="margin:4px 0;color:${squad.movedThisTurn && !squad.vehicleAim ? '#ffb347' : '#8ee89a'}">${escapeCardHtml(typeof tacticalVehicleFireModeText === 'function' ? tacticalVehicleFireModeText(squad) : '')}</div>` +
+    `<div class="armor-fire-mode" style="margin:4px 0;color:${squad.movedThisTurn && !squad.vehicleAim ? '#ffb347' : '#8ee89a'}" title="${escapeCardHtml(typeof armorFireModeTooltip === 'function' ? armorFireModeTooltip() : '')}">${escapeCardHtml(typeof tacticalVehicleFireModeText === 'function' ? tacticalVehicleFireModeText(squad) : '')}</div>` +
     // ⚡ v13.230: как машину видят вражеские орудия после этой фазы.
-    `<div style="margin:4px 0;color:#aeb9bf">🛡️ Для вражеских орудий: <b>${squad.tacticalManeuveringThisPhase ? (squad.movedThisTurn ? 'маневрирует (5+ и −2)' : 'манёвр включён — начните движение') : squad.movedThisTurn ? 'движется (5+)' : 'стоит (4+)'}</b></div>` +
+    `<div class="armor-target-motion" style="margin:4px 0;color:#aeb9bf" title="${escapeCardHtml(typeof armorTargetMotionTooltip === 'function' ? armorTargetMotionTooltip() : '')}">🛡️ Для вражеских орудий: <b>${squad.tacticalManeuveringThisPhase ? (squad.movedThisTurn ? `маневрирует (5+ и ${(typeof armorManeuverPenaltyText === 'function' ? armorManeuverPenaltyText() : '−3')})` : 'манёвр включён — начните движение') : squad.movedThisTurn ? 'движется (5+)' : 'стоит (4+)'}</b></div>` +
     `<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center"><b>🔄 ${setupFacing ? 'Курс при размещении (без ОД)' : 'Разворот (1 ОД)'}:</b>`;
   TACTICAL_FIRE_SECTOR_OPTIONS.forEach(opt => {
     const active = opt.id === facing;
@@ -21159,6 +21323,8 @@ function renderFieldVehiclePanel() {
     ? ` <b style="color:#f1c40f">Короткая остановка сделана: огонь −1</b>`
     : ` <b style="color:#f1c40f">Наведение готово (+${Number(squad.vehicleAim.bonus) || 1} башенному оружию в зоне наведения)</b>`;
   html += `</div>`;
+  // ⚡ v13.234: свёрнутая справка — режимы огня, манёвр, дистанция, спаренный, открытая рубка.
+  if (typeof armorRulesHelpHtml === 'function') html += armorRulesHelpHtml(squad);
   panel.innerHTML = html;
   panel.style.display = 'block';
 }
@@ -21180,7 +21346,7 @@ function renderActiveCardButtons() {
     const maneuvering = !!currentSquad.tacticalManeuveringThisPhase;
     // ⚡ v13.230: включается только до начала движения; после него можно лишь выключить.
     const lockedOn = !maneuvering && !!currentSquad.movedThisTurn;
-    moveHtml += `<button onclick="setTacticalVehicleManeuvering(${!maneuvering})" ${lockedOn ? 'disabled' : ''} style="background:${maneuvering ? '#8e44ad' : '#555'};font-weight:700;border:2px solid ${maneuvering ? '#d7a4ff' : '#8e44ad'};" title="Зигзаг и смена скорости: ход ×1,5 ОД (≈ 2/3 дальности), вражеские орудия −2 к меткости. Включается до начала движения; остановка прерывает манёвр.">${maneuvering ? '↪️ Маневрирование: ВКЛ (ход ×1,5, орудия врага −2)' : lockedOn ? '↪️ Маневрирование — только до начала движения' : '↪️ Маневрирование (ход ×1,5, орудия врага −2)'}</button> `;
+    moveHtml += `<button onclick="setTacticalVehicleManeuvering(${!maneuvering})" ${lockedOn ? 'disabled' : ''} style="background:${maneuvering ? '#8e44ad' : '#555'};font-weight:700;border:2px solid ${maneuvering ? '#d7a4ff' : '#8e44ad'};" title="Зигзаг и смена скорости: ход ×1,5 ОД (≈ 2/3 дальности), вражеские орудия ${typeof armorManeuverPenaltyText === 'function' ? armorManeuverPenaltyText() : '−3'} к меткости. Включается до начала движения; остановка прерывает манёвр.">${maneuvering ? '↪️ Маневрирование: ВКЛ (ход ×1,5, орудия врага ' + (typeof armorManeuverPenaltyText === 'function' ? armorManeuverPenaltyText() : '−3') + ')' : lockedOn ? '↪️ Маневрирование — только до начала движения' : '↪️ Маневрирование (ход ×1,5, орудия врага ' + (typeof armorManeuverPenaltyText === 'function' ? armorManeuverPenaltyText() : '−3') + ')'}</button> `;
   }
   let specialHtml = '';
   if (!currentSquad.armor && tacticalIsPtoCrewSquad(currentSquad) && !currentSquad.tacticalPtoAbandoned) {
@@ -21425,7 +21591,11 @@ function renderActiveCardButtons() {
 
   // ========== СПЕЦИАЛЬНАЯ ПАНЕЛЬ ==========
   if (currentSquad.flares > 0) {
-    specialHtml += `<button onclick="fireFlare()">🚀 Осветительная ракета (${currentSquad.flares} шт.)</button> `;
+    // ⚡ v13.231: у ДОТа ракеты работают только ночью — днём кнопка неактивна с причиной.
+    const flareBlock = (typeof tacticalFlareBlockReason === 'function') ? tacticalFlareBlockReason(currentSquad) : '';
+    specialHtml += flareBlock
+      ? `<button disabled title="${flareBlock}">🚀 Осветительная ракета (${currentSquad.flares} шт.) — ${flareBlock}</button> `
+      : `<button onclick="fireFlare()">🚀 Осветительная ракета (${currentSquad.flares} шт.)</button> `;
   }
   if (currentSquad.smokeGrenades >= 3 && !currentSquad.armor) {
     specialHtml += `<button onclick="deploySmokeScreen()">💨 Дымовая завеса (3 грн.)</button> `;
@@ -21448,14 +21618,14 @@ function renderActiveCardButtons() {
   if (currentSquad && !currentSquad.armor && typeof tacticalDotInSameHexWithSquad === 'function' &&
       typeof tacticalIsDotSquad === 'function' && !tacticalIsDotSquad(currentSquad)) {
     const dotAssault = tacticalDotInSameHexWithSquad(currentSquad);
-    const sabotageCost = (typeof DOT_SABOTAGE_GRENADES !== 'undefined') ? DOT_SABOTAGE_GRENADES : 8;
+    const sabotageCost = (typeof DOT_SABOTAGE_GRENADES !== 'undefined') ? DOT_SABOTAGE_GRENADES : 10;
     const smokeCost = (typeof DOT_SMOKE_GRENADES !== 'undefined') ? DOT_SMOKE_GRENADES : 3;
     if (dotAssault) {
       const grenadeCount = Number(currentSquad.grenades) || 0;
       if (grenadeCount >= sabotageCost) {
-        specialHtml += `<button onclick="sabotageDotEmbrasure()" style="background:#c0392b;" title="Связка из 8 гранат в амбразуру ДОТа — амбразура выходит из строя; отряд должен стоять в гексе ДОТа">🧨 Подорвать амбразуру ДОТа (8 грн.)</button> `;
+        specialHtml += `<button onclick="sabotageDotEmbrasure()" style="background:#c0392b;" title="Связка из ${sabotageCost} гранат в выбранную амбразуру ДОТа — успех 60 % (d10 5+), при промахе гранаты потрачены; отряд должен стоять в гексе ДОТа">🧨 Подорвать амбразуру ДОТа (${sabotageCost} грн., 60%)</button> `;
         if (!dotAssault.enemy.dotDoorDestroyed) {
-          specialHtml += `<button onclick="sabotageDotDoor()" style="background:#c0392b;" title="Связка из 8 гранат в дверь ДОТа — после подрыва расчёт ДОТа можно атаковать в рукопашной">🚪 Подорвать дверь ДОТа (8 грн.)</button> `;
+          specialHtml += `<button onclick="sabotageDotDoor()" style="background:#c0392b;" title="Связка из ${sabotageCost} гранат в дверь ДОТа — успех 60 % (d10 5+); после подрыва расчёт ДОТа можно атаковать в рукопашной">🚪 Подорвать дверь ДОТа (${sabotageCost} грн., 60%)</button> `;
         }
       } else {
         specialHtml += `<span style="display:inline-block; color:#e67e22; font-size:0.85rem; margin-right:6px;">🧨 Подрыв ДОТа: нужна связка из ${sabotageCost} гранат (у отряда ${grenadeCount})</span> `;
@@ -22562,6 +22732,12 @@ function tacticalFlarePhaseGuard(squad) {
 function fireFlare() {
   if (!tacticalActionAllowed(currentSquad, 'utility')) return;
   if (!currentSquad || currentSquad.flares <= 0) return;
+  // ⚡ v13.231: ДОТ пускает ракеты только ночью.
+  const flareBlock = (typeof tacticalFlareBlockReason === 'function') ? tacticalFlareBlockReason(currentSquad) : '';
+  if (flareBlock) {
+    log(`⛔ «${currentSquad.name}»: ${flareBlock}.`);
+    return;
+  }
   // ⚡ v13.151 (п.26): проверка лимита «одна ракета за фазу» (если модуль боя загружен).
   const flareGuard = (typeof tacticalFlarePhaseGuard === 'function')
     ? tacticalFlarePhaseGuard(currentSquad) : { ok: true, owner: null, turn: null };
@@ -22569,7 +22745,7 @@ function fireFlare() {
     log(`⛔ «${flareGuard.owner}» уже пускал осветительную ракету в этой фазе: за фазу разрешена только одна.`);
     return;
   }
-  if (!spendAP(currentSquadIndex, 2)) {
+  if (!spendAP(currentSquadIndex, 2, 'utility', { observation: true })) {
     log('Недостаточно ОД для запуска ракеты (требуется 1 ОД).');
     return;
   }
@@ -22741,7 +22917,9 @@ function suppressiveFire(hexKeys) {
     const alive = (ci.fighterIndices || []).filter(i=>currentSquad.fighters[i] && currentSquad.fighters[i].hp>0 && !currentSquad.fighters[i].isAway).length;
     if (!cw || !alive) return;
     const dice = alive >= (cw.crewSize || 1) ? (cw.fullCrewDice || alive) : (cw.minCrewDice || 1);
-    const shots = Array.from({length:dice},()=>rollD6()).reduce((a,b)=>a+b,0);
+    // ⚡ v13.233: пулемёт машины — очередь 1d10.
+    const vehicleBurst = typeof armorVehicleMgBurst === 'function' ? armorVehicleMgBurst(currentSquad, cw) : null;
+    const shots = vehicleBurst !== null ? vehicleBurst : Array.from({length:dice},()=>rollD6()).reduce((a,b)=>a+b,0);
     suppressionShooters.push({f:{name:cw.name,hp:1},index:-1,weapon:{...cw,values:Array(6).fill(shots),isAutomatic:true}});
   });
   suppressionShooters.forEach(({f,index,weapon}) => {
@@ -23117,6 +23295,25 @@ function satchelCharge(countOverride) {
   if (currentSquad.grenades <= 0) {
     log('Нет гранат!');
   return;}
+  // ⚡ v13.238: связка по ДОТу — единое правило (10 гранат, 60 %, выбранная часть).
+  //    Игрок выбирает амбразуру/дверь в окне; ИИ — первую живую амбразуру, затем дверь.
+  {
+    const tIdx = (appData.map && Number.isInteger(appData.map.attackTargetEnemyIdx)) ? appData.map.attackTargetEnemyIdx : null;
+    const shooterSide = (typeof mapActionSideOfSquad === 'function') ? mapActionSideOfSquad(currentSquad) : 'player';
+    const targets = shooterSide === 'enemy' ? (appData.squads || []) : ((appData.map && appData.map.enemySquads) || []);
+    const dotTarget = (tIdx !== null) ? targets[tIdx] : null;
+    if (dotTarget && tacticalIsDotSquad(dotTarget)) {
+      const choice = countOverride && typeof countOverride === 'object' && countOverride.dotPart ? countOverride : null;
+      const aiContext = typeof __tacticalAIActionContext !== 'undefined' && __tacticalAIActionContext;
+      if (!choice && !aiContext && typeof openSatchelDotPicker === 'function' && openSatchelDotPicker(tIdx)) return;
+      const part = choice ? { kind: choice.dotPart, embrasureIndex: choice.embrasureIndex } : tacticalSatchelDotAutoPart(dotTarget);
+      if (!part) { log('ℹ️ У ДОТа уже выведены все амбразуры и дверь.'); return; }
+      tacticalSatchelDotAttempt(currentSquad, currentSquadIndex, dotTarget, part.kind, part.embrasureIndex);
+      log('ℹ️ Сам ДОТ неуязвим: связкой выводят амбразуры по одной или подрывают дверь (60 %); термит надёжнее.');
+      saveData(); updateUI(); redrawMap();
+      return;
+    }
+  }
   let count;
   if (countOverride !== undefined && countOverride !== null && String(countOverride).trim() !== '') {
     count = Number(countOverride);
@@ -23134,27 +23331,6 @@ function satchelCharge(countOverride) {
     return;
   }
   spendTacticalAmmo(currentSquad, 'grenades', count);
-  // ⚡ v13.099 (п.20): связка гранат по ДОТу не уничтожает ДОТ — она выводит
-  //    амбразуру (любая связка) или подрывает дверь (связка 3+ гранат).
-  {
-    const tIdx = (appData.map && Number.isInteger(appData.map.attackTargetEnemyIdx)) ? appData.map.attackTargetEnemyIdx : null;
-    const shooterSide = (typeof mapActionSideOfSquad === 'function') ? mapActionSideOfSquad(currentSquad) : 'player';
-    const targets = shooterSide === 'enemy' ? (appData.squads || []) : ((appData.map && appData.map.enemySquads) || []);
-    const dotTarget = (tIdx !== null) ? targets[tIdx] : null;
-    if (dotTarget && tacticalIsDotSquad(dotTarget)) {
-      if (count >= 3) {
-        dotTarget.dotDoorDestroyed = true;
-        dotTarget.dotDoorBlownTurn = (typeof currentTurn !== 'undefined') ? currentTurn : null;
-        log(`🧨 Связка из ${count} гранат: дверь ДОТа «${dotTarget.name}» подорвана — расчёт ДОТа теперь уязвим в рукопашной.`);
-      } else {
-        tacticalDisableDotEmbrasure(dotTarget, `Связка из ${count} гранат по ДОТу «${dotTarget.name}»`);
-      }
-      log('ℹ️ Сам ДОТ неуязвим: гранатами выводят только амбразуры (или дверь связкой 3+).');
-      try { if (typeof window !== 'undefined' && typeof window.toast === 'function') window.toast('💥 ДОТ: результат действия применён', 'info'); } catch (e) {}
-      saveData(); updateUI(); redrawMap();
-      return;
-    }
-  }
   const penetration = count * 7; // 7 мм за гранату
   log(`=== СВЯЗКА ГРАНАТ (${count} шт., пробитие ${penetration} мм) ===`);
   const roll = rollD10();
@@ -23483,6 +23659,10 @@ function getMovementCost(squad, fromKey, toKey, isCrouch, apBudget) {
   }
   const climbsOneLevel = toLevel > fromLevel;
 
+  // ⚡ v13.238: верхом (велосипед, самокат, мотоцикл) в лес нельзя ни на оперативной
+  //    карте, ни в тактическом бою: сначала «🚲 Спешиться», дальше — как пехота.
+  if (mountedCycle && /forest/.test(String(terrainType || ''))) return Infinity;
+
   // ========== МОТОЦИКЛЫ (только пока экипаж верхом) ==========
   if (mobilityType === 'motorcycle' && mountedCycle) {
     if (climbsOneLevel) {
@@ -23490,12 +23670,11 @@ function getMovementCost(squad, fromKey, toKey, isCrouch, apBudget) {
       const remaining = getMovementAPForStep(squad, apBudget);
       return remaining > 0 ? remaining : Infinity; // подъём расходует все оставшиеся ОД
     }
-    const allowed = ['road', 'grass', 'forest'];
+    const allowed = ['road', 'grass'];
     if (!allowed.includes(terrainType)) return Infinity;
     switch (terrainType) {
       case 'road': return 1 / 3;                         // моторциклетный ход — быстрее самоката
       case 'grass': return 1;                             // быстрее пехоты
-      case 'forest': return 2;
       default: return Infinity;
     }
   }
@@ -23507,12 +23686,11 @@ function getMovementCost(squad, fromKey, toKey, isCrouch, apBudget) {
       const remaining = getMovementAPForStep(squad, apBudget);
       return remaining > 0 ? remaining : Infinity; // подъём расходует все оставшиеся ОД
     }
-    const allowed = ['road', 'grass', 'forest'];
+    const allowed = ['road', 'grass'];
     if (!allowed.includes(terrainType)) return Infinity;
     switch (terrainType) {
       case 'road': return scooterRider ? 0.75 : 1;
       case 'grass': return scooterRider ? 1.5 : 2;
-      case 'forest': return scooterRider ? 2.5 : 3;
       default: return Infinity;
     }
   }
@@ -25497,8 +25675,10 @@ function executeAttack() {
   }
 }
 
-function attackVehicle() {
+function attackVehicle(extra) {
   if (currentSquad && !tacticalBtrCanFire(currentSquad)) {log('⛔ Без десанта БТР не стреляет.');return;}
+  // ⚡ v13.238: прицел (долгое нажатие на кнопку выстрела): башня −1, корпус −1, ходовая −2.
+  const aimSpot = typeof armorAimSpot === 'function' ? armorAimSpot(extra) : { id: 'auto', penalty: 0, loc: null };
   if (!currentSquad || !tacticalActionAllowed(currentSquad, 'attack')) return;
   const crewWeapons = getFactionCrewWeapons(currentSquad.faction);
   const dist = getTacticalTargetDistance(5);
@@ -25566,9 +25746,7 @@ function attackVehicle() {
   if (distancePenalty) {
     const pen = distancePenalty;
     hitTarget += pen;
-    log(tacNight
-      ? `🌙🚙 Цель движется в темноте (дистанция ${tacDistance}): нужно ${hitTarget}+ вместо ${hitTarget - pen}+ (штраф −2).`
-      : `🚙 Цель движется (дистанция ${tacDistance}): нужно ${hitTarget}+ вместо ${hitTarget - pen}+ (штраф −1).`);
+    log(`🌙🚙 Цель движется в темноте (дистанция ${tacDistance}): нужно ${hitTarget}+ вместо ${hitTarget - pen}+ (штраф −${pen}).`);
   }
   log('=== АТАКА ПО БРОНЕТЕХНИКЕ ===');
 
@@ -25584,14 +25762,19 @@ function attackVehicle() {
   accMod += getTacticalMoraleSuppressionAccuracyPenalty(currentSquad);
   const ptoShooter = tacticalCrewWeaponsByType(currentSquad, ['at_gun']).length > 0;
   const stationaryTargetBonus = ptoShooter && armoredTarget && Number(tacTgt && tacTgt.tacticalStationaryPhases) >= 1 ? 2 : 0;
-  // ⚡ v13.230: маневрирующая цель — −2 для ЛЮБОГО орудия (ПТО, танк, САУ, ДОТ), поверх
-  //    сложности «цель движется» (5+). Стоит 4+ → движется 5+ → маневрирует 5+ и −2.
+  // ⚡ v13.230: маневрирующая цель — штраф для ЛЮБОГО орудия (ПТО, танк, САУ, ДОТ), поверх
+  //    сложности «цель движется» (5+). Стоит 4+ → движется 5+ → маневрирует 5+ и −3 (v13.232).
   const targetMotion = armoredTarget && typeof tacticalArmorTargetMotion === 'function' ? tacticalArmorTargetMotion(tacTgt) : null;
   const maneuveringTargetPenalty = targetMotion && targetMotion.id === 'maneuvering' ? targetMotion.mod : 0;
-  accMod += stationaryTargetBonus + maneuveringTargetPenalty;
+  // ⚡ v13.233: дистанция — вблизи (1–5 гексов) попасть проще, вдали труднее.
+  const gunRangeMod = armoredTarget && typeof armorGunRangeModifier === 'function' ? armorGunRangeModifier(tacDistance) : 0;
+  const aimPenalty = armoredTarget && aimSpot.loc ? aimSpot.penalty : 0;
+  accMod += stationaryTargetBonus + maneuveringTargetPenalty + gunRangeMod + aimPenalty;
 const modParts = [];
+if (aimPenalty) modParts.push(`прицел «${aimSpot.label}» ${aimPenalty}`);
 if (stationaryTargetBonus) modParts.push('цель неподвижна +' + stationaryTargetBonus);
 if (maneuveringTargetPenalty) modParts.push('цель маневрирует ' + maneuveringTargetPenalty);
+if (gunRangeMod) modParts.push(`дистанция ${tacDistance} ${gunRangeMod > 0 ? '+' + gunRangeMod : gunRangeMod}`);
 if (accMod) modParts.push(`точность ${accMod > 0 ? '+' + accMod : accMod}`);
 if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`);
 
@@ -25614,10 +25797,12 @@ if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`
     for (let i = 0; i < shots; i++) {
       const roll = rollD10();
       const effRoll = roll + accMod + stationPenalty + tacticalAimedWeaponBonus(currentSquad, ci, cw, tacticalSelectedTargetHexKey(currentSquad));
-      if (effRoll >= hitTarget) {
-        const loc = rollD6(); const locName = ['Рикошет','Корпус','Гусеницы','Башня','Двигатель','Укладка/бак'][loc-1];
-        log(`✅ ${cw.name}: Попадание! (d10=${roll}+${accMod}=${effRoll}) Локация: ${locName}. Пробитие ${penMM} мм.`);
-        __vehHits.push({ loc: loc, pen: penMM });
+      // ⚡ v13.233: d10=1 — всегда промах (вблизи с бонусами шанс не доходит до 100 %).
+      if (roll > 1 && effRoll >= hitTarget) {
+        const aimedLoc = armoredTarget && aimSpot.loc ? aimSpot.loc : null;
+        const loc = aimedLoc || rollD6(); const locName = ['Рикошет','Корпус','Гусеницы','Башня','Двигатель','Укладка/бак'][loc-1];
+        log(`✅ ${cw.name}: Попадание! (d10=${roll}+${accMod}=${effRoll}) Локация: ${locName}${aimedLoc ? ' (прицельно)' : ''}. Пробитие ${penMM} мм.`);
+        __vehHits.push(aimedLoc ? { loc: loc, pen: penMM, aim: aimSpot.id } : { loc: loc, pen: penMM });
       } else {
         log(`❌ ${cw.name}: Промах (d10=${roll}+${accMod}=${effRoll})`);
       }
@@ -26419,6 +26604,20 @@ function flamethrowerStrikeAtHex(hexKey) {
     targets.forEach(({ enemy }) => {
       const aliveFighters = (enemy.fighters || []).filter(f => f && Number(f.hp) > 0);
       if (!aliveFighters.length) return;
+      // ⚡ v13.233: бронетехника — экипаж закрытой машины струя не достаёт; в открытую
+      //    рубку (БТР Llanero, САУ Brugge) огонь попадает с шансом 7 из 10.
+      if (enemy.armor || enemy.isVehicle) {
+        const flameRes = { killed: [], wounded: [], notes: [], damage: 0 };
+        if (typeof armorIsOpenTop === 'function' && armorIsOpenTop(enemy) && typeof armorOpenTopCabinStrike === 'function') {
+          armorOpenTopCabinStrike(enemy, 'flamethrower', 1, flameRes);
+        } else {
+          log(`🛡️ «${enemy.name}»: закрытая броня — струя не достаёт экипаж.`);
+        }
+        applyMoralePoints(enemy, -FLAME_MORALE_HIT);
+        log(`💔 «${enemy.name}»: боевой дух −${FLAME_MORALE_HIT}.`);
+        try { if (typeof handleFighterDeath === 'function') handleFighterDeath(enemy); } catch (e) {}
+        return;
+      }
       const coverage = 0.5 + Math.random() * 0.4;                       // 50 %…90 %
       let hitCount = Math.max(1, Math.ceil(aliveFighters.length * coverage));
       hitCount = Math.min(hitCount, aliveFighters.length);
@@ -26758,9 +26957,10 @@ if (effRoll >= INCENDIARY_HIT_THRESHOLD) {
     log(`${thrower.name}: бутылка не попала (d10=${roll}, эффективно ${effRoll}).`);
   }
 // ⚡ v13.153 (п.32): поджог и ослепление применяются к выбранной машине,
-//    а не только пишутся в журнал.
-if ((molotovFires || molotovBlinds) && typeof reportAttackOutcome === 'function') {
-  try { reportAttackOutcome('molotovCrew', { hits: 1, fires: molotovFires, blinds: molotovBlinds }); } catch (e) {}
+//    а не только пишутся в журнал. ⚡ v13.233: любое попадание — ещё и бросок
+//    на урон людям в открытой рубке (БТР Llanero, САУ Brugge).
+if (effRoll >= INCENDIARY_HIT_THRESHOLD && typeof reportAttackOutcome === 'function') {
+  try { reportAttackOutcome('molotovCrew', { hits: 1, fires: molotovFires, blinds: molotovBlinds, source: 'molotov' }); } catch (e) {}
 }
 
   saveData();
@@ -26958,6 +27158,7 @@ if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`
   log('=== СТРЕЛКОВОЕ / ПУЛЕМЁТЫ ===');
   let totalShots = 0, totalHits = 0;
   let sniperHits = 0, sniperDamage = 0;
+  let vehicleMgHeavyHits = 0; // ⚡ v13.236: попадания на 10 в очереди со скорострельностью 10
 
   const hasDesperateSalvo = currentSquad.effects?.desperateSalvo && currentSquad.ammoSmall === 0;
   if (hasDesperateSalvo) {
@@ -27051,7 +27252,12 @@ shots = Math.max(0, shots); // не уходим в минус
         return;
       }
       let shots = 0;
-      if (cw.shotRule === 'sum_d6') {
+      // ⚡ v13.233: пулемёт машины — очередь 1d10 (v13.232: 1d6+2).
+      const vehicleBurst = isVehicle && typeof armorVehicleMgBurst === 'function' ? armorVehicleMgBurst(currentSquad, cw) : null;
+      if (vehicleBurst !== null) {
+        shots = vehicleBurst;
+        log(`🚙 ${cw.name}: очередь d10=${vehicleBurst}.`);
+      } else if (cw.shotRule === 'sum_d6') {
         let dice = cw.fullCrewDice || 3;
         if (alive < (cw.crewSize || 5)) dice = Math.max(cw.minCrewDice || 1, Math.floor(alive / ((cw.crewSize || 5) / (cw.fullCrewDice || 3))));
         for (let i = 0; i < dice; i++) shots += rollD6();
@@ -27071,7 +27277,13 @@ shots = Math.max(0, shots);
         let effRoll = roll + accMod + stationPenalty + tacticalAimedWeaponBonus(currentSquad, ci, cw, tacticalSelectedTargetHexKey(currentSquad));
         if (isSuppressed) effRoll -= 1;
         effRoll -= tacticalDistancePenalty(dist, cw.effectiveRange);
-        if (effRoll >= cover) { totalHits++; log(`${cw.name}: d10=${roll} -> ${effRoll} Попал`); }
+        if (effRoll >= cover) {
+          totalHits++;
+          // ⚡ v13.236: очередь со скорострельностью 10 — выстрел с меткостью 10 даёт 2 урона.
+          const heavyMg = vehicleBurst !== null && typeof armorVehicleMgHitDamage === 'function' && armorVehicleMgHitDamage(roll, vehicleBurst) > 1;
+          if (heavyMg) vehicleMgHeavyHits++;
+          log(`${cw.name}: d10=${roll} -> ${effRoll} Попал${heavyMg ? ` (очередь 10, меткость 10 — ${armorVehicleMgHitDamage(roll, vehicleBurst)} урона)` : ''}`);
+        }
         else { log(`${cw.name}: d10=${roll} -> ${effRoll} Мимо`); }
       }
     });
@@ -27089,11 +27301,12 @@ shots = Math.max(0, shots);
       if (currentSquad.effects?.badPowder) {
     totalHits = Math.max(0, totalHits - 1);
   }
-    log(`🔫 Всего выстрелов: ${totalShots}, попаданий: ${totalHits}`);
+    vehicleMgHeavyHits = Math.min(vehicleMgHeavyHits, totalHits);
+    log(`🔫 Всего выстрелов: ${totalShots}, попаданий: ${totalHits}` + (vehicleMgHeavyHits ? ` (из них ${vehicleMgHeavyHits} — очередь 10 и меткость 10, по 2 урона)` : ''));
     log(`───────────────`);
   }
   // ⚡ v13.054 (R39#4): цель выбрана на карте/в модалке — применяем результат к ней
-  if (typeof reportAttackOutcome === 'function') reportAttackOutcome('smallArms', { hits: totalHits, shots: totalShots });
+  if (typeof reportAttackOutcome === 'function') reportAttackOutcome('smallArms', { hits: totalHits, shots: totalShots, heavyHits: vehicleMgHeavyHits });
 
   // Увеличиваем общий счётчик атак
 // Не увеличиваем общий счётчик для ДОТ/САУ, у них свои лимиты на каждое орудие
@@ -32160,6 +32373,16 @@ if (mode === 'move') {
       const pt = (typeof window !== 'undefined' && window.__tacticalLastClientPoint) || {};
       mapShowTargetFirstMenu(selectedIdx, key, pt.x, pt.y);
       return;
+    }
+    // ⚡ v13.238: верхом в лес нельзя — подсказываем спешиться, выделение не снимаем.
+    if (!isReachable && !isCurrentPos) {
+      const rider = appData.squads[selectedIdx];
+      const riderMounted = rider && !rider.dismounted && typeof isBicycleTacticalSquad === 'function' &&
+        (isBicycleTacticalSquad(rider) || (typeof isMotorcycleTacticalSquad === 'function' && isMotorcycleTacticalSquad(rider)));
+      if (riderMounted && /forest/.test(String((appData.map.grid[key] || {}).type || ''))) {
+        infoBox.innerHTML = '🚲 Верхом в лес нельзя — сначала нажмите «🚲 Спешиться», дальше отряд идёт как пехота.';
+        return;
+      }
     }
     // 4. Клик по недостижимому гексу без других отрядов – снимаем выделение
     if (!isReachable && !isCurrentPos) {
@@ -42567,6 +42790,8 @@ function getOpMoveCost(unit, fromCol, fromRow, toCol, toRow) {
     }
 
     // Лес вне дороги: гусеничная и полугусеничная проходят, колёсная — нет.
+    // ⚡ v13.238: мотоциклы и велосипеды верхом в лес НЕ заезжают (возврат к правилу
+    //    до v13.237): перед лесом отряд автоматически спешивается и идёт как пехота (2 ОД).
     if (hasForest) {
         if (isTracked) return 2;
         if (isHalftrack) return 3;
@@ -49764,7 +49989,9 @@ function tacticalDisembarkFromDestroyedCarrier(carrier) {
   });
   return passenger;
 }
-function processVehicleHit(targetVehicle, location, penetration, armorValue, shooterName) {
+function processVehicleHit(targetVehicle, location, penetration, armorValue, shooterName, options) {
+    // ⚡ v13.238: options.aim — прицельный выстрел ('turret' | 'hull' | 'track').
+    const aimId = options && options.aim ? String(options.aim) : null;
     // ⚡ ИНИЦИАЛИЗИРУЕМ modules, ЕСЛИ ИХ НЕТ
     if (!targetVehicle.modules) {
         targetVehicle.modules = {
@@ -49812,6 +50039,13 @@ function processVehicleHit(targetVehicle, location, penetration, armorValue, sho
         case 'turret':
             targetVehicle.modules.turret.status = 'destroyed';
             log(`💥 ${targetVehicle.name}: БАШНЯ УНИЧТОЖЕНА!`);
+            if (aimId === 'turret' && typeof armorAimedCrewStrike === 'function') {
+                const strike = armorAimedCrewStrike(targetVehicle, 'turret');
+                if (strike) {
+                    log(`💀 Прицельно в башню: ${strike.name} погиб — ${strike.effect}.`);
+                    return { result: 'crew_killed', message: `💥 Башня пробита прицельно: ${strike.name} погиб — ${strike.effect}.` };
+                }
+            }
             return {
                 result: 'turret_destroyed',
                 message: `💥 БАШНЯ УНИЧТОЖЕНА! ${targetVehicle.name} может стрелять только из корпусных пулемётов.`
@@ -49845,6 +50079,14 @@ function processVehicleHit(targetVehicle, location, penetration, armorValue, sho
             };
 
         case 'hull':
+            // ⚡ v13.238: прицельно в корпус — гибнет механик-водитель или курсовой пулемётчик.
+            if (aimId === 'hull' && typeof armorAimedCrewStrike === 'function') {
+                const strike = armorAimedCrewStrike(targetVehicle, 'hull');
+                if (strike) {
+                    log(`💀 Прицельно в корпус: ${strike.name} погиб — ${strike.effect}.`);
+                    return { result: 'crew_killed', message: `💀 Корпус пробит прицельно: ${strike.name} погиб — ${strike.effect}.` };
+                }
+            }
             // 50% шанс гибели члена экипажа
             if (Math.random() < 0.5) {
                 const aliveCrew = targetVehicle.fighters.filter(f => f.hp > 0);

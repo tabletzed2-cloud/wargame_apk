@@ -41,8 +41,10 @@ test('14: cyclists and motorcyclists spend all remaining AP to climb one level',
     appData.squads = [bicycle, motorcycle, footedBicycle, footedMotorcycle];
     appData.map = { grid: {
       '0,0': { type: 'grass', level: 0 }, '1,0': { type: 'grass', level: 1 },
-      '0,1': { type: 'road', level: 0 }, '1,1': { type: 'forest', level: 1 },
-      '2,1': { type: 'forest', level: 1 }, '3,0': { type: 'grass', level: 2 },
+      // v13.238: верхом в лес нельзя — подъём проверяем на травяном холме, лес отдельно.
+      '0,1': { type: 'road', level: 0 }, '1,1': { type: 'grass', level: 1 },
+      '2,1': { type: 'grass', level: 1 }, '3,0': { type: 'grass', level: 2 },
+      '4,0': { type: 'forest', level: 1 }, '4,1': { type: 'forest', level: 0 },
       '2,0': { type: 'swamp_passable', level: 0 }
     } };
     var bikeClimb = getMovementCost(bicycle, '0,0', '1,0', false);
@@ -52,7 +54,13 @@ test('14: cyclists and motorcyclists spend all remaining AP to climb one level',
     var reachable = calculateReachableHexes(bicycle, '0,0', 6, false);
     var footedBikeCost = getMovementCost(footedBicycle, '0,0', '2,0', false);
     var footedMotorcycleCost = getMovementCost(footedMotorcycle, '0,0', '2,0', false);
+    var bikeForestClimb = getMovementCost(bicycle, '0,0', '4,0', false);
+    var motoForest = getMovementCost(motorcycle, '0,1', '4,1', false);
+    var footedForest = getMovementCost(footedBicycle, '0,1', '4,1', false);
   `);
+  equal(s.evalCtx('bikeForestClimb'), Infinity, 'v13.238: верхом нельзя подняться в лес');
+  equal(s.evalCtx('motoForest'), Infinity, 'v13.238: мотоцикл верхом в лес не заезжает');
+  equal(Number.isFinite(s.evalCtx('footedForest')), true, 'v13.238: спешенный отряд входит в лес как пехота');
   equal(s.evalCtx('bikeClimb'), 6, 'велосипедист тратит все 6 доступных полу-ОД на подъём');
   equal(s.evalCtx('motorcycleClimb'), 5, 'мотоциклист тратит все 5 оставшихся полу-ОД на подъём');
   equal(s.evalCtx('climbAfterRoad'), 5, 'подъём после шага тратит оставшийся запас ОД');

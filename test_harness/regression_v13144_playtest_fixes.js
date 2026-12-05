@@ -43,6 +43,9 @@ ${sliceConst(HTML, 'TACTICAL_CHAIN_MAX_GAP')}
 ${sliceConst(HTML, 'TACTICAL_CHAIN_MIN_LENGTH')}
 ${sliceConst(HTML, 'TACTICAL_CHAIN_MAX_LENGTH')}
 ${sliceConst(HTML, 'TACTICAL_CHAIN_MAX_CYCLES')}
+${sliceConst(HTML, 'TACTICAL_CHAIN_SEARCH_BUDGET')}
+// v13.235: прорыв в окопы противника — более позднее отдельное правило, здесь без исключений.
+function tacticalBreachExemptsEncirclement() { return { exempt: false, reason: '', linked: false, nearest: Infinity }; }
 ${sliceConst(HTML, 'TACTICAL_ENCIRCLE_MORALE_FIRST')}
 ${sliceConst(HTML, 'TACTICAL_ENCIRCLE_MORALE_PHASE')}
 function hexGridDistance(c1, r1, c2, r2) {

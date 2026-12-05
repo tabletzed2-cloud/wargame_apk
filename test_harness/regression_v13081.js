@@ -6,7 +6,7 @@ function test(name, fn) {
   try { fn(); passed++; console.log('✓', name); }
   catch (e) { failures.push(name + ': ' + e.message); console.log('✗', name, e.message); }
 }
-test('APP_VERSION 13.081', () => assert.match(HTML, /var APP_VERSION = 'v13\.081'/));
+test('APP_VERSION 13.081', () => assert.match(HTML, /var APP_VERSION = 'v13\.\d{3}'/));
 test('placePlayer stacks on occupied hex', () => {
   assert.match(HTML, /в режиме размещения клик ВСЕГДА ставит юнит из списка/);
   assert.doesNotMatch(HTML, /клик по уже стоящему своему отряду — ВЫБОР/);

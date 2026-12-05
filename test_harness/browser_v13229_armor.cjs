@@ -65,6 +65,11 @@ const root = path.resolve(__dirname, '..');
         mapPickTarget(0);
         const afterGun = {ap: getAP(0), shells: car.ammoOrdnance};
         const coax = car.crewInstances.find(ci => ci.sectorRole === 'coax');
+        // v13.233: при полном расчёте орудия спаренный даёт очередь и после орудия;
+        // выбит номер расчёта орудия — спаренный снова ждёт следующей фазы.
+        const coaxReadyFull = tacticalCrewStationReady(car, coax);
+        const gunMate = car.fighters[gun.fighterIndices[gun.fighterIndices.length - 1]];
+        gunMate.hp = 0;
         const coaxReady = tacticalCrewStationReady(car, coax);
         const bow = car.crewInstances.find(ci => ci.sectorRole === 'bow');
         prepareTacticalVehicleWeaponAndFire(bow.uniqueKey, 'mg');
@@ -72,12 +77,13 @@ const root = path.resolve(__dirname, '..');
         mapPickTarget(0);
         renderMapActionPanel();
         const buttons = Array.from(document.querySelectorAll('#battleMapActionPanel button')).filter(b => /Schwarzlose|Bofors/.test(b.textContent)).map(b => ({text: b.textContent, disabled: b.disabled}));
-        return {before, afterGun, coaxReady, bowAp: getAP(0), bowAmmo: ammo - car.ammoSmall, buttons, preview: buildMapAttackPreview(0, 0, 'smallArms', {vehicleWeaponKey: bow.uniqueKey}).cost};
+        return {before, afterGun, coaxReadyFull, coaxReady, bowAp: getAP(0), bowAmmo: ammo - car.ammoSmall, buttons, preview: buildMapAttackPreview(0, 0, 'smallArms', {vehicleWeaponKey: bow.uniqueKey}).cost};
       });
       assert.equal(fire.afterGun.ap, fire.before.ap, 'выстрел орудия не тратит ОД');
       assert.ok(fire.afterGun.shells < fire.before.shells, 'снаряды расходуются');
-      assert.equal(fire.coaxReady.ok, false, 'спаренный пулемёт ждёт — стреляло орудие');
-      assert.match(fire.coaxReady.reason, /орудие/);
+      assert.equal(fire.coaxReadyFull.ok, true, 'полный расчёт башни: спаренный даёт очередь вместе с орудием');
+      assert.equal(fire.coaxReady.ok, false, 'спаренный пулемёт ждёт — стреляло орудие, расчёт башни неполный');
+      assert.match(fire.coaxReady.reason, /орудие.*неполный/);
       assert.equal(fire.bowAp, 20, 'курсовой пулемёт тоже без ОД');
       assert.ok(fire.bowAmmo > 0, 'курсовой стрелял');
       assert.equal(fire.preview, 0, 'предпросмотр показывает 0 ОД');
@@ -168,7 +174,7 @@ const root = path.resolve(__dirname, '..');
 
       assert.deepEqual(errors, [], errors.join('\n'));
       await browser.close(); browser = null;
-      console.log(`PASS v13.229 ${viewport.width}: free station fire, gun-or-coax turret, «Ход» panel, wheeled/tracked terrain, 3-AP halt, driver loss, AI tank fire without AP.`);
+      console.log(`PASS v13.229 ${viewport.width}: free station fire, gun + one coax burst with a full turret crew (gun-or-coax otherwise), «Ход» panel, wheeled/tracked terrain, 3-AP halt, driver loss, AI tank fire without AP.`);
     }
   } finally {
     if (browser) await browser.close();
