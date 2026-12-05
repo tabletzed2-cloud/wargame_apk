@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.238
+// ⚡ BUILD-МАРКЕР: v13.239
 // Map-first presentation. Reuses live controls; never copies game state or combat handlers.
 (function () {
   'use strict';
@@ -232,7 +232,11 @@
       const el = document.querySelector(selector); if (el) el.classList.toggle('player-editor-only', !terrainAllowed);
     });
     const repoMaps = byId('repoMapLoadPanel');
-    if (repoMaps && terrainAllowed && byId('playerTacticalActions')) move('repoMapLoadPanel', byId('playerTacticalActions'));
+    // v13.239: в мастере одиночного боя библиотека карт живёт только на шаге «Карта».
+    const wizard = typeof standaloneWizardActive === 'function' && standaloneWizardActive();
+    const wizardSlot = byId('standaloneWizardMapSlot');
+    if (repoMaps && wizardSlot) move('repoMapLoadPanel', wizardSlot);
+    else if (repoMaps && terrainAllowed && !wizard && byId('playerTacticalActions')) move('repoMapLoadPanel', byId('playerTacticalActions'));
     else if (repoMaps && byId('playerTacticalDrawer')) move('repoMapLoadPanel', byId('playerTacticalDrawer').querySelector('.player-drawer-content'));
     const solo = byId('standaloneSetupPanel');
     // Enemy placement remains a normal part of standalone setup; its whole panel is restored there.
@@ -281,6 +285,10 @@
       collectNotifications();
       if (isOnline()) state.sandbox = false;
       document.body.classList.toggle('player-sandbox', state.sandbox);
+      // v13.239: одиночный бой — лишние вкладки только в песочнице (см. css/player_ui.css).
+      const soloPhase = typeof standaloneUiPhase === 'function' ? standaloneUiPhase() : '';
+      document.body.classList.toggle('standalone-setup', soloPhase === 'setup');
+      document.body.classList.toggle('standalone-live', soloPhase === 'live');
       ['playerSandboxToggle', 'playerTacticalSandboxToggle'].forEach(id => {
         const check = byId(id); if (check) { check.checked = state.sandbox; check.disabled = isOnline(); }
       });
@@ -331,7 +339,7 @@
       const live = !!(tactical && battleIsLive());
       document.body.classList.toggle('player-battle-live', live);
       // Кнопка «Разместить» скрыта в идущем бою — не оставляем игрока в устаревшем режиме размещения.
-      if (live && !state.sandbox && appData.map.mode === 'place') invoke('setMapMode', 'view');
+      if ((live || soloPhase === 'live') && !state.sandbox && appData.map.mode === 'place') invoke('setMapMode', 'view');
       if (tactical && typeof appData !== 'undefined') {
         const selected = appData.map && appData.map.selectedMoveSquadIdx;
         if (selected !== state.tacticalSelection) {

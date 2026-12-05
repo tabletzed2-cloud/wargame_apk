@@ -53,7 +53,7 @@ const root = path.resolve(__dirname,'..');
       await page.waitForFunction(()=>battleBuilderUnits('player')[0].cardSelection?.done);
       assert.equal(await page.evaluate(()=>battleBuilderUnits('player')[0].squads[0].ammoSmall===beforeCards.player*2 && appData.map.enemySquads[0].ammoSmall===beforeCards.enemy),true);
       assert.equal(await page.evaluate(()=>{try{battleBuilderValidateCards(battleBuilderUnits('player')[0],'player',['Двойной БК']);return false;}catch(e){return true;}}),true);
-      await page.evaluate(()=>{window.rosterNames={own:appData.squads.map(s=>s.name),enemy:appData.map.enemySquads.map(s=>s.name)};openTab(null,'mapTab');refreshPlayerInterface();});
+      await page.evaluate(()=>{window.rosterNames={own:appData.squads.map(s=>s.name),enemy:appData.map.enemySquads.map(s=>s.name)};/* v13.239: шаг мастера «Карта» */standaloneWizardGo('map');refreshPlayerInterface();});
       await page.waitForFunction(()=>document.body.classList.contains('player-tactical'));
       assert(await page.locator('#repoMapLoadPanel').isVisible(),'map list is normal preparation, not sandbox');
       await page.waitForFunction(()=>document.getElementById('repoMapSelect').options.length>2);

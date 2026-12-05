@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.238 — операция</title>
+  <title>Боевой модуль v13.239 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -23,7 +23,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.238</h1>
+    <h1>⚔️ Боевой модуль v13.239</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -41,7 +41,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.238</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.239</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -88,7 +88,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.238 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.239 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -753,7 +753,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.238';
+var APP_VERSION = 'v13.239';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -1109,10 +1109,16 @@ function resumeStandaloneBattle() {
         if (typeof updateTacticalRoundUI === 'function') updateTacticalRoundUI();
     } catch (e) { console.error('resumeStandaloneBattle:', e); }
     try { syncCampaignBattleTabVisibility(); } catch (e) {}
+    const savedWizardStep = appData._standaloneSetup && !appData._standaloneSetup.started ? appData._standaloneSetup.step : null;
     openTab(null, 'battleTab');
     initMap();
     if (typeof renderBattleBuilder === 'function') renderBattleBuilder();
     try { renderStandaloneSetupPanel(); } catch (e) { console.warn('standalone setup panel:', e && e.message); }
+    // ⚡ v13.239: «Продолжить» возвращает на тот же шаг подготовки; начатый бой — сразу на поле.
+    try {
+        if (savedWizardStep && savedWizardStep !== 'player' && typeof standaloneWizardGo === 'function') standaloneWizardGo(savedWizardStep);
+        else if (appData._standaloneSetup && appData._standaloneSetup.started) openTab(null, 'mapTab');
+    } catch (e) { console.warn('standalone wizard resume:', e && e.message); }
     try { if (typeof updateTacticalTurnUI === 'function') updateTacticalTurnUI(); } catch (e) {}
     redrawMap();
     try { log('▶ Одиночный бой продолжен с сохранённого места.'); } catch (e) {}
@@ -22644,14 +22650,30 @@ function tacticalResolveLastBreath(squad) {
       (target.fighters || []).some(f => f && Number(f.hp) > 0 && !f.isAway) &&
       distance !== null && distance <= 1)
     .sort((a, b) => a.distance - b.distance || a.index - b.index);
-  if (!candidates.length) { log(`🫁 «${squad.name}»: «Длинное дыхание» — рядом нет подходящего противника.`); return true; }
+  if (!candidates.length) {
+    log(`🫁 «${squad.name}»: «Длинное дыхание» — рядом нет подходящего противника.`);
+    if (typeof tacticalNotifyLastBreath === 'function') tacticalNotifyLastBreath(squad, side, `сработало, но в радиусе 1 гекса нет вражеской пехоты — урона нет.`);
+    return true;
+  }
   const target = candidates[0].target;
   const rolls = squad.fighters.filter(Boolean).map(() => rollD6());
   const damage = rolls.filter(die => die >= 5).length;
   const result = {damage:0, killed:[], wounded:[], notes:[]};
   if (damage > 0) applyDamagePointsToEnemy(target, damage, result);
   log(`🫁 «${squad.name}»: «Длинное дыхание», d6=[${rolls.join(', ')}], урон «${target.name}»: ${result.damage}.`);
+  if (typeof tacticalNotifyLastBreath === 'function') tacticalNotifyLastBreath(squad, side, `d6=[${rolls.join(', ')}] (попадание на 5–6) → урон по «${target.name}»: ${result.damage}.`);
   return true;
+}
+// ⚡ v13.239: срабатывание «Длинного дыхания» видно сразу — всплывающее сообщение
+//    и запись в журнал боя, а не только строка в общем логе.
+function tacticalNotifyLastBreath(squad, side, detail) {
+  const own = side === 'player';
+  const text = `🫁 ${own ? 'Ваша карта' : 'Карта противника'} «Длинное дыхание»: отряд «${squad && squad.name}» погиб и ${detail}`;
+  // После синхронного разбора атаки: на телефоне виден последний toast — он должен быть этим.
+  const show = () => { try { if (typeof window !== 'undefined' && typeof window.toast === 'function') window.toast(text, own ? 'success' : 'warn'); } catch (e) {} };
+  if (typeof setTimeout === 'function') setTimeout(show, 60); else show();
+  try { if (squad) squad.lastBreathNotice = text; } catch (e) {}
+  return text;
 }
 function usePanzerblinde() {
   if (!currentSquad || !(currentSquad.panzerblindeCharges > 0)) return;
@@ -30458,6 +30480,8 @@ function populateCardsEditorFactionSelect() {
       const container = document.getElementById('mapContainer'); if (container) { container.scrollLeft = 0; container.scrollTop = 0;};}
       else if (tabName === 'saveTab') renderTemplates();
       else if (tabName === 'battleTab') { renderSquadSelector(); renderTemplateSelection(); updateUI(); if (typeof updateTacticalRoundUI === 'function') updateTacticalRoundUI(); renderEmbarkPanel(); renderFactionInfo(); }
+      // ⚡ v13.239: шаг мастера одиночного боя следует за открытой вкладкой.
+      if (typeof standaloneWizardOnTab === 'function') { try { standaloneWizardOnTab(tabName); } catch (e) { console.warn('standalone wizard tab:', e && e.message); } }
       else if (tabName === 'awardsTab') { renderAwardsReference(); }
       else if (tabName === 'cardsEditorTab') { populateCardsEditorFactionSelect(); renderCardLibraryEditor();}
       else if (tabName === 'mapTemplatesTab') { renderMapTemplates(); loadMapIndex();}
@@ -32256,6 +32280,8 @@ function handleHexAction(key, point) {
     redrawMap();
     // ⚡ v13.129 (п.5): размещённый отряд исчезает из панели перетаскивания
     try { if (typeof renderPlacementPanel === 'function') renderPlacementPanel(); } catch (e) {}
+    // ⚡ v13.239: мастер одиночного боя сам выбирает следующий неразмещённый отряд.
+    try { if (typeof standaloneWizardAfterPlace === 'function') standaloneWizardAfterPlace('player'); } catch (e) {}
     return;
   }
 
@@ -32538,6 +32564,7 @@ if (mode === 'move') {
       appData.map.placementEnemyIdx = next >= 0 ? next : null;
       if (next >= 0) infoBox.textContent += ` · далее: «${appData.map.enemySquads[next].name}» — нажмите гекс.`;
       try { if (typeof renderStandaloneEnemyRoster === 'function') renderStandaloneEnemyRoster(); } catch (e) {}
+      try { if (next < 0 && typeof standaloneWizardAfterPlace === 'function') standaloneWizardAfterPlace('enemy'); } catch (e) {}
     }
     return;
   }
@@ -44653,6 +44680,13 @@ function renderStandaloneSetupPanel() {
     if (appData.currentBattleId || (appData.campaign && appData.campaign.online)) { panel.style.display = 'none'; return; }
     const setup = standaloneSetupState();
     if (setup.started) { panel.style.display = 'none'; return; }
+    // ⚡ v13.239: мастер подготовки (шаги «Карта» и «Расстановка») — js/battle_setup.js.
+    if (typeof standaloneWizardRenderSetupPanel === 'function') {
+        panel.style.display = 'block';
+        try { if (typeof installBattlePlacementTray === 'function') installBattlePlacementTray(); } catch (e) {}
+        standaloneWizardRenderSetupPanel(panel);
+        return;
+    }
     const dirs = ['E', 'NE', 'NW', 'W', 'SW', 'SE'];
     const dirLabels = { E: 'Восток', NE: 'СВ', NW: 'СЗ', W: 'Запад', SW: 'ЮЗ', SE: 'ЮВ' };
     panel.innerHTML = `
@@ -44689,7 +44723,10 @@ function renderStandaloneEnemyRoster() {
     const panel = document.getElementById('standaloneEnemyRoster');
     if (!panel || !standaloneRosterEditable()) return;
     panel.replaceChildren();
-    const title = document.createElement('h4'); title.textContent = 'Состав противника'; panel.append(title);
+    const wizard = typeof standaloneWizardActive === 'function' && standaloneWizardActive();
+    if (!wizard) { const title = document.createElement('h4'); title.textContent = 'Состав противника'; panel.append(title); }
+    // ⚡ v13.239: поштучное добавление из шаблонов — инструмент песочницы; состав собирается на шаге 2.
+    const templateRow = document.createElement('div'); templateRow.className = 'standalone-sandbox-only standalone-enemy-template-row';
     const select = document.createElement('select'); select.id = 'standaloneEnemyTemplate'; select.setAttribute('aria-label','Шаблон отряда противника');
     (appData.templates || []).forEach((template, index) => {
         const option = document.createElement('option'); option.value = index;
@@ -44698,7 +44735,7 @@ function renderStandaloneEnemyRoster() {
     const add = document.createElement('button'); add.type = 'button'; add.textContent = '➕ Добавить врага';
     add.disabled = !select.options.length;
     add.addEventListener('click', () => standaloneAddEnemyTemplate(Number(select.value)));
-    panel.append(select,add);
+    templateRow.append(select,add); panel.append(templateRow);
     // ⚡ v13.227: ручная расстановка противника прямо из панели подготовки —
     //    нажмите «📍» и затем гекс на карте, или перетащите кнопку на карту.
     const enemies = appData.map.enemySquads || [];
@@ -44727,6 +44764,7 @@ function renderStandaloneEnemyRoster() {
         status.textContent = unplaced.length ? `Не размещено отрядов противника: ${unplaced.length}. «⚔️ Начать бой» расставит их ИИ.` : '✅ Все отряды противника размещены.';
         panel.append(status);
     }
+    if (wizard && typeof standaloneWizardRenderOwnTray === 'function') standaloneWizardRenderOwnTray();
 }
 function standaloneEnemyHexKey(index) {
     const grid = (appData.map && appData.map.grid) || {};

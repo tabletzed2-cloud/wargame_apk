@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.238
+// ⚡ BUILD-МАРКЕР: v13.239
 // Standalone preparation only. Campaign rosters are never reused as draft storage.
 function standaloneMapEditable() {
     if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) return onlineStandaloneCanDraft() && ONLINE.role === 'p1';
@@ -101,6 +101,7 @@ function battleBuilderAdd(unit, side) {
     if (!draft[side].length && side === 'player') selectedFaction = copy.faction;
     copy.name = `${unit.name} · ${side === 'enemy'?'П':'И'}${++draft.serial}`;
     delete copy.cardSelection;
+    copy.catalogName = unit.name;
     copy.squads.forEach(squad => {
         squad.name += ` · ${draft.serial}`; squad.opUnitName = copy.name; squad.opSide = side;
         delete squad.hexPos; assignUniqueCrewKeys(squad);
@@ -110,6 +111,9 @@ function battleBuilderAdd(unit, side) {
     const roster = side === 'enemy' ? (appData.map.enemySquads ||= []) : appData.squads;
     roster.push(...copy.squads);
     if (side === 'player') copy.squads.forEach(squad => ensureAP(appData.squads.indexOf(squad)));
+    // ⚡ v13.239: видимый отклик кнопки «Добавить» переживает перерисовку каталога.
+    battleBuilderView.flash = {name: unit.name, side, until: Date.now() + 1600};
+    battleBuilderView.status = `✓ Добавлено: «${unit.name}» → ${side === 'enemy' ? 'состав противника' : 'ваш состав'}`;
     battleBuilderRefresh(); return true;
 }
 function battleBuilderRemove(unit, side) {
@@ -294,6 +298,10 @@ async function battleBuilderCards(unit,side) {
     actions.append(apply,cancel); dialog.append(actions); document.body.append(dialog); dialog.showModal();
 }
 var battleBuilderView = {side:'player',faction:null,category:'Все',search:'',pane:'catalog'};
+function battleBuilderDefaultFaction(side) {
+    const own = selectedFaction === 'A.I.R.F.' ? 'A.I.R.F.' : 'BeVe';
+    return side === 'enemy' ? (own === 'BeVe' ? 'A.I.R.F.' : 'BeVe') : own;
+}
 function renderBattleBuilder() {
     const root = document.getElementById('battleBuilder');
     if (!root) return;
@@ -312,7 +320,10 @@ function renderBattleBuilder() {
             const el=document.createElement('select');el.id=id;options.forEach(([value,text])=>{const opt=document.createElement('option');opt.value=value;opt.textContent=text;el.append(opt);});
             el.onchange=()=>fn(el.value);wrap.append(el);controls.append(wrap);return el;
         };
-        select('battleBuilderSide','Сторона',[['player','Игрок'],['enemy','Противник']],value=>{view.side=value;view.faction=value==='enemy'?(selectedFaction==='BeVe'?'A.I.R.F.':'BeVe'):(selectedFaction==='A.I.R.F.'?'A.I.R.F.':'BeVe');renderBattleBuilder();});
+        select('battleBuilderSide','Сторона',[['player','Игрок'],['enemy','Противник']],value=>{
+            // ⚡ v13.239: в мастере одиночного боя «Сторона» = шаг 1 (свои) / шаг 2 (противник).
+            if(typeof standaloneWizardActive==='function' && standaloneWizardActive()){if(!standaloneWizardGo(value))document.getElementById('battleBuilderSide').value=view.side;return;}
+            view.side=value;view.faction=battleBuilderDefaultFaction(value);renderBattleBuilder();});
         select('battleBuilderFaction','Фракция',[['BeVe','BeVe'],['A.I.R.F.','A.I.R.F.']],value=>{view.faction=value;renderBattleBuilder();});
         select('battleBuilderCategory','Категория',['Все','Пехота','Техника','Огневая поддержка','Укрепления','Штабы / снабжение'].map(x=>[x,x]),value=>{view.category=value;renderBattleBuilder();});
         const search=document.createElement('input');search.type='search';search.id='battleBuilderSearch';search.placeholder='Поиск взвода, расчёта или машины';search.setAttribute('aria-label','Поиск подразделения');search.oninput=()=>{view.search=search.value;renderBattleBuilder();};controls.append(search);
@@ -329,29 +340,91 @@ function renderBattleBuilder() {
     document.getElementById('battleBuilderSide').value=view.side;document.getElementById('battleBuilderFaction').value=view.faction;
     const catalog=document.getElementById('battleBuilderCatalog'),force=document.getElementById('battleBuilderForce');const scroll=catalog.scrollTop;catalog.replaceChildren();force.replaceChildren();
     const addButton=(parent,text,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;parent.append(b);return b;};
+    const units=battleBuilderUnits(view.side),roster=view.side==='enemy'?appData.map.enemySquads:appData.squads;
     const catalogUnits=battleBuilderCatalog(view.faction).filter(unit=>(view.category==='Все' || battleBuilderCategory(unit)===view.category) && (unit.name+' '+unit.squads.map(s=>s.name).join(' ')).toLocaleLowerCase().includes(view.search.toLocaleLowerCase()));
+    const flash=view.flash && view.flash.until>Date.now() && view.flash.side===view.side ? view.flash.name : null;
     catalogUnits.forEach(unit=>{
-        const row=document.createElement('article');const name=document.createElement('strong');name.textContent=unit.name;row.append(name);
+        const row=document.createElement('article');row.className='battle-builder-row';
+        const head=document.createElement('div');head.className='battle-builder-row-head';
+        head.append(battleBuilderIcon(unit));
+        const titleBox=document.createElement('div');titleBox.className='battle-builder-row-title';
+        const name=document.createElement('strong');name.textContent=unit.name;titleBox.append(name);
         const count=document.createElement('p');
-        if(unit.single){row.classList.add('battle-builder-single');count.textContent=`${battleBuilderIsArmorSquad(unit.squads[0])?'1 машина':'1 расчёт'} · ${unit.squads[0].fighters.length} бойцов · ${battleBuilderCategory(unit)} · из «${unit.groupName}»`;row.append(count);}
-        else{count.textContent=`${unit.squads.length} отр. · ${unit.squads.reduce((n,s)=>n+s.fighters.length,0)} бойцов · ${battleBuilderCategory(unit)}`;row.append(count);
-        const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Состав';details.append(summary);
-        unit.squads.forEach(s=>{const line=document.createElement('div');line.textContent=s.name;details.append(line);});row.append(details);}
-        addButton(row,unit.single?'Добавить (поштучно)':'Добавить взвод / группу',()=>battleBuilderAdd(unit,view.side));catalog.append(row);
+        if(unit.single){row.classList.add('battle-builder-single');count.textContent=`${battleBuilderIsArmorSquad(unit.squads[0])?'1 машина':'1 расчёт'} · ${unit.squads[0].fighters.length} бойцов · ${battleBuilderCategory(unit)} · из «${unit.groupName}»`;}
+        else count.textContent=`${unit.squads.length} отр. · ${unit.squads.reduce((n,s)=>n+s.fighters.length,0)} бойцов · ${battleBuilderCategory(unit)}`;
+        titleBox.append(count);
+        const added=battleBuilderAddedCount(unit,view.side);
+        if(added){const badge=document.createElement('span');badge.className='battle-builder-added-badge';badge.textContent=`✓ В составе: ${added}`;titleBox.append(badge);row.classList.add('is-in-force');}
+        head.append(titleBox);row.append(head);
+        if(!unit.single)row.append(battleBuilderSquadDetails(unit,'Состав'));
+        const add=addButton(row,unit.single?'Добавить (поштучно)':'Добавить взвод / группу',event=>{
+            const button=event&&event.currentTarget;
+            if(button){button.classList.add('is-pressed');}
+            battleBuilderAdd(unit,view.side);
+        });
+        add.className='battle-builder-add';
+        if(flash===unit.name){add.classList.add('is-added');add.textContent=`✓ Добавлено (${added})`;add.setAttribute('aria-label',(unit.single?'Добавить (поштучно)':'Добавить взвод / группу')+' — уже добавлено '+added);}
+        catalog.append(row);
     });
     if(!catalogUnits.length)catalog.textContent='Нет подразделений по этим фильтрам.';
-    const units=battleBuilderUnits(view.side),roster=view.side==='enemy'?appData.map.enemySquads:appData.squads;
-    const summary=document.createElement('h4');summary.textContent=`Выбрано: ${units.length} групп · ${roster.length} отрядов`;force.append(summary);
+    if(flash){clearTimeout(battleBuilderView.flashTimer);battleBuilderView.flashTimer=setTimeout(()=>{if(battleBuilderView.flash && battleBuilderView.flash.until<=Date.now()+50){battleBuilderView.flash=null;renderBattleBuilder();}},Math.max(0,view.flash.until-Date.now())+60);}
+    const summary=document.createElement('h4');summary.textContent=`${view.side==='enemy'?'Противник':'Ваш состав'}: ${units.length} групп · ${roster.length} отрядов`;force.append(summary);
     units.forEach(unit=>{
-        const row=document.createElement('article'),name=document.createElement('strong');name.textContent=unit.name;row.append(name);
-        const details=document.createElement('details'),label=document.createElement('summary');label.textContent=`Состав · ${unit.squads.length} отр.`;details.append(label);
-        unit.squads.forEach(s=>{const line=document.createElement('div');line.textContent=s.name;details.append(line);});row.append(details);
+        const row=document.createElement('article');row.className='battle-builder-row';
+        const head=document.createElement('div');head.className='battle-builder-row-head';head.append(battleBuilderIcon(unit));
+        const name=document.createElement('strong');name.textContent=unit.name;head.append(name);row.append(head);
+        row.append(battleBuilderSquadDetails(unit,`Состав · ${unit.squads.length} отр.`));
         if(unit.cardSelection?.done){const text=document.createElement('p');text.textContent='Карты: '+(unit.cardSelection.cards.map(c=>c.name).join(', ')||'без карт');row.append(text);}
-        else if(isCardSelectableOpUnit(unit))addButton(row,'Выбрать карты взвода',()=>battleBuilderCards(unit,view.side));
+        else if(isCardSelectableOpUnit(unit))addButton(row,'Выбрать карты взвода',()=>battleBuilderCards(unit,view.side)).className='battle-builder-cards-btn';
         addButton(row,unit.squads.length===1?'Убрать':'Убрать группу',()=>battleBuilderRemove(unit,view.side));force.append(row);
     });
+    if(!units.length){const empty=document.createElement('p');empty.className='battle-builder-empty';empty.textContent=view.side==='enemy'?'Добавьте подразделения противника из каталога слева.':'Добавьте свои подразделения из каталога слева.';force.append(empty);}
     if(roster.some(s=>!units.some(u=>u.name===s.opUnitName))){const note=document.createElement('p');note.textContent='Есть ранее добавленные отдельные отряды; они сохранены. Поштучный список доступен ниже / в настройке противника.';force.append(note);}
+    const forcePane=root.querySelector('button[data-pane="force"]');if(forcePane)forcePane.textContent=`Выбранный состав (${units.length})`;
+    let status=document.getElementById('battleBuilderStatus');
+    if(!status){status=document.createElement('p');status.id='battleBuilderStatus';status.setAttribute('role','status');status.setAttribute('aria-live','polite');root.querySelector('.battle-builder-columns').before(status);}
+    status.textContent=view.status||'';status.hidden=!view.status;
     catalog.scrollTop=scroll;
+    if (typeof standaloneWizardRender === 'function') standaloneWizardRender();
+}
+// ⚡ v13.239: иконка подразделения в каталоге и составе (своя картинка взвода или первого отряда).
+function battleBuilderIconUrl(unit) {
+    const raw = unit && (unit.icon || (unit.squads || []).map(s => s && s.icon).find(Boolean));
+    if (!raw) return '';
+    return typeof safeImageUrl === 'function' ? safeImageUrl(raw) : String(raw);
+}
+function battleBuilderFallbackEmoji(unit) {
+    const cat = battleBuilderCategory(unit);
+    return cat === 'Техника' ? '🛡️' : cat === 'Укрепления' ? '🏰' : cat === 'Пехота' ? '🪖' : cat === 'Штабы / снабжение' ? '📦' : '💣';
+}
+function battleBuilderIcon(unit) {
+    const box = document.createElement('span'); box.className = 'battle-builder-icon'; box.setAttribute('aria-hidden', 'true');
+    const url = battleBuilderIconUrl(unit);
+    const fallback = () => { box.replaceChildren(); box.textContent = battleBuilderFallbackEmoji(unit); box.classList.add('is-fallback'); };
+    if (url) {
+        const img = document.createElement('img'); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.src = url;
+        img.addEventListener('error', fallback, { once: true });
+        box.append(img);
+    } else fallback();
+    return box;
+}
+function battleBuilderSquadDetails(unit, label) {
+    const details = document.createElement('details'), summary = document.createElement('summary');
+    summary.textContent = label; details.append(summary);
+    unit.squads.forEach(s => {
+        const line = document.createElement('div'); line.className = 'battle-builder-squad-line';
+        if (s.icon) {
+            const img = document.createElement('img'); img.alt = ''; img.loading = 'lazy';
+            img.src = typeof safeImageUrl === 'function' ? safeImageUrl(s.icon) : String(s.icon);
+            img.addEventListener('error', () => { img.remove(); }, { once: true });
+            line.append(img);
+        }
+        line.append(document.createTextNode(s.name)); details.append(line);
+    });
+    return details;
+}
+function battleBuilderAddedCount(unit, side) {
+    return battleBuilderUnits(side).filter(u => u.catalogName ? u.catalogName === unit.name : String(u.name).startsWith(unit.name + ' · ')).length;
 }
 if (typeof appData !== 'undefined' && repairAirfMortarIcons(appData)) saveData();
 
@@ -451,4 +524,312 @@ function standaloneFinishBattle() {
     if (btn) btn.style.display = 'none';
     if (typeof exitToMainMenu === 'function') exitToMainMenu();
     return true;
+}
+
+// ==================== v13.239: МАСТЕР ОДИНОЧНОГО БОЯ ====================
+// Строгий порядок подготовки: 1) свой состав → 2) противник и его карточки →
+// 3) карта (можно править) → 4) расстановка своих и противника → 5) бой.
+// До «⚔️ Начать бой» можно вернуться на любой пройденный шаг и поменять карту
+// или состав. Мастер только переключает существующие экраны (каталог, поле боя,
+// панель подготовки) — игровые правила и данные не дублируются.
+var STANDALONE_WIZARD_STEPS = [
+    {id:'player', title:'Ваш состав', short:'Свои', hint:'Добавьте свои взводы, расчёты и технику из каталога. Карточки взвода назначаются кнопкой «Выбрать карты взвода» в выбранном составе.'},
+    {id:'enemy', title:'Противник и его карточки', short:'Противник', hint:'Соберите силы противника и назначьте его взводам карточки («Выбрать карты взвода»). Карточки не обязательны.'},
+    {id:'map', title:'Карта боя', short:'Карта', hint:'Выберите карту из библиотеки или оставьте текущее поле. Рельеф можно поправить редактором.'},
+    {id:'placement', title:'Расстановка', short:'Расстановка', hint:'Выберите атакующего, затем расставьте свои отряды и отряды противника: нажмите значок отряда и гекс или перетащите значок на карту.'},
+    {id:'battle', title:'Бой', short:'Бой', hint:''}
+];
+var standaloneWizardSwitching = false;
+function standaloneWizardActive() {
+    if (typeof inStandaloneBattle === 'undefined' || !inStandaloneBattle) return false;
+    if (typeof appData === 'undefined' || !appData || appData.currentBattleId) return false;
+    if (appData.campaign && appData.campaign.online) return false;
+    if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) return false;
+    return !(appData._standaloneSetup && appData._standaloneSetup.started);
+}
+// 'setup' — идёт подготовка, 'live' — офлайн одиночный бой начат, '' — другой режим.
+function standaloneUiPhase() {
+    if (standaloneWizardActive()) return 'setup';
+    if (typeof inStandaloneBattle !== 'undefined' && inStandaloneBattle && typeof appData !== 'undefined' && appData &&
+        !appData.currentBattleId && !(appData.campaign && appData.campaign.online) &&
+        !(typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) &&
+        appData._standaloneSetup && appData._standaloneSetup.started) return 'live';
+    return '';
+}
+function standaloneWizardStep() {
+    const setup = standaloneSetupState();
+    return ['player','enemy','map','placement'].includes(setup.step) ? setup.step : 'player';
+}
+function standaloneWizardStepIndex(step) { return STANDALONE_WIZARD_STEPS.findIndex(s => s.id === step); }
+function standaloneWizardBlock(step) {
+    const own = (appData.squads || []).length, foe = ((appData.map && appData.map.enemySquads) || []).length;
+    if (step === 'player') return '';
+    if (!own) return 'Сначала добавьте хотя бы одно своё подразделение.';
+    if (step === 'enemy') return '';
+    if (!foe) return 'Сначала добавьте хотя бы одно подразделение противника.';
+    return '';
+}
+function standaloneWizardNotify(message, kind) {
+    try { if (typeof window !== 'undefined' && typeof window.toast === 'function') window.toast(message, kind || 'info'); } catch (e) {}
+    try { const info = document.getElementById('mapInfo'); if (info) { info.textContent = message; info.style.color = kind === 'warn' ? '#f39c12' : '#f1c40f'; } } catch (e) {}
+}
+function standaloneWizardOpenTab(tab) {
+    standaloneWizardSwitching = true;
+    try { openTab(null, tab); } finally { standaloneWizardSwitching = false; }
+}
+function standaloneWizardGo(step) {
+    if (!standaloneWizardActive()) return false;
+    if (step === 'battle') return standaloneWizardStart();
+    if (!['player','enemy','map','placement'].includes(step)) return false;
+    const block = standaloneWizardBlock(step);
+    if (block) { standaloneWizardNotify(block, 'warn'); standaloneWizardRender(); return false; }
+    const setup = standaloneSetupState();
+    setup.step = step;
+    const mode = appData.map && appData.map.mode;
+    const leaveMode = modes => { if (modes.includes(mode)) { try { setMapMode('view'); } catch (e) {} } };
+    if (step === 'player' || step === 'enemy') {
+        const view = battleBuilderView;
+        view.factionBySide = view.factionBySide || {};
+        if (view.side !== step) {
+            if (view.faction) view.factionBySide[view.side] = view.faction;
+            view.side = step; view.faction = view.factionBySide[step] || battleBuilderDefaultFaction(step);
+            view.status = ''; view.pane = 'catalog'; view.flash = null;
+        }
+        leaveMode(['edit','place','placeEnemy']);
+        standaloneWizardOpenTab('battleTab');
+        renderBattleBuilder();
+    } else {
+        standaloneWizardOpenTab('mapTab');
+        if (step === 'map') leaveMode(['place','placeEnemy']);
+        else { leaveMode(['edit']); standaloneWizardSelectNext(); }
+        renderStandaloneSetupPanel();
+        try { if (typeof refreshPlayerInterface === 'function') refreshPlayerInterface(); } catch (e) {}
+        // На телефоне панель подготовки — под картой: раскрываем её.
+        try {
+            const sidebar = document.getElementById('playerTacticalSidebar');
+            if (sidebar) { sidebar.classList.remove('is-collapsed'); document.getElementById('playerTacticalSidebarToggle')?.setAttribute('aria-expanded','true'); }
+        } catch (e) {}
+    }
+    try { saveData(); } catch (e) {}
+    standaloneWizardRender();
+    try { window.scrollTo(0, 0); } catch (e) {}
+    return true;
+}
+// Ручное переключение вкладок (песочница/тесты) не ломает порядок шагов.
+function standaloneWizardOnTab(tab) {
+    if (standaloneWizardSwitching || !standaloneWizardActive()) return;
+    const setup = standaloneSetupState(), step = standaloneWizardStep();
+    if (tab === 'mapTab' && (step === 'player' || step === 'enemy') && !standaloneWizardBlock('placement')) setup.step = 'placement';
+    else if (tab === 'battleTab' && (step === 'map' || step === 'placement')) setup.step = battleBuilderView.side === 'enemy' ? 'enemy' : 'player';
+    else return;
+    standaloneWizardRender();
+}
+function standaloneOwnHexKey(index) {
+    const grid = (appData.map && appData.map.grid) || {};
+    return Object.keys(grid).find(k => grid[k] && (grid[k].squadIds || []).includes(index)) || null;
+}
+function standaloneWizardNeedsHex(squad) { return !!squad && !squad.embarkedInBtr && !squad.isDestroyed; }
+function standaloneWizardUnplaced(side) {
+    const list = side === 'enemy' ? ((appData.map && appData.map.enemySquads) || []) : (appData.squads || []);
+    const keyOf = side === 'enemy' ? standaloneEnemyHexKey : standaloneOwnHexKey;
+    return list.map((s, i) => ({s, i})).filter(x => standaloneWizardNeedsHex(x.s) && !keyOf(x.i));
+}
+// Следующий неразмещённый отряд: сначала свои, затем противник; всё расставлено — просмотр.
+function standaloneWizardSelectNext() {
+    if (!standaloneWizardActive() || standaloneWizardStep() !== 'placement') return null;
+    const info = document.getElementById('mapInfo');
+    const own = standaloneWizardUnplaced('player')[0];
+    if (own) {
+        try { setMapMode('place'); } catch (e) {}
+        appData.map.placementSquadIdx = own.i;
+        const select = document.getElementById('squadToPlace');
+        if (select && [...select.options].some(o => o.value === String(own.i))) select.value = String(own.i);
+        if (info) { info.textContent = `📍 Ваш отряд «${own.s.name}»: нажмите гекс на карте или перетащите значок из панели.`; info.style.color = '#f1c40f'; }
+        return {side:'player', idx:own.i};
+    }
+    const foe = standaloneWizardUnplaced('enemy')[0];
+    if (foe) {
+        standaloneSelectEnemyToPlace(foe.i);
+        if (info) { info.textContent = `📍 Теперь противник «${foe.s.name}»: нажмите гекс на карте.`; info.style.color = '#f1c40f'; }
+        return {side:'enemy', idx:foe.i};
+    }
+    try { if (['place','placeEnemy'].includes(appData.map.mode)) setMapMode('view'); } catch (e) {}
+    if (info) { info.textContent = '✅ Все отряды расставлены. Перетащите отряд, чтобы поправить, или нажмите «⚔️ Начать бой».'; info.style.color = '#2ecc71'; }
+    return null;
+}
+// Вызывается после размещения кликом/перетаскиванием (handleHexAction).
+function standaloneWizardAfterPlace(side) {
+    if (!standaloneWizardActive() || standaloneWizardStep() !== 'placement') return;
+    if (side === 'player' || !standaloneWizardUnplaced('enemy').length) standaloneWizardSelectNext();
+    try { renderStandaloneSetupPanel(); } catch (e) {}
+}
+function standaloneWizardStart() {
+    if (!standaloneWizardActive()) return false;
+    const block = standaloneWizardBlock('placement');
+    if (block) { standaloneWizardNotify(block, 'warn'); return false; }
+    const left = standaloneWizardUnplaced('player').length + standaloneWizardUnplaced('enemy').length;
+    try { if (['place','placeEnemy','edit'].includes(appData.map.mode)) setMapMode('view'); } catch (e) {}
+    if (!standaloneStartBattle()) return false;
+    standaloneWizardRender();
+    try { if (typeof refreshPlayerInterface === 'function') refreshPlayerInterface(); } catch (e) {}
+    standaloneWizardNotify(`⚔️ Бой начался${left ? ` — неразмещённые отряды (${left}) расставил ИИ` : ''}.`, 'success');
+    return true;
+}
+function standaloneWizardButton(text, fn, className) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = text;
+    if (className) b.className = className;
+    b.addEventListener('click', fn); return b;
+}
+function standaloneWizardStepper() {
+    const current = standaloneWizardStep(), currentIndex = standaloneWizardStepIndex(current);
+    const ol = document.createElement('ol'); ol.className = 'standalone-stepper'; ol.setAttribute('aria-label', 'Этапы подготовки одиночного боя');
+    STANDALONE_WIZARD_STEPS.forEach((step, index) => {
+        const li = document.createElement('li');
+        const state = index < currentIndex ? 'done' : index === currentIndex ? 'current' : 'todo';
+        li.className = 'is-' + state;
+        const allowed = index <= currentIndex || (index === currentIndex + 1 && !standaloneWizardBlock(step.id === 'battle' ? 'placement' : step.id));
+        const b = standaloneWizardButton(`${index < currentIndex ? '✓' : index + 1} ${step.short}`, () => standaloneWizardGo(step.id));
+        b.dataset.wizardStep = step.id; b.disabled = !allowed || index === currentIndex;
+        if (index === currentIndex) b.setAttribute('aria-current', 'step');
+        b.title = step.title;
+        li.append(b); ol.append(li);
+    });
+    return ol;
+}
+function standaloneWizardHead(step) {
+    const index = standaloneWizardStepIndex(step), def = STANDALONE_WIZARD_STEPS[index];
+    const head = document.createElement('div'); head.className = 'standalone-step-head';
+    const title = document.createElement('b'); title.textContent = `Шаг ${index + 1} из ${STANDALONE_WIZARD_STEPS.length} · ${def.title}`;
+    const hint = document.createElement('span'); hint.textContent = def.hint;
+    head.append(title, hint); return head;
+}
+function standaloneWizardNav(step) {
+    const nav = document.createElement('div'); nav.className = 'standalone-wizard-nav';
+    const plan = {
+        player: {back:null, next:'enemy', label:'Далее: состав противника →'},
+        enemy: {back:['player','← Ваш состав'], next:'map', label:'Далее: карта боя →'},
+        map: {back:['enemy','← Противник'], next:'placement', label:'Приступить к расстановке →'},
+        placement: {back:['map','← Карта'], next:'battle', label:'⚔️ Начать бой'}
+    }[step];
+    if (plan.back) nav.append(standaloneWizardButton(plan.back[1], () => standaloneWizardGo(plan.back[0]), 'standalone-wizard-back'));
+    const block = standaloneWizardBlock(plan.next === 'battle' ? 'placement' : plan.next);
+    const next = standaloneWizardButton(plan.label, () => standaloneWizardGo(plan.next), 'standalone-wizard-next');
+    next.dataset.wizardNext = plan.next; next.disabled = !!block; if (block) next.title = block;
+    nav.append(next);
+    const note = document.createElement('span'); note.className = 'standalone-wizard-note';
+    if (block) note.textContent = block;
+    else if (step === 'placement') {
+        const left = standaloneWizardUnplaced('player').length + standaloneWizardUnplaced('enemy').length;
+        note.textContent = left ? `Не расставлено: ${left} — при старте их расставит ИИ.` : 'Все отряды расставлены.';
+    }
+    if (note.textContent) nav.append(note);
+    return nav;
+}
+// Шапка мастера на экране подготовки состава (шаги 1–2).
+function standaloneWizardRender() {
+    const active = standaloneWizardActive();
+    const phase = standaloneUiPhase();
+    try { document.body.classList.toggle('standalone-setup', phase === 'setup'); document.body.classList.toggle('standalone-live', phase === 'live'); } catch (e) {}
+    const prep = document.getElementById('standalonePrepPanel'), builder = document.getElementById('battleBuilder');
+    if (!prep || !builder) return;
+    let bar = document.getElementById('standaloneWizardBar'), nav = document.getElementById('standaloneWizardNavPrep');
+    if (!bar) { bar = document.createElement('div'); bar.id = 'standaloneWizardBar'; builder.before(bar); }
+    if (!nav) { nav = document.createElement('div'); nav.id = 'standaloneWizardNavPrep'; builder.after(nav); }
+    const step = active ? standaloneWizardStep() : null;
+    const show = !!(active && (step === 'player' || step === 'enemy'));
+    bar.hidden = nav.hidden = !show;
+    if (!show) { bar.replaceChildren(); nav.replaceChildren(); return; }
+    bar.replaceChildren(standaloneWizardStepper(), standaloneWizardHead(step));
+    nav.replaceChildren(standaloneWizardNav(step));
+    const side = document.getElementById('battleBuilderSide');
+    if (side && side.value !== step) side.value = step;
+}
+function standaloneWizardMapName() {
+    const file = appData.map && appData.map.terrainFile;
+    if (!file) return 'стандартное поле (трава)';
+    return String(file).split('/').pop().replace(/\.json$/i, '');
+}
+// Тело панели подготовки на поле боя (шаги 3–4).
+function standaloneWizardRenderSetupPanel(panel) {
+    const step = standaloneWizardStep();
+    const repo = document.getElementById('repoMapLoadPanel');
+    if (repo && panel.contains(repo)) panel.after(repo); // не уничтожать живую панель библиотеки карт при перерисовке
+    panel.classList.add('standalone-wizard-panel');
+    // Конструктор состава открывается, только когда панель подготовки видна (standaloneRosterEditable).
+    if (typeof renderBattleBuilder === 'function') renderBattleBuilder();
+    const body = document.createElement('div'); body.className = 'standalone-wizard-body';
+    if (step === 'player' || step === 'enemy') {
+        const p = document.createElement('p'); p.textContent = 'Составы собираются на экране подготовки.'; body.append(p);
+        body.append(standaloneWizardButton('← Вернуться к составу', () => standaloneWizardGo(step), 'standalone-wizard-back'));
+        panel.replaceChildren(standaloneWizardStepper(), standaloneWizardHead(step), body);
+        return;
+    }
+    if (step === 'map') {
+        const current = document.createElement('p'); current.className = 'standalone-map-current';
+        current.textContent = `🗺️ Карта: «${standaloneWizardMapName()}» · ${TACTICAL_MAP_SIZE}×${TACTICAL_MAP_SIZE}`;
+        const slot = document.createElement('div'); slot.id = 'standaloneWizardMapSlot';
+        const editing = appData.map && appData.map.mode === 'edit';
+        const edit = standaloneWizardButton(editing ? '✅ Закончить правку рельефа' : '✏️ Править рельеф', () => {
+            try { setMapMode(editing ? 'view' : 'edit'); } catch (e) {}
+            renderStandaloneSetupPanel();
+        }, 'standalone-map-edit');
+        edit.setAttribute('aria-pressed', String(!!editing));
+        const editHint = document.createElement('p'); editHint.className = 'standalone-wizard-muted';
+        editHint.textContent = editing ? 'Выберите тип местности и уровень в панели над картой и нажимайте гексы.' : 'Карта необязательна: можно сразу перейти к расстановке.';
+        body.append(current, slot, edit, editHint);
+        panel.replaceChildren(standaloneWizardStepper(), standaloneWizardHead(step), body, standaloneWizardNav(step));
+        if (repo) slot.append(repo);
+        return;
+    }
+    // step === 'placement'
+    const setup = standaloneSetupState();
+    const dirs = ['E','NE','NW','W','SW','SE'];
+    const dirLabels = {E:'Восток', NE:'СВ', NW:'СЗ', W:'Запад', SW:'ЮЗ', SE:'ЮВ'};
+    const roles = document.createElement('section'); roles.className = 'standalone-wizard-section';
+    const rolesTitle = document.createElement('h4'); rolesTitle.textContent = 'Кто атакует'; roles.append(rolesTitle);
+    const roleRow = document.createElement('div'); roleRow.className = 'standalone-wizard-row';
+    [['player','⚔️ Я'],['enemy','⚔️ Противник']].forEach(([side, text]) => {
+        const b = standaloneWizardButton(text, () => standaloneSetAttacker(side), 'standalone-choice');
+        b.setAttribute('aria-pressed', String((setup.attackerSide === 'enemy') === (side === 'enemy'))); roleRow.append(b);
+    });
+    roles.append(roleRow);
+    const dirTitle = document.createElement('p'); dirTitle.className = 'standalone-wizard-muted'; dirTitle.textContent = 'Стороны входа атакующего (можно несколько):';
+    const dirRow = document.createElement('div'); dirRow.className = 'standalone-wizard-row';
+    dirs.forEach(d => { const b = standaloneWizardButton(dirLabels[d], () => standaloneToggleEntryDir(d), 'standalone-choice small'); b.setAttribute('aria-pressed', String(setup.entryDirs.includes(d))); dirRow.append(b); });
+    roles.append(dirTitle, dirRow);
+    const own = document.createElement('section'); own.className = 'standalone-wizard-section'; own.id = 'standaloneWizardOwn';
+    const foe = document.createElement('section'); foe.className = 'standalone-wizard-section standalone-wizard-enemy';
+    const foeTitle = document.createElement('h4'); foeTitle.textContent = '② Противник';
+    const foeRow = document.createElement('div'); foeRow.className = 'standalone-wizard-row';
+    foeRow.append(
+        standaloneWizardButton('📍 Расставить следующего', () => { const next = standaloneWizardUnplaced('enemy')[0]; if (next) standaloneSelectEnemyToPlace(next.i); else standaloneWizardNotify('Все отряды противника уже на карте — перетащите отряд, чтобы переставить.'); }, 'standalone-place-next-enemy'),
+        standaloneWizardButton('🤖 Противника расставит ИИ', () => { standaloneAutoPlaceEnemy(); standaloneWizardSelectNext(); renderStandaloneSetupPanel(); }));
+    const roster = document.createElement('div'); roster.id = 'standaloneEnemyRoster';
+    foe.append(foeTitle, foeRow, roster);
+    body.append(roles, own, foe);
+    panel.replaceChildren(standaloneWizardStepper(), standaloneWizardHead(step), body, standaloneWizardNav(step));
+    standaloneWizardRenderOwnTray();
+    renderStandaloneEnemyRoster();
+}
+function standaloneWizardRenderOwnTray() {
+    const box = document.getElementById('standaloneWizardOwn');
+    if (!box) return;
+    const all = (appData.squads || []).filter(standaloneWizardNeedsHex).length;
+    const unplaced = standaloneWizardUnplaced('player');
+    box.replaceChildren();
+    const title = document.createElement('h4'); title.textContent = `① Ваши отряды · расставлено ${all - unplaced.length} из ${all}`;
+    const hint = document.createElement('p'); hint.className = 'standalone-wizard-muted';
+    hint.textContent = unplaced.length ? 'Нажмите значок отряда, затем гекс — или перетащите значок на карту.' : 'Все ваши отряды на карте. Перетащите отряд по карте, чтобы переставить.';
+    const tray = document.createElement('div'); tray.className = 'standalone-wizard-tray';
+    tray.addEventListener('click', () => setTimeout(standaloneWizardRenderOwnTray, 0));
+    if (unplaced.length && typeof placementTrayGroupsHtml === 'function') {
+        tray.innerHTML = placementTrayGroupsHtml(unplaced); // escaped by placementEscape()
+        tray.querySelectorAll('[data-battle-place-unit]').forEach(chip => {
+            const selected = appData.map.mode === 'place' && Number(chip.getAttribute('data-battle-place-unit')) === appData.map.placementSquadIdx;
+            chip.classList.toggle('is-selected', selected); chip.setAttribute('aria-pressed', String(selected));
+        });
+    }
+    const row = document.createElement('div'); row.className = 'standalone-wizard-row';
+    row.append(standaloneWizardButton('🤖 Расставить мои автоматически', () => { standaloneAutoPlacePlayer(); standaloneWizardSelectNext(); renderStandaloneSetupPanel(); }));
+    box.append(title, hint, tray, row);
 }

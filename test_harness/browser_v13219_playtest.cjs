@@ -26,7 +26,10 @@ const root = path.resolve(__dirname,'..');
         appData.squads=[foot];appData.map={grid:{},centers:[],mode:'view',zoomLevel:1,baseHexSize:20,enemySquads:[],selectedMoveSquadIdx:0,activeSide:'player'};
         for(let r=0;r<20;r++)for(let c=0;c<20;c++)appData.map.grid[c+','+r]={type:'grass',level:0,squadIds:[],enemySquadIds:[],markers:[]};
         appData.map.grid['5,5'].squadIds=[0];appData.modifiers=[];currentSquad=foot;currentSquadIndex=0;actionPoints={0:{ap:20,maxAp:20}};
+        // v13.239: подготовка идёт по шагам мастера; добавление врага из шаблона — инструмент песочницы.
+        appData._standaloneSetup={attackerSide:'player',entryDirs:['W'],step:'placement'};
         showHexEditorMapTab();initMap();updateUI();renderStandaloneSetupPanel();redrawMap();refreshPlayerInterface();
+        const sandbox=document.getElementById('playerTacticalSandboxToggle');sandbox.checked=true;sandbox.dispatchEvent(new Event('change'));
       });
       await page.waitForFunction(()=>document.body.classList.contains('player-tactical'));
       assert(await page.locator('#standaloneEnemyRoster').isVisible(),'roster is in the live sidebar, not hidden in tools');
@@ -54,7 +57,7 @@ const root = path.resolve(__dirname,'..');
       assert.equal(await page.evaluate(()=>standaloneAddEnemyTemplate(0)),false,'online cannot edit the enemy roster');
       await page.evaluate(()=>{appData.campaign.online=false;standaloneStartBattle();});
       assert.equal(await page.evaluate(()=>standaloneAddEnemyTemplate(0)),false,'started battle cannot edit the setup roster');
-      await page.evaluate(()=>{setCampaignTutorialEnabled(false);quickStartCampaign();});
+      await page.evaluate(()=>{const sandbox=document.getElementById('playerTacticalSandboxToggle');sandbox.checked=false;sandbox.dispatchEvent(new Event('change'));setCampaignTutorialEnabled(false);quickStartCampaign();});
       await page.waitForFunction(()=>document.body.classList.contains('player-op'));
       // Actual transition handler + actual operational hex selector, not a mocked
       // destination: one section remains -> stay; last section exits -> move once.
