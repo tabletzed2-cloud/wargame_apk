@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.239
+// ⚡ BUILD-МАРКЕР: v13.240
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -267,7 +267,9 @@ const MAP_EXTRA_BLOCKED_LABELS = [
     'стрелковое/пулеметы', 'стрелковое / пулеметы', 'стрелковое/пулемёты',
     'стрелковое / пулемёты', 'бросок гранат', 'рукопашная', 'связка гранат',
     'орудия / миномёты', 'атака пто по технике', 'пто по технике',
-    'тяжелая/камни', 'тяжёлая/камни'
+    'тяжелая/камни', 'тяжёлая/камни',
+    // ⚡ v13.240: манёвр рисуется отдельной кнопкой в основной сетке (mapVehicleManeuverButton).
+    'маневрирование'
 ];
 const MAP_EXTRA_BLOCKED_TERRAIN = ['открытая', 'лес', 'дорога', 'тяжёлая', 'тяжелая', 'бег (откр.)', 'переползание'];
 const MAP_EXTRA_DIRECTION_LABELS = ['→ В', '↘ ЮВ', '↙ ЮЗ', '← З', '↖ СЗ', '↗ СВ'];
@@ -283,6 +285,38 @@ function mapExtraButtonBlocked(squad, label) {
     const armored = !!(squad && (squad.armor || squad.isVehicle));
     if (armored && MAP_EXTRA_INFANTRY_ONLY.some(pattern => text.indexOf(pattern.replace(/\s*\/\s*/g, '/')) >= 0)) return true;
     return false;
+}
+
+// ⚡ v13.240: прямая наводка ПТО / орудия расчёта / ДОТа. Возвращает причину, если лес
+//    или высота на линии закрывают цель (tacticalHasLineOfSight: лес в промежуточном гексе
+//    не ниже глаз стрелка — стена). Цель на опушке ближнего леса остаётся доступной.
+//    Чисто миномётный расчёт стреляет навесом — для него проверки нет.
+function mapActionDirectGunLineBlocked(shooterSquad, sPos, tPos, defId, extra) {
+    if (!shooterSquad || !sPos || !tPos || !['ordnance','vehicle'].includes(defId)) return '';
+    const lib = typeof getFactionCrewWeapons === 'function' ? (getFactionCrewWeapons(shooterSquad.faction) || []) : [];
+    const key = extra && extra.vehicleWeaponKey;
+    const types = (shooterSquad.crewInstances || []).filter(ci => ci && ci.active !== false && ci.status !== 'destroyed' && (!key || ci.uniqueKey === key))
+        .map(ci => { const w = lib.find(x => x && x.name === ci.weaponName); return w ? w.type : null; }).filter(Boolean);
+    const direct = types.some(t => t === 'at_gun' || t === 'tank_gun');
+    if (!direct && (defId === 'ordnance' || !types.length)) return '';
+    const sight = typeof tacticalHasLineOfSight === 'function' ? tacticalHasLineOfSight
+        : (typeof window !== 'undefined' && typeof window.tacticalHasLineOfSight === 'function' ? window.tacticalHasLineOfSight : null);
+    if (!sight) return '';
+    return sight({ col: sPos.col, row: sPos.row }, { col: tPos.col, row: tPos.row }) ? '' : 'нет линии огня: лес или высота между орудием и целью';
+}
+
+// Та же проверка внутри attackVehicle / attackOrdnance (старое окно атаки, прямые вызовы).
+function mapActionCurrentGunLineRefusal(defId) {
+    if (typeof currentSquad === 'undefined' || !currentSquad || currentSquad.armor || currentSquad.isVehicle) return '';
+    const map = typeof appData !== 'undefined' && appData && appData.map;
+    const ti = map && map.attackTargetEnemyIdx;
+    if (!map || !map.grid || !Number.isInteger(ti) || ti < 0 || map.tacticalAreaFireMode) return '';
+    const shooterIsEnemy = typeof mapActionSideOfSquad === 'function' && mapActionSideOfSquad(currentSquad) === 'enemy';
+    const own = shooterIsEnemy ? (map.enemySquads || []) : (appData.squads || []);
+    const sPos = getBattleSquadHex(map.grid, own.indexOf(currentSquad), shooterIsEnemy);
+    const tPos = getBattleSquadHex(map.grid, ti, !shooterIsEnemy);
+    const reason = mapActionDirectGunLineBlocked(currentSquad, sPos, tPos, defId, null);
+    return reason ? `⛔ «${currentSquad.name || 'Расчёт'}»: ${reason}.` : '';
 }
 
 // Цель по индексу: дистанция/укрытие/причина недопустимости для действия
@@ -320,6 +354,12 @@ function mapActionEvalTarget(def, shooterIdx, enemyIdx, extra, shooterSide) {
             const cw = lib.find(w => w.name === ci.weaponName);
             return cw && tacticalVehicleWeaponCanTarget(shooterSquad,cw.name,cw.type,tPos.key,ci);
         })) { out.reason = 'цель вне сектора выбранного оружия'; return out; }
+    }
+    // ⚡ v13.240: ПТО, орудия и ДОТ (не техника) — прямая наводка: лес или высота между
+    //    орудием и целью закрывают линию огня, как у орудий машин. Миномёт бьёт навесом.
+    if (shooterSquad && !(shooterSquad.armor || shooterSquad.isVehicle) && ['ordnance','vehicle'].includes(def.id)) {
+        const blocked = mapActionDirectGunLineBlocked(shooterSquad, sPos, tPos, def.id, extra);
+        if (blocked) { out.reason = blocked; return out; }
     }
     if (shooterSquad && !tacticalBtrCanFire(shooterSquad) && ['smallArms','vehicle','ordnance'].includes(def.id)) {out.reason='Без десанта БТР не стреляет.';return out;}
     if (def.id === 'panzerblinde') {
@@ -594,6 +634,8 @@ function renderMapActionPanel() {
         const meleeEngaged = typeof tacticalIsMeleeEngaged === 'function' && tacticalIsMeleeEngaged(squad);
         // ⚡ v13.229: оружие машины не зависит от ОД хода — у каждого ствола свой стрелок.
         if (squad.armor || squad.isVehicle) html += mapVehicleFireButtons(squad,idx,(!squad.armor && ap<=0) || routed || !pos || phaseLocked || meleeEngaged);
+        // ⚡ v13.240: манёвр техники — прямо в панели, а не в свёрнутых «Дополнительных действиях».
+        if (squad.armor) html += mapVehicleManeuverButton(squad, idx, { ap, routed, pos, phaseLocked, meleeEngaged });
         MAP_ACTION_DEFS.forEach(def => {
         if ((squad.armor || squad.isVehicle) && ['smallArms','ordnance','vehicle'].includes(def.id)) return;
         // Player utility controls retain manual DOT-part / hex selection.
@@ -1520,7 +1562,51 @@ function mapResolvedAttackType(type, squad, target, extra) {
         lib.some(w => w.name === ci.weaponName && ['at_gun','tank_gun'].includes(w.type)));
     return gun ? 'vehicle' : type;
 }
+// ⚡ v13.240: стрелявший отряд выдаёт себя сразу — вспышки и звук выстрелов. Противник
+//    игрока становится видимым даже в тумане войны: его гекс открыт до конца следующей
+//    фазы игрока (reconRevealedHexes). Отряд игрока сразу отмечается обнаруженным для ИИ.
+function mapActionShotFingerprint(squad) {
+    if (!squad) return '';
+    return [JSON.stringify(squad.actionsThisTurn || {}), squad.ammoSmall, squad.ammoOrdnance, squad.grenades,
+        squad.firedThisTurn ? 1 : 0].join('|');
+}
+function tacticalRevealShooterByFire(shooter) {
+    const map = typeof appData !== 'undefined' && appData && appData.map;
+    if (!map || !map.grid || !shooter) return false;
+    if (typeof tacticalSquadIsAboardCarrier === 'function' && tacticalSquadIsAboardCarrier(shooter)) return false;
+    const enemySide = (map.enemySquads || []).includes(shooter);
+    const list = enemySide ? map.enemySquads : (appData.squads || []);
+    const pos = getBattleSquadHex(map.grid, list.indexOf(shooter), enemySide);
+    if (!pos) return false;
+    const wasHidden = !shooter.detected || !!shooter.hidden;
+    shooter.detected = true;
+    shooter.hidden = false;
+    shooter.noiseMarker = false;
+    shooter.detectedTurn = typeof currentTurn !== 'undefined' ? Number(currentTurn) || 1 : 1;
+    if (typeof tacticalClearArmoredNoise === 'function') { try { tacticalClearArmoredNoise(shooter); } catch (e) {} }
+    if (!enemySide) return wasHidden;
+    const turn = typeof currentTurn !== 'undefined' ? Number(currentTurn) || 1 : 1;
+    const key = String(pos.key);
+    const alreadyVisible = typeof window !== 'undefined' && typeof window.tacticalEnemyHexVisibleNow === 'function' && window.tacticalEnemyHexVisibleNow(key);
+    map.reconRevealedHexes = (Array.isArray(map.reconRevealedHexes) ? map.reconRevealedHexes : [])
+        .filter(item => item && Number(item.expiresTurn) >= turn && !(String(item.key) === key && item.byFire));
+    map.reconRevealedHexes.push({ key, expiresTurn: turn + 1, byFire: true });
+    if (!alreadyVisible || wasHidden) {
+        try { log(`💥 Вспышки выстрелов выдали «${shooter.name || 'отряд противника'}» (гекс ${key}) — виден до конца вашей следующей фазы.`); } catch (e) {}
+    }
+    return true;
+}
 function mapRunAttack(type, extra) {
+    const shooter = typeof currentSquad !== 'undefined' ? currentSquad : null;
+    const before = mapActionShotFingerprint(shooter);
+    try { return mapRunAttackResolve(type, extra); }
+    finally {
+        if (shooter && type !== 'melee' && mapActionShotFingerprint(shooter) !== before) {
+            try { tacticalRevealShooterByFire(shooter); } catch (e) { console.warn('fire reveal:', e && e.message); }
+        }
+    }
+}
+function mapRunAttackResolve(type, extra) {
     if (currentSquad && currentSquad.armor && extra && extra.vehicleWeaponKey) appData.map.selectedVehicleFireWeaponKey = extra.vehicleWeaponKey;
     const side = mapActionSideOfSquad(currentSquad);
     const targets = side === 'enemy' ? appData.squads : appData.map.enemySquads;
@@ -2183,6 +2269,28 @@ function mapShowAimMenu(target, clientX, clientY) {
     }, 0);
     return true;
 }
+// ⚡ v13.240: кнопка «↪️ Маневрирование» в основной панели действий машины. Раньше она
+//    попадала только в свёрнутый блок «Дополнительные действия», и игрок её не находил.
+//    Причина недоступности видна прямо на кнопке.
+function mapVehicleManeuverButton(squad, index, state) {
+    if (!squad || !squad.armor || typeof setTacticalVehicleManeuvering !== 'function') return '';
+    if (/ДОТ/.test(String(squad.name || ''))) return '';
+    state = state || {};
+    const on = !!squad.tacticalManeuveringThisPhase;
+    const penalty = typeof armorManeuverPenaltyText === 'function' ? armorManeuverPenaltyText() : '−3';
+    const immobile = !!(squad.isImmobilized || (typeof armorDriverDown === 'function' && armorDriverDown(squad)));
+    const reason = !state.pos ? 'сначала разместите машину' : state.phaseLocked ? 'фаза противника' :
+        state.routed ? 'экипаж бежит' : state.meleeEngaged ? 'связан рукопашной' : immobile ? 'машина обездвижена' :
+        (!on && squad.movedThisTurn) ? 'только до начала движения' : (!on && !(Number(state.ap) > 0)) ? 'ОД хода закончились' : '';
+    const label = on ? `↪️ Маневрирование: ВКЛ (орудия врага ${penalty}) — выключить` : `↪️ Маневрирование (ход ×1,5, орудия врага ${penalty})`;
+    const tip = `Зигзаг и смена скорости: ход ×1,5 ОД (≈ 2/3 дальности), вражеские орудия попадают 5+ и ${penalty}. Включается до начала движения; остановка прерывает манёвр.`;
+    const esc = value => String(value || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    return `<button class="map-maneuver-btn${on ? ' is-on' : ''}" data-map-maneuver="${on ? 'on' : 'off'}" aria-pressed="${on}" ${reason ? 'disabled' : ''} ` +
+        `onclick="selectSquad(${Number(index)});setTacticalVehicleManeuvering(${!on});if(typeof renderMapActionPanel==='function')renderMapActionPanel();" ` +
+        `title="${esc(tip)}" style="background:${on ? '#8e44ad' : '#3d3350'};border:2px solid ${on ? '#d7a4ff' : '#8e44ad'};font-weight:700;">` +
+        `${esc(label)}${reason ? ` — ${esc(reason)}` : ''}</button>`;
+}
+
 function mapVehicleFireButtons(squad,index,locked) {
     const weapons=mapActionCrewWeapons(squad);
     const esc=value=>String(value || '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

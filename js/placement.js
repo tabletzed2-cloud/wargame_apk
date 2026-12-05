@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.239
+// ⚡ BUILD-МАРКЕР: v13.240
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
@@ -633,6 +633,33 @@ function standalonePlacementDropEnemy(idx, key) {
     return !!(enemy && (hex.enemySquadIds || []).includes(idx) && (enemy.hexPos = key.split(',').map(Number)));
 }
 
+// ⚡ v13.240: какой отряд ждёт гекса для расстановки (и это не тот, что стоит под пальцем).
+function placementPendingSelection(pickedIdx, pickedEnemy) {
+    const map = typeof appData !== 'undefined' && appData && appData.map;
+    if (!map) return null;
+    if (map.mode === 'place' && Number.isInteger(map.placementSquadIdx) && (appData.squads || [])[map.placementSquadIdx] &&
+        (pickedEnemy || pickedIdx !== map.placementSquadIdx)) return { side: 'player', idx: map.placementSquadIdx };
+    if (map.mode === 'placeEnemy' && Number.isInteger(map.placementEnemyIdx) && (map.enemySquads || [])[map.placementEnemyIdx] &&
+        (!pickedEnemy || pickedIdx !== map.placementEnemyIdx)) return { side: 'enemy', idx: map.placementEnemyIdx };
+    return null;
+}
+function placementApplyPendingTap(pending, key) {
+    if (!pending || !key || typeof handleHexAction !== 'function') return false;
+    const map = appData.map;
+    if (pending.side === 'enemy') {
+        if (map.mode !== 'placeEnemy') return false;
+        map.placementEnemyIdx = pending.idx;
+    } else {
+        if (map.mode !== 'place') return false;
+        map.placementSquadIdx = pending.idx;
+        const select = document.getElementById('squadToPlace');
+        if (select && [...select.options].some(o => o.value === String(pending.idx))) select.value = String(pending.idx);
+    }
+    try { handleHexAction(key, null); } catch (e) { console.warn('placement tap on occupied hex:', e && e.message); }
+    try { if (typeof renderPlacementPanel === 'function') renderPlacementPanel(); } catch (e) {}
+    return true;
+}
+
 // ⚡ v13.129 (п.5): перетаскивание карточек отрядов из панели на тактическую карту
 function installBattlePlacementTray() {
     if (typeof window === 'undefined' || window.__battlePlacementTrayBound) return;
@@ -683,9 +710,14 @@ function installBattlePlacementTray() {
             } else return;
         }
         if (!Number.isInteger(idx)) return;
+        // ⚡ v13.240: уже выбран другой отряд для расстановки — короткое нажатие по занятому
+        //    гексу ставит ВЫБРАННЫЙ отряд туда же (несколько отрядов в одном гексе), а не
+        //    перехватывает стоящий там отряд. Перетаскивание стоящего отряда работает как раньше.
+        const pendingPlace = !btn && !ambush && event.target.id === 'gameMap' ? placementPendingSelection(idx, enemy) : null;
         window.__battlePlacementDragging = true;
         event.stopPropagation();
-        drag = { idx, ambush, enemy, x: event.clientX, y: event.clientY, moved: false };
+        drag = { idx, ambush, enemy, x: event.clientX, y: event.clientY, moved: false, pendingPlace,
+            key: pendingPlace ? tacticalCanvasHexAt(event.clientX, event.clientY, event.target) : null };
         try { event.preventDefault(); } catch (e) {}
     }, { passive: false, capture:true });
     document.addEventListener('pointermove', event => {
@@ -710,6 +742,12 @@ function installBattlePlacementTray() {
         removeGhost();
         if (!d) return;
         if (d.moved) window.__battlePlacementSuppressUntil=Date.now()+350;
+        if (!d.moved && d.pendingPlace && d.key) {
+            // Отложенный click карты (220 мс) не должен поставить сюда же ещё и следующий отряд.
+            window.__battlePlacementSuppressUntil = Date.now() + 450;
+            placementApplyPendingTap(d.pendingPlace, d.key);
+            return;
+        }
         if (d.ambush) {
             if (d.moved) {const canvas=document.getElementById('gameMap');const key=tacticalCanvasHexAt(event.clientX,event.clientY,canvas);if(key)ambushEditorClick(hexEditorState,key);}
             else showHexEditorBanner();

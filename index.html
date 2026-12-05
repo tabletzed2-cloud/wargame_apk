@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.239 — операция</title>
+  <title>Боевой модуль v13.240 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -23,7 +23,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.239</h1>
+    <h1>⚔️ Боевой модуль v13.240</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -41,7 +41,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.239</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.240</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -88,7 +88,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.239 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.240 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -753,7 +753,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.239';
+var APP_VERSION = 'v13.240';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -24996,6 +24996,8 @@ function autoTacticalDetectionMod(squad, observer) {
     //    иначе при несинхронизированном модификаторе ночной бой считался днём.
     const nightActive = !!(globalNight || nightCard || (typeof isNightTime === 'function' && isNightTime()));
     if (nightActive && !flareUp) mod -= closeRange ? 1 : 2;
+    // ⚡ v13.240: днём (или под осветительной ракетой) на виду до 3 гексов обнаружить легче (+1).
+    else if ((!nightActive || flareUp) && proximity && proximity.losDist !== null && proximity.losDist <= 3) mod += 1;
   } catch (e) {}
   try {
     // ⚡ v13.140: тактические клетки хранят тип в cell.type (а не types/terrain),
@@ -25170,6 +25172,41 @@ function tacticalSquadIsAboardCarrier(squad) {
   }
   return false;
 }
+// ⚡ v13.240: день (или осветительная ракета) и наблюдатель противника в соседнем гексе
+//    с линией видимости → контакт, без броска. Возвращает этого наблюдателя или null.
+function tacticalDaylightNow() {
+  try {
+    const globalNight = (appData.modifiers || []).find(m => m && m.name === 'Ночь' && m.active);
+    const night = !!(globalNight || (typeof isNightTime === 'function' && isNightTime()));
+    if (!night) return true;
+    return typeof tacticalIlluminationActive === 'function' && !!tacticalIlluminationActive(typeof currentTurn !== 'undefined' ? currentTurn : null);
+  } catch (e) { return true; }
+}
+function tacticalDaylightCloseContact(squad) {
+  if (!squad || squad.camouflaged || !tacticalDaylightNow()) return null;
+  try {
+    const nightCard = typeof getScopedActiveCardsForSquad === 'function' && getScopedActiveCardsForSquad(squad).find(c => c && c.name === 'Ночь');
+    if (nightCard) return null;
+  } catch (e) {}
+  const map = appData && appData.map;
+  if (!map || !map.grid || typeof getBattleSquadHex !== 'function') return null;
+  const pos = tacticalSquadHexPosition(squad);
+  if (!pos) return null;
+  const squadIsPlayerSide = (appData.squads || []).includes(squad);
+  const observers = squadIsPlayerSide ? (map.enemySquads || []) : (appData.squads || []);
+  let found = null;
+  observers.forEach((observer, i) => {
+    if (found || !observer || observer.isDestroyed || observer.isRetreated || observer.isSurrendered ||
+        ['destroyed', 'retreated', 'surrendered'].includes(observer.status) ||
+        !(observer.fighters || []).some(f => f && Number(f.hp) > 0 && !f.isAway)) return;
+    if (typeof tacticalSquadIsAboardCarrier === 'function' && tacticalSquadIsAboardCarrier(observer)) return;
+    const oPos = getBattleSquadHex(map.grid, i, squadIsPlayerSide);
+    if (!oPos || hexGridDistance(pos.col, pos.row, oPos.col, oPos.row) > 1) return;
+    if (typeof tacticalObserverCanSeeHex === 'function' && !tacticalObserverCanSeeHex(observer, oPos.key, pos.key, false, map)) return;
+    found = observer;
+  });
+  return found;
+}
 function autoDetectOneSquad(squad, label) {
   // Пороги читаем через typeof: функция используется и в изолированных
   // проверках, где объявления констант нет.
@@ -25189,6 +25226,17 @@ function autoDetectOneSquad(squad, label) {
     squad.noiseMarker = false;
     if (typeof tacticalClearArmoredNoise === 'function') tacticalClearArmoredNoise(squad);
     try { log('💨 ' + (squad.name || label) + ': скрыт дымовой завесой.'); } catch (e) {}
+    return;
+  }
+  // ⚡ v13.240: днём отряд в соседнем гексе на виду (есть линия видимости) не может
+  //    остаться незамеченным — раньше в окопе рядом он «пропадал» с вероятностью 70 %.
+  const dayContact = typeof tacticalDaylightCloseContact === 'function' ? tacticalDaylightCloseContact(squad) : null;
+  if (dayContact) {
+    squad.detected = true;
+    squad.hidden = false;
+    squad.noiseMarker = false;
+    if (typeof tacticalClearArmoredNoise === 'function') tacticalClearArmoredNoise(squad);
+    try { log('🔍 ' + (squad.name || label) + ': днём в соседнем гексе на виду — обнаружен.'); } catch (e) {}
     return;
   }
   const fired = !!(squad.actionsThisTurn && ((squad.actionsThisTurn.shots||0) > 0 || squad.actionsThisTurn.attacks));
@@ -25702,6 +25750,9 @@ function attackVehicle(extra) {
   // ⚡ v13.238: прицел (долгое нажатие на кнопку выстрела): башня −1, корпус −1, ходовая −2.
   const aimSpot = typeof armorAimSpot === 'function' ? armorAimSpot(extra) : { id: 'auto', penalty: 0, loc: null };
   if (!currentSquad || !tacticalActionAllowed(currentSquad, 'attack')) return;
+  // ⚡ v13.240: ПТО и орудия расчёта не стреляют сквозь лес или высоту на линии огня.
+  { const __gunLine = typeof mapActionCurrentGunLineRefusal === 'function' ? mapActionCurrentGunLineRefusal('vehicle') : '';
+    if (__gunLine) { log(__gunLine); const mi = document.getElementById('mapInfo'); if (mi) { mi.textContent = __gunLine; mi.style.color = '#e74c3c'; } return; } }
   const crewWeapons = getFactionCrewWeapons(currentSquad.faction);
   const dist = getTacticalTargetDistance(5);
 
@@ -27353,6 +27404,9 @@ function attackOrdnance() {
       (typeof tacticalSelectedTargetHexKey === 'function') ? tacticalSelectedTargetHexKey(currentSquad) : null);
     if (dotRefusal) { log(dotRefusal); return; }
   }
+  // ⚡ v13.240: прямая наводка (ПТО, орудие, ДОТ) — не сквозь лес или высоту; миномёт — навесом.
+  { const __gunLine = typeof mapActionCurrentGunLineRefusal === 'function' ? mapActionCurrentGunLineRefusal('ordnance') : '';
+    if (__gunLine) { log(__gunLine); const mi = document.getElementById('mapInfo'); if (mi) { mi.textContent = __gunLine; mi.style.color = '#e74c3c'; } return; } }
 
   const crewWeapons = getFactionCrewWeapons(currentSquad.faction);
   const activeMods = getScopedActiveModifiersForSquad(currentSquad);
@@ -31685,9 +31739,12 @@ if (typeof tacticalVisibleHexes !== 'undefined' && tacticalVisibleHexes && !tact
   ctx.fill();
   ctx.restore();
 }
-if ((appData.map.reconRevealedHexes || []).some(item => item && String(item.key) === String(hexKey) && Number(item.expiresTurn) >= (Number(currentTurn) || 1))) {
-  ctx.save(); ctx.fillStyle = 'rgba(241,196,15,.20)'; ctx.fill(); ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = Math.max(2, size * .07); ctx.stroke(); ctx.restore();
-}
+{ const revealItems = (appData.map.reconRevealedHexes || []).filter(item => item && String(item.key) === String(hexKey) && Number(item.expiresTurn) >= (Number(currentTurn) || 1));
+  if (revealItems.length) {
+    // ⚡ v13.240: гекс, выданный выстрелами противника, — красная рамка (разведка — жёлтая).
+    const byFire = revealItems.every(item => item.byFire);
+    ctx.save(); ctx.fillStyle = byFire ? 'rgba(231,76,60,.18)' : 'rgba(241,196,15,.20)'; ctx.fill(); ctx.strokeStyle = byFire ? '#e74c3c' : '#f1c40f'; ctx.lineWidth = Math.max(2, size * .07); ctx.stroke(); ctx.restore();
+  } }
 if (appData.map.mode === 'edit' && hexData.level !== undefined && hexData.level !== 0) {
   ctx.fillStyle = '#fff';
   ctx.font = `bold ${size * 0.25}px Arial`;

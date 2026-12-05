@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.239
+// ⚡ BUILD-МАРКЕР: v13.240
 // Shared operational playtest rules. No timers or hidden mission entities.
 function reconRouteCheckpoint(unit, order) {
     if (!unit || !order || !order.reconRoute || unit.isInBattle) return false;
@@ -305,7 +305,9 @@ function tacticalMovementContactChecks(observer) {
         // Noise is evidence, not permission to see through hills or smoke.
         const visible=tacticalObserverCanSeeHex(observer,pos.key,tp.key,night,map);
         if (!visible && distance>0) return;
-        const revealed=distance===0 || (distance===1 ? Math.random()<0.99 :
+        // ⚡ v13.240: днём соседний гекс на виду — всегда; ночью — 99 %.
+        const daylight=!night && !(typeof tacticalDaylightNow==='function' && !tacticalDaylightNow());
+        const revealed=distance===0 || (distance===1 ? (daylight || Math.random()<0.99) :
             rollD10()+autoTacticalDetectionMod(target,observer)+(target.noiseMarker?2:0)>=8);
         if (!revealed) return;
         target.hidden=false;target.detected=true;target.noiseMarker=false;
