@@ -464,6 +464,15 @@ body.standalone-live:not(.player-sandbox) #battleApp .tablinks:not([onclick*="'b
 .standalone-wizard-note { flex-basis: 100%; color: #c9d6df; font-size: .8rem; }
 .standalone-wizard-section { border-top: 1px solid #34495e; padding-top: 8px; margin-top: 8px; }
 .standalone-wizard-section h4 { margin: 0 0 6px; color: #5dade2; }
+/* v13.242: сектора амбразур ДОТов в одиночном бою */
+.standalone-dot-card { background: rgba(0,0,0,.18); border-radius: 6px; padding: 6px 8px; margin: 6px 0; }
+.standalone-dot-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 4px; }
+.standalone-dot-head .standalone-dot-reset { margin-left: auto; }
+.standalone-dot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0 4px 8px; margin: 3px 0; }
+.standalone-dot-row.is-highlighted { background: rgba(230,126,34,.12); }
+.standalone-dot-label { flex: 1 1 100%; color: #ddd; font-size: .82rem; }
+.standalone-dot-select { min-height: 36px; max-width: 100%; }
+.standalone-dot-pick[aria-pressed="true"] { background: #e67e22; border-color: #f5b041; }
 .standalone-wizard-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .standalone-wizard-row button, .standalone-map-edit { min-height: 40px; }
 .standalone-choice { background: #3b4752; }
@@ -508,3 +517,21 @@ body.standalone-live:not(.player-sandbox) #battleApp .tablinks:not([onclick*="'b
 .standalone-live:not(.player-sandbox) #playerTacticalTools button[onclick="setMapMode('move')"],
 .standalone-live:not(.player-sandbox) #playerTacticalTools button[onclick="setMapMode('view')"],
 .standalone-live:not(.player-sandbox) #playerTacticalTools #squadToPlaceToolbarSlot { display: none !important; }
+
+/* ⚡ v13.243: «✖ Снять выбор» — плашка внизу видимой части карты (липкая внутри прокрутки
+   #mapContainer, нулевой высоты — холст не сдвигается) и «✖» в шапке панели отряда. */
+.tactical-selection-chip { position: sticky; left: 8px; bottom: 8px; width: 0; height: 0; z-index: 6; overflow: visible; }
+.tactical-selection-chip[hidden] { display: none; }
+.tactical-selection-chip .tactical-deselect-btn {
+  position: absolute; left: 0; bottom: 0; display: inline-flex; align-items: center; gap: 2px;
+  max-width: min(78vw, 360px); min-height: 40px; padding: 6px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border-radius: 999px; border: 1px solid #f1c40f; background: rgba(20, 28, 38, .92); color: #f8f3d6;
+  font-weight: 700; font-size: .9rem; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); cursor: pointer;
+}
+.tactical-selection-chip .tactical-deselect-name { font-weight: 400; color: #d8d2b0; overflow: hidden; text-overflow: ellipsis; }
+.tactical-selection-chip .tactical-deselect-btn:hover, .tactical-selection-chip .tactical-deselect-btn:focus-visible { background: #3b2f12; outline: 2px solid #f1c40f; }
+#battleMapActionPanel .map-panel-head { position: relative; padding-right: 50px; }
+#battleMapActionPanel .map-deselect-head {
+  position: absolute; top: 0; right: 0; min-width: 40px; min-height: 40px; padding: 4px 10px; border-radius: 8px;
+  background: #4a3a20 !important; border: 1px solid #f1c40f; color: #ffe9a8; font-weight: 700; flex: 0 0 auto;
+}

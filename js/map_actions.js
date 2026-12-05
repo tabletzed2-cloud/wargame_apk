@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.241
+// ⚡ BUILD-МАРКЕР: v13.243
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -29,6 +29,11 @@ function formatTacticalAP(value) {
     return (Number.isFinite(number) ? Math.max(0, Math.round(number * 50) / 100) : 0).toString().replace('.', ',');
 }
 
+// ⚡ v13.243: орудия и миномёты не повреждают ДОТ и расчёт ДОТа.
+var MAP_ORDNANCE_DOT_IMMUNE_REASON = 'орудия и миномёты не повреждают ДОТ и его расчёт';
+function mapOrdnanceSkipsDot(squad) {
+    return typeof mapActionEnemyIsDot === 'function' ? mapActionEnemyIsDot(squad) : /ДОТ|дзот|бункер/i.test(String(squad && squad.name || ''));
+}
 var MAP_ACTION_LOC_NAMES = ['Рикошет', 'Корпус', 'Гусеницы', 'Башня', 'Двигатель', 'Укладка/бак'];
 var MAP_ACTION_LOC_KEYS = ['ricochet', 'hull', 'suspension', 'turret', 'engine', 'ammo'];
 
@@ -411,6 +416,11 @@ function mapActionEvalTarget(def, shooterIdx, enemyIdx, extra, shooterSide) {
     if ((def.id === 'suppressiveFire' || def.id === 'coordinatedSuppressiveFollowup') && mapActionEnemyIsDot(enemy)) {
         out.reason = 'подавление ДОТа недоступно'; return out;
     }
+    // ⚡ v13.243: обычные орудия и миномёты (осколочно-фугасный огонь «Орудия / миномёты»)
+    //    не повреждают ни ДОТ, ни его расчёт — снаряды на него не тратятся (и у ИИ).
+    if (def.id === 'ordnance' && mapActionEnemyIsDot(enemy)) {
+        out.reason = MAP_ORDNANCE_DOT_IMMUNE_REASON; return out;
+    }
     let maxDist = def.maxDist;
     const shooter = shooters[shooterIdx];
     if (shooter && /ДОТ/i.test(String(shooter.name || '')) && typeof tacticalDotCanFireAtTarget === 'function') {
@@ -487,6 +497,7 @@ function mapUndoButtonMarkup() {
 
 const mapActionPanelRenderCache = new WeakMap();
 function renderMapActionPanel() {
+    try { mapSelectionChipSync(); } catch (e) {}
     const panel = (typeof document !== 'undefined') ? document.getElementById('battleMapActionPanel') : null;
     if (!panel) return;
     if (!appData || !appData.map || !appData.map.grid || !Array.isArray(appData.squads)) { panel.style.display = 'none'; return; }
@@ -510,7 +521,9 @@ function renderMapActionPanel() {
     const extrasExpanded = !!(panel.querySelector('details') && panel.querySelector('details').open);
     const esc = value => escapeCardHtml(String(value == null ? '' : value));
 
-    let html = `<div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:6px;">` +
+    let html = `<div class="map-panel-head" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:6px;">` +
+        // ⚡ v13.243: «✖» снять выбор — первым в шапке, не под всеми кнопками действий.
+        `<button type="button" class="map-deselect-head" onclick="mapDeselectSquad()" title="Снять выбор с отряда (Esc)" aria-label="Снять выбор с отряда">✖</button>` +
         (squad.icon ? `<img src="${esc(safeImageUrl(squad.icon))}" alt="" style="height:32px; border-radius:4px;">` : '') +
         `<b style="color:#f1c40f;">${esc(squad.name)}</b>` +
         // ⚡ v13.229: у машины — «ОД хода» (огонь без ОД). ⚡ v13.231: у ДОТа — ОД наблюдения.
@@ -1129,15 +1142,25 @@ function mapHexClickDuringArtilleryCall(key) {
     return true;
 }
 
-function mapDeselectSquad() {
+function mapDeselectSquad(options) {
     mapCloseQuickActionMenu();
     if (!appData || !appData.map) return;
+    const had = mapActionSelectedIdx() >= 0;
     appData.map.pendingMapAttack = null;
     appData.map.pendingMapBinoculars = null;
     appData.map.pendingFlamethrower = null;   // ⚡ v13.143 (п.5)
+    // ⚡ v13.243: снятие выбора сбрасывает и все режимы «ждём гекс», чтобы следующий клик
+    //    по карте только выбирал отряд, а не стрелял/двигал прежний.
+    appData.map.pendingAmpulometSmoke = null;
+    appData.map.pendingArtilleryCall = null;
+    appData.map.pendingTargetHex = null;
     appData.map.selectedMoveSquadIdx = null;
     appData.map.reachableHexes = [];
     appData.map.reachableCosts = null;
+    appData.map.reachablePrevious = {};
+    appData.map.reachableRouteStates = {};
+    try { if (typeof closeTacticalSquadSummary === 'function') closeTacticalSquadSummary(); } catch (e) {}
+    if (had && !(options && options.silent)) mapActionInfo('✖ Выбор снят — нажмите на любой свой отряд, чтобы выбрать его.', '#aaa');
     renderMapActionPanel();
     if (typeof redrawMap === 'function') redrawMap();
 }
@@ -1749,7 +1772,9 @@ function mapActionAreaOccupantsAtTarget(targetIndex) {
 
 function mapActionApplyAreaDamage(targetIndex, damage, res, options) {
     options = options || {};
-    const allOccupants = mapActionAreaOccupantsAtTarget(targetIndex);
+    const allOccupants = mapActionAreaOccupantsAtTarget(targetIndex)
+        // ⚡ v13.243: осколочные снаряды орудий/миномётов ДОТ не берут — урон делится между остальными.
+        .filter(u => !(options.ordnance && mapOrdnanceSkipsDot(u)));
     const occupants = options.mortar ? allOccupants.filter(u => !mapActionEnemyIsVehicle(u)) : allOccupants;
     const living = occupants.filter(u => mapActionEnemyAlive(u) > 0);
     if (!living.length) return false;
@@ -1789,6 +1814,8 @@ function applyVehicleHitToEnemy(enemy, loc, penMM, res, shooterName, aim) {
     const li = Math.max(1, Math.min(6, parseInt(loc, 10) || 1)) - 1;
     const key = MAP_ACTION_LOC_KEYS[li];
     if (!mapActionEnemyIsVehicle(enemy)) {
+        // ⚡ v13.243: орудийный снаряд ДОТ и его расчёт не берёт (связку/термит считают отдельно).
+        if (mapOrdnanceSkipsDot(enemy) && (!res || !res.kind || res.kind === 'vehicle')) return;
         // по пехоте пробитие смысла не имеет — 1 урон за попадание корпусной болванкой
         if (key !== 'ricochet') applyDamagePointsToEnemy(enemy, 1, res);
         return;
@@ -1976,9 +2003,15 @@ function reportAttackOutcome(kind, data) {
         }
         case 'ordnance': {
             const isMortar = data.areaMortar === true || !!(typeof currentSquad !== 'undefined' && currentSquad && /миномет|миномёт/i.test(String(currentSquad.name || '')));
-            const hexOccupants = mapActionAreaOccupantsAtTarget(idx).filter(u => (!isMortar || !mapActionEnemyIsVehicle(u)) && mapActionEnemyAlive(u) > 0);
-            if (!((data.areaFire === true || hexOccupants.length > 1) && mapActionApplyAreaDamage(idx, data.damage, res, { mortar: isMortar }))) {
-                applyDamagePointsToEnemy(enemy, data.damage || 0, res);
+            const hexOccupants = mapActionAreaOccupantsAtTarget(idx).filter(u => (!isMortar || !mapActionEnemyIsVehicle(u)) && !mapOrdnanceSkipsDot(u) && mapActionEnemyAlive(u) > 0);
+            const appliedArea = (data.areaFire === true || hexOccupants.length > 1) && hexOccupants.length > 0 &&
+                mapActionApplyAreaDamage(idx, data.damage, res, { mortar: isMortar, ordnance: true });
+            if (!appliedArea) {
+                // ⚡ v13.243: по ДОТу (даже с подорванной дверью) орудия и миномёты урона не наносят.
+                if (mapOrdnanceSkipsDot(enemy)) {
+                    res.notes.push('🏰 ' + MAP_ORDNANCE_DOT_IMMUNE_REASON);
+                    try { log(`🏰 «${enemy.name}»: ${MAP_ORDNANCE_DOT_IMMUNE_REASON} — снаряды не причинили вреда.`); } catch (e) {}
+                } else applyDamagePointsToEnemy(enemy, data.damage || 0, res);
             }
             mapActionHeGunKnockout(enemy, data.hits || 0, res, shooterSide);
             break;
@@ -2323,4 +2356,64 @@ function mapVehicleFireButtons(squad,index,locked) {
         const aimAttrs=gun && !disabled ? mapAimButtonAttrs({kind:'gun',squad:index,key:ci.uniqueKey,type:weapon.type}) : '';
         return `<button ${disabled?'disabled':`onclick="${esc(call)}"`} ${aimAttrs}>${esc(weapon.name)} · ${esc(sector)}${esc(note)}</button>`;
     }).join('');
+}
+
+
+// ═══════════════ ⚡ v13.243: СНЯТЬ ВЫБОР С ОТРЯДА ═══════════════
+// Пока отряд выбран, нажатие на подсвеченный гекс двигает его — даже если там стоит
+// другой свой отряд. Чтобы спокойно выбрать другой отряд, выбор можно снять:
+//  • плашка «✖ Снять выбор» внизу видимой части карты (видна, пока отряд выбран);
+//  • «✖» в шапке панели отряда и «Снять выделение» внизу панели;
+//  • повторное нажатие на выбранный отряд на карте;
+//  • клавиша Esc (сначала отменяет режим выбора цели, затем снимает выбор).
+function mapSelectionChipVisible() {
+    if (typeof appData === 'undefined' || !appData || !appData.map || !appData.map.grid) return false;
+    if (typeof hexEditorState !== 'undefined' && hexEditorState) return false;
+    if (typeof standaloneWizardActive === 'function' && standaloneWizardActive()) return false;
+    const inBattle = (appData.currentBattleId !== undefined && appData.currentBattleId !== null) ||
+        (typeof inStandaloneBattle !== 'undefined' && inStandaloneBattle);
+    if (!inBattle) return false;
+    return mapActionSelectedIdx() >= 0 && ['move', 'view'].includes(appData.map.mode || 'view');
+}
+function mapSelectionChipSync() {
+    if (typeof document === 'undefined') return null;
+    const container = document.getElementById('mapContainer');
+    if (!container) return null;
+    let chip = document.getElementById('tacticalSelectionChip');
+    const show = mapSelectionChipVisible();
+    if (!chip) {
+        if (!show) return null;
+        chip = document.createElement('div');
+        chip.id = 'tacticalSelectionChip';
+        chip.className = 'tactical-selection-chip';
+        chip.innerHTML = '<button type="button" class="tactical-deselect-btn" onclick="mapDeselectSquad()" title="Снять выбор с отряда (Esc): следующее нажатие на карту только выберет отряд">' +
+            '✖ Снять выбор<span class="tactical-deselect-name"></span></button>';
+        container.appendChild(chip);
+    }
+    chip.hidden = !show;
+    if (show) {
+        const squad = appData.squads[mapActionSelectedIdx()];
+        const name = String((squad && squad.name) || '').replace(/\s*·\s*\d+$/, '');
+        const label = chip.querySelector('.tactical-deselect-name');
+        if (label && label.textContent !== (name ? ' · ' + name : '')) label.textContent = name ? ' · ' + name : '';
+    }
+    return chip;
+}
+function mapSelectionEscape(event) {
+    if (!event || event.key !== 'Escape' || event.defaultPrevented) return false;
+    if (typeof document !== 'undefined' && document.querySelector('dialog[open]')) return false;
+    const target = event.target;
+    if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName || '')) return false;
+    if (!mapSelectionChipVisible()) return false;
+    const map = appData.map;
+    if (map.pendingMapAttack || map.pendingMapBinoculars || map.pendingFlamethrower || map.pendingAmpulometSmoke || map.pendingArtilleryCall) {
+        mapCancelAction();
+    } else {
+        mapDeselectSquad();
+    }
+    try { event.preventDefault(); } catch (e) {}
+    return true;
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('keydown', mapSelectionEscape);
 }
