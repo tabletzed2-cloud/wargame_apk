@@ -92,6 +92,12 @@ LD_LIBRARY_PATH=node_modules/.chromium-libs/lib node tools/ai_duel.cjs [прог
 - **Уход из-под орудия.** Если плана движения нет, а орудие видно, машина ищет гекс вне линии огня или в укрытии (`movementPlan(..., 'evasive')`).
 - **`tools/ai_duel.cjs`** считает ещё осколочные залпы (`heVolleys`) и выбитые осколочными орудия (`gunsKnockedOut`).
 
+## v13.242: ДОТ ИИ в одиночном бою соблюдает сектора амбразур
+
+- **Где задаются.** Игрок настраивает сектора ДОТов противника на шаге «Расстановка» (`squad.weaponSectors`). Если ДОТ расставил ИИ или сектор не задан, `standaloneEnsureAllDotSectors` при старте направляет амбразуры на противника: обороняющийся — на стороны входа атакующего, иначе — на центр отрядов игрока.
+- **Как действуют.** `mapActionEvalTarget` отсеивает для ДОТа цели вне сектора (`tacticalDotCanFireAtTarget` / `tacticalDotHasConfiguredSectors`), поэтому `selectShot` ИИ их не выбирает: «цель вне сектора орудий ДОТа» / «…пулемётной амбразуры».
+- **Регрессии.** `node test_harness/regression_v13242_dot_sectors.cjs`, браузер — `npm run test:browser -- browser_v13242_dot_sectors.cjs`.
+
 ## v13.241: маскировка ИИ — 1 ОД, раскрытие выстрелом и движением
 
 - **Цена.** `stealthPreparationAvailable / prepareStealthManeuver` требуют и тратят `TACTICAL_CAMOUFLAGE_AP` (2 полу-ОД = 1 ОД), как у игрока. Если ИИ в этой фазе уже двигался или стрелял, он не маскируется.

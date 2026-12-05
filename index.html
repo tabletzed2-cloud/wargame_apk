@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.241 — операция</title>
+  <title>Боевой модуль v13.242 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -23,7 +23,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.241</h1>
+    <h1>⚔️ Боевой модуль v13.242</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -41,7 +41,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.241</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.242</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -88,7 +88,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.241 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.242 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">⚡ Бой</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -753,7 +753,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.241';
+var APP_VERSION = 'v13.242';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -31407,6 +31407,8 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
       // Sectors span several cells: draw only after every hex, relief and
       // movement highlight, otherwise later terrain tiles erase the fan.
       drawTacticalVehicleSectorOverlay(ctx, size);
+      // ⚡ v13.242: сектора амбразур ДОТов одиночного боя — тоже поверх всех гексов.
+      try { if (typeof drawStandaloneDotSectorOverlay === 'function') drawStandaloneDotSectorOverlay(ctx, size); } catch (e) { console.warn('dot sectors:', e && e.message); }
       // ⚡ v13.147 (п.D3): кольца окружения. Синхронизируем флаги (без давления
       //    на дух) и рисуем пунктирное кольцо — видит его только окружающая
       //    сторона; окружённый получает лишь уведомление и значок.
@@ -32214,6 +32216,8 @@ function handleHexAction(key, point) {
   // ⚡ v13.156 (п.33): режим наведения бронетехники — клик по врагу выбирает цель.
   if (typeof vehicleAimPickMode === 'function' && vehicleAimPickMode() &&
       typeof vehicleAimClickHex === 'function' && vehicleAimClickHex(key)) return;
+  // ⚡ v13.242: одиночный бой — выбор оси сектора амбразуры ДОТа кликом по гексу.
+  if (typeof standaloneDotSectorPickApply === 'function' && standaloneDotSectorPickApply(key)) return;
   console.log('Клик по гексу', key, 'режим:', mode);
 
   if (mode === 'fireFieldPick') {
@@ -44785,6 +44789,8 @@ function standaloneRosterEditable() {
 }
 function renderStandaloneEnemyRoster() {
     if (typeof renderBattleBuilder === 'function') renderBattleBuilder();
+    // ⚡ v13.242: раздел секторов ДОТов следует за расстановкой противника.
+    try { if (typeof standaloneWizardRefreshDotSectors === 'function') standaloneWizardRefreshDotSectors(); } catch (e) {}
     const panel = document.getElementById('standaloneEnemyRoster');
     if (!panel || !standaloneRosterEditable()) return;
     panel.replaceChildren();
@@ -44971,6 +44977,8 @@ function standaloneStartBattle() {
     //    (видны только гексы в обзоре своих отрядов) и последующие броски обнаружения.
     try { if (typeof standaloneAIEmbarkTransports === 'function') standaloneAIEmbarkTransports(); } catch (e) { console.warn('AI BTR embark:', e && e.message); }
     standaloneRevealCombatantsAtStart();
+    // ⚡ v13.242: у ДОТов без заданного сектора амбразуры смотрят на противника.
+    try { appData.map.dotSectorPick = null; if (typeof standaloneEnsureAllDotSectors === 'function') standaloneEnsureAllDotSectors(); } catch (e) { console.warn('dot sectors:', e && e.message); }
     setup.started = true; // ⚡ v13.226: после перезагрузки/«Продолжить» панель подготовки не возвращается
     try { setTacticalActiveSide(firstSide); } catch (e) {}
     currentTurn = 1;

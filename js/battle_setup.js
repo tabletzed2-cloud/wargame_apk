@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.241
+// ⚡ BUILD-МАРКЕР: v13.242
 // Standalone preparation only. Campaign rosters are never reused as draft storage.
 function standaloneMapEditable() {
     if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) return onlineStandaloneCanDraft() && ONLINE.role === 'p1';
@@ -807,6 +807,7 @@ function standaloneWizardRenderSetupPanel(panel) {
     const roster = document.createElement('div'); roster.id = 'standaloneEnemyRoster';
     foe.append(foeTitle, foeRow, roster);
     body.append(roles, own, foe);
+    standaloneWizardRenderDotSectors(body); // ⚡ v13.242: сектора амбразур ДОТов
     panel.replaceChildren(standaloneWizardStepper(), standaloneWizardHead(step), body, standaloneWizardNav(step));
     standaloneWizardRenderOwnTray();
     renderStandaloneEnemyRoster();
@@ -832,4 +833,286 @@ function standaloneWizardRenderOwnTray() {
     const row = document.createElement('div'); row.className = 'standalone-wizard-row';
     row.append(standaloneWizardButton('🤖 Расставить мои автоматически', () => { standaloneAutoPlacePlayer(); standaloneWizardSelectNext(); renderStandaloneSetupPanel(); }));
     box.append(title, hint, tray, row);
+}
+
+// ─────────── ⚡ v13.242: СЕКТОРА АМБРАЗУР ДОТОВ В ОДИНОЧНОМ БОЮ ───────────
+// При расстановке у каждого поставленного ДОТа (своего и противника) настраивается
+// сектор обстрела каждой амбразуры: направление из шести или «🎯 на карте» — ось
+// от ДОТа точно на нажатый гекс. Ширина — по типу ДОТа/оружия (dotSectorWidthDeg).
+// Сектора лежат в squad.weaponSectors ({индекс расчёта: ось}) и действуют в бою
+// так же, как сектора ДОТов кампании (tacticalDotCanFireAtTarget / tacticalDotWeaponCanTarget).
+// Пока игрок не задал сектор, амбразура смотрит на противника (вход атакующего / его отряды).
+function standaloneIsDotSquad(squad) {
+    return !!squad && !squad.isDestroyed && (typeof tacticalIsDotSquad === 'function'
+        ? tacticalIsDotSquad(squad) : /дот|дзот|бункер/i.test(String(squad.name || '')));
+}
+function standaloneDotSectorEntries(squad) {
+    if (!squad || !Array.isArray(squad.crewInstances)) return [];
+    if (typeof initialDotSectorCrewEntries === 'function') return initialDotSectorCrewEntries({ squad });
+    return [];
+}
+function standaloneDotList(side) {
+    const sides = side ? [side] : ['player', 'enemy'];
+    const grid = (appData.map && appData.map.grid) || {};
+    const out = [];
+    sides.forEach(sd => {
+        const list = sd === 'enemy' ? ((appData.map && appData.map.enemySquads) || []) : (appData.squads || []);
+        list.forEach((squad, idx) => {
+            if (!standaloneIsDotSquad(squad) || !standaloneDotSectorEntries(squad).length) return;
+            const pos = typeof getBattleSquadHex === 'function' ? getBattleSquadHex(grid, idx, sd === 'enemy') : null;
+            out.push({ side: sd, idx, squad, key: pos ? pos.key : null });
+        });
+    });
+    return out;
+}
+function standaloneDotSquad(side, idx) {
+    const list = side === 'enemy' ? ((appData.map && appData.map.enemySquads) || []) : (appData.squads || []);
+    return list[Number(idx)] || null;
+}
+function standaloneDotHexKey(side, idx) {
+    const pos = typeof getBattleSquadHex === 'function' ? getBattleSquadHex((appData.map && appData.map.grid) || {}, Number(idx), side === 'enemy') : null;
+    return pos ? pos.key : null;
+}
+// Ось «на противника»: обороняющийся ДОТ — на стороны входа атакующего, иначе —
+// на центр расставленных отрядов противника, иначе — на центр карты.
+function standaloneDotDefaultAxis(side, idx) {
+    const key = standaloneDotHexKey(side, idx);
+    if (!key) return null;
+    const grid = (appData.map && appData.map.grid) || {};
+    const keys = Object.keys(grid).map(k => k.split(',').map(Number)).filter(p => p.length === 2 && p.every(Number.isFinite));
+    if (!keys.length) return 'e';
+    const maxCol = Math.max(...keys.map(p => p[0])), maxRow = Math.max(...keys.map(p => p[1]));
+    const clampKey = (c, r) => `${Math.max(0, Math.min(maxCol, Math.round(c)))},${Math.max(0, Math.min(maxRow, Math.round(r)))}`;
+    const setup = typeof standaloneSetupState === 'function' ? standaloneSetupState() : { attackerSide: 'player', entryDirs: ['W'] };
+    const defender = (setup.attackerSide === 'enemy') === (side !== 'enemy');
+    const candidates = [];
+    if (defender) {
+        const edge = { E: [maxCol, maxRow / 2], W: [0, maxRow / 2], NE: [maxCol * 0.75, 0], NW: [maxCol * 0.25, 0], SE: [maxCol * 0.75, maxRow], SW: [maxCol * 0.25, maxRow] };
+        const pts = (setup.entryDirs || []).map(d => edge[String(d).toUpperCase()]).filter(Boolean);
+        if (pts.length) candidates.push(clampKey(pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length));
+    }
+    const foes = side === 'enemy' ? (appData.squads || []) : ((appData.map && appData.map.enemySquads) || []);
+    const foePts = foes.map((s, i) => typeof getBattleSquadHex === 'function' ? getBattleSquadHex(grid, i, side !== 'enemy') : null).filter(Boolean);
+    if (foePts.length) candidates.push(clampKey(foePts.reduce((a, p) => a + p.col, 0) / foePts.length, foePts.reduce((a, p) => a + p.row, 0) / foePts.length));
+    candidates.push(clampKey(maxCol / 2, maxRow / 2));
+    const axis = candidates.find(k => k !== key && typeof dotSectorAxisVector === 'function' && dotSectorAxisVector(key, k));
+    return axis || (side === 'enemy' ? 'w' : 'e');
+}
+// Недостающие сектора — «на противника». force=true — сбросить все.
+function standaloneEnsureDotSectors(side, idx, force) {
+    const squad = standaloneDotSquad(side, idx);
+    if (!standaloneIsDotSquad(squad) || !standaloneDotHexKey(side, idx)) return false;
+    const entries = standaloneDotSectorEntries(squad);
+    if (!entries.length) return false;
+    const sectors = Object.assign({}, (!force && squad.weaponSectors) || {});
+    let axis = null, changed = !!force;
+    entries.forEach(({ index }) => {
+        const valid = typeof dotSectorAxisValid === 'function' && dotSectorAxisValid(sectors[String(index)]);
+        if (valid) return;
+        if (axis === null) axis = standaloneDotDefaultAxis(side, idx);
+        if (axis) { sectors[String(index)] = axis; changed = true; }
+    });
+    if (changed) squad.weaponSectors = sectors;
+    return changed;
+}
+function standaloneEnsureAllDotSectors() {
+    let n = 0;
+    standaloneDotList().forEach(d => { if (d.key && standaloneEnsureDotSectors(d.side, d.idx)) n++; });
+    return n;
+}
+function standaloneDotSectorPickActive() {
+    const pick = appData && appData.map && appData.map.dotSectorPick;
+    return !!(pick && standaloneWizardActive() && standaloneWizardStep() === 'placement');
+}
+function standaloneDotSectorRefresh() {
+    try { saveData(); } catch (e) {}
+    try { redrawMap(); } catch (e) {}
+    try { renderStandaloneSetupPanel(); } catch (e) {}
+}
+function standaloneSetDotSector(side, idx, crewIndex, value) {
+    const squad = standaloneDotSquad(side, idx);
+    if (!standaloneIsDotSquad(squad) || typeof dotSectorAxisValid !== 'function' || !dotSectorAxisValid(value)) return false;
+    const key = standaloneDotHexKey(side, idx);
+    if (!key) return false;
+    if (typeof dotSectorAxisVector === 'function' && !dotSectorAxisVector(key, value)) return false;
+    standaloneEnsureDotSectors(side, idx);
+    squad.weaponSectors = Object.assign({}, squad.weaponSectors || {}, { [String(crewIndex)]: value });
+    appData.map.dotSectorHighlight = { side, idx: Number(idx), crew: Number(crewIndex) };
+    standaloneDotSectorRefresh();
+    return true;
+}
+function standaloneResetDotSectors(side, idx) {
+    if (!standaloneEnsureDotSectors(side, idx, true)) return false;
+    appData.map.dotSectorPick = null;
+    standaloneDotSectorRefresh();
+    return true;
+}
+function standaloneBeginDotSectorPick(side, idx, crewIndex) {
+    const cur = appData.map.dotSectorPick;
+    if (cur && cur.side === side && cur.idx === Number(idx) && cur.crew === Number(crewIndex)) {
+        appData.map.dotSectorPick = null; // повторное нажатие — отмена
+    } else {
+        standaloneEnsureDotSectors(side, idx);
+        appData.map.dotSectorPick = { side, idx: Number(idx), crew: Number(crewIndex) };
+        appData.map.dotSectorHighlight = { side, idx: Number(idx), crew: Number(crewIndex) };
+        try { if (['place', 'placeEnemy', 'edit'].includes(appData.map.mode)) setMapMode('view'); } catch (e) {}
+        const info = document.getElementById('mapInfo');
+        if (info) { info.textContent = '🎯 Нажмите гекс на карте — ось сектора амбразуры пойдёт от ДОТа точно на него.'; info.style.color = '#e67e22'; }
+    }
+    standaloneDotSectorRefresh();
+    return true;
+}
+// Клик по карте в режиме выбора оси (handleHexAction). true — клик обработан.
+function standaloneDotSectorPickApply(key) {
+    if (!standaloneDotSectorPickActive()) return false;
+    const pick = appData.map.dotSectorPick;
+    const info = document.getElementById('mapInfo');
+    const from = standaloneDotHexKey(pick.side, pick.idx);
+    if (!from || String(key) === String(from)) {
+        if (info) { info.textContent = '⛔ Нажмите другой гекс — ось идёт от гекса ДОТа к нажатому.'; info.style.color = '#e74c3c'; }
+        return true;
+    }
+    appData.map.dotSectorPick = null;
+    const squad = standaloneDotSquad(pick.side, pick.idx);
+    if (!standaloneSetDotSector(pick.side, pick.idx, pick.crew, String(key))) return true;
+    const width = typeof dotSectorWidthDeg === 'function' ? dotSectorWidthDeg(squad, pick.crew) : 60;
+    if (info) { info.textContent = `🎯 «${squad.name}»: ось амбразуры на гекс ${key}, сектор ${width >= 360 ? '360° — круговой' : width + '°'}.`; info.style.color = '#2ecc71'; }
+    return true;
+}
+function standaloneDotSectorLabel(squad, index, weapon, counters) {
+    const isMg = weapon && weapon.type === 'mg';
+    return `${isMg ? `Амбразура ${++counters.mg}` : `Орудие ${++counters.gun}`} — ${String((weapon && weapon.name) || '')}`;
+}
+function standaloneWizardRenderDotSectors(container) {
+    const dots = standaloneDotList();
+    if (!dots.length || !container) return null;
+    const box = document.createElement('section'); box.className = 'standalone-wizard-section standalone-dot-sectors'; box.id = 'standaloneDotSectors';
+    const title = document.createElement('h4'); title.textContent = '🏰 Сектора обстрела амбразур ДОТов'; box.append(title);
+    const hint = document.createElement('p'); hint.className = 'standalone-wizard-muted';
+    hint.textContent = 'ДОТ стреляет только по целям в секторе амбразуры. Выберите направление или «🎯 На карте» и нажмите гекс. Пока сектор не задан, амбразура смотрит на противника.';
+    box.append(hint);
+    const pick = appData.map.dotSectorPick, hl = appData.map.dotSectorHighlight;
+    const options = typeof TACTICAL_FIRE_SECTOR_OPTIONS !== 'undefined' ? TACTICAL_FIRE_SECTOR_OPTIONS : [];
+    dots.forEach(dot => {
+        const card = document.createElement('div'); card.className = 'standalone-dot-card';
+        card.dataset.dotSide = dot.side; card.dataset.dotIdx = String(dot.idx);
+        const head = document.createElement('div'); head.className = 'standalone-dot-head';
+        const name = document.createElement('b'); name.textContent = `${dot.side === 'enemy' ? '② ' : '① '}${dot.squad.name}${dot.side === 'enemy' ? ' (противник)' : ''}`;
+        head.append(name);
+        if (!dot.key) {
+            const note = document.createElement('span'); note.className = 'standalone-wizard-muted'; note.textContent = ' — сначала поставьте ДОТ на карту.';
+            head.append(note); card.append(head); box.append(card); return;
+        }
+        standaloneEnsureDotSectors(dot.side, dot.idx);
+        const where = document.createElement('span'); where.className = 'standalone-wizard-muted'; where.textContent = ` · гекс ${dot.key}`;
+        head.append(where, standaloneWizardButton('↺ На противника', () => standaloneResetDotSectors(dot.side, dot.idx), 'standalone-choice small standalone-dot-reset'));
+        card.append(head);
+        let weapons = [];
+        try { weapons = getFactionCrewWeapons(dot.squad.faction) || []; } catch (e) {}
+        const counters = { mg: 0, gun: 0 };
+        standaloneDotSectorEntries(dot.squad).forEach(({ crew, index, weapon }) => {
+            const row = document.createElement('div'); row.className = 'standalone-dot-row';
+            row.dataset.dotCrew = String(index);
+            const color = typeof initialDotSectorColor === 'function' ? initialDotSectorColor(index) : '#f1c40f';
+            row.style.borderLeft = `4px solid ${color}`;
+            const width = typeof dotSectorWidthDeg === 'function' ? dotSectorWidthDeg(dot.squad, index) : 60;
+            const value = (dot.squad.weaponSectors || {})[String(index)];
+            const label = document.createElement('span'); label.className = 'standalone-dot-label';
+            label.textContent = `${standaloneDotSectorLabel(dot.squad, index, weapon || weapons.find(w => w && crew && w.name === crew.weaponName), counters)} · ${width >= 360 ? 'круговой 360°' : 'сектор ' + width + '°'}`;
+            row.append(label);
+            if (width >= 360) {
+                const all = document.createElement('span'); all.className = 'standalone-wizard-muted'; all.textContent = ' — стреляет во все стороны, направление не нужно.';
+                row.append(all); card.append(row); return;
+            }
+            const select = document.createElement('select'); select.className = 'standalone-dot-select';
+            select.setAttribute('aria-label', `Направление: ${label.textContent}`);
+            const axisKey = typeof dotSectorAxisHexKey === 'function' ? dotSectorAxisHexKey(value) : null;
+            if (axisKey) { const o = document.createElement('option'); o.value = axisKey; o.textContent = `🎯 на гекс ${axisKey}`; o.selected = true; select.append(o); }
+            options.forEach(opt => { const o = document.createElement('option'); o.value = opt.id; o.textContent = opt.label; o.selected = opt.id === value; select.append(o); });
+            select.addEventListener('change', () => standaloneSetDotSector(dot.side, dot.idx, index, select.value));
+            const picking = !!(pick && pick.side === dot.side && pick.idx === dot.idx && pick.crew === index);
+            const pickBtn = standaloneWizardButton(picking ? '🎯 Нажмите гекс… (отмена)' : '🎯 На карте', () => standaloneBeginDotSectorPick(dot.side, dot.idx, index), 'standalone-choice small standalone-dot-pick');
+            pickBtn.setAttribute('aria-pressed', String(picking));
+            if (hl && hl.side === dot.side && hl.idx === dot.idx && hl.crew === index) row.classList.add('is-highlighted');
+            row.append(select, pickBtn);
+            card.append(row);
+        });
+        box.append(card);
+    });
+    container.append(box);
+    return box;
+}
+// Верхний слой карты: веера секторов ДОТов одиночного боя.
+//  • подготовка (шаг «Расстановка») — все поставленные ДОТы обеих сторон, выбранная
+//    амбразура закрашена;
+//  • бой — свои ДОТы (линии), выбранный свой ДОТ — с заливкой.
+function drawStandaloneDotSectorOverlay(ctx, size) {
+    if (typeof inStandaloneBattle === 'undefined' || !inStandaloneBattle || !ctx || !appData.map || !appData.map.centers) return;
+    if (typeof dotSectorAxisVector !== 'function' || typeof tacticalHexInFireSector !== 'function') return;
+    const setup = appData._standaloneSetup || {};
+    const preparing = standaloneWizardActive() && standaloneWizardStep() === 'placement' && !setup.started;
+    const live = !!setup.started;
+    if (!preparing && !live) return;
+    const centers = appData.map.centers;
+    const pick = appData.map.dotSectorPick, hl = pick || appData.map.dotSectorHighlight;
+    const selectedOwn = typeof currentSquadIndex !== 'undefined' ? currentSquadIndex : null;
+    standaloneDotList(live ? 'player' : null).forEach(dot => {
+        if (!dot.key) return;
+        const origin = centers.find(c => String(c.key) === String(dot.key));
+        if (!origin) return;
+        const sectors = dot.squad.weaponSectors || {};
+        const reach = centers.reduce((m, c) => Math.max(m, Math.hypot(c.x - origin.x, c.y - origin.y) + size), size);
+        standaloneDotSectorEntries(dot.squad).forEach(({ index, crew }) => {
+            if (crew && (crew.active === false || crew.status === 'destroyed')) return;
+            const axis = sectors[String(index)];
+            const vec = dotSectorAxisVector(dot.key, axis);
+            const width = typeof dotSectorWidthDeg === 'function' ? dotSectorWidthDeg(dot.squad, index) : 60;
+            if (!vec && width < 360) return;
+            const active = preparing ? !!(hl && hl.side === dot.side && hl.idx === dot.idx && hl.crew === index)
+                : (dot.side === 'player' && dot.idx === selectedOwn);
+            const color = typeof initialDotSectorColor === 'function' ? initialDotSectorColor(index) : '#f1c40f';
+            ctx.save();
+            if (active && width < 360) {
+                ctx.fillStyle = color; ctx.globalAlpha = 0.2;
+                centers.forEach(c => {
+                    if (c.key === dot.key || !tacticalHexInFireSector(dot.key, c.key, axis, width)) return;
+                    ctx.beginPath();
+                    for (let i = 0; i < 6; i++) { const a = (60 * i - 30) * Math.PI / 180; const x = c.x + Math.cos(a) * size * 0.94, y = c.y + Math.sin(a) * size * 0.94; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+                    ctx.closePath(); ctx.fill();
+                });
+            }
+            ctx.globalAlpha = active ? 0.95 : 0.55;
+            ctx.strokeStyle = color; ctx.lineWidth = active ? 3.5 : 2; ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+            if (width >= 360) {
+                ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.arc(origin.x, origin.y, size * 0.72, 0, Math.PI * 2); ctx.stroke();
+            } else {
+                const angle = Math.atan2(vec.y, vec.x), half = width * Math.PI / 360;
+                ctx.setLineDash([10, 6]);
+                [-half, half].forEach(off => {
+                    ctx.beginPath();
+                    ctx.moveTo(origin.x + Math.cos(angle + off) * size * 0.65, origin.y + Math.sin(angle + off) * size * 0.65);
+                    ctx.lineTo(origin.x + Math.cos(angle + off) * reach, origin.y + Math.sin(angle + off) * reach);
+                    ctx.stroke();
+                });
+                ctx.setLineDash([]);
+                ctx.beginPath();
+                ctx.moveTo(origin.x + Math.cos(angle) * size * 0.65, origin.y + Math.sin(angle) * size * 0.65);
+                ctx.lineTo(origin.x + Math.cos(angle) * size * 2.2, origin.y + Math.sin(angle) * size * 2.2);
+                ctx.stroke();
+            }
+            ctx.restore();
+        });
+    });
+}
+// Перерисовать только раздел секторов (после размещения противника, перетаскивания и т. п.).
+function standaloneWizardRefreshDotSectors() {
+    if (!standaloneWizardActive() || standaloneWizardStep() !== 'placement') return;
+    const old = document.getElementById('standaloneDotSectors');
+    const body = old ? old.parentNode : document.querySelector('#standaloneSetupPanel .standalone-wizard-body');
+    if (!body) return;
+    const tmp = document.createElement('div');
+    const box = standaloneWizardRenderDotSectors(tmp);
+    if (old && box) old.replaceWith(box);
+    else if (old) old.remove();
+    else if (box) body.append(box);
 }
