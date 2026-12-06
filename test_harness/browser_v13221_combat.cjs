@@ -93,6 +93,11 @@ const root = path.resolve(__dirname,'..');
         setCombatDetailedReports(false);showHexEditorMapTab();initMap();updateUI();redrawMap();refreshPlayerInterface();
       });
       await page.waitForFunction(()=>document.body.classList.contains('player-tactical'));
+      // §2.4: weapon picker lives inside a collapsed <details>; expand it first.
+      const details = page.locator('.combat-range-picker');
+      if (await details.count()) {
+        if (!await details.locator('[open]').count()) await details.locator('summary').click();
+      }
       assert(await page.getByLabel('Оружие для контура дальности').isVisible());
       const predicted=await page.evaluate(()=>{
         const s=currentSquad,p=combatWeaponProfiles(s,'smallArms')[0],distance=p.range+4;

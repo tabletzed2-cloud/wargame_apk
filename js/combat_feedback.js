@@ -171,7 +171,9 @@ function combatRangeControls(squad) {
     const select = `<select aria-label="Оружие для контура дальности" onchange="selectCombatRangeWeapon(this.value)">${profiles.map(p=>`<option value="${esc(p.key)}" ${p.key===selected.key?'selected':''}>${esc(p.weapon.name)}</option>`).join('')}</select>`;
     return `<div class="combat-range-control">
       <span class="combat-range-main"><b>Пунктир дальности:</b> <span class="combat-range-weapon">${esc(selected.weapon.name)}</span> · ${rangeLabel}: <b>${rangeVal}</b></span>
-      ${profiles.length > 1 ? `<details class="combat-range-picker"><summary title="Сменить оружие для контура дальности">⇄ ${esc(selected.weapon.name)}</summary>${select}</details>` : ''}
+      ${profiles.length > 1
+        ? `<details class="combat-range-picker"><summary title="Сменить оружие для контура дальности">⇄ ${esc(selected.weapon.name)}</summary>${select}</details>`
+        : select}
     </div><small class="combat-range-hint">${esc(hint)}</small>`;
 }
 function combatRangeHexes(squad, profile, origin) {
