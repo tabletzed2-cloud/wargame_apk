@@ -363,6 +363,10 @@
   }
   function battleIsLive() {
     if (typeof appData === 'undefined' || !appData.map) return false;
+    // ⚡ v13.244: standalone-бой не держит currentBattleId — определяем «в ходе»
+    //    через флаг начала. Так кнопка «Наградить» (§3) скрывается и в одиночном бою.
+    if (typeof inStandaloneBattle !== 'undefined' && inStandaloneBattle &&
+        appData._standaloneSetup && appData._standaloneSetup.started) return true;
     const battle = invoke('getCurrentBattleRecord');
     const p = battle && battle.placement;
     return !!(p && p.phase === 'done' && !p.reinforcementPending);

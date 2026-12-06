@@ -1,5 +1,6 @@
 'use strict';
-// Generates the v13.244 §6 status icons (no_ap, melee_locked) from SVG → PNG via Chromium.
+// Generates the v13.244 §6 melee-locked status icon from SVG → PNG via Chromium.
+// (The no_ap hourglass was removed in the training rev — squads dim instead.)
 const { chromium } = require('playwright-core');
 const pkg = require('@sparticuz/chromium');
 const portable = pkg.default || pkg;
@@ -7,10 +8,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const icons = {
-  // Exhausted action points — hourglass outline.
-  no_ap: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-    <path d="M30 22 H98 L64 64 L98 106 H30 L64 64 Z" fill="none" stroke="#f39c12" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
-  </svg>`,
   // Locked in melee — crossed blades.
   melee_locked: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
     <g stroke="#e74c3c" stroke-width="8" stroke-linecap="round" fill="none">
