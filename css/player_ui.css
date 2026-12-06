@@ -322,6 +322,50 @@
 .squad-status-chip.status-ammo_out, .squad-status-chip.status-routing, .squad-status-chip.status-immobilized { border-color: #c0392b; color: #ffb3aa; }
 .squad-status-chip.status-suppressed { border-color: #b9770e; color: #f8c471; }
 .squad-status-chip.status-withdrawing { border-color: #2e86c1; color: #aed6f1; }
+
+/* v13.244: наглядные шкалы статов отряда — дух, состав, боезапас. */
+.squad-stat-bars { display: grid; gap: 5px; margin: 0 0 8px; }
+.stat-bar { display: grid; grid-template-columns: 64px 1fr 54px; align-items: center; gap: 8px; font-size: .8rem; }
+.stat-label { color: #aeb9bf; white-space: nowrap; }
+.stat-track { position: relative; height: 10px; border-radius: 5px; background: #10181f; overflow: hidden; border: 1px solid #2c3e4a; }
+.stat-fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; min-width: 2px; transition: width .15s linear; }
+.stat-val { text-align: right; color: #edf5fa; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* v13.244: нижняя панель действий (§2.1). */
+.tactical-action-bar-grid { display: flex; flex-wrap: wrap; gap: 4px; align-items: stretch; }
+.tactical-action-bar-grid button {
+  flex: 1 1 auto; min-width: 0; max-width: 100%;
+  font-size: .78rem; padding: 6px 8px; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.map-deselect-bar { flex: 0 0 auto; }
+
+/* v13.244: глоссарий по механикам. */
+.mechanics-glossary { margin: 10px 0 0; border: 1px solid var(--player-border); border-radius: 8px; padding: 0; }
+.mechanics-glossary > summary { cursor: pointer; padding: 8px 12px; font-weight: 700; background: #1b2731; border-radius: 8px; }
+.glossary-list { list-style: none; padding: 8px 12px 12px; margin: 0; display: grid; gap: 6px; }
+.glossary-list li { font-size: .82rem; line-height: 1.4; color: #c7d3dd; }
+.glossary-list li b { color: #f1c40f; }
+
+/* v13.244: панель руководства «Обучение». */
+#trainingGuidePanel {
+  position: fixed; top: 10px; right: 10px; z-index: 3400;
+  width: min(340px, 92vw); max-height: 78vh; overflow: auto;
+  background: #17212b; color: #ecf0f1; border: 1px solid #27ae60;
+  border-radius: 10px; padding: 12px 14px; box-shadow: 0 10px 30px #000;
+  font-size: .88rem;
+}
+.training-guide-head { display: flex; align-items: center; gap: 8px; }
+.training-guide-head b { color: #2ecc71; font-size: .85rem; }
+.training-guide-dots { display: flex; gap: 4px; flex: 1; }
+.training-dot { width: 10px; height: 10px; border-radius: 50%; background: #4a5560; }
+.training-dot.is-done { background: #27ae60; }
+.training-dot.is-current { background: #f1c40f; box-shadow: 0 0 0 3px rgba(241,196,15,.25); }
+.training-guide-collapse { background: #2c3e50; color: #fff; border: 0; border-radius: 4px; cursor: pointer; padding: 1px 7px; }
+.training-guide-body h3 { margin: 10px 0 6px; color: #f1c40f; font-size: 1rem; }
+.training-guide-body p { margin: 0 0 12px; line-height: 1.5; color: #c7d3dd; }
+.training-guide-actions { display: flex; justify-content: flex-end; gap: 8px; }
+#trainingGuidePanel.is-collapsed .training-guide-body { display: none; }
 #playerStatusLegend { margin-bottom: 12px; border: 1px solid var(--player-border); border-radius: 8px; padding: 8px; }
 #playerStatusLegend > summary { cursor: pointer; font-weight: 700; }
 .player-status-legend { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }

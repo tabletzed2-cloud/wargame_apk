@@ -28,6 +28,7 @@
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
       <button class="menu-btn menu-btn-main" id="btnNewBattleMenu" onclick="newStandaloneBattleFromMenu()">⚡ Бой</button>
+      <button class="menu-btn menu-btn-main" id="btnTrainingMenu" style="background:#27ae60;" onclick="newTrainingFromMenu()">🎓 Обучение</button>
       <button class="menu-btn menu-btn-main" id="btnNewCampaignMenu" onclick="newCampaignFromMenu()">🎖️ Кампания</button>
       <button class="menu-btn menu-btn-main" onclick="openOnlineMenu()" style="background:#16a085;">⚔️ Играть онлайн</button>
       <details id="mainMenuMore" class="main-menu-more">
@@ -291,6 +292,9 @@
          гранаты, рукопашная…) — те же функции, что во вкладке «⚡ Бой»; цель выбирается кликом
          по противнику на карте, урон применяется к цели автоматически (js/map_actions.js) -->
     <div id="battleMapActionPanel" style="display:none; margin-top:6px; padding:8px; background:#1f2a36; border:1px solid #2980b9; border-radius:8px; font-size:0.92rem;"></div>
+    <!-- ⚡ v13.244 (§2.1): постоянная нижняя панель действий — ключевые действия с ценой ОД
+         всегда под боком. Редкие действия остаются в полной панели выше/в «⋯». -->
+    <div id="tacticalActionBar" style="display:none; margin-top:6px; padding:8px 10px; background:#14202b; border:1px solid #2980b9; border-radius:10px;"></div>
     <div id="fieldVehiclePanel" style="display:none;margin:6px 0;padding:10px;background:#29230d;border:2px solid #d4ac0d;border-radius:8px;color:#f4f4f4"></div>
     <!-- ⚡ v13.053 (R38#3): ЕДИНСТВЕННЫЙ элемент сообщений #mapInfo. Раньше их было три
          (два здесь, один на экране кампании): document.getElementById('mapInfo') всегда
@@ -1163,6 +1167,121 @@ function newCampaignFromMenu() {
     }
     openCampaign();
     return true;
+}
+// ========== v13.244: «🎓 ОБУЧЕНИЕ» — отдельный режим для новичков ==========
+// Отличается и от кампании, и от обычного боя: запускает готовый сценарий боя
+//   и пошаговый гид, который ведёт игрока по ключевым механикам (выбор отряда,
+//   шкалы статов, движение, огонь, конец хода). Игровые правила не тронуты.
+let trainingGuide = null; // { idx, snapshot, timer, collapsed }
+const TRAINING_STEPS = [
+    { id: 'select', title: 'Выберите свой отряд', text: 'Нажмите на любой из своих отрядов на карте. Справа появятся шкалы его статов: дух, в строю, патроны, гранаты.' },
+    { id: 'stats', title: 'Прочитайте шкалы статов', text: 'Зелёные шкалы — полные. Пока хватает ОД и боекомплекта, отряд готов к действиям; красные — низкие, нужна помощь.' },
+    { id: 'move', title: 'Переместите отряд', text: 'Выберите клетку, куда пойти (красные кресты — гексы, куда не получится). Перемещение тратит очки действий (ОД).' },
+    { id: 'fire', title: 'Откройте огонь', text: 'Выберите оружие и цель. Подтвердите атаку — попадает только при наличии ОД и боекомплекта. Помещение в разгадку — пробитие брони.' },
+    { id: 'turn', title: 'Завершите ход', text: 'Когда готовы, нажмите «⏭️ Завершить ход». Светящееся кольцо подсветит тех, кто ещё может действовать в вашей фазе.' },
+    { id: 'done', title: 'Обучение завершено', text: 'Вот и всё: вы выбрали отряд, прочитали шкалы, переместились, произвели огонь и завершили ход. Теперь можно начать обычный бой или кампанию.' }
+];
+function trainingSnapshot() {
+    try {
+        const pos = (appData.squads || []).map(s => (s.hexPos || []).join(',')).join('|');
+        const enemyHp = ((appData.map && appData.map.enemySquads) || [])
+            .map(s => ((s.fighters || []).map(f => f && f.hp).join(','))).join('|');
+        const ammo = (appData.squads || []).map(s => Number(s.ammoSmall)).join(',');
+        const ap = JSON.stringify(typeof actionPoints !== 'undefined' ? actionPoints : {});
+        return { pos, enemyHp, ammo, ap, turn: appData.currentTurn || 1 };
+    } catch (e) { return { pos: '', enemyHp: '', ammo: '', ap: '', turn: 1 }; }
+}
+function trainingStepDone(step) {
+    if (!trainingGuide || !trainingGuide.snapshot) return false;
+    const s = trainingGuide.snapshot;
+    const nowPos = (appData.squads || []).map(x => (x.hexPos || []).join(',')).join('|');
+    const nowEnemyHp = ((appData.map && appData.map.enemySquads) || [])
+        .map(x => ((x.fighters || []).map(f => f && f.hp).join(','))).join('|');
+    const nowAmmo = (appData.squads || []).map(x => Number(x.ammoSmall)).join(',');
+    const nowAp = JSON.stringify(typeof actionPoints !== 'undefined' ? actionPoints : {});
+    if (step.id === 'select') return !!(appData.map && appData.map.selectedMoveSquadIdx != null) || (typeof currentSquadIndex === 'number' && currentSquadIndex >= 0);
+    if (step.id === 'stats') return !!document.querySelector('#playerTacticalDrawer .squad-stat-bars, #tacticalSquadSummary .squad-stat-bars');
+    if (step.id === 'move') return nowPos !== s.pos;
+    if (step.id === 'fire') return nowEnemyHp !== s.enemyHp || nowAmmo !== s.ammo;
+    if (step.id === 'turn') return (appData.currentTurn || 1) > s.turn;
+    return false;
+}
+function trainingSeedScenario() {
+    const faction = selectedFaction || 'BeVe';
+    const cat = (f) => (typeof battleBuilderCatalog === 'function') ? battleBuilderCatalog(f) : [];
+    const playerUnit = cat(faction).find(u => u && battleBuilderCategory(u) === 'Пехота');
+    if (playerUnit && typeof battleBuilderAdd === 'function') battleBuilderAdd(playerUnit, 'player');
+    const enemyFaction = faction === 'BeVe' ? 'A.I.R.F.' : 'BeVe';
+    const enemyUnit = cat(enemyFaction).find(u => u && battleBuilderCategory(u) === 'Пехота');
+    if (enemyUnit && typeof battleBuilderAdd === 'function') battleBuilderAdd(enemyUnit, 'enemy');
+}
+function newTrainingFromMenu() {
+    if (!appData) return false;
+    closeTraining();
+    clearStandaloneBattleState();
+    try { if (!selectedFaction) selectedFaction = 'BeVe'; } catch (e) {}
+    appData._trainingMode = true;
+    openBattle();
+    try { trainingSeedScenario(); } catch (e) { console.warn('training seed:', e && e.message); }
+    try { standaloneAutoPlaceEnemy(); standaloneAutoPlacePlayer(); } catch (e) {}
+    try { standaloneStartBattle(); } catch (e) {}
+    try { trainingStartGuide(); } catch (e) { console.warn('training guide:', e && e.message); }
+    return true;
+}
+function trainingStartGuide() {
+    trainingGuide = { idx: 0, snapshot: trainingSnapshot(), timer: null, collapsed: false };
+    renderTrainingGuide();
+    if (trainingGuide) trainingGuide.timer = setInterval(trainingTick, 700);
+}
+function trainingTick() {
+    if (!trainingGuide || !appData || !appData._trainingMode) return;
+    const step = TRAINING_STEPS[trainingGuide.idx];
+    if (step && TRAINING_STEPS[trainingGuide.idx].id !== 'done' && trainingStepDone(step)) {
+        if (trainingGuide.idx < TRAINING_STEPS.length - 1) { trainingGuide.idx++; renderTrainingGuide(); }
+    }
+}
+function renderTrainingGuide() {
+    if (!trainingGuide) return;
+    let panel = document.getElementById('trainingGuidePanel');
+    if (!panel) {
+        panel = document.createElement('div');
+        panel.id = 'trainingGuidePanel';
+        panel.setAttribute('role', 'dialog');
+        panel.setAttribute('aria-label', 'Обучение');
+        document.body.appendChild(panel);
+    }
+    const step = TRAINING_STEPS[trainingGuide.idx];
+    const total = TRAINING_STEPS.length;
+    const dots = TRAINING_STEPS.map((_, i) =>
+        `<span class="training-dot ${i === trainingGuide.idx ? 'is-current' : ''} ${i < trainingGuide.idx ? 'is-done' : ''}"></span>`).join('');
+    panel.innerHTML = `
+        <div class="training-guide-head">
+          <b>🎓 Обучение · шаг ${trainingGuide.idx + 1} из ${total}</b>
+          <div class="training-guide-dots">${dots}</div>
+          <button type="button" class="training-guide-collapse" onclick="document.getElementById('trainingGuidePanel').classList.toggle('is-collapsed')">—</button>
+        </div>
+        <div class="training-guide-body">
+          <h3>${step.title}</h3>
+          <p>${step.text}</p>
+          <div class="training-guide-actions">
+            ${trainingGuide.idx < total - 1
+                ? `<button type="button" class="menu-btn" onclick="trainingNextStep()">Следующий шаг ▶</button>`
+                : `<button type="button" class="menu-btn" style="background:#27ae60;" onclick="closeTraining()">Готово, выйти из обучения</button>`}
+          </div>
+        </div>`;
+    panel.classList.toggle('is-collapsed', trainingGuide.collapsed);
+    panel.style.display = 'block';
+}
+function trainingNextStep() {
+    if (!trainingGuide) return;
+    if (trainingGuide.idx < TRAINING_STEPS.length - 1) { trainingGuide.idx++; renderTrainingGuide(); }
+}
+function closeTraining() {
+    if (trainingGuide && trainingGuide.timer) { try { clearInterval(trainingGuide.timer); } catch (e) {} }
+    trainingGuide = null;
+    const panel = document.getElementById('trainingGuidePanel');
+    if (panel) panel.style.display = 'none';
+    try { if (appData) appData._trainingMode = false; } catch (e) {}
 }
 // ========== РЕЖИМ КАМПАНИИ ==========
 function campaignCanResume() {
@@ -6584,6 +6703,14 @@ function showTacticalSquadSummary(squad) {
             'font-size:.82rem;box-shadow:0 8px 22px rgba(0,0,0,.45);';
         document.body.appendChild(popup);
     }
+    // ⚡ v13.244: сводка не дублирует панель действий. Показываем её только тогда,
+    //    когда панель действий свернута (на телефоне) или отсутствует; на десктопе
+    //    статы есть только в панели действий — один источник правды.
+    const sidebar = document.getElementById('playerTacticalSidebar');
+    if (sidebar && !sidebar.classList.contains('is-collapsed')) {
+        popup.hidden = true;
+        return;
+    }
     const esc = escapeCardHtml;
     const sAlive = (squad.fighters || []).filter(f => f && f.hp > 0).length;
     const sTotal = (squad.fighters || []).length;
@@ -6635,15 +6762,12 @@ function showTacticalSquadSummary(squad) {
     popup.innerHTML =
         `<div style="display:flex;align-items:center;gap:8px;">` +
         iconHtml +
-        `<div style="flex:1;min-width:0;"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(squad.name || 'Отделение')}</b>` +
-        `<span style="color:#ccc;font-size:.78rem;">👥 в строю <b style="color:#eee;">${sAlive}/${sTotal}</b></span></div>` +
+        `<div style="flex:1;min-width:0;"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(squad.name || 'Отделение')}</b></div>` +
         `<button type="button" aria-label="Скрыть сводку" onclick="closeTacticalSquadSummary()" style="background:none;border:none;color:#aaa;font-size:1rem;cursor:pointer;">×</button></div>` +
         mobilityHtml +
-        `<div style="margin-top:6px;color:#ccc;">🫡 Боевой дух отделения: <b style="color:#eee;">${mPct === null ? '—' : `${mPct}/100`}</b></div>` +
-        `<div style="color:#ccc;">👥 Бойцов в строю: <b style="color:#eee;">${sAlive}/${sTotal}</b></div>` +
         vehicleHtml +
-        `<div style="color:#ccc;">🔫 Патроны: <b style="color:#eee;">${sSmall}</b> · 🧨 Гранаты: <b style="color:#eee;">${sGren}${sPhos > 0 ? ` (+${sPhos} фосф.)` : ''}</b></div>` +
-        `<div style="color:#ccc;">💥 Снаряды: <b style="color:#eee;">${sOrdn}</b></div>`;
+        // ⚡ v13.244: наглядные шкалы — дух, состав, патроны, гранаты, снаряды.
+        (typeof tacticalSquadStatBarsHtml === 'function' ? tacticalSquadStatBarsHtml(squad) : '');
     popup.hidden = false;
     positionTacticalSquadSummary(popup);
 }
@@ -19789,6 +19913,7 @@ function setStableTacticalHtml(element, html) {
         updateUI();
         renderSquadSelector();
         renderEmbarkPanel();
+        try { if (typeof renderTacticalActionBar === 'function') renderTacticalActionBar(); } catch (e) {}
       } else {
         currentSquadIndex = -1;
         currentSquad = null;
@@ -30841,7 +30966,10 @@ const TACTICAL_STATUS_ICONS = {
   ammo_low: 'images/status/ammo_low.png',
   ammo_out: 'images/status/ammo_out.png',
   moon_full: 'images/status/moon_full.png',
-  moon_half: 'images/status/moon_half.png'
+  moon_half: 'images/status/moon_half.png',
+  // v13.244 (§6): раздельные значки «нет ОД» и «связан рукопашной».
+  no_ap: 'images/status/no_ap.png',
+  melee_locked: 'images/status/melee_locked.png'
 };
 function drawTacticalStatusIcon(ctx, name, cx, cy, sizePx, fallbackText, fallbackFont) {
   const src = TACTICAL_STATUS_ICONS[name];
@@ -31679,6 +31807,22 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
         return Number(getAP(squadIdx)) <= 0;
       } catch (e) { return false; }
     }
+    // v13.244 (§6): «нет ОД» — значок для пехотных отрядов, у которых очки действий
+    //    истрачены (движение и действия требуют ОД; у техники/ДОТа смысл ОД другой).
+    //    Чисто читающая проверка, без побочных эффектов.
+    function tacticalSquadNoAP(squad) {
+      try {
+        if (!squad || squad.isDestroyed || squad.isSurrendered || squad.isRouting || squad.isRetreated) return false;
+        if (!Array.isArray(appData.squads)) return false;
+        const squadIdx = appData.squads.indexOf(squad);
+        if (squadIdx < 0) return false;
+        // Только пехота: у техники огонь без ОД, у ДОТов — ОД наблюдения.
+        if (squad.armor || squad.isVehicle || squad.mobilityType === 'vehicle' || squad.mobility === 'vehicle') return false;
+        if (/ДОТ|дзот|бункер/i.test(String(squad.name || ''))) return false;
+        if (typeof getAP !== 'function') return false;
+        return Number(getAP(squadIdx)) <= 0;
+      } catch (e) { return false; }
+    }
     function tacticalCellIconLayout(hexData, x, y, size, hexKey) {
       const player = (hexData.squadIds || []).filter(id => appData.squads[id]);
       const enemy = (hexData.enemySquadIds || []).filter(id => {
@@ -31930,6 +32074,19 @@ if (squadIds.length > 0) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
       ctx.fillText(moonStr, drawX, moonBaseY);
+    }
+    // v13.244: active-highlight — squads that still have AP during the player
+    //    phase get a soft ring, so "who can still act" reads at a glance.
+    const isSelHere = (typeof currentSquadIndex === 'number' && currentSquadIndex === squadId);
+    if (!isSelHere && ap > 0 && appData.map && appData.map.activeSide === 'player' &&
+        !squad.isDestroyed && !squad.isRetreated && !squad.isRouting) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(120,230,180,0.6)';
+      ctx.lineWidth = Math.max(2, size * 0.05);
+      ctx.beginPath();
+      ctx.arc(drawX, drawY, iconSize / 2 + 2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
     // ---- ⚡ v13.225: метки состояния — колонкой у иконки (js/squad_status.js) ----
     if (typeof drawTacticalSquadStatusBadges === 'function') {

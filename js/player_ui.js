@@ -122,6 +122,8 @@
     const hint = node('p', '', 'player-muted', 'Командный режим включает приказы, связь и посыльных. Он не меняет сложность ИИ.');
     sections.tools.prepend(hint);
     if (typeof buildCombatFeedbackControls === 'function') sections.tools.prepend(buildCombatFeedbackControls());
+    // v13.244: глоссарий по механикам в «Ещё» на оперативной карте.
+    if (typeof buildMechanicsGlossary === 'function') sections.tools.append(buildMechanicsGlossary());
     const sandbox = node('label', '', 'player-sandbox-switch');
     const check = node('input', 'playerSandboxToggle'); check.type = 'checkbox';
     check.addEventListener('change', () => {
@@ -167,6 +169,8 @@
     const sidebar = node('aside', 'playerTacticalSidebar'); sidebar.setAttribute('aria-label', 'Отряд и размещение');
     const toggle = button('Отряд и размещение ▾', () => {
       const collapsed = sidebar.classList.toggle('is-collapsed'); toggle.setAttribute('aria-expanded', String(!collapsed));
+      // ⚡ v13.244: при раскрытии панели действий сводка-дубликат не нужна — скрываем.
+      if (!collapsed && typeof closeTacticalSquadSummary === 'function') closeTacticalSquadSummary();
     }, 'playerTacticalSidebarToggle');
     toggle.setAttribute('aria-expanded', 'true'); toggle.setAttribute('aria-controls', 'playerTacticalActions');
     const actions = node('div', 'playerTacticalActions'); sidebar.append(toggle, actions); tab.append(sidebar);
@@ -219,6 +223,8 @@
     history.append(node('summary', '', '', 'Уведомления текущей сессии'), node('div', 'playerTacticalEvents'));
     content.append(history);
     if (typeof buildCombatFeedbackControls === 'function') content.prepend(buildCombatFeedbackControls());
+    // v13.244: глоссарий по механикам в тактической сводке.
+    if (typeof buildMechanicsGlossary === 'function') content.append(buildMechanicsGlossary());
   }
 
   function markEditorControls() {

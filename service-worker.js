@@ -428,6 +428,8 @@ const ASSETS = [
     './images/status/immobilized.png',
     './images/status/moon_full.png',
     './images/status/moon_half.png',
+    './images/status/melee_locked.png',
+    './images/status/no_ap.png',
     './images/status/routing.png',
     './images/status/suppressed.png',
     './images/status/surrendered.png',

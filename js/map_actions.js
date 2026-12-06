@@ -530,6 +530,7 @@ function renderMapActionPanel() {
     if (!panel) return;
     if (!appData || !appData.map || !appData.map.grid || !Array.isArray(appData.squads)) { panel.style.display = 'none'; return; }
     if (typeof hexEditorState !== 'undefined' && hexEditorState) { panel.style.display = 'none'; return; }
+    try { renderTacticalActionBar(); } catch (e) { console.warn('action bar:', e); }
     const idx = mapActionSelectedIdx();
     if (idx < 0) {
         const anyPlaced = appData.squads.some((s, i) => !s.hidden && getBattleSquadHex(appData.map.grid, i, false));
@@ -557,13 +558,9 @@ function renderMapActionPanel() {
         // ⚡ v13.229: у машины — «ОД хода» (огонь без ОД). ⚡ v13.231: у ДОТа — ОД наблюдения.
         (/ДОТ/.test(String(squad.name || '')) ? `<span>Огонь без ОД · ОД наблюдения: <b>${fmtAp(ap)}</b>/${fmtAp(maxAp)}</span>` :
             `<span>${squad.armor ? 'ОД хода' : 'ОД'}: <b>${fmtAp(ap)}</b>/${fmtAp(maxAp)}</span>`) +
-        `<span>Бойцов: <b>${alive}</b>/${total}</span>` +
-        `<span>Дух: ${morale}/${squad.baseMorale}</span>` +
         `<span>${squad.detected ? 'Позиция раскрыта' : 'Не обнаружен'}</span>` +
         (typeof getMaxShots === 'function' && typeof getShotsUsed === 'function'
             ? `<span>Атак осталось: ${Math.max(0, getMaxShots(squad) - getShotsUsed(squad))}</span>` : '') +
-        (squad.armor ? '' : `<span>Патроны: ${squad.ammoSmall || 0} · Гранаты: ${squad.grenades || 0}</span>`) +
-        (squad.ammoOrdnance ? `<span>Снаряды: ${squad.ammoOrdnance}</span>` : '') +
         // ⚡ v13.239: карта «Длинное дыхание» видна у отряда, пока не сработала.
         (squad.effects && squad.effects.lastBreath ? `<span class="map-card-ready" title="При гибели отряда каждый боец бросает d6: на 5–6 — 1 урон ближайшей вражеской пехоте в радиусе 1 гекса.">🫁 Длинное дыхание готово</span>` : '') +
         // v13.225: подавление показывается подписью-меткой ниже (тот же значок, что на карте).
@@ -575,6 +572,10 @@ function renderMapActionPanel() {
         `</div>`;
     // ⚡ v13.225: метки состояния выбранного отряда — значки как над иконкой на карте.
     if (typeof tacticalSquadStatusChipsHtml === 'function') html += tacticalSquadStatusChipsHtml(squad, 'player');
+
+    // ⚡ v13.244: наглядные шкалы статов отряда (дух, состав, патроны, гранаты, снаряды).
+    //    Единственный источник статов — дубликат с всплывающей сводкой убран.
+    if (typeof tacticalSquadStatBarsHtml === 'function') html += tacticalSquadStatBarsHtml(squad);
 
     if (typeof combatRangeControls === 'function') html += combatRangeControls(squad);
     const pa = appData.map.pendingMapAttack;
@@ -838,6 +839,88 @@ function renderMapActionPanel() {
         }
     } catch (e) { console.warn('field action buttons:', e); }
     mapActionPanelRenderCache.set(panel, {signature,firstChild:panel.firstChild});
+}
+// ⚡ v13.244 (§2.1 P1): постоянная нижняя панель действий — ключевые действия с ценой
+//    ОД всегда под боком у выбранного отряда. Редкие (бинокль, ракета, карточки) остаются
+//    в развёрнутой панели выше. Переиспользует те же правила дозволения и стоимость.
+var TACTICAL_ACTION_BAR_CORE = ['smallArms','ordnance','vehicle','suppressiveFire','grenades','satchel','molotovThrow','melee'];
+function renderTacticalActionBar() {
+    const bar = (typeof document !== 'undefined') ? document.getElementById('tacticalActionBar') : null;
+    if (!bar) return;
+    if (!appData || !appData.map || typeof hexEditorState !== 'undefined' && hexEditorState) { bar.style.display = 'none'; return; }
+    const idx = mapActionSelectedIdx();
+    if (idx < 0) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
+    const squad = appData.squads[idx];
+    const pos = getBattleSquadHex(appData.map.grid, idx, false);
+    const ap = (typeof getAP === 'function') ? getAP(idx) : 0;
+    const routed = !!squad.isRouting;
+    const phaseLocked = typeof getTacticalActiveSide === 'function' && getTacticalActiveSide() !== 'player';
+    const meleeEngaged = typeof tacticalIsMeleeEngaged === 'function' && tacticalIsMeleeEngaged(squad);
+    const esc = value => escapeCardHtml(String(value == null ? '' : value));
+    const fmtAp = formatTacticalAP;
+
+    let html = '<div class="map-action-grid tactical-action-bar-grid">';
+    // Кнопка «✕ снять» в начале.
+    html += `<button type="button" class="map-deselect-bar" onclick="mapDeselectSquad()" title="Снять выбор с отряда (Esc)" aria-label="Снять выбор с отряда">✕</button>`;
+
+    // Кнопка стрельбы (ядро).
+    const isArmor = !!(squad.armor || squad.isVehicle);
+    if (isArmor) {
+        html += mapVehicleFireButtons(squad, idx, ((!squad.armor && ap <= 0) || routed || !pos || phaseLocked || meleeEngaged));
+    } else {
+        MAP_ACTION_DEFS.forEach(def => {
+            if (def.aiOnly) return;
+            if (!['smallArms','ordnance','vehicle'].includes(def.id)) return;
+            let show = false;
+            try { show = def.show(squad); } catch (e) { show = false; }
+            if (!show) return;
+            if (def.id === 'satchel' && !mapActionArmorTargetNearby(pos, 3)) return;
+            if (def.id === 'molotovThrow' && !mapActionArmorTargetNearby(pos, 3)) return;
+            const cost = typeof attackPreviewCost === 'function' ? attackPreviewCost(squad,def.id) : null;
+            const noAmmo = ['ordnance','vehicle','molotovCrew','ampulomet'].includes(def.id) && !(Number(squad.ammoOrdnance)>0);
+            const actionAllowed = typeof tacticalActionAllowed !== 'function' || tacticalActionAllowed(squad, def.id, true);
+            const reason = !pos ? 'не размещён' : phaseLocked ? 'фаза противника' : routed ? 'бежит' :
+                meleeEngaged ? 'связан рукопашной' : !actionAllowed ? (__tacticalActionRefusal || 'запрещено') :
+                cost != null && ap < cost ? `нужно ${fmtAp(cost)} ОД` : noAmmo ? 'нет снарядов' : '';
+            const clickCall = def.id === 'vehicle' ? `if(mapAimClickSuppressed())return;mapAction('${def.id}')` : `mapAction('${def.id}')`;
+            html += `<button onclick="${clickCall}" ${reason ? 'disabled' : ''}>${mapActionFormatActionLabel(def, squad)}${cost!=null ? (cost===0 ? ' ·0ОД' : ` ·${fmtAp(cost)}ОД`) : ''}${reason ? ` —${esc(reason)}` : ''}</button>`;
+        });
+    }
+
+    // Кнопки ядра действий (подавление, гранаты, рукопашная) — для пехоты и техники-без-ствола.
+    if (!isArmor) {
+        MAP_ACTION_DEFS.forEach(def => {
+            if (def.aiOnly || !['suppressiveFire','grenades','satchel','molotovThrow','melee'].includes(def.id)) return;
+            if (TACTICAL_ACTION_BAR_CORE.indexOf(def.id) < 0) return;
+            let show = false;
+            try { show = def.show(squad); } catch (e) { show = false; }
+            if (!show) return;
+            if (def.id === 'satchel' && !mapActionArmorTargetNearby(pos, 3)) return;
+            if (def.id === 'molotovThrow' && !mapActionArmorTargetNearby(pos, 3)) return;
+            const cost = typeof attackPreviewCost === 'function' ? attackPreviewCost(squad,def.id) : null;
+            const noGrenades = ['grenades','satchel'].includes(def.id) && !(Number(squad.grenades)>0);
+            const actionAllowed = typeof tacticalActionAllowed !== 'function' || tacticalActionAllowed(squad, def.id, true);
+            const reason = !pos ? 'не размещён' : phaseLocked ? 'фаза противника' : routed ? 'бежит' :
+                meleeEngaged && def.id !== 'melee' ? 'связан рукопашной' : !actionAllowed ? (__tacticalActionRefusal || 'запрещено') :
+                cost != null && ap < cost ? `нужно ${fmtAp(cost)} ОД` : noGrenades ? 'нет гранат' : '';
+            const clickCall = def.id === 'vehicle' ? `if(mapAimClickSuppressed())return;mapAction('${def.id}')` : `mapAction('${def.id}')`;
+            html += `<button onclick="${clickCall}" ${reason ? 'disabled' : ''}>${mapActionFormatActionLabel(def, squad)}${cost!=null ? (cost===0 ? ' ·0ОД' : ` ·${fmtAp(cost)}ОД`) : ''}${reason ? ` —${esc(reason)}` : ''}</button>`;
+        });
+    }
+
+    // За БК, если есть выносливые бойцы.
+    const ammoRunners = mapActionEligibleAmmoRunners(squad);
+    const utilityAllowed = typeof tacticalActionAllowed !== 'function' || tacticalActionAllowed(squad, 'utility', true);
+    const ammoRunDisabled = (routed || !pos || phaseLocked || meleeEngaged || !utilityAllowed || ap < 2) ? 'disabled' : '';
+    if (ammoRunners.length > 0) {
+        html += `<button onclick="mapBeginAmmoRun()" ${ammoRunDisabled} title="Случайный боец вернётся с максимальным количеством выбранного боеприпаса">📦 За боеприпасами ·2ОД</button>`;
+    }
+
+    // «⋯» — полная панель действий/редких возможностей выше.
+    html += `<button onclick="document.getElementById('battleMapActionPanel').scrollIntoView({behavior:'smooth',block:'center'});try{document.getElementById('battleMapActionPanel').querySelector('details')&&(document.getElementById('battleMapActionPanel').querySelector('details').open=true);}catch(e){}" title="Полная панель действий и редких возможностей">⋯</button>`;
+    html += '</div>';
+    bar.innerHTML = html;
+    bar.style.display = 'block';
 }
 
 var mapQuickMenuOutsideHandler = null;

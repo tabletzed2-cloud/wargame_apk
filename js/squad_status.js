@@ -25,7 +25,12 @@
     ammo_low:    { icon: 'images/status/ammo_low.png',    fallback: '⚠️', label: 'Мало боеприпасов',
                    hint: 'Осталось 20 % боекомплекта или меньше — пора пополнить.' },
     suppressed:  { icon: 'images/status/suppressed.png',  fallback: '💫', label: 'Подавлен',
-                   hint: 'Отряд прижат к земле: не двигается, стреляет хуже.' }
+                   hint: 'Отряд прижат к земле: не двигается, стреляет хуже.' },
+    // v13.244 (§6): раздельные значки «нет ОД» и «связан рукопашной».
+    no_ap:        { icon: 'images/status/no_ap.png',        fallback: '⏳', label: 'Нет ОД',
+                   hint: 'Очки действий истрачены: отряд больше не может двигаться или действовать в этой фазе.' },
+    melee_locked: { icon: 'images/status/melee_locked.png', fallback: '⚔️', label: 'Связан рукопашной',
+                   hint: 'Отряд в рукопашной: может только атаковать или отступить из боя.' }
   };
   const AMMO_LABELS = { ammoSmall: 'патроны', ammoOrdnance: 'снаряды' };
   const INFANTRY_AMMO_PER_MAN = 15; // как в initializeInfantryAmmo()
@@ -129,6 +134,10 @@
     }
     const suppressed = fn('tacticalSquadIsSuppressed') ? call('tacticalSquadIsSuppressed', squad) : squad.suppressed;
     if (suppressed) push('suppressed', suppressionDetail(squad));
+    // v13.244 (§6): раздельные значки «нет ОД» (только свои — ОД игрока) и
+    //    «связан рукопашной» (видно обеим сторонам).
+    if (own && call('tacticalSquadNoAP', squad)) push('no_ap', 'ОД истрачены');
+    if (fn('tacticalIsMeleeEngaged') && call('tacticalIsMeleeEngaged', squad)) push('melee_locked', 'в рукопашной');
     return out;
   }
 
@@ -179,6 +188,44 @@
     }).join('');
   }
 
+  // ⚡ v13.244: наглядные шкалы статов отряда. Одна коллекция для панели
+  //    действий и для всплывающей сводки — статы не дублируются.
+  function statColor(pct, suppressed) {
+    if (suppressed) return '#e67e22';
+    return pct > 0.5 ? '#2ecc71' : pct > 0.25 ? '#f1c40f' : '#e74c3c';
+  }
+  function statBar(label, icon, current, full, color) {
+    const cur = Math.max(0, Math.round(current || 0));
+    const hasBar = full > 0;
+    const pct = hasBar ? Math.max(0, Math.min(1, cur / full)) : 0;
+    const track = hasBar
+      ? `<div class="stat-track"><div class="stat-fill" style="width:${Math.round(pct * 100)}%;background:${color}"></div></div>`
+      : '';
+    const val = hasBar ? `${cur}/${Math.round(full)}` : String(cur);
+    return `<div class="stat-bar"><span class="stat-label">${icon} ${esc(label)}</span>${track}<span class="stat-val">${val}</span></div>`;
+  }
+  function tacticalSquadStatBarsHtml(squad) {
+    if (!squad || isOut(squad)) return '';
+    const alive = aliveCount(squad), total = (squad.fighters || []).length;
+    // Дух.
+    const mMax = Math.max(1, Number(squad.tacticalMoraleMax) || Number(squad.baseMorale) || 100);
+    const mNow = Number.isFinite(Number(squad.currentMorale)) ? Number(squad.currentMorale) : mMax;
+    const mPct = Math.max(0, Math.min(100, mNow / mMax * 100));
+    const suppressed = !!(call('tacticalMoraleIsSuppressed', squad) || squad.suppressed);
+    // Боезапас: capacity чисто из ammoCapacity (без side-effectов).
+    const ammoFull = ammoCapacity(squad, 'ammoSmall');
+    const grenFull = ammoCapacity(squad, 'grenades');
+    const ordFull = ammoCapacity(squad, 'ammoOrdnance');
+    const bars = [
+      statBar('Дух', '🫡', mNow, mMax, statColor(mPct / 100, suppressed)),
+      statBar('В строю', '👥', alive, total, statColor(total > 0 ? alive / total : 0, false)),
+      statBar('Патроны', '🔫', Number(squad.ammoSmall) || 0, ammoFull, statColor(ammoFull > 0 ? (Number(squad.ammoSmall) || 0) / ammoFull : 0, false)),
+      statBar('Гранаты', '💣', Number(squad.grenades) || 0, grenFull, statColor(grenFull > 0 ? (Number(squad.grenades) || 0) / grenFull : 0, false))
+    ];
+    if (ordFull > 0) bars.push(statBar('Снаряды', '🚀', Number(squad.ammoOrdnance) || 0, ordFull, statColor((Number(squad.ammoOrdnance) || 0) / ordFull, false)));
+    return `<div class="squad-stat-bars">${bars.join('')}</div>`;
+  }
+
   global.SQUAD_STATUS_DEFS = SQUAD_STATUS_DEFS;
   global.tacticalSquadAmmoState = tacticalSquadAmmoState;
   global.tacticalSquadIsImmobilized = tacticalSquadIsImmobilized;
@@ -186,4 +233,5 @@
   global.drawTacticalSquadStatusBadges = drawTacticalSquadStatusBadges;
   global.tacticalSquadStatusChipsHtml = tacticalSquadStatusChipsHtml;
   global.tacticalStatusLegendHtml = tacticalStatusLegendHtml;
+  global.tacticalSquadStatBarsHtml = tacticalSquadStatBarsHtml;
 })(typeof window !== 'undefined' ? window : globalThis);
