@@ -213,7 +213,8 @@
       ? (c.playerFaction === 'BeVe' ? 'Этап 2 из 5 · Расстановка ДОТов'
         : c.playerFaction === 'A.I.R.F.' ? 'Этап 2 из 5 · Талреп-якорь' : STAGE_TITLES[stage])
       : STAGE_TITLES[stage];
-    host.innerHTML = `<div class="op-setup-title">${stageTitle}</div>` +
+    host.innerHTML = `<div class="op-setup-title" style="display:flex;align-items:center;gap:8px;">${stageTitle}` +
+      `<button type="button" id="opSetupCollapseBtn" onclick="var w=document.getElementById('opSetupWizard');w.classList.toggle('is-collapsed');var b=document.getElementById('opSetupCollapseBtn');if(b)b.textContent=w.classList.contains('is-collapsed')?'▴ Развернуть':'▾ Свернуть';" style="margin-left:auto;background:#555;color:#fff;border:0;border-radius:4px;padding:1px 8px;cursor:pointer;font-size:.8rem;" title="Свернуть панель подготовки, чтобы освободить карту">▾ Свернуть</button></div>` +
       `<div class="op-setup-copy">${copy}</div>` +
       `<div class="op-setup-actions"><span class="op-setup-note">${detail}</span>` +
       (stage === 'communications' ? `<button type="button" id="btnOpenCommMenu" onclick="showCommunicationPanel(true)" style="padding:4px 8px;">📡 Меню связи</button>` : '') +

@@ -354,8 +354,8 @@
 
 /* v13.244: панель руководства «Обучение». */
 #trainingGuidePanel {
-  position: fixed; top: 10px; right: 10px; z-index: 3400;
-  width: min(340px, 92vw); max-height: 78vh; overflow: auto;
+  position: fixed; bottom: 10px; left: 10px; z-index: 3400;
+  width: min(340px, 92vw); max-height: 60vh; overflow: auto;
   background: #17212b; color: #ecf0f1; border: 1px solid #27ae60;
   border-radius: 10px; padding: 12px 14px; box-shadow: 0 10px 30px #000;
   font-size: .88rem;
@@ -371,6 +371,14 @@
 .training-guide-body p { margin: 0 0 12px; line-height: 1.5; color: #c7d3dd; }
 .training-guide-actions { display: flex; justify-content: flex-end; gap: 8px; }
 #trainingGuidePanel.is-collapsed .training-guide-body { display: none; }
+#campaignTrainingGuidePanel {
+  position: fixed; bottom: 10px; left: 10px; z-index: 3400;
+  width: min(360px, 92vw); max-height: 60vh; overflow: auto;
+  background: #17212b; color: #ecf0f1; border: 1px solid #27ae60;
+  border-radius: 10px; padding: 12px 14px; box-shadow: 0 10px 30px #000;
+  font-size: .88rem;
+}
+#campaignTrainingGuidePanel.is-collapsed .training-guide-body { display: none; }
 #playerStatusLegend { margin-bottom: 12px; border: 1px solid var(--player-border); border-radius: 8px; padding: 8px; }
 #playerStatusLegend > summary { cursor: pointer; font-weight: 700; }
 .player-status-legend { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }

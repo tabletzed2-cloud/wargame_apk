@@ -13,6 +13,8 @@
 #opSetupWizard .op-setup-copy { margin: 5px 0 8px; color: #d5dce2; line-height: 1.4; }
 #opSetupWizard .op-setup-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 #opSetupWizard .op-setup-progress { color: #93a4b2; font-size: .78rem; margin-left: auto; }
+#opSetupWizard.is-collapsed .op-setup-copy, #opSetupWizard.is-collapsed .op-setup-actions { display: none; }
+#opSetupWizard.is-collapsed .op-setup-title { font-size: .95rem; }
 #opPlacementTray {
   display: none;
   flex: 1 1 100%;
