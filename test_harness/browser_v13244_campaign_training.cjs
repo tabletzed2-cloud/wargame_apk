@@ -67,6 +67,30 @@ const root = path.resolve(__dirname, '..');
     // Operational map screen is visible.
     assert.equal(await page.evaluate(() => document.getElementById('campaignMapScreen').style.display), 'block', 'operational map visible');
 
+    // Замечание 1: панель подготовки открывается автоматически.
+    assert.equal(await page.evaluate(() => document.getElementById('opSetupWizard').style.display), 'block', 'setup panel auto-opened');
+    assert.ok(await page.locator('#opSetupWizard .op-setup-title').count() >= 1, 'setup panel shows stage title');
+    // Замечание 11: модальное окно этапа показывается в начале обучения.
+    await page.waitForSelector('#campaignTutorialModal', {timeout: 5000});
+    assert.equal(await page.evaluate(() => document.getElementById('campaignTutorialModal').style.display), 'flex', 'stage tutorial modal shown at start');
+    const modalText = await page.locator('#campaignTutorialModal').textContent();
+    assert(/Размещение войск/.test(modalText), 'placement stage modal describes the stage');
+    await page.locator('#campaignTutorialModal button').click();
+    await page.waitForFunction(() => document.getElementById('campaignTutorialModal').style.display === 'none', null, {timeout: 3000});
+
+    // Замечание 4: панель подготовки сворачивается.
+    assert.ok(await page.locator('#opSetupWizard #opSetupCollapseBtn').count() === 1, 'setup panel has collapse button');
+    await page.evaluate(() => { const b = document.getElementById('opSetupCollapseBtn'); if (b) b.click(); });
+    assert.equal(await page.evaluate(() => document.getElementById('opSetupWizard').classList.contains('is-collapsed')), true, 'setup panel collapses');
+
+    // Замечание 7: телефон штаба батальона активен (можно выдать связь).
+    const phoneOk = await page.evaluate(() => {
+      const hq = getSignalHQ();
+      const hqId = hq ? appData.campaign.opUnits.indexOf(hq) : -1;
+      return typeof hasActivePhoneAt === 'function' ? hasActivePhoneAt(hqId) : false;
+    });
+    assert.equal(phoneOk, true, 'battalion HQ phone is active for issuing comms');
+
     // Guide panel shows step 1.
     await page.waitForSelector('#campaignTrainingGuidePanel', {timeout: 5000});
     const guideText = await page.locator('#campaignTrainingGuidePanel').textContent();

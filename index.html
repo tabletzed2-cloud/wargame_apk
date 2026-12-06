@@ -843,11 +843,11 @@ let inStandaloneBattle = false; // ⚡ v13.045 (R30): открыт одиноч�
 
 // Каркас этапных подсказок кампании. Для каждого этапа позже добавим свой скриншот.
 const CAMPAIGN_TUTORIAL_STAGES = {
-  placement: { title: 'Размещение войск', text: 'Выберите отряд на панели или в списке и разместите его в зелёной стартовой зоне. Красные кресты обозначают гексы, куда выбранный отряд не может встать или откуда не сможет выйти.' },
-  fortifications: { title: 'Этап укреплений', text: 'Выполните доступные для вашей фракции действия по укреплению позиций и продолжайте настройку батальона.' },
-  communications: { title: 'Связь', text: 'Распределите радиостанции и телефоны между штабами и подразделениями, затем проложите доступные линии связи. Связь влияет на передачу приказов и снабжение.' },
-  cards: { title: 'Бонусные карты', text: 'Распределите карты между подходящими взводами, проверьте ограничения по количеству и подтвердите выбор. Карты дают подразделениям особые возможности и модификаторы.' },
-  orders: { title: 'Приказы', text: 'Выберите подразделение, задайте действие и цель. Для последовательности действий добавляйте приказы в очередь: например, сначала движение в точку, затем обстрел. После проверки отдайте приказ и следите за его доставкой и статусом.' }
+  placement: { title: 'Размещение войск', text: 'Панель «Подготовка операции» раскрыта автоматически. Выберите отряд в списке «Юнит» или перетащите его карточку на гекс — тогда клик по зелёной зоне разместит его (простой клик по карте без выбора не размещает юнит). Красные кресты — гексы, куда выбранный отряд не может встать.\n\nСоветы: Штаб батальона и штаб роты — беречь, ставьте подальше от передовой и под охраной. Взвод снабжения — на доступной местности, где может проехать грузовик для подвоза на склад. Пехоту и самокатный взвод — к зоне боя; ПТО и САУ — сзади для огня по дальней цели.' },
+  fortifications: { title: 'Расстановка ДОТов', text: 'Нажмите «🪖 Расставить ДОты». ДОты уже стоят на гексаах стартовых позиций — укажите на карте клетку каждого гекса, где будет ДОТ. ДОТ — бетонное укрытие с пулемётом: держит позицию, даёт укрытие и стреляет по атакующим. Разместите ДОты на ключевых направлениях, затем перейдите к связи.' },
+  communications: { title: 'Связь: рации и телефоны', text: 'Откройте «📡 Меню связи». У штаба батальона уже есть рация и телефон.\n\nРации: выберите подразделение и нажмите «Выдать рацию» — она работает в радиусе (15 гексов у BeVe) и передаёт приказы без проводов.\nТелефоны: выберите подразделение и нажмите «Выдать телефон», затем проложите кабель от штаба до юнита — кликните по гексаам (маршрут янтарный). Телефон по проводам надежнее рации.\nСвязь влияет на приказы и снабжение: без связи приказ может не дойти, посыльный понесёт его вручную. Проложив линии, подтвердите готовность.' },
+  cards: { title: 'Бонусные карты', text: 'Нажмите «Распределить карты», чтобы открыть меню раздачи. Распределите карты между пехотными, сапёрными и разведывательными взводами: карты дают особые возможности (боеприпасы, огонь, разведка). Проверьте ограничения и подтвердите выбор — после этого перейдите к приказам.' },
+  orders: { title: 'Приказы, снабжение и разведка', text: 'Выберите подразделение (клик по карте) и дайте приказ:\n• Движение — переместить к цели по этапу.\n• Атака — назначить цель для огня.\n• Защита — закрепить позицию, удерживать и атаковать входящих враги.\n• Удержание — стоять на месте.\n• Укрытие — пехота копает окоп, бонус к обороне.\n• Разведка — отправить на маршрут наблюдения; раскрывает врага в тумане войны.\n• Отход — вывести отряд к отметке.\n• Посадка/Высадка — посадить и высадить пехоту в технику.\n• Огонь по готовности / в движении — атаковать видимые цели без отдельного приказа.\n\nСнабжение: взвод снабжения с грузовиком доставляет боеприпасы и пайки; без него запасы истощатсь. Разведка раскрывает врага. Выданные приказы видны в журнале приказов и по статусам отрядов. Выдайте несколько приказов, проверьте доставку — затем «Готово».' }
 };
 function getCampaignTutorialEnabled() {
   try { const value = localStorage.getItem('campaignTutorialEnabled'); return value == null ? true : value === 'true'; }
@@ -884,7 +884,7 @@ function showCampaignTutorialStage(stage, force) {
   modal.innerHTML = `<section style="width:min(760px,96vw);max-height:90vh;overflow:auto;background:#17212b;color:#ecf0f1;border:1px solid #4fc3f7;border-radius:12px;padding:18px;box-shadow:0 12px 40px #000;">
     <div style="font-size:.85rem;color:#8fd3ff;">Подсказка · этап ${number} из ${stageOrder.length}</div>
     <h2 style="margin:6px 0 12px;color:#f1c40f;">${data.title}</h2>
-    <p style="margin:0;line-height:1.55;">${data.text}</p>
+    <p style="margin:0;line-height:1.55;white-space:pre-line;">${data.text}</p>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
       <button type="button" onclick="document.getElementById('campaignTutorialModal').style.display='none'" style="background:#2980b9;">Понятно, перейти к этапу</button>
     </div>
@@ -1305,17 +1305,12 @@ function closeTraining() {
 // не тронуты — это только обучение.
 let campaignTrainingGuide = null; // { idx, timer, collapsed }
 const CAMPAIGN_TRAINING_STEPS = [
-    { id: 'place', title: 'Разместите часть войск', text: 'Обучение по кампании открыло оперативную карту. Выберите отряд в панели размещения и поставьте его в зелёной стартовой зоне. Разместите по одному подразделению каждого типа: пехотный взвод, штаб батальона, штаб роты, ПТО, самокатный взвод, бронеавтомобиль, САУ и взвод снабжения. Противник имеет лишь один разведывательный взвод — он уже стоит пассивно.' },
-    { id: 'move', title: 'Приказ «Движение»', text: 'Выберите подразделение и задайте цель — гекс на карте. Приказ «🚶 Движение» перемещает отряд к цели по этапу; маршрут проходит через ваши гексы.' },
-    { id: 'attack', title: 'Приказ «Атака»', text: 'Приказ «⚔️ Атака» назначает цель для огня: выберите подразделение и вражеский гекс. Отряд атакует, выйдет на дистанцию и получит приказ.' },
-    { id: 'defend', title: 'Приказ «Защита»', text: '«🛡️ Защита» закрепляет подразделение на гексе(ах) вокруг цели: оно удерживает позицию и атакует входящие вражеские юниты.' },
-    { id: 'hold', title: 'Приказ «Удержание»', text: '«✋ Удержание» удерживает текущую позицию: отряд не двигается и не атакует до отмены приказа или получения нового.' },
-    { id: 'dig', title: 'Приказ «Укрытие»', text: '«🛠️ Укрытие» улучшает позицию: пехота копает окоп на гексе, получая бонус к обороне. Применяйте перед боями.' },
-    { id: 'recon', title: 'Приказ «Разведка»', text: '«👁️ Разведка» отправляет отряд на маршрут наблюдения: он выходит на позиции, снимает наблюдение и докладывает о найденном противнике.' },
-    { id: 'retreat', title: 'Приказ «Отход»', text: '«↩️ Отход» организованно выводит подразделение из боя к отметке отхода. Используйте, чтобы вывести раненые части из угрозы.' },
-    { id: 'embark', title: 'Посадка и высадка', text: 'Бронетехника (БТР, бронеавтомобиль) может брать десант: «🚗 Посадка» загружает пехоту, «🪖 Высадка» высаживает её на гексе. Десант нужен для огня и удержания позиций.' },
-    { id: 'fire', title: '«Огонь по готовности» и «Огонь в движении»', text: '«🎯 Огонь по готовности» разрешает подразделенью атаковать любую видную цель без отдельного приказа. «🏃 Огонь в движении» — для бронетехники: атакует по пути движения.' },
-    { id: 'done', title: 'Обучение по кампании завершено', text: 'Вы разместили часть войск и ознакомились с приказами: движение, атака, защита, удержание, укрытие, разведка, отход, посадка/высадка, огонь по готовности и в движении. Теперь можно начать обычную кампанию.' }
+    { id: 'placement', stage: 'placement', title: 'Разместите часть войск', text: 'Обучение по кампании открыло оперативную карту, а панель «Подготовка операции» раскрыта автоматически. Выберите отряд в списке «Юнит» или перетащите его карточку на гекс — тогда клик по зелёной зоне разместит его (простой клик по карте без выбора не размещает).\n\nСоветы по расстановке:\n• Штаб батальона и штаб роты — беречь. Ставьте их подальше от передовой и под охраной пехоты или окопов, они дают приказы и связь.\n• Взвод снабжения — на доступной местности: убедитесь, что к нему может проехать автотехника (грузовик), чтобы подобрать боеприпасы и пайки на склад.\n• Пехоту и самокатный взвод — на ближайших гексах к зоне боя; ПТО и САУ — сзади, чтобы вести огонь по дальней цели.\n\nРазместите все подразделения: пехотный взвод, штаб батальона, штаб роты, ПТО, самокатный взвод, бронеавтомобиль, САУ и взвод снабжения. Противник — один разведывательный взвод, он уже стоит пассивно в своей зоне.' },
+    { id: 'fortifications', stage: 'fortifications', title: 'Расстановка ДОТов', text: 'Теперь на этапе укреплений разместите ДОТы батальона. Нажмите «🪖 Расставить ДОты»: ДОты уже стоят на гексаах стартовых позиций, вам нужно только указать на карте клетку каждого гекса, где будет стоять ДОТ.\n\nДОт — это бетонное укрытие с пулемётом: он держит позицию, даёт укрытие и стреляет по атакующим. Разместите ДОты на ключевых гексах, чтобы покрыть направления, откуда может наступить противник. После этого перейдите к этапу связи.' },
+    { id: 'communications', stage: 'communications', title: 'Связь: рации и телефоны', text: 'На этапе связи настройте связь между штабом батальона и подразделениями.\n\nКак назначать рации и телефоны:\n• Откройте «📡 Меню связи». У штаба батальона уже есть рация и телефон.\n• Назначьте рацию подразделению: выберите его, нажмите «Выдать рацию». Рация работает в радиусе (у BeVe — 15 гексов) и передаёт приказы без проводов.\n• Назначьте телефон: выберите подразделение и нажмите «Выдать телефон». Затем проложите телефонный кабель от штаба до юнита — кликните по гексаам на карте (маршрут рисуется янтарным). Телефон работает по проводам, но надежнее рации.\n\nСвязь влияет на передачу приказов и снабжение: без связи приказ может не дойти, а посыльный понесёт его вручную. Проложив линии, подтвердите готовность перейти к картам.' },
+    { id: 'cards', stage: 'cards', title: 'Бонусные карты', text: 'На этапе бонусных карт распределите карты между пехотными, сапёрными и разведывательными взводами. Нажмите «Распределить карты», чтобы открыть меню раздачи.\n\nКарты дают подразделениям особые возможности (например, дополнительные боеприпасы, усиленный огонь или разведку). Выберите карты для подходящих взводов, проверьте ограничения и подтвердите выбор — после этого перейдите к приказам.' },
+    { id: 'orders', stage: 'orders', title: 'Приказы, снабжение и разведка', text: 'Последний этап — приказы. Здесь вы управляете батальоном на оперативной карте.\n\nПриказы. Выберите подразделение (клик по карте или список) и дайте приказ:\n• 🚶 Движение — переместить отряд к цели по этапу, маршрут через ваши гексы.\n• ⚔️ Атака — назначить цель для огня; отряд выйдет на дистанцию и получит приказ.\n• 🛡️ Защита — закрепить позицию вокруг цели, удерживать и атаковать входящие враги.\n• ✋ Удержание — стоять на месте, не двигаться и не атаковать.\n• 🛠️ Укрытие — пехота копает окоп, получая бонус к обороне.\n• 👁️ Разведка — отправить отряд на маршрут наблюдения; он доложит о найденном противнике (разведка раскрывает врага в тумане войны).\n• ↩️ Отход — организованно вывести отряд к отметке отхода.\n• 🚗 Посадка/🪖 Высадка — посадить пехоту в бронетехнику и высадить её.\n• 🎯 Огонь по готовности / 🏃 Огонь в движении — разрешить атаковать видимые цели без отдельного приказа.\n\nСнабжение. Взвод снабжения с грузовиком доставляет боеприпасы и пайки к складам и подразделениям; без снабжения запасы истощатсь. Следите за запасами в карточках отрядов.\n\nРазведка. Разведывательные отряды и разведка по карте раскрывают расположение врага — без этого противник скрыт в тумане войны.\n\nВыданные приказы видны в журнале приказов и по статусам отрядов на карте. Выдайте несколько приказов, проверьте их доставку, затем нажмите «Готово» — обучение завершено.' },
+    { id: 'done', stage: null, title: 'Обучение по кампании завершено', text: 'Вы прошли все этапы подготовки операции: разместили войска и ДОты, настроили связь, распределили карты и дали приказы. Вы знаете, как управлять батальоном на оперативной карте — движение, атака, защита, укрытие, разведка, отход, посадка/высадка и огонь по готовности, а также как следить за снабжением. Теперь можно начать обычную кампанию.' }
 ];
 // Клонируем отделение из шаблонов фракции (аналог cloneTemplate внутри generateBattalion).
 function trainingCloneSquad(faction, name, templateName, icon) {
@@ -1433,10 +1428,21 @@ function newCampaignTrainingFromMenu() {
             try { saveData(); } catch (e) {}
             // Строим операционные юниты и открываем карту.
             try { buildOperationalUnits(); } catch (e) { console.warn('camp training buildOpUnits:', e && e.message); }
+            // v13.244: явно инициализируем связь — чтобы телефон/рация штаба
+            //    батальона были выданы и телефон можно было назначать на этапе связи.
+            try { if (typeof initHardMode === 'function') initHardMode(); } catch (e) { console.warn('camp training initHardMode:', e && e.message); }
             try { showOperationalMap(); } catch (e) { console.warn('camp training showMap:', e && e.message); }
             // Враг — один разведвзвод, пассивно выставленный в стартовой зоне.
             try { autoPlaceEnemyUnits({ manual: false }); } catch (e) { console.warn('camp training enemy:', e && e.message); }
             try { if (typeof applyUxPhase === 'function') applyUxPhase(); } catch (e) {}
+            // v13.244: панель подготовки («Подготовка операции») открывает
+            //    автоматически — новичок сразу видит, где выбирать отряды и
+            //    как переходить между этапами.
+            try { if (typeof renderSetup === 'function') renderSetup(); } catch (e) { console.warn('camp training renderSetup:', e && e.message); }
+            try {
+              const wizard = document.getElementById('opSetupWizard');
+              if (wizard && wizard.style.display !== 'none') wizard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } catch (e) {}
             campaignTrainingStartGuide();
         } catch (e) { console.error('newCampaignTrainingFromMenu:', e); }
     };
@@ -1449,27 +1455,52 @@ function newCampaignTrainingFromMenu() {
     return true;
 }
 function campaignTrainingStartGuide() {
-    campaignTrainingGuide = { idx: 0, timer: null, collapsed: false };
+    campaignTrainingGuide = { idx: 0, timer: null, collapsed: false, modalShown: {} };
     renderCampaignTrainingGuide();
+    campaignTrainingShowStageModal(true);
     if (campaignTrainingGuide) campaignTrainingGuide.timer = setInterval(campaignTrainingTrainingTick, 700);
+}
+// Порядок этапов подготовки — гид продвигается по тому же порядку.
+const CAMPAIGN_TRAINING_STAGE_ORDER = ['placement', 'fortifications', 'communications', 'cards', 'orders'];
+function campaignTrainingStageStepIndex(stage) {
+    return CAMPAIGN_TRAINING_STEPS.findIndex(s => s.stage === stage);
+}
+function campaignTrainingCurrentStage() {
+    try { return appData.campaign && appData.campaign.opSetupStage; } catch (e) { return null; }
 }
 function campaignTrainingTrainingTick() {
     if (!campaignTrainingGuide) return;
-    const step = CAMPAIGN_TRAINING_STEPS[campaignTrainingGuide.idx];
-    if (step && step.id !== 'done' && campaignTrainingStepDone(step)) {
-        if (campaignTrainingGuide.idx < CAMPAIGN_TRAINING_STEPS.length - 1) { campaignTrainingGuide.idx++; renderCampaignTrainingGuide(); }
+    const curStage = campaignTrainingCurrentStage();
+    if (!curStage) return;
+    // Если игрок продвинулся на более поздний этап — перебрасываем гид туда.
+    const curStepIdx = campaignTrainingStageStepIndex(curStage);
+    if (curStepIdx >= 0 && curStepIdx > campaignTrainingGuide.idx) {
+        campaignTrainingGuide.idx = curStepIdx;
+        renderCampaignTrainingGuide();
     }
-}
-function campaignTrainingStepDone(step) {
-    // Размещение: все свои opUnits размещены.
-    if (step.id === 'place') {
+    const step = CAMPAIGN_TRAINING_STEPS[campaignTrainingGuide.idx];
+    // Размещение считается сделанным, когда все юниты размещены.
+    if (step && step.stage === 'placement') {
         try {
             const own = (appData.campaign.opUnits || []);
-            return own.length > 0 && own.every(u => u && Number.isFinite(u.col) && Number.isFinite(u.row));
-        } catch (e) { return false; }
+            if (own.length > 0 && own.every(u => u && Number.isFinite(u.col) && Number.isFinite(u.row))) {
+                campaignTrainingGuide.idx = Math.max(campaignTrainingGuide.idx, 0);
+            }
+        } catch (e) {}
     }
-    // Остальные шаги — информационные (пропуск по кнопке).
-    return false;
+    // Показываем модальное окно этапа один раз при входе на него.
+    if (step && step.stage && !campaignTrainingGuide.modalShown[step.stage]) {
+        campaignTrainingShowStageModal(false);
+    }
+}
+// Модальное окно «что требуется на этом этапе» (замечание 11).
+function campaignTrainingShowStageModal(force) {
+    if (!campaignTrainingGuide) return;
+    const step = CAMPAIGN_TRAINING_STEPS[campaignTrainingGuide.idx];
+    if (!step || !step.stage) return;
+    if (!force && campaignTrainingGuide.modalShown[step.stage]) return;
+    campaignTrainingGuide.modalShown[step.stage] = true;
+    try { showCampaignTutorialStage(step.stage, true); } catch (e) {}
 }
 function renderCampaignTrainingGuide() {
     if (!campaignTrainingGuide) return;
@@ -1493,7 +1524,7 @@ function renderCampaignTrainingGuide() {
         </div>
         <div class="training-guide-body">
           <h3>${step.title}</h3>
-          <p>${step.text}</p>
+          <p style="white-space:pre-line;">${step.text}</p>
           <div class="training-guide-actions">
             ${campaignTrainingGuide.idx < total - 1
                 ? `<button type="button" class="menu-btn" onclick="campaignTrainingNextStep()">Следующий шаг ▶</button>`
@@ -7422,7 +7453,7 @@ function handleOpMapClick(e) {
     // Placement is a one-shot, explicit action in both solo and online.
     // A default select value (including index zero/HQ) is not user intent.
     if (!Number.isInteger(appData.campaign.opPlacementExplicitIndex) || appData.campaign.opPlacementExplicitIndex !== idx) {
-      const hint = `👆 Сначала выделите отряд в панели размещения (или перетащите его на гекс): простой клик по карте не переносит «${targetUnit.name}».`;
+      const hint = `👆 Выберите отряд для размещения: либо перетащите его карточку на гекс, либо выберите в списке «Юнит» — тогда клик по зелёной зоне разместит его. Простой клик по карте без выбора не размещает юниты.`;
       const hintBox = document.getElementById('mapInfo');
       if (hintBox) { hintBox.textContent = hint; hintBox.style.color = '#f1c40f'; }
       try { if (typeof toast === 'function') toast(hint, 'warn'); } catch (e) {}
@@ -43777,7 +43808,14 @@ function setOpMapMode(mode) {
     }
 
     const prevMode = appData.campaign.opMapMode;
-    if (prevMode !== mode) delete appData.campaign.opPlacementExplicitIndex;
+    // Не сбрасываем явно выбранный для размещения юнит при ВХОДЕ в placePlayer:
+    //    selectionPlacementUnit() ставит opPlacementExplicitIndex, а сразу после
+    //    вызывает setOpMapMode('placePlayer') — раньше индекс стирался и второй
+    //    клик по зоне не размещал отряд. Сбрасываем индекс только при ВЫХОДЕ из
+    //    placement-режима (или при смене стороны).
+    if (prevMode && prevMode !== mode && !(mode === 'placePlayer')) {
+        delete appData.campaign.opPlacementExplicitIndex;
+    }
     appData.campaign.opMapMode = mode;
 
     // ⚡ v13.079: НЕ сбрасываем выбранного юнита без необходимости. Раньше
