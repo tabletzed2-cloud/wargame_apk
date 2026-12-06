@@ -368,6 +368,7 @@
 .training-dot.is-current { background: #f1c40f; box-shadow: 0 0 0 3px rgba(241,196,15,.25); }
 .training-guide-collapse { background: #2c3e50; color: #fff; border: 0; border-radius: 4px; cursor: pointer; padding: 1px 7px; }
 .training-guide-body h3 { margin: 10px 0 6px; color: #f1c40f; font-size: 1rem; }
+.training-guide-task { margin: 0 0 10px; padding: 8px 10px; background: rgba(241,196,15,.12); border-left: 3px solid #f1c40f; border-radius: 4px; color: #f1c40f; font-size: .86rem; line-height: 1.4; }
 .training-guide-body p { margin: 0 0 12px; line-height: 1.5; color: #c7d3dd; }
 .training-guide-actions { display: flex; justify-content: flex-end; gap: 8px; }
 #trainingGuidePanel.is-collapsed .training-guide-body { display: none; }
