@@ -180,8 +180,11 @@ function setAttackConfirmEnabled(enabled) {
 }
 function syncAttackConfirmToggle() {
     try {
-        const box = typeof document !== 'undefined' && document.getElementById ? document.getElementById('attackConfirmToggle') : null;
-        if (box) box.checked = attackConfirmEnabled();
+        const enabled = attackConfirmEnabled();
+        const menu = typeof document !== 'undefined' && document.getElementById ? document.getElementById('attackConfirmToggle') : null;
+        if (menu) menu.checked = enabled;
+        // ⚡ v13.244: синхронизируем переключатели, включая те, что в бою.
+        document.querySelectorAll('[data-attack-confirm-toggle]').forEach(el => { el.checked = enabled; });
     } catch (e) {}
 }
 // Сколько гранат нужно в связке, чтобы пробить известную броню (7 мм за гранату).

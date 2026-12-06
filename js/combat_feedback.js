@@ -9,13 +9,44 @@ function setCombatDetailedReports(enabled) {
 }
 function buildCombatFeedbackControls() {
     const box = document.createElement('section'); box.className = 'combat-feedback-controls';
+    // ⚡ v13.244: переключатель подтверждения атаки доступен прямо в бою —
+    //    чтобы игрок мог отключить окно «Перед атакой» в любой момент,
+    //    а не только в главном меню «☰ Ещё». Синхронизируется с menu-toggle.
+    const confirmLabel = document.createElement('label');
+    const confirmInput = document.createElement('input');
+    confirmInput.type = 'checkbox'; confirmInput.checked = attackConfirmEnabled(); confirmInput.dataset.attackConfirmToggle = '1';
+    confirmInput.addEventListener('change', () => setAttackConfirmEnabled(confirmInput.checked));
+    confirmLabel.append(confirmInput, document.createTextNode(' Подтверждать каждую атаку (окно «Перед атакой»)'));
     const label = document.createElement('label'), input = document.createElement('input');
     input.type = 'checkbox'; input.checked = combatDetailedReportsEnabled(); input.dataset.combatDetailToggle = '1';
     input.addEventListener('change', () => setCombatDetailedReports(input.checked));
     label.append(input, document.createTextNode(' Подробный отчёт после каждой моей атаки'));
     const history = document.createElement('button'); history.type = 'button'; history.textContent = 'Журнал атак / подробности';
     history.addEventListener('click', () => showCombatReportHistory());
-    box.append(label, history); return box;
+    box.append(confirmLabel, label, history); return box;
+}
+// v13.244: глоссарий по механикам — новичку не надо искать правила, чтобы понять
+//    термины. Свёрнутый блок в «Сводке/инструментах» боя и в «Ещё» на оперативной карте.
+function buildMechanicsGlossary() {
+    const box = document.createElement('details'); box.className = 'mechanics-glossary'; box.id = 'mechanicsGlossary';
+    const sum = document.createElement('summary'); sum.textContent = '📘 Механики — что означает';
+    const list = document.createElement('ul'); list.className = 'glossary-list';
+    const items = [
+        ['ОД', 'Действенные очки отряда на ход. Тратятся на движение и действия; огонь бронетехники и ДОТа — без ОД.'],
+        ['Подавление', 'Состояние от огня: отряд не двигается, стрельба −2. Снимается автоматически.'],
+        ['Пробитие', 'Способность орудия поразить броню. При меньшем пробитии снаряд не проникает в машину.'],
+        ['Сектор амбразуры', 'Направление, в котором ДОТ может стрелять из пулемёта или орудия.'],
+        ['Дух и ОЗ', 'Боевой дух влияет на подавление и меткость; у бойцов личное количество ОЗ.'],
+        ['Туман войны', 'Противник скрыт, пока не обнаружен — его статы и состав не видны.'],
+        ['Маскировка', 'Скрытность в лесу, кустах или на камнях; раскрывается движением или стрельбой.']
+    ];
+    items.forEach(([term, def]) => {
+        const li = document.createElement('li');
+        const b = document.createElement('b'); b.textContent = term;
+        li.append(b, document.createTextNode(' — ' + def));
+        list.append(li);
+    });
+    box.append(sum, list); return box;
 }
 function recordCombatFeedback(kind, result, options) {
     options = options || {};
