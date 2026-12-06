@@ -32044,6 +32044,27 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
         return Number(getAP(squadIdx)) <= 0;
       } catch (e) { return false; }
     }
+    // v13.244 (§2.3): отряд, у которого ещё есть ОД в своей фазе — «готов к
+    //   действию». Чисто читающая проверка (обратная к tacticalSquadDimmedForNoAP),
+    //   используется для лёгкой подсветки «кто ещё может действовать».
+    function tacticalSquadActionReady(squad, squadIdx) {
+      try {
+        if (!squad || !Number.isInteger(squadIdx) || squadIdx < 0) return false;
+        if (squad.isDestroyed || squad.isRetreated || squad.isSurrendered) return false;
+        const map = appData && appData.map;
+        if (!map || (map.activeSide && map.activeSide !== 'player')) return false;
+        if (appData.currentBattleId) {
+          const battle = typeof getCurrentBattleRecord === 'function' ? getCurrentBattleRecord() : null;
+          const p = battle && battle.placement;
+          if (p && p.phase !== 'done') return false;
+        } else {
+          if (typeof inStandaloneBattle === 'undefined' || !inStandaloneBattle) return false;
+          if (!(appData._standaloneSetup && appData._standaloneSetup.started)) return false;
+        }
+        if (typeof getAP !== 'function') return false;
+        return Number(getAP(squadIdx)) > 0;
+      } catch (e) { return false; }
+    }
     // v13.244 (§6): «нет ОД» — значок для пехотных отрядов, у которых очки действий
     //    истрачены (движение и действия требуют ОД; у техники/ДОТа смысл ОД другой).
     //    Чисто читающая проверка, без побочных эффектов.
@@ -32245,6 +32266,22 @@ if (squadIds.length > 0) {
     // ⚡ v13.226: отряд, потративший все ОД в свою фазу, рисуется приглушённым —
     //    сразу видно, кто ещё может действовать.
     const dimNoAp = tacticalSquadDimmedForNoAP(squad, appData.squads.indexOf(squad));
+    // v13.244 (§2.3): мягкая подсветка отряда, у которого ещё есть ОД в своей
+    //   фазе — «кто ещё может действовать» видно с одного взгляда. Не дублирует
+    //   луны (они показывают количество), а лишь выделение готовых.
+    if (!dimNoAp && typeof tacticalSquadActionReady === 'function' &&
+        tacticalSquadActionReady(squad, appData.squads.indexOf(squad))) {
+      ctx.save();
+      const glowR = iconSize * 0.92;
+      const glow = ctx.createRadialGradient(drawX, drawY, iconSize * 0.28, drawX, drawY, glowR);
+      glow.addColorStop(0, 'rgba(245, 197, 66, 0.30)');
+      glow.addColorStop(1, 'rgba(245, 197, 66, 0.00)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(drawX, drawY, glowR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
     ctx.save();
     if (dimNoAp) ctx.globalAlpha = TACTICAL_NO_AP_ICON_ALPHA;
     // ⚡ v13.021: иконки через кэш (до загрузки — символ, после — перерисовка)
