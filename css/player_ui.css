@@ -279,8 +279,13 @@
 /* v13.221: quiet combat feedback and an unfilled, selected-weapon range. */
 .combat-feedback-controls { display:flex; flex-wrap:wrap; gap:8px; padding:10px 0; align-items:center; }
 .combat-feedback-controls label { display:flex; gap:8px; align-items:center; min-height:44px; }
-.combat-range-control { display:flex; flex-wrap:wrap; align-items:center; gap:6px; color:#60dcff; }
-.combat-range-control select { max-width:100%; min-height:44px; }
+.combat-range-control { display:flex; flex-wrap:wrap; align-items:center; gap:8px; color:#60dcff; }
+.combat-range-main { font-size:.92rem; }
+.combat-range-weapon { color:#f1c40f; }
+/* v13.244 (§2.4): выбор оружия — маленький сворачиваемый элемент, не громоздкий select. */
+.combat-range-picker { display:inline-flex; }
+.combat-range-picker summary { cursor:pointer; padding:2px 8px; border:1px solid #60dcff; border-radius:6px; font-size:.78rem; color:#60dcff; }
+.combat-range-picker select { max-width:100%; min-height:36px; }
 .combat-range-hint { display:block; margin:4px 0 8px; color:#bbb; }
 #combatReportDialog { background:#202a33; color:#eee; border:2px solid #60dcff; border-radius:12px; width:min(680px,calc(100vw - 24px)); max-height:85dvh; box-sizing:border-box; overflow:auto; overflow-wrap:anywhere; }
 #combatReportDialog::backdrop { background:#0009; }

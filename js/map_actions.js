@@ -11,7 +11,7 @@
 //
 //   Атака: кнопка → «выберите отряд противника» (клик по врагу на карте или
 //   кнопка в списке целей) → дистанция и укрытие подставляются автоматически
-//   → выполняется ТА ЖЕ функция, что и во вкладке «⚡ Бой» (тратит ОД, патроны,
+//   → выполняется ТА ЖЕ функция, что и во вкладке «Отряды» (тратит ОД, патроны,
 //   учитывает карточки/модификаторы, лимиты выстрелов) → результат
 //   (попадания / урон / пробития) АВТОМАТИЧЕСКИ применяется к выбранному
 //   отряду противника: 1 ед. урона = −1 ОЗ случайному живому бойцу
@@ -103,7 +103,7 @@ var MAP_ACTION_DEFS = [
       show: s => (s.atRifleGrenades || 0) > 0 }
 ];
 
-// Отряд выбран на карте (клик) → он же становится активным во вкладке «⚡ Бой»
+// Отряд выбран на карте (клик) → он же становится активным во вкладке «Отряды»
 //    (действия с карты выполняются функциями этой вкладки для currentSquad)
 function mapActionsOnSelect(idx) {
     if (typeof mapCloseQuickActionMenu === 'function') mapCloseQuickActionMenu();
@@ -1655,9 +1655,9 @@ function mapPickTarget(enemyIdx) {
     appData.map.pendingMapAttack = null;
     appData.map.attackTargetEnemyIdx = null;
     if (!appData.map.lastAttackOutcome) {
-        const whyRaw = err ? err.message : (mapActionLastLogLine() || 'см. лог во вкладке «⚡ Бой»');
+        const whyRaw = err ? err.message : (mapActionLastLogLine() || 'см. лог во вкладке «Отряды»');
         // ⚡ v13.215 (п.8): подстраховка — в панель действия попадает только текст
-        const why = String(whyRaw).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() || 'см. лог во вкладке «⚡ Бой»';
+        const why = String(whyRaw).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() || 'см. лог во вкладке «Отряды»';
         appData.map.lastAttackOutcome = { text: `⚠️ Действие «${def.label || pa.type}» не выполнено: ${why}` };
         mapActionInfo(appData.map.lastAttackOutcome.text, '#e74c3c');
     }
@@ -1974,7 +1974,7 @@ function applyVehicleHitToEnemy(enemy, loc, penMM, res, shooterName, aim) {
     }
 }
 
-// Вызывается из функций атаки вкладки «⚡ Бой» (после подсчёта результата).
+// Вызывается из функций атаки вкладки «Отряды» (после подсчёта результата).
 // Без выбранной цели (attackTargetEnemyIdx) — ничего не делает (старый порядок).
 // ⚡ v13.232: осколочный выстрел (орудие, миномёт, танковая пушка) по расчёту ПТО:
 //    каждое попадание с шансом 1 из 10 (d10 = 10) выводит из строя само орудие,

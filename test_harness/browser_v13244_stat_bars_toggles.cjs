@@ -44,6 +44,12 @@ const root = path.resolve(__dirname, '..');
       });
       await page.waitForFunction(() => document.body.classList.contains('player-tactical'));
 
+      // §3: battle tab renamed to «Отряды»; award button hidden while a battle is active.
+      const liveTabLabel = await page.locator('.tablinks[onclick*="battleTab"]').textContent();
+      assert(/Отряды/.test(liveTabLabel), 'battle tab renamed to Отряды');
+      const awardButtonsLive = await page.locator('#battleTab button[onclick*="assignAwardToFighter("]:visible').count();
+      assert.equal(awardButtonsLive, 0, 'award button hidden while battle active (§3)');
+
       // Open the action panel for the first placed own squad.
       const idx = await page.evaluate(() => {
         const i = appData.squads.findIndex(s => s && s.hexPos && (s.fighters || []).length);
@@ -67,6 +73,18 @@ const root = path.resolve(__dirname, '..');
       // Each bar has a track fill (where a capacity exists) or a value.
       const fills = await page.locator('#battleMapActionPanel .stat-fill').count();
       assert(fills >= 1, 'at least one stat has a scaled fill');
+
+      // 1c) §2.4 range outline: default weapon + range shown, picker collapsed.
+      const rangeMain = page.locator('#battleMapActionPanel .combat-range-main');
+      assert(await rangeMain.count() >= 1, 'range outline shows weapon + range by default');
+      const rangeText = await rangeMain.first().textContent();
+      assert(/Пунктир дальности/.test(rangeText), 'range outline labelled');
+      assert(/гекс|вся карта/.test(rangeText), 'range value shown');
+      // The weapon picker is a collapsed <details>, not a wide select.
+      const rangePicker = page.locator('#battleMapActionPanel .combat-range-picker');
+      if (await rangePicker.count() > 0) {
+        assert(await page.evaluate(() => document.querySelector('#battleMapActionPanel .combat-range-picker').hasAttribute('open') === false), 'weapon picker collapsed by default');
+      }
 
       // 1b) Bottom action bar (§2.1): core actions with AP cost always at hand.
       const bar = page.locator('#tacticalActionBar');
@@ -110,25 +128,24 @@ const root = path.resolve(__dirname, '..');
       const glossaryText = await glossary.textContent();
       assert(/ОД/.test(glossaryText) && /Подавление/.test(glossaryText) && /Пробитие/.test(glossaryText), 'glossary covers core mechanics');
 
-      // 6) §6 badges: the legend generator lists the new no-AP / melee-locked markers
-      //    and the icon files are served.
+      // 6) §6 badges: the legend lists the melee-locked marker and the icon is
+      //    served. The no-AP hourglass was removed (training rev. point 2): a squad
+      //    with 0 AP dims its icon instead of showing a marker.
       const legendText = await page.evaluate(() => (typeof tacticalStatusLegendHtml === 'function') ? tacticalStatusLegendHtml() : '');
-      assert(/Нет ОД/.test(legendText), 'legend includes no-AP marker');
       assert(/Связан рукопашной/.test(legendText), 'legend includes melee-locked marker');
-      // A player infantry squad with 0 AP shows the no_ap marker in its status list.
-      const noApMarker = await page.evaluate((i) => {
+      assert(!/Нет ОД/.test(legendText), 'legend no longer advertises the no-AP marker');
+      // A player squad with 0 AP has no no_ap marker; dimming is the mechanism
+      // (tacticalSquadDimmedForNoAP), which only activates in a started battle.
+      const dimsWhenNoAp = await page.evaluate((i) => {
         const s = appData.squads[i];
+        const hasFn = (typeof tacticalSquadDimmedForNoAP === 'function');
+        const marker = tacticalSquadStatusList(s, 'player').some(x => x.id === 'no_ap');
         actionPoints[i] = { ap: 0, maxAp: 4 };
-        const ids = tacticalSquadStatusList(s, 'player').map(x => x.id);
         actionPoints[i] = { ap: 4, maxAp: 4 };
-        return ids.includes('no_ap');
+        return { hasFn, marker };
       }, idx);
-      assert(noApMarker, 'squad with 0 AP shows the no_ap marker');
-      const noApOk = await page.evaluate(async () => {
-        const img = new Image(); img.src = 'images/status/no_ap.png';
-        return img.decode ? await img.decode().then(() => true).catch(() => false) : img.complete;
-      });
-      assert(noApOk, 'no_ap icon loads');
+      assert(dimsWhenNoAp.hasFn === true, 'dimming mechanism (tacticalSquadDimmedForNoAP) exists');
+      assert(dimsWhenNoAp.marker === false, 'squad with 0 AP has no no_ap marker');
       const meleeOk = await page.evaluate(async () => {
         const img = new Image(); img.src = 'images/status/melee_locked.png';
         return img.decode ? await img.decode().then(() => true).catch(() => false) : img.complete;

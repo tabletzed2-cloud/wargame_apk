@@ -27,10 +27,11 @@ ok('main menu: Continue + new Battle/Campaign + Online, the rest under «Ещё�
     .filter(m => !/hidden/.test(m[0])).map(m => m[1].trim());
   const topLevel = menu.slice(0, menu.indexOf('<details'));
   const topButtons = [...topLevel.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map(m => m[1].trim());
-  assert.deepEqual(topButtons, ['▶ Продолжить', '⚡ Бой', '🎓 Обучение', '🎖️ Кампания', '⚔️ Играть онлайн']);
+  assert.deepEqual(topButtons, ['▶ Продолжить', '⚡ Бой', '🎓 Обучение', '🗺️ Обучение: кампания', '🎖️ Кампания', '⚔️ Играть онлайн']);
   assert.match(topLevel, /id="btnContinueMenu"[^>]*onclick="continueLastSession\(\)"/);
   assert.match(topLevel, /onclick="newStandaloneBattleFromMenu\(\)"/);
   assert.match(topLevel, /onclick="newCampaignFromMenu\(\)"/);
+  assert.match(topLevel, /id="btnCampaignTrainingMenu"[^>]*onclick="newCampaignTrainingFromMenu\(\)"/);
   const more = menu.slice(menu.indexOf('<details'), menu.indexOf('</details>'));
   for (const label of ['📖 Правила', '📜 История', '🔄 Обновить игру (свежая версия)', '🗑️ Сбросить все данные', '🚪 Выход'])
     assert.ok(more.includes(label), label + ' under «Ещё»');

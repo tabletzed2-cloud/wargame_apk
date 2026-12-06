@@ -26,9 +26,8 @@
                    hint: 'Осталось 20 % боекомплекта или меньше — пора пополнить.' },
     suppressed:  { icon: 'images/status/suppressed.png',  fallback: '💫', label: 'Подавлен',
                    hint: 'Отряд прижат к земле: не двигается, стреляет хуже.' },
-    // v13.244 (§6): раздельные значки «нет ОД» и «связан рукопашной».
-    no_ap:        { icon: 'images/status/no_ap.png',        fallback: '⏳', label: 'Нет ОД',
-                   hint: 'Очки действий истрачены: отряд больше не может двигаться или действовать в этой фазе.' },
+    // v13.244 (§6): значок «связан рукопашной». «Нет ОД» не показываем —
+    //    достаточно бледнения иконки (tacticalSquadDimmedForNoAP).
     melee_locked: { icon: 'images/status/melee_locked.png', fallback: '⚔️', label: 'Связан рукопашной',
                    hint: 'Отряд в рукопашной: может только атаковать или отступить из боя.' }
   };
@@ -134,9 +133,8 @@
     }
     const suppressed = fn('tacticalSquadIsSuppressed') ? call('tacticalSquadIsSuppressed', squad) : squad.suppressed;
     if (suppressed) push('suppressed', suppressionDetail(squad));
-    // v13.244 (§6): раздельные значки «нет ОД» (только свои — ОД игрока) и
-    //    «связан рукопашной» (видно обеим сторонам).
-    if (own && call('tacticalSquadNoAP', squad)) push('no_ap', 'ОД истрачены');
+    // v13.244 (§6): значок «связан рукопашной» (видно обеим сторонам).
+    //    «Нет ОД» не показываем: иконка бледнеет, и этого достаточно.
     if (fn('tacticalIsMeleeEngaged') && call('tacticalIsMeleeEngaged', squad)) push('melee_locked', 'в рукопашной');
     return out;
   }
