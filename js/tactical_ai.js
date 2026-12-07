@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.248
+// ⚡ BUILD-МАРКЕР: v13.249
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -1119,7 +1119,7 @@
       if (!alive(squad) || tacticalIsMeleeEngaged(squad)) break;
     }
     if (alive(squad) && !tacticalIsMeleeEngaged(squad)) {
-      // ⚡ v13.248 (замечание 2): враги обучения одиночного боя неподвижны —
+      // ⚡ v13.249 (замечание 2): враги обучения одиночного боя неподвижны —
       //    пропускаем движение (movementPlan/moveSquad/адреналин), но оставляем
       //    огонь (fire loop и followup-обстрел уже произошли/произойдут).
       const immobile = !!squad._trainingImmobile;

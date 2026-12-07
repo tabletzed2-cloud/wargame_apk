@@ -38,35 +38,48 @@ const root = path.resolve(__dirname, '..');
     page.on('dialog', d => d.dismiss());
     await page.goto(`http://127.0.0.1:${server.address().port}/`, {waitUntil:'load'});
 
-    // ============ Point 1: training map — hex 8.8 forest, road through the map ============
+    // ============ Point 1: training uses the campaign map of hex 8.8, unchanged ============
     await page.evaluate(() => newTrainingFromMenu());
     await page.waitForFunction(() => appData._trainingMode === true);
     await page.waitForFunction(() => (appData.squads || []).length > 0 && ((appData.map && appData.map.enemySquads) || []).length > 0);
+
+    // The raw campaign map file, to prove the training map is loaded as-is.
+    const rawMap = await page.evaluate(async () => {
+      const r = await fetch('maps/Карты Валенсия/8.8 лес-дорога.json', { cache: 'no-cache' });
+      return r.ok ? await r.json() : null;
+    });
+    assert.ok(rawMap && rawMap.grid, 'campaign map file «8.8 лес-дорога» exists and has a grid');
 
     const mapInfo = await page.evaluate(() => {
       const g = (appData.map && appData.map.grid) || {};
       const enemies = (appData.map && appData.map.enemySquads) || [];
       return {
-        hex88: (g['8,8'] || {}).type || null,
-        road10: (g['10,10'] || {}).type || null,
-        road10b: (g['8,10'] || {}).type || null,
-        waterWest: (g['2,10'] || {}).type || null,
-        waterEast: (g['15,10'] || {}).type || null,
-        trench108: (g['10,8'] || {}).type || null,
+        hex78: (g['7,8'] || {}).type || null,
+        hex108: (g['10,8'] || {}).type || null,
+        road016: (g['0,16'] || {}).type || null,
         enemyCount: enemies.length,
         enemyImmobile: enemies.every(e => e && e._trainingImmobile === true),
-        enemyOn108: enemies.filter(e => e && Array.isArray(e.hexPos) && Number(e.hexPos[0]) === 10 && Number(e.hexPos[1]) === 8).length,
+        foxholeEnemyOnHex: enemies.filter(e => e && Array.isArray(e.hexPos) && Number(e.hexPos[0]) === 7 && Number(e.hexPos[1]) === 8).length,
+        encircleEnemyOnHex: enemies.filter(e => e && Array.isArray(e.hexPos) && Number(e.hexPos[0]) === 9 && Number(e.hexPos[1]) === 6).length,
       };
     });
-    assert.strictEqual(mapInfo.hex88, 'forest', 'hex 8.8 is forest');
-    assert.strictEqual(mapInfo.road10, 'road', 'hex 10.10 is road (road corridor)');
-    assert.strictEqual(mapInfo.road10b, 'road', 'hex 8.10 is road (road corridor)');
-    assert.strictEqual(mapInfo.waterWest, 'water', 'west end of the road at 2.10 is water');
-    assert.strictEqual(mapInfo.waterEast, 'water', 'east end of the road at 15.10 is water');
-    assert.strictEqual(mapInfo.trench108, 'trenches', 'foxhole hex 10.8 still has terrain trenches');
+    assert.strictEqual(mapInfo.hex78, 'trenches', "hex 7.8 is the map's own trench hex (foxhole)");
+    assert.strictEqual(mapInfo.hex108, 'bushes', "hex 10.8 is NOT modified (still bushes from the campaign map)");
+    assert.strictEqual(mapInfo.road016, 'road', "the map's road hex 0.16 is present");
+    // Spot-compare the training grid against the raw file — nothing was changed.
+    const gridMatches = await page.evaluate((raw) => {
+      const g = appData.map.grid;
+      const keys = Object.keys(raw.grid);
+      for (const k of keys) {
+        if ((g[k] || {}).type !== (raw.grid[k] || {}).type) return { k, got: (g[k] || {}).type, want: (raw.grid[k] || {}).type };
+      }
+      return null;
+    }, rawMap);
+    assert.strictEqual(gridMatches, null, 'training grid is byte-identical to the campaign map (no terrain changes)');
     assert.strictEqual(mapInfo.enemyCount, 2, 'still exactly 2 enemy squads');
     assert.ok(mapInfo.enemyImmobile, 'training enemies still flagged _trainingImmobile');
-    assert.ok(mapInfo.enemyOn108 >= 1, 'an enemy squad still stands on the foxhole hex 10.8');
+    assert.ok(mapInfo.foxholeEnemyOnHex >= 1, 'an enemy squad stands on the foxhole hex 7.8');
+    assert.ok(mapInfo.encircleEnemyOnHex >= 1, 'an enemy squad stands on the encirclement hex 9.6');
 
     // ============ Point 2: terrain step explains cover ============
     const terrainStep = await page.evaluate(() => {
@@ -84,6 +97,8 @@ const root = path.resolve(__dirname, '..');
       const done = TRAINING_STEPS.find(s => s.id === 'done');
       return {
         ids,
+        terrainIdx: ids.indexOf('terrain'),
+        detectionIdx: ids.indexOf('detection'),
         encircleIdx: ids.indexOf('encircle'),
         fireIdx: ids.indexOf('fire'),
         hqTitle: hq.title, hqText: hq.text,
@@ -93,6 +108,10 @@ const root = path.resolve(__dirname, '..');
     });
     assert(stepsInfo.encircleIdx >= 0 && stepsInfo.fireIdx >= 0 && stepsInfo.encircleIdx < stepsInfo.fireIdx,
       'encircle step comes before the fire step');
+    assert(stepsInfo.detectionIdx >= 0, 'training guide has a detection step');
+    assert(stepsInfo.terrainIdx >= 0 && stepsInfo.detectionIdx > stepsInfo.terrainIdx,
+      'detection step comes after the terrain step');
+    assert(stepsInfo.detectionIdx < stepsInfo.encircleIdx, 'detection step comes before the encircle step');
     assert.strictEqual(stepsInfo.hqTitle, 'Штаб взвода', 'hq step title is Штаб взвода (not Штаб батальона)');
     assert(!/штаб батальона/i.test(stepsInfo.hqTitle), 'hq step does not mention battalion HQ');
     assert(/15/.test(stepsInfo.hqText) && /не суммир/i.test(stepsInfo.hqText), 'hq step describes +15 morale boost without stacking');
@@ -100,6 +119,27 @@ const root = path.resolve(__dirname, '..');
     assert(!/штаб батальона/i.test(stepsInfo.binText), 'binoculars step does not mention battalion HQ');
     assert(/Уничтожив два вражеских отряда/.test(stepsInfo.doneText), 'done step says «Уничтожив два вражеских отряда»');
     assert(!/двух вражеских отрядов/.test(stepsInfo.doneText), 'done step no longer says «двух вражеских отрядов»');
+
+    // The detection step explains detection and hidden movement.
+    const detStep = await page.evaluate(() => {
+      const step = TRAINING_STEPS.find(s => s.id === 'detection');
+      return step ? step.text : '';
+    });
+    assert(/обнаруж/i.test(detStep) && /скрыт/i.test(detStep), 'detection step explains detection and hidden movement');
+    assert(/местность|лес|окоп/i.test(detStep), 'detection step explains terrain influence on detection');
+    // Completion: the «🥷 Скрытный темп» toggle is on.
+    const detDoneBefore = await page.evaluate(() => {
+      const step = TRAINING_STEPS.find(s => s.id === 'detection');
+      return trainingStepDone(step);
+    });
+    assert.strictEqual(detDoneBefore, false, 'detection step not done before crouch mode');
+    await page.evaluate(() => { appData.map.isCrouchMode = true; });
+    const detDoneAfter = await page.evaluate(() => {
+      const step = TRAINING_STEPS.find(s => s.id === 'detection');
+      return trainingStepDone(step);
+    });
+    assert.strictEqual(detDoneAfter, true, 'detection step completes when скрытный темп is enabled');
+    await page.evaluate(() => { appData.map.isCrouchMode = false; });
 
     // The encirclement task names the hexes to occupy.
     const encircleStep = await page.evaluate(() => {

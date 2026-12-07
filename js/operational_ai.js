@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.248
+// ⚡ BUILD-МАРКЕР: v13.249
 /* Single-player campaign AI. This script intentionally does nothing in online games. */
 function isOfflineCampaignAIEnabled() {
     const campaign = (typeof appData !== 'undefined' && appData) ? appData.campaign : null;
@@ -960,7 +960,7 @@ function processOfflineCampaignAI() {
                 return;
             }
         }
-        // ⚡ v13.248 (замечание 3): пассивный враг обучения — не двигается по
+        // ⚡ v13.249 (замечание 3): пассивный враг обучения — не двигается по
         //    оперативной карте, стреляет только по ближайшей цели (если она в
         //    радиусе). Контактный бой и вступление в идущий бой выше сохранены.
         if (unit._trainingPassive) {
