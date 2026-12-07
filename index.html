@@ -6874,12 +6874,12 @@ function notifyUnitVehicleStatusOnSelect(unit) {
 }
 function showOpUnitInfoPopup(unit) {
     if (!unit) return;
+    notifyUnitVehicleStatusOnSelect(unit);
     // ⚡ v13.247 (замечание 7): на этапе приказов карточка юнита открывается
     //    рядом с выбранным юнитом — гид уступает, чтобы не перекрывал выбор
     //    и кнопку «Приказ».
     if (appData && appData.campaign && appData.campaign.opSetupStage === 'orders' &&
         typeof campaignTrainingYieldGuide === 'function') campaignTrainingYieldGuide('unit');
-    notifyUnitVehicleStatusOnSelect(unit);
     let popup = document.getElementById('opUnitInfoPopup');
     if (!popup) {
         popup = document.createElement('aside'); popup.id = 'opUnitInfoPopup'; popup.setAttribute('role', 'complementary');
