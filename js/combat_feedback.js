@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.246
+// ⚡ BUILD-МАРКЕР: v13.247
 // Presentation only: no dice, AP spending, target discovery or rule changes.
 function combatDetailedReportsEnabled() {
     try { return localStorage.getItem('wargame.detailedCombatReports') === 'true'; } catch (e) { return false; }

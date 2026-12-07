@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.246
+// ⚡ BUILD-МАРКЕР: v13.247
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -1119,19 +1119,26 @@
       if (!alive(squad) || tacticalIsMeleeEngaged(squad)) break;
     }
     if (alive(squad) && !tacticalIsMeleeEngaged(squad)) {
-      const underGun = aiShouldUseVehicleManeuvering(squad);
-      if (underGun) squad.tacticalManeuveringThisPhase = true;
-      let plan = movementPlan(squad, index);
-      if (!plan && underGun) plan = movementPlan(squad, index, 'evasive');
-      if (plan && plan.doctrine === 'fallback' && deployDefensiveSmoke(squad, index)) {
-        stats.smoke++;
-        plan = movementPlan(squad, index);
+      // ⚡ v13.247 (замечание 2): враги обучения одиночного боя неподвижны —
+      //    пропускаем движение (movementPlan/moveSquad/адреналин), но оставляем
+      //    огонь (fire loop и followup-обстрел уже произошли/произойдут).
+      const immobile = !!squad._trainingImmobile;
+      const underGun = !immobile && aiShouldUseVehicleManeuvering(squad);
+      let movedNow = false;
+      if (!immobile) {
+        if (underGun) squad.tacticalManeuveringThisPhase = true;
+        let plan = movementPlan(squad, index);
+        if (!plan && underGun) plan = movementPlan(squad, index, 'evasive');
+        if (plan && plan.doctrine === 'fallback' && deployDefensiveSmoke(squad, index)) {
+          stats.smoke++;
+          plan = movementPlan(squad, index);
+        }
+        movedNow = !!(plan && moveSquad(squad, index, plan));
+        if (movedNow) stats.moves++;
+        tryAdrenalineStep(squad,index,stats);
+        // БТР, который больше не может продвинуться к рубежу, высаживает десант на месте.
+        disembarkBtrPassengerWhenUseful(squad, { force: delivering && !movedNow });
       }
-      const movedNow = !!(plan && moveSquad(squad, index, plan));
-      if (movedNow) stats.moves++;
-      tryAdrenalineStep(squad,index,stats);
-      // БТР, который больше не может продвинуться к рубежу, высаживает десант на месте.
-      disembarkBtrPassengerWhenUseful(squad, { force: delivering && !movedNow });
       let followup = 0;
       while (followup < (freeFire ? 8 : 2) && canAct() && !tacticalIsMeleeEngaged(squad)) {
         const shot = selectShot(squad, index, refused);
