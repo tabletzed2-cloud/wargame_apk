@@ -51,7 +51,7 @@
 #opCommandMenu {
   display: none;
   position: fixed;
-  z-index: 1300;
+  z-index: 1910;
   width: min(330px, calc(100vw - 24px));
   max-height: min(72vh, 560px);
   overflow: auto;
@@ -81,7 +81,7 @@
 #opQuickActions {
   display: none;
   position: fixed;
-  z-index: 1200;
+  z-index: 1905;
   left: 50%;
   bottom: max(8px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
@@ -374,7 +374,9 @@ body.op-show-place-select #opPlaceSelectWrap { display: block !important; }
   margin: 0 52px;
 }
 #opMapWorkspace > #opMapContainer { flex: 1 1 0; min-width: 0; width: auto !important; }
-.op-side-panel { display: none; box-sizing: border-box; flex: 0 0 min(270px, 26vw); min-width: 220px; max-width: 320px; max-height: 82vh; overflow: auto; padding: 8px; border: 1px solid #536878; border-radius: 8px; background: #18232d; color: #ecf0f1; }
+.op-side-panel { display: none; box-sizing: border-box; flex: 0 0 min(270px, 26vw); min-width: 220px; max-width: 320px; max-height: 82vh; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: 8px; border: 1px solid #536878; border-radius: 8px; background: #18232d; color: #ecf0f1; }
+/* v13.246: кнопки выдачи связи налегают на низ панели — на телефоне они всегда под рукой. */
+#communicationPanel .op-comm-actions { position: sticky; bottom: 0; z-index: 2; display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 0 2px; background: linear-gradient(to top, #1a1a2e 72%, rgba(26,26,46,0)); }
 #opMapWorkspace.op-left-open #opLeftSidePanel,
 #opMapWorkspace.op-right-open #opRightSidePanel { display: block; }
 .op-side-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 7px; color: #f1c40f; }
