@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.245 — операция</title>
+  <title>Боевой модуль v13.246 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -23,7 +23,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.245</h1>
+    <h1>⚔️ Боевой модуль v13.246</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -43,7 +43,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.245</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.246</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -90,7 +90,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.245 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.246 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -758,7 +758,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.245';
+var APP_VERSION = 'v13.246';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -1244,7 +1244,7 @@ function trainingSeedScenario() {
     const enemyUnit = cat(enemyFaction).find(u => u && battleBuilderCategory(u) === 'Пехота');
     if (enemyUnit && typeof battleBuilderAdd === 'function') battleBuilderAdd(enemyUnit, 'enemy');
 }
-// ⚡ v13.245 (замечание 8): на карте обучения ставим разные типы местности,
+// ⚡ v13.246 (замечание 8): на карте обучения ставим разные типы местности,
 //    чтобы игрок видел разницу в цене движения. Только на свободные гексы.
 function trainingInjectTerrain() {
     try {
@@ -1552,6 +1552,32 @@ function campaignTrainingShowStageModal(force) {
     campaignTrainingGuide.modalShown[step.stage] = true;
     try { showCampaignTutorialStage(step.stage, true); } catch (e) {}
 }
+// v13.246: гид уступает место, когда открывается меню этапа — иначе на телефоне
+//   он перекрывает кнопки связи, меню раздачи карт и «Приказ». Свернутый гид
+//   остаётся виден шапкой и можно развернуть кнопкой.
+function campaignTrainingYieldGuide(reason) {
+    if (!campaignTrainingGuide) return;
+    if (campaignTrainingGuide.collapsed) return;
+    campaignTrainingGuide.collapsed = true;
+    campaignTrainingGuide.yielded = true;
+    const panel = document.getElementById('campaignTrainingGuidePanel');
+    if (panel) {
+        panel.classList.add('is-collapsed');
+        const btn = panel.querySelector('.training-guide-collapse');
+        if (btn) btn.textContent = '+';
+    }
+    if (reason) { try { setMapMessage('🎓 Гид свернут, чтобы освободить меню этапа. Развернуть можно шапкой гида.', '#8fd3ff'); } catch (e) {} }
+}
+function toggleCampaignTrainingGuide() {
+    if (!campaignTrainingGuide) return;
+    const panel = document.getElementById('campaignTrainingGuidePanel');
+    if (!panel) return;
+    campaignTrainingGuide.collapsed = !campaignTrainingGuide.collapsed;
+    if (!campaignTrainingGuide.collapsed) campaignTrainingGuide.yielded = false;
+    panel.classList.toggle('is-collapsed', campaignTrainingGuide.collapsed);
+    const btn = panel.querySelector('.training-guide-collapse');
+    if (btn) btn.textContent = campaignTrainingGuide.collapsed ? '+' : '—';
+}
 function renderCampaignTrainingGuide() {
     if (!campaignTrainingGuide) return;
     let panel = document.getElementById('campaignTrainingGuidePanel');
@@ -1570,7 +1596,7 @@ function renderCampaignTrainingGuide() {
         <div class="training-guide-head">
           <b>🎓 Обучение · кампания · шаг ${campaignTrainingGuide.idx + 1} из ${total}</b>
           <div class="training-guide-dots">${dots}</div>
-          <button type="button" class="training-guide-collapse" onclick="document.getElementById('campaignTrainingGuidePanel').classList.toggle('is-collapsed')">—</button>
+          <button type="button" class="training-guide-collapse" onclick="toggleCampaignTrainingGuide()" title="Свернуть или развернуть гид обучения">—</button>
         </div>
         <div class="training-guide-body">
           <h3>${step.title}</h3>
@@ -3280,6 +3306,9 @@ function openInitialCardDistributionStage() {
   overlay.scrollTop = 0;
   if (campaign) campaign.initialCardStageMinimized = false;
   if (typeof updateInitialCardStageRestoreBar === 'function') updateInitialCardStageRestoreBar();
+  // ⚡ v13.246 (замечание 3): гид уступает меню раздачи карт — иначе на
+  //    телефоне он перекрывает меню и выбор юнита для выдачи карт.
+  if (typeof campaignTrainingYieldGuide === 'function') campaignTrainingYieldGuide('cards');
   return true;
 }
 function initialCardBriefingHtml() {
@@ -6658,6 +6687,11 @@ function notifyUnitVehicleStatusOnSelect(unit) {
 }
 function showOpUnitInfoPopup(unit) {
     if (!unit) return;
+    // ⚡ v13.246 (замечание 7): на этапе приказов карточка юнита открывается
+    //    рядом с выбранным юнитом — гид уступает, чтобы не перекрывал выбор
+    //    и кнопку «Приказ».
+    if (appData && appData.campaign && appData.campaign.opSetupStage === 'orders' &&
+        typeof campaignTrainingYieldGuide === 'function') campaignTrainingYieldGuide('unit');
     notifyUnitVehicleStatusOnSelect(unit);
     let popup = document.getElementById('opUnitInfoPopup');
     if (!popup) {
@@ -7621,7 +7655,7 @@ function handleOpMapClick(e) {
     );
 
        if (clickedUnit) {
-      // ⚡ v13.245 (замечание 6): на этапе связи выбор юнита не открывает
+      // ⚡ v13.246 (замечание 6): на этапе связи выбор юнита не открывает
       //    карточку отряда (opUnitInfoPopup) — она перекрывает панель связи,
       //    где нужно выбрать получатель рации/телефона. Юнит всё равно
       //    выбирается для выдачи, но карточку не показываем.
@@ -40924,12 +40958,15 @@ function showCommunicationPanel(force) {
         if (typeof openOperationalSidePanel === 'function') openOperationalSidePanel('communication', force);
         else panel.style.display = force ? 'block' : (panel.style.display === 'block' ? 'none' : 'block');
         renderCommunicationPanel();
-        // ⚡ v13.245 (замечание 6): на этапе связи панель связи — главная
+        // ⚡ v13.246 (замечание 6): на этапе связи панель связи — главная
         //    панель выбора получателя; открытая карточка юнита перекрывает
         //    её, поэтому закрываем.
         if (appData.campaign && appData.campaign.opSetupStage === 'communications') {
             if (typeof closeOpUnitInfoPopup === 'function') closeOpUnitInfoPopup();
         }
+        // ⚡ v13.246 (замечания 1,6): гид уступает панели связи — иначе на
+        //    телефоне он перекрывает вкладки/кнопки связи и меню закрыть не видно.
+        if (typeof campaignTrainingYieldGuide === 'function') campaignTrainingYieldGuide('communication');
     }
 }
 function renderCommunicationPanel() {
@@ -53034,6 +53071,9 @@ function onlineOnSnapshotSync() {
   <div class="op-comm-head">
     <strong style="color:#3498db;">📡 Связь</strong>
     <button type="button" id="commCollapseBtn" onclick="toggleCommPanelBody()" style="background:#555; font-size:0.75rem; padding:2px 8px;" title="Свернуть или развернуть панель связи">▴ Свернуть</button>
+    <!-- ⚡ v13.246 (замечание 6): явная кнопка закрытия — на телефоне было неясно,
+         как закрыть панель связи, закрывающую карту. -->
+    <button type="button" id="commCloseBtn" onclick="closeOperationalSidePanels()" aria-label="Закрыть панель связи" style="background:#555; font-size:0.85rem; padding:2px 7px;" title="Закрыть панель связи и освободить карту">✕</button>
   </div>
   <div id="commPanelBody">
 
@@ -53073,7 +53113,7 @@ function onlineOnSnapshotSync() {
   </div>
 
   <!-- Кнопки -->
-  <div style="margin-top:8px;">
+  <div class="op-comm-actions" style="margin-top:8px;">
     <button onclick="assignRadioToSelected()" style="background:#2980b9;">📻 Выдать рацию выбранному</button>
     <button onclick="assignPhoneToSelected()" style="background:#2980b9;">📞 Выдать телефон и вручную проложить кабель</button>
   </div>

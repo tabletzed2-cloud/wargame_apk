@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.245 — offline enemy visibility follows detection rules.
+// ⚡ BUILD-МАРКЕР: v13.246 — offline enemy visibility follows detection rules.
 (function () {
   'use strict';
 
@@ -163,6 +163,11 @@
     if (!c || !c.active || !activeMap()) { host.style.display = 'none'; return; }
     const stage = getStage();
     if (['communications', 'cards', 'orders'].includes(stage)) ensureHardMode();
+    // ⚡ v13.246 (замечания 1,3,5): на этапах связи, карт и приказов гид
+    //    уступает место — wizard и кнопки перехода этапа не перекрываются
+    //    его панелью (на телефоне это блокировало «Перейти к связи»).
+    if (['communications', 'cards', 'orders'].includes(stage) &&
+        typeof campaignTrainingYieldGuide === 'function') campaignTrainingYieldGuide('stage:' + stage);
     ['showOrderPanelBtn', 'showCommPanelBtn', 'showSupplyPanelBtn'].forEach(id => setDisplay(id, false));
     const onlineEnemyPanel = document.getElementById('opEnemyPanel');
     if (onlineEnemyPanel && c.online) onlineEnemyPanel.style.display = 'none';
@@ -1107,6 +1112,11 @@
       setMapMessage('Этот отряд сейчас не может получать оперативные приказы.', '#e67e22');
       return;
     }
+    // ⚡ v13.246 (замечания 4,7): открывая меню приказа, закрываем карточку
+    //    юнита (она лежит выше меню и перекрывает его) и сворачиваем гид
+    //    обучения — иначе на телефоне «Приказ» и выбор юнита недоступны.
+    if (typeof closeOpUnitInfoPopup === 'function') closeOpUnitInfoPopup();
+    if (typeof campaignTrainingYieldGuide === 'function') campaignTrainingYieldGuide('orders');
     state.selectedUnitId = picked.id;
     state.menuOpen = true;
     state.menuPage = 'main';

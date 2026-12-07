@@ -375,11 +375,25 @@
 #campaignTrainingGuidePanel {
   position: fixed; bottom: 10px; left: 10px; z-index: 3400;
   width: min(360px, 92vw); max-height: 60vh; overflow: auto;
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y;
   background: #17212b; color: #ecf0f1; border: 1px solid #27ae60;
   border-radius: 10px; padding: 12px 14px; box-shadow: 0 10px 30px #000;
   font-size: .88rem;
 }
 #campaignTrainingGuidePanel.is-collapsed .training-guide-body { display: none; }
+#campaignTrainingGuidePanel.is-collapsed { max-height: none; }
+/* v13.246: collapsed guide keeps a clear "развернуть" affordance in the header. */
+#campaignTrainingGuidePanel.is-collapsed .training-guide-collapse::after {
+  content: ' развернуть'; font-size: .72rem; color: #8fd3ff;
+}
+/* On phones the guide must not sit over the left comm-tab rail or the left dock:
+   move it to the bottom-right and keep it short so stage menus stay reachable. */
+@media (max-width: 760px) {
+  #campaignTrainingGuidePanel {
+    bottom: 10px; left: auto; right: 10px;
+    width: min(320px, calc(100vw - 20px)); max-height: 46vh;
+  }
+}
 #playerStatusLegend { margin-bottom: 12px; border: 1px solid var(--player-border); border-radius: 8px; padding: 8px; }
 #playerStatusLegend > summary { cursor: pointer; font-weight: 700; }
 .player-status-legend { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
