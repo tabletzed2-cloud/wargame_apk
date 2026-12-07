@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.247 — операция</title>
+  <title>Боевой модуль v13.248 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -23,7 +23,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.247</h1>
+    <h1>⚔️ Боевой модуль v13.248</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -42,7 +42,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.247</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.248</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -64,7 +64,7 @@
     </div>
   </div>
 </div>
-<!-- v13.247: меню обучения — два курса: взвод (одиночный бой) и батальон (кампания). -->
+<!-- v13.248: меню обучения — два курса: взвод (одиночный бой) и батальон (кампания). -->
 <div id="trainingMenuModal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.75); z-index:2000;">
   <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:#2c2c2c; border:2px solid #27ae60; border-radius:12px; padding:20px; width:min(94vw, 460px); max-height:90vh; overflow-y:auto; color:#ddd;">
     <h3 style="margin-top:0;">🎓 Обучение</h3>
@@ -103,7 +103,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.247 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.248 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -771,7 +771,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.247';
+var APP_VERSION = 'v13.248';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -1192,19 +1192,21 @@ const TRAINING_STEPS = [
     { id: 'stats', title: 'Прочитайте шкалы статов', text: 'Зелёные шкалы — полные. Пока хватает ОД и боекомплекта, отряд готов к действиям; красные — низкие, нужна помощь. Над иконкой отряда — луны: сколько очков действий (ОД) осталось.' },
     { id: 'status', title: 'Значки статуса отряда', text: 'Над иконкой отряда могут появляться значки статуса: 👁️ Обнаружен — противник видит отряд; 🥷 Скрыт — противник не видит (движение и стрельба раскрывают позицию); 💫 Подавлен — прижат к земле, стреляет хуже и двигается медленнее; ⚔️ Связан рукопашной — может только атаковать или отступить; ⛔ Нет боеприпасов — оружие молчит; ⚠️ Мало боеприпасов — меньше 20 % боекомплекта; 🏃 Бегство — бежит к краю карты; ↩️ Отход — организованно выходит из боя; 🚫 Обездвижен — машина не может двигаться, но стреляет. Подробное описание значков — в справке «📋 Ещё» → легенда статусов.' },
     { id: 'move', title: 'Переместите отряд', text: 'После выбора подсветятся зелёным гексы, куда отряд может переместиться. Перемещайте, кликая по подсвеченному гексу. Перемещение тратит очки действий (ОД).' },
-    { id: 'terrain', title: 'Местность и цена движения', text: 'На карте есть разные типы местности, и цена движения по ним разная. Дорога — самая дешёвая (1.5 ОД), трава — 2 ОД, кусты и окопы — 3 ОД, лес — 4 ОД, болото и камни — 5 ОД, склоны — 6 ОД. Вода и непроходимое болото — перейти нельзя. Планируйте маршрут: по дороге идёт быстрее, через лес — медленнее и лес закрывает обзор для стрельбы.' },
+    { id: 'terrain', title: 'Местность: цена движения и укрытие', text: 'На карте есть разные типы местности — и цена движения по ним разная, и укрытие, которое они дают, разное. Дорога и трава — 2 ОД за гекс и без укрытия; окопы и склоны — 2 ОД, но дают укрытие; кусты и лес — 3 ОД и хорошее укрытие; болото и камни — 4 ОД, камни дают лучшее укрытие из всех. Вода и непроходимое болото — перейти нельзя. Укрытие защищает отряд от вражеского огня: чем лучше местность, тем выше шанс, что выйдет промах. Лес и высоты также закрывают линию обзора: через них не видно врагов и не получится стрелять прямой наводкой, зато в лесу отряд скрыт от противника. Планируйте маршрут: по дороге идёт быстрее, в окопах и лесу — медленнее, но безопаснее.' },
+    // ⚡ v13.248 (замечание 5): окружение — с конкретными гексами. Враг на 9.6
+    //    окружается кольцем из гексов 8.6, 9.7 и 10.5.
+    { id: 'encircle', title: 'Окружение врага', text: 'Окружение — когда противнику перерезают пути отхода и загоняют его в кольцо. Окружённый отряд чувствует давление: дух падает, он может сдаться или попытаться прорваться. На данной карте второй вражеский отряд стоит на гексе 9.6: подойдите к нему и займите гексы 8.6, 9.7 и 10.5 — кольцом перекройте ему пути отхода. Как только кольцо сомкнётся, враг начнёт терять дух. Держите свои пути отхода открытыми, чтобы не оказаться окружённым самим.' },
     { id: 'fire', title: 'Откройте огонь', text: 'Выберите тип атаки — стрелковое, орудия, гранаты, связка или рукопашная — и цель. Подтвердите атаку: попадает только при наличии ОД и боекомплекта. По бронетехнике учитывается пробитие оружия.' },
     { id: 'grenades', title: 'Бросок гранат', text: 'Гранатная атака — отдельный тип действия: бросок гранат по пехоте в соседнем гексе или связка по технике и ДОТу. Гранатами можно подавить врага.' },
     { id: 'supply', title: 'Пополнение боекомплекта', text: 'Когда патроны или гранаты на исходе, отправьте бойца за нужным типом боеприпасов (кнопка «📦 За боеприпасами») — боезапас пополнится. Без патронов отряд не может стрелять.' },
     { id: 'morale', title: 'Боевой дух', text: 'Дух — шкала «Дух». Он падает от огня, потерь и подавления. На дух влияют: перевес сил противника, бронетехника врага, огонь нескольких отрядов одновременно, гибель командира, потери, бегство и уничтожение соседних отрядов. Низкий дух снижает меткость и может привести к бегству. Дух поднимается успехом в бою, полной численностью подразделения и поддержкой штаба. Поддерживайте отряд — не дайте ему поддаться панике.' },
-    { id: 'hq', title: 'Штаб батальона', text: 'Штаб батальона — ключевой объект. У него есть бинокль для разведки местности: он раскрывает гексы вокруг, давая разведку и снима туман войны. Отряды могут отступить к штабу, чтобы восстановить боевой дух. Защищайте штаб: его потеря ослабляет связь и приказы.' },
-    // ⚡ v13.247 (замечание 2): разведать окоп биноклем — один из вражеских
+    { id: 'hq', title: 'Штаб взвода', text: 'Штаб взвода — ключевой объект своего взвода. У него есть бинокль для разведки местности: он раскрывает гексы вокруг, давая разведку и снимая туман войны. Отряды могут отступить к штабу, чтобы передохнуть и восстановить боевой дух. ⚡ Важное свойство: в радиусе 2 гексов штаб взвода поднимает боевой дух всех отрядов, которые в него входят, на 15 единиц. Держите подразделения рядом с штабом — их боевой дух будет выше. Бонус от двух штабов не суммируется: даже если в сфере два штаба, подъём останется ровно +15. Защищайте штаб: его потеря ослабляет связь и приказы взвода.' },
+    // ⚡ v13.248 (замечание 2): разведать окоп биноклем — один из вражеских
     //    отрядов стоит в окопах, и шtab раскрывает этот гекс разведкой.
-    { id: 'binoculars', title: 'Разведка биноклем: окоп', text: 'Один из вражеских отрядов закопался в окоп. Выберите штаб батальона, нажмите «🔭 Бинокль» и клиньте по гексу с окопом — бинокль раскроет его и снимет туман войны. Задание от штаба выполнено, теперь видно, где залегает противник.' },
-    { id: 'encircle', title: 'Окружение', text: 'Окружение — когда противник перерезает пути отхода отряда и загоняет его в кольцо. Окружённый отряд чувствует давление: дух падает, он может сдаться или попытаться прорваться. Перекрывайте пути противника, чтобы окружить его, и держите свои пути отхода открытыми, чтобы не оказаться окружённым.' },
+    { id: 'binoculars', title: 'Разведка биноклем: окоп', text: 'Один из вражеских отрядов закопался в окоп. Выберите штаб взвода, нажмите «🔭 Бинокль» и клиньте по гексу с окопом — бинокль раскроет его и снимет туман войны. Задание от штаба выполнено, теперь видно, где залегает противник.' },
     { id: 'turn', title: 'Завершите фазу', text: 'Когда готовы, нажмите «⏭️ Завершить ход». Завершается текущая фаза: наступает ход противника, затем ваша следующая фаза.' },
     { id: 'kill', title: 'Уничтожьте противника', text: 'Добейтесь уничтожения врага. Когда все вражеские отряды уничтожены или отступили, обучение завершится.' },
-    { id: 'done', title: 'Обучение завершено', text: 'Вы выбрали отряд, прочитали шкалы, разобрали значки статуса, переместились, узнали местность, атаковали, пополнили боезапас, поняли боевой дух, разведали окоп биноклем, окружили и отрезали пути отхода противника и завершили фазу. Уничтожив двух вражеских отрядов, вы завершили обучение. Теперь можно начать обычный бой или перейти к обучению по кампании.' }
+    { id: 'done', title: 'Обучение завершено', text: 'Вы выбрали отряд, прочитали шкалы, разобрали значки статуса, переместились, узнали местность, окружили врага и перекрыли ему пути отхода, открыли огонь, пополнили боезапас, поняли боевой дух, разведали окоп биноклем и завершили фазу. Уничтожив два вражеских отряда, вы завершили обучение. Теперь можно начать обычный бой или перейти к обучению по кампании.' }
 ];
 function trainingSnapshot() {
     try {
@@ -1243,7 +1245,7 @@ function trainingStepDone(step) {
     if (step.id === 'supply') return nowAmmo !== s.ammo;
     if (step.id === 'morale') return false; // информационный шаг — пропуск по кнопке
     if (step.id === 'hq') return false; // информационный шаг — пропуск по кнопке
-    // ⚡ v13.247: задание на бинокль — гекс с окопом раскрыт разведкой бинокля.
+    // ⚡ v13.248: задание на бинокль — гекс с окопом раскрыт разведкой бинокля.
     if (step.id === 'binoculars') {
         try {
             const hex = appData.map && appData.map.grid && appData.map.grid['10,8'];
@@ -1252,7 +1254,20 @@ function trainingStepDone(step) {
             return !!(hex && hex.type === 'trenches' && revealed);
         } catch (e) { return false; }
     }
-    if (step.id === 'encircle') return false; // информационный шаг — пропуск по кнопке
+    // ⚡ v13.248 (замечание 5): окружение выполнено, когда свой отряд стоит на
+    //    каждом из гексов кольца вокруг врага на 9.6 (8.6, 9.7, 10.5) — либо
+    //    вражеский отряд уже отмечен игрой как окружённый.
+    if (step.id === 'encircle') {
+        try {
+            const enemies = (appData.map && appData.map.enemySquads) || [];
+            const ringHexes = ['8,6', '9,7', '10,5'];
+            const grid = appData.map && appData.map.grid;
+            const occupied = ringHexes.filter(key => grid && grid[key] &&
+                (grid[key].squadIds || []).some(i => { const sq = (appData.squads || [])[i]; return sq && !tacticalEnemyIsNeutralized(sq); })).length;
+            const enemyEncircled = enemies.some(e => e && e.tacticalEncircled === true);
+            return occupied >= ringHexes.length || enemyEncircled;
+        } catch (e) { return false; }
+    }
     if (step.id === 'turn') return (appData.currentTurn || 1) > s.turn;
     if (step.id === 'kill') {
         try { return typeof tacticalUnresolvedEnemies === 'function' && tacticalUnresolvedEnemies().length === 0; }
@@ -1260,7 +1275,7 @@ function trainingStepDone(step) {
     }
     return false;
 }
-// ⚡ v13.247 (замечание 2): враги обучения одиночного боя — ровно 2 отряда,
+// ⚡ v13.248 (замечание 2): враги обучения одиночного боя — ровно 2 отряда,
 //    оба НЕПОДВИЖНЫ (только огонь). Один стоит в окопе (местность «окопы»),
 //    чтобы дать задание разведать окоп биноклем; второй — для окружения.
 const TRAINING_ENEMY_FOSTER_HEX = { col: 10, row: 8 };
@@ -1273,7 +1288,7 @@ function trainingSeedScenario() {
     const enemyFaction = faction === 'BeVe' ? 'A.I.R.F.' : 'BeVe';
     const enemyUnit = cat(enemyFaction).find(u => u && battleBuilderCategory(u) === 'Пехота');
     if (enemyUnit && typeof battleBuilderAdd === 'function') {
-        // ⚡ v13.247: враги обучения — ровно 2 ОТДЕЛЬНЫХ пехотных squads (не
+        // ⚡ v13.248: враги обучения — ровно 2 ОТДЕЛЬНЫХ пехотных squads (не
         //    два целых подразделения — у каждого было бы несколько squads).
         const srcSquad = (enemyUnit.squads && enemyUnit.squads[0]) || null;
         const makeSingle = (baseName) => {
@@ -1317,7 +1332,7 @@ function trainingSeedScenario() {
                 squad.hexPos = [hex.col, hex.row];
                 squad.hidden = true;
                 squad.detected = false;
-                squad._trainingImmobile = true; // ⚡ v13.247: неподвижный враг обучения
+                squad._trainingImmobile = true; // ⚡ v13.248: неподвижный враг обучения
             };
             moveTo(0, TRAINING_ENEMY_FOSTER_HEX);
             moveTo(1, TRAINING_ENEMY_SECOND_HEX);
@@ -1325,8 +1340,9 @@ function trainingSeedScenario() {
         } catch (e) { console.warn('training enemy setup:', e && e.message); }
     }
 }
-// ⚡ v13.247 (замечание 8): на карте обучения ставим разные типы местности,
-//    чтобы игрок видел разницу в цене движения. Только на свободные гексы.
+// ⚡ v13.248 (замечание 1): карта обучения одиночного боя — центр на гексе 8.8:
+//    вокруг него ЛЕС, через карту идёт ДОРОГА (рядом с 8.8). Дорога по row 10
+//    оставлена открытой — это коридор к окопу 10.8 для разведки биноклем.
 function trainingInjectTerrain() {
     try {
         const g = appData.map && appData.map.grid;
@@ -1335,21 +1351,19 @@ function trainingInjectTerrain() {
             const k = c + ',' + r;
             const cell = g[k];
             if (!cell) return;
-            if ((cell.squadIds || []).length || (cell.enemySquadIds || []).length) return; // не на occupied
+            if ((cell.squadIds || []).length || (cell.enemySquadIds || []).length) return; // не на занятых
             cell.type = type;
         };
-        // Дорога через центр (горизонталь)
-        for (let c = 6; c <= 13; c++) set(c, 10, 'road');
-        // Лес
-        [[7, 7], [8, 7], [9, 7], [8, 8], [9, 8]].forEach(([c, r]) => set(c, r, 'forest'));
-        // Склоны
-        [[11, 8], [12, 8], [11, 9]].forEach(([c, r]) => set(c, r, 'hill'));
-        // Камни
-        [[6, 12], [7, 12], [6, 13]].forEach(([c, r]) => set(c, r, 'rocks'));
-        // Кусты
-        [[8, 12], [9, 13]].forEach(([c, r]) => set(c, r, 'bushes'));
-        // Вода — непроходимый барьер у концов дороги
-        [[5, 10], [14, 10]].forEach(([c, r]) => set(c, r, 'water'));
+        // Лес вокруг центра — гекс 8.8 включён (лес).
+        [[7, 7], [8, 7], [7, 8], [8, 8], [9, 8], [7, 9], [8, 9], [9, 9]].forEach(([c, r]) => set(c, r, 'forest'));
+        // Дорога через карту (горизонт, row 10) — широкий коридор для движения.
+        for (let c = 3; c <= 14; c++) set(c, 10, 'road');
+        // Вода у концов дороги — барьер.
+        [[2, 10], [15, 10]].forEach(([c, r]) => set(c, r, 'water'));
+        // Кусты, камни и склоны — чтобы игрок видел разницу в укрытии и цене движения.
+        [[5, 8], [6, 6], [11, 7], [12, 9]].forEach(([c, r]) => set(c, r, 'bushes'));
+        [[4, 12], [13, 11], [5, 5]].forEach(([c, r]) => set(c, r, 'rocks'));
+        [[12, 6], [13, 8], [6, 12]].forEach(([c, r]) => set(c, r, 'hill'));
     } catch (e) { console.warn('training terrain:', e && e.message); }
 }
 function newTrainingFromMenu() {
@@ -1436,7 +1450,7 @@ const CAMPAIGN_TRAINING_STEPS = [
     { id: 'fortifications', stage: 'fortifications', title: 'Расстановка ДОТов', task: 'Нажмите «🪖 Расставить ДОты» и укажите клетку каждого ДОТа на его оперативном гексе — ДОты станут на позиции и закроют направления обороны.', text: 'Теперь на этапе укреплений разместите ДОты батальона. Нажмите «🪖 Расставить ДОты»: ДОты уже стоят на гексаах стартовых позиций, вам нужно только указать на карте клетку каждого гекса, где будет стоять ДОТ.\n\nДОт — это бетонное укрытие с пулемётом: он держит позицию, даёт укрытие и стреляет по атакующим. Разместите ДОты на ключевых гексах, чтобы покрыть направления, откуда может наступить противник. После этого перейдите к этапу связи.' },
     { id: 'communications', stage: 'communications', title: 'Связь: рации и телефоны', task: 'Выдайте рацию одному подразделению и телефон другому, проложите телефонный кабель от штаба до получателя — увидите, как связь влияет на приказы.', text: 'На этапе связи настройте связь между штабом батальона и подразделениями.\n\nКак назначать рации и телефоны:\n• Откройте «📡 Меню связи». У штаба батальона уже есть рация и телефон.\n• Назначьте рацию подразделению: выберите его, нажмите «Выдать рацию». Рация работает в радиусе (у BeVe — 15 гексов) и передаёт приказы без проводов.\n• Назначьте телефон: выберите подразделение и нажмите «Выдать телефон». Затем проложите телефонный кабель от штаба до юнита — кликните по гексам на карте. При прокладке маршрут рисуется янтарным, а проложенный кабель — голубым.\n\nТелефонный кабель:\n• Длина кабеля ограничена: одна катушка тянется не более чем на 7 гексов. Если юнит дальше — кабель не достанет.\n• Штаб роты (коммутатор) может работать как удлинитель: кабель от батальона до роты, затем от роты до получателя — так линия идёт дальше, чем 7 гексов.\n• Телефонную линию можно перерезать: вражеский огонь или диверсия разрывают кабель (линия помечается ✂️ и становится красной). Чтобы восстановить связь, переложите кабель по новому маршруту.\n• Юнит с телефоном может двигаться, продлевая телефонную линию: когда получатель перемещается, связисты перекладывают кабель за ним — линия удлиняется до предела в 7 гексов от коммутатора.\n\nПосыльные. Если связи нет (нет рации в радиусе и нет телефона), приказ доставляется посыльным вручную: мотоциклист-посыльный или пеший носит приказ пешком — это дольше и не всегда гарантировано. Связь делает передачу приказов быстрой и надежной.\n\nСвязь влияет на передачу приказов и снабжение: без связи приказ может не дойти или дойти посыльным. Проложив линии, подтвердите готовность перейти к картам.' },
     { id: 'cards', stage: 'cards', title: 'Бонусные карты', task: 'Нажмите «Распределить карты» и раздайте бонусные карты подразделениям — опробовать, как карты меняют возможности взводов.', text: 'На этапе бонусных карт распределите карты между пехотными, сапёрными и разведывательными взводами. Нажмите «Распределить карты», чтобы открыть меню раздачи.\n\nКарты дают подразделениям особые возможности (например, дополнительные боеприпасы, усиленный огонь или разведку). Выберите карты для подходящих взводов, проверьте ограничения и подтвердите выбор — после этого перейдите к приказам.' },
-    // ⚡ v13.247 (замечание 3): после подготовительных этапов — последовательные
+    // ⚡ v13.248 (замечание 3): после подготовительных этапов — последовательные
     //    задания на все виды приказов (движение+окопаться, спешивание+расчистка,
     //    разведка, огонь по готовности+обстрел, автоснабжение, штурм с сопровождением).
     { id: 'orders', stage: 'orders', title: 'Приказы: ввод', task: 'Наступила фаза приказов. Последовательно выполните задания штапба — каждый шаг учит одному типу приказа.', text: 'Последний этап — приказы. Вы управляете батальоном на оперативной карте: выдаёте приказы подразделениям, следите за доставкой и выполнением.\n\nВ правом меню «📋 Приказ» дайте приказ выбранному отряду. Вот что вас ждёт далее:\n• Пехотный взвод — движение к гексу и окопаться.\n• Самокатный взвод — проезд через гекс, спешивание и расчистка местности.\n• Штабный мотоциклист — разведка гекса, чтобы раскрыть врага.\n• САУ — огонь по готовности и обстрел вражеского гекса.\n• Автоснабжение — включение автоматической доставки.\n• Самокатный взвод — штурм врага с сопровождением бронеавтомобиля.\n\nВыполняйте задания по порядку — гид продвигается, когда задача выполнена. Приказы видны в журнале приказов и по статусам отрядов на карте.' },
@@ -1533,7 +1547,7 @@ function trainingBuildMiniBattalion(faction) {
         supportIds: []
     };
 }
-// ⚡ v13.247 (замечание 3): пассивный враг обучения кампании — разведвзвод
+// ⚡ v13.248 (замечание 3): пассивный враг обучения кампании — разведвзвод
 //    A.I.R.F. ставится в гекс 2.11. Не двигается по оперативной карте, стреляет
 //    только по ближайшей цели; в тактическом бою — неподвижен (оружие живо).
 function trainingPlacePassiveEnemy() {
@@ -1594,7 +1608,7 @@ function newCampaignTrainingFromMenu() {
             try { showOperationalMap(); } catch (e) { console.warn('camp training showMap:', e && e.message); }
             // Враг — один разведвзвод, пассивно выставленный в стартовой зоне.
             try { autoPlaceEnemyUnits({ manual: false }); } catch (e) { console.warn('camp training enemy:', e && e.message); }
-            // ⚡ v13.247 (замечание 3): пассивный враг обучения — разведвзвод
+            // ⚡ v13.248 (замечание 3): пассивный враг обучения — разведвзвод
             //    A.I.R.F. ставится в гекс 2.11, не двигается по оперативной карте
             //    и стреляет только по ближайшей цели.
             try { trainingPlacePassiveEnemy(); } catch (e) { console.warn('camp training passive enemy:', e && e.message); }
@@ -1632,7 +1646,7 @@ function campaignTrainingStageStepIndex(stage) {
 function campaignTrainingCurrentStage() {
     try { return appData.campaign && appData.campaign.opSetupStage; } catch (e) { return null; }
 }
-// ⚡ v13.247 (замечание 3): проверка выполнения заданий этапа приказов.
+// ⚡ v13.248 (замечание 3): проверка выполнения заданий этапа приказов.
 function campaignTrainingOrdersTaskDone(step) {
     const id = step && step.id;
     try {
@@ -1708,7 +1722,7 @@ function campaignTrainingTrainingTick() {
         renderCampaignTrainingGuide();
     }
     const step = CAMPAIGN_TRAINING_STEPS[campaignTrainingGuide.idx];
-    // ⚡ v13.247: задания этапа приказов — продвигаем гид при выполнении.
+    // ⚡ v13.248: задания этапа приказов — продвигаем гид при выполнении.
     if (step && step.id && step.id.startsWith('order_') && campaignTrainingOrdersTaskDone(step)) {
         if (campaignTrainingGuide.idx < CAMPAIGN_TRAINING_STEPS.length - 1) {
             campaignTrainingGuide.idx++;
@@ -1739,7 +1753,7 @@ function campaignTrainingShowStageModal(force) {
     campaignTrainingGuide.modalShown[step.stage] = true;
     try { showCampaignTutorialStage(step.stage, true); } catch (e) {}
 }
-// v13.247: гид уступает место, когда открывается меню этапа — иначе на телефоне
+// v13.248: гид уступает место, когда открывается меню этапа — иначе на телефоне
 //   он перекрывает кнопки связи, меню раздачи карт и «Приказ». Свернутый гид
 //   остаётся виден шапкой и можно развернуть кнопкой.
 function campaignTrainingYieldGuide(reason) {
@@ -3493,7 +3507,7 @@ function openInitialCardDistributionStage() {
   overlay.scrollTop = 0;
   if (campaign) campaign.initialCardStageMinimized = false;
   if (typeof updateInitialCardStageRestoreBar === 'function') updateInitialCardStageRestoreBar();
-  // ⚡ v13.247 (замечание 3): гид уступает меню раздачи карт — иначе на
+  // ⚡ v13.248 (замечание 3): гид уступает меню раздачи карт — иначе на
   //    телефоне он перекрывает меню и выбор юнита для выдачи карт.
   if (typeof campaignTrainingYieldGuide === 'function') campaignTrainingYieldGuide('cards');
   return true;
@@ -6875,7 +6889,7 @@ function notifyUnitVehicleStatusOnSelect(unit) {
 function showOpUnitInfoPopup(unit) {
     if (!unit) return;
     notifyUnitVehicleStatusOnSelect(unit);
-    // ⚡ v13.247 (замечание 7): на этапе приказов карточка юнита открывается
+    // ⚡ v13.248 (замечание 7): на этапе приказов карточка юнита открывается
     //    рядом с выбранным юнитом — гид уступает, чтобы не перекрывал выбор
     //    и кнопку «Приказ».
     if (appData && appData.campaign && appData.campaign.opSetupStage === 'orders' &&
@@ -7842,7 +7856,7 @@ function handleOpMapClick(e) {
     );
 
        if (clickedUnit) {
-      // ⚡ v13.247 (замечание 6): на этапе связи выбор юнита не открывает
+      // ⚡ v13.248 (замечание 6): на этапе связи выбор юнита не открывает
       //    карточку отряда (opUnitInfoPopup) — она перекрывает панель связи,
       //    где нужно выбрать получатель рации/телефона. Юнит всё равно
       //    выбирается для выдачи, но карточку не показываем.
@@ -18927,6 +18941,45 @@ function tacticalCaptureStartingHexes(battle) {
 function tacticalIsHeadquartersSquad(squad) {
   return !!(squad && (/штаб/i.test(String(squad.name || '')) || /(?:^|_)(?:company|battalion|platoon)_hq(?:$|_)/i.test(String(squad.opUnitType || ''))));
 }
+
+// ⚡ v13.248 (замечание 4): Штаб взвода в радиусе 2 гексов поднимает боевой дух
+//    отрядов, которые в него входят, на 15 единиц. Бонус от нескольких штабов
+//    не суммируется — подъём остаётся ровно +15 независимо от числа штабов в сфере.
+const TACTICAL_PLATOON_HQ_MORALE_BOOST = 15;
+function tacticalApplyPlatoonHqMoraleBoost() {
+  const applySide = (squads) => {
+    if (!Array.isArray(squads) || !squads.length) return;
+    squads.forEach(squad => {
+      try {
+        if (!squad || typeof tacticalEnemyIsNeutralized === 'function' && tacticalEnemyIsNeutralized(squad)) return;
+        const own = String(squad.opUnitName || '').trim();
+        if (!own) return; // only squads belonging to a unit (отряды, входящие в штаб)
+        const hqs = squads.filter(h => h && h !== squad &&
+          typeof tacticalIsHeadquartersSquad === 'function' && tacticalIsHeadquartersSquad(h) &&
+          !(typeof tacticalEnemyIsNeutralized === 'function' && tacticalEnemyIsNeutralized(h)) &&
+          (!h.faction || !squad.faction || h.faction === squad.faction) &&
+          String(h.opUnitName || '').trim() === own);
+        if (!hqs.length) return;
+        // Бонус не суммируется: достаточно БУДЬ ОДНОГО штаба в радиусе 2 гексов.
+        const inRange = hqs.some(h => {
+          const d = typeof tacticalSquadsDistance === 'function' ? tacticalSquadsDistance(squad, h) : null;
+          return d !== null && d <= 2;
+        });
+        if (!inRange) return;
+        const scale = (typeof tacticalMoraleScale === 'function') ? tacticalMoraleScale(squad) : 100;
+        const before = Number(squad.currentMorale) || 0;
+        if (before >= Number(scale) || before + TACTICAL_PLATOON_HQ_MORALE_BOOST <= before) return;
+        const next = Math.min(Number(scale) || 100, before + TACTICAL_PLATOON_HQ_MORALE_BOOST);
+        squad.currentMorale = next;
+        try { log(`🎖️ «${squad.name || 'отряд'}»: поддержка штаба взвода (в радиусе 2 гексов) — боевой дух +${next - before} (${before} → ${next}).`); } catch (e) {}
+      } catch (e) {}
+    });
+  };
+  applySide(appData && Array.isArray(appData.squads) ? appData.squads : []);
+  applySide((appData && appData.map && Array.isArray(appData.map.enemySquads)) ? appData.map.enemySquads : []);
+  try { if (typeof updateUI === 'function') updateUI(); } catch (e) {}
+  try { if (typeof redrawMap === 'function') redrawMap(); } catch (e) {}
+}
 function tacticalSquadHasStubbornCard(squad) {
     // «Упрямство» is target-specific: appliedCards is copied to every squad in
     // the platoon for the card UI, but only the selected squad gets this effect.
@@ -20221,6 +20274,9 @@ checkNightTime();
     try { if (typeof tacticalMedicHealPhase === 'function') tacticalMedicHealPhase(); } catch (e) { console.warn('medic phase heal:', e); }
   }
   processTacticalAmmoRunners(completedSide);
+  // ⚡ v13.248 (замечание 4): на границе фаз — поддержка штаба взвода: в радиусе
+  //    2 гексов боевой дух отрядов, входящих в штаб, поднимается на 15 (не суммируется).
+  try { if (typeof tacticalApplyPlatoonHqMoraleBoost === 'function') tacticalApplyPlatoonHqMoraleBoost(); } catch (e) { console.warn('platoon hq morale boost:', e && e.message); }
 
     // Обработка эффекта "Por la revolución!" – штраф ОД на этот ход
   const playerPhaseStartsNow = completedSide !== 'player';
@@ -41145,13 +41201,13 @@ function showCommunicationPanel(force) {
         if (typeof openOperationalSidePanel === 'function') openOperationalSidePanel('communication', force);
         else panel.style.display = force ? 'block' : (panel.style.display === 'block' ? 'none' : 'block');
         renderCommunicationPanel();
-        // ⚡ v13.247 (замечание 6): на этапе связи панель связи — главная
+        // ⚡ v13.248 (замечание 6): на этапе связи панель связи — главная
         //    панель выбора получателя; открытая карточка юнита перекрывает
         //    её, поэтому закрываем.
         if (appData.campaign && appData.campaign.opSetupStage === 'communications') {
             if (typeof closeOpUnitInfoPopup === 'function') closeOpUnitInfoPopup();
         }
-        // ⚡ v13.247 (замечания 1,6): гид уступает панели связи — иначе на
+        // ⚡ v13.248 (замечания 1,6): гид уступает панели связи — иначе на
         //    телефоне он перекрывает вкладки/кнопки связи и меню закрыть не видно.
         if (typeof campaignTrainingYieldGuide === 'function') campaignTrainingYieldGuide('communication');
     }
@@ -52095,7 +52151,7 @@ function closeOnlineModal() {
     showOnlyAppScreen('mainMenu');
 }
 
-// v13.247: меню обучения — два курса (взвод / батальон).
+// v13.248: меню обучения — два курса (взвод / батальон).
 function openTrainingMenu() {
     try {
         showOnlyAppScreen('mainMenu');
@@ -53273,7 +53329,7 @@ function onlineOnSnapshotSync() {
   <div class="op-comm-head">
     <strong style="color:#3498db;">📡 Связь</strong>
     <button type="button" id="commCollapseBtn" onclick="toggleCommPanelBody()" style="background:#555; font-size:0.75rem; padding:2px 8px;" title="Свернуть или развернуть панель связи">▴ Свернуть</button>
-    <!-- ⚡ v13.247 (замечание 6): явная кнопка закрытия — на телефоне было неясно,
+    <!-- ⚡ v13.248 (замечание 6): явная кнопка закрытия — на телефоне было неясно,
          как закрыть панель связи, закрывающую карту. -->
     <button type="button" id="commCloseBtn" onclick="closeOperationalSidePanels()" aria-label="Закрыть панель связи" style="background:#555; font-size:0.85rem; padding:2px 7px;" title="Закрыть панель связи и освободить карту">✕</button>
   </div>
