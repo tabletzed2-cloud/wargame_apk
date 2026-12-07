@@ -74,14 +74,14 @@ const root = path.resolve(__dirname, '..');
       return {
         count: enemies.length,
         allImmobile: enemies.every(e => e && e._trainingImmobile === true),
-        foxholeHexType: (appData.map.grid['10,8'] || {}).type || null,
-        foxholeEnemyOnHex: enemies.filter(e => e && Array.isArray(e.hexPos) && Number(e.hexPos[0]) === 10 && Number(e.hexPos[1]) === 8).length,
+        foxholeHexType: (appData.map.grid['7,8'] || {}).type || null,
+        foxholeEnemyOnHex: enemies.filter(e => e && Array.isArray(e.hexPos) && Number(e.hexPos[0]) === 7 && Number(e.hexPos[1]) === 8).length,
       };
     });
     assert.strictEqual(enemyInfo.count, 2, 'single-battle training has exactly 2 enemy squads');
     assert.ok(enemyInfo.allImmobile, 'both training enemies flagged _trainingImmobile');
-    assert.strictEqual(enemyInfo.foxholeHexType, 'trenches', 'foxhole hex 10.8 has terrain trenches');
-    assert.ok(enemyInfo.foxholeEnemyOnHex >= 1, 'an enemy squad stands on the foxhole hex 10.8');
+    assert.strictEqual(enemyInfo.foxholeHexType, 'trenches', 'foxhole hex 7.8 has terrain trenches (from the campaign map)');
+    assert.ok(enemyInfo.foxholeEnemyOnHex >= 1, 'an enemy squad stands on the foxhole hex 7.8');
 
     // The guide has the binoculars-recon step after hq.
     const stepIds = await page.evaluate(() => TRAINING_STEPS.map(s => s.id));

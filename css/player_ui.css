@@ -372,6 +372,16 @@
 .training-guide-body p { margin: 0 0 12px; line-height: 1.5; color: #c7d3dd; }
 .training-guide-actions { display: flex; justify-content: flex-end; gap: 8px; }
 #trainingGuidePanel.is-collapsed .training-guide-body { display: none; }
+/* ⚡ v13.249 (замечание 2): на телефоне панель обучения не должна выдавливать
+   и перекрывать панель «Отряд и размещение» — уже узкая и короткая, без фиксированной
+   ширины 340px и без 60vh высоты. */
+@media (max-width: 760px) {
+  #trainingGuidePanel {
+    width: min(280px, 72vw);
+    max-height: 42vh;
+    font-size: .82rem;
+  }
+}
 #campaignTrainingGuidePanel {
   position: fixed; bottom: 10px; left: 10px; z-index: 3400;
   width: min(360px, 92vw); max-height: 60vh; overflow: auto;
