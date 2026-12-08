@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.251 — операция</title>
+  <title>Боевой модуль v13.252 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -23,7 +23,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.251</h1>
+    <h1>⚔️ Боевой модуль v13.252</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -42,7 +42,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.251</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.252</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -103,7 +103,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.251 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.252 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -771,7 +771,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.251';
+var APP_VERSION = 'v13.252';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -1780,7 +1780,7 @@ function campaignTrainingTrainingTick() {
     if (!campaignTrainingGuide) return;
     const curStage = campaignTrainingCurrentStage();
     if (!curStage) return;
-    // ⚡ v13.251 (замечание 5): если игрок ручным способом вернулся на предыдущий
+    // ⚡ v13.252 (замечание 5): если игрок ручным способом вернулся на предыдущий
     //    шаг (manualNav), не подбрасываем гид вперёд по этапу — иначе кнопка
     //    «◀ Предыдущий шаг» мгновенно сбрасывалась таймером. Флаг сбрасывается,
     //    только когда этап в игре реально меняется или игрок двигается вперёд.
@@ -8119,7 +8119,7 @@ if (pickingTargetHex && closestKey) {
       (appData.campaign.opUnits || []).forEach(u => { if (u.availableHexes) delete u.availableHexes; });
     }
     appData.campaign.selectedOpUnit = clickedUnitView;
-    // ⚡ v13.251 (замечание 3 по кампании): на этапе связи клик по юниту не
+    // ⚡ v13.252 (замечание 3 по кампании): на этапе связи клик по юниту не
     //    открывает карточку отряда — она перекрывает меню связи. Юнит выбирается,
     //    но карточку показываем только вне этапа связи.
     const isCommStageView = !!(appData.campaign && appData.campaign.opSetupStage === 'communications');
@@ -19812,6 +19812,10 @@ function resetTacticalEnemyPhaseAP() {
       squad.adrenalineApPenaltyPending = false;
       log(`💉 «${squad.name}»: последствия рывка — −2 ОД в этой фазе.`);
     }
+    // ⚡ v13.252: языковой вопрос — 15% шанс, что отряд теряет все ОД на фазу
+    if (squad.effects && squad.effects.taalkwetieTarget) {
+      try { tacticalApplyTaalkwetiePhasePenalty(squad); } catch (e) { console.warn('taalkwetie phase penalty (enemy):', e && e.message); }
+    }
     squad.tacticalAP = getMaxAP(squad);
     if (typeof tacticalDotEnsureFlares === 'function') { try { tacticalDotEnsureFlares(squad); } catch (e) {} }
     // ⚡ v13.228: журнал выстрелов противника обнуляется в начале КАЖДОЙ его фазы
@@ -20445,6 +20449,10 @@ checkNightTime();
       s._tempAPReduction = (Number(s._tempAPReduction) || 0) + (typeof ADRENALINE_AP_PENALTY !== 'undefined' ? ADRENALINE_AP_PENALTY : 4);
       s.adrenalineApPenaltyPending = false;
       log(`💉 «${s.name}»: последствия рывка — −2 ОД в этой фазе.`);
+    }
+    // ⚡ v13.252: языковой вопрос — 15% шанс, что отряд теряет все ОД на фазу
+    if (playerPhaseStartsNow && s.effects && s.effects.taalkwetieTarget) {
+      try { tacticalApplyTaalkwetiePhasePenalty(s); } catch (e) { console.warn('taalkwetie phase penalty:', e && e.message); }
     }
   });
   resetAP();
@@ -28910,13 +28918,26 @@ function tacticalDogSledEligible(squad) {
         return !!(weapon && (weapon.type === 'mortar' || weapon.type === 'mg'));
     });
 }
+// ⚡ v13.252: старое правило (−1 ОД за пределами 4 гексов от штаба) заменено
+//    деффом на случайное отделение взвода: на начале каждой фазы 15% шанс,
+//    что отделение теряет все ОД на всю фазу (см. tacticalApplyTaalkwetiePhasePenalty).
+//    Функция сохранена как no-op для совместимости со старыми тестами.
 function tacticalTaalkwetieApPenalty(squad) {
-    if (!tacticalSquadHasCard(squad, 'Taalkwetie (Языковой вопрос)')) return 0;
-    const hqCandidates = (appData && appData.squads || []).filter(other => other && /штаб/i.test(String(other.name || '')) &&
-        !other.isDestroyed && !other.isSurrendered && !(other.fighters || []).every(f => !f || f.hp <= 0) &&
-        (squad.opUnitName ? other.opUnitName === squad.opUnitName : other.faction === squad.faction));
-    const distance = hqCandidates.map(hq => tacticalSquadsDistance(squad, hq)).filter(Number.isFinite);
-    return distance.length && Math.min(...distance) > 4 ? 2 : 0; // one full AP = two half-AP points
+    return 0;
+}
+// ⚡ v13.252: языковой вопрос — фламандцы не поняли приказ, данный по-французски.
+//    С 15% вероятностью на начале фазы отряд с деффом (taalkwetieTarget) теряет
+//    все ОД на всю фазу: _tempAPReduction перекрывает базовый ОД, так что
+//    getMaxAP вернёт 0 и отряд не сможет действовать в этой фазе.
+function tacticalApplyTaalkwetiePhasePenalty(squad) {
+    if (!squad || !squad.effects || !squad.effects.taalkwetieTarget) return false;
+    if (squad.isDestroyed || squad.isSurrendered) return false;
+    if (!(squad.fighters || []).some(f => f && f.hp > 0)) return false;
+    if (Math.random() * 100 >= 15) return false;
+    const base = typeof getMaxAP === 'function' ? getMaxAP(squad) : (Number(squad.maxAp) || 6);
+    squad._tempAPReduction = Math.max(Number(squad._tempAPReduction) || 0, base);
+    try { log(`🗣️ «${squad.name}»: языковой вопрос — приказ по-французски не понятен, все ОД на эту фазу потеряны.`); } catch (e) {}
+    return true;
 }
 function tacticalPlatoonHasCommissar(squad, side) {
     if (!squad) return false;
@@ -29769,11 +29790,24 @@ function applyCardToPlatoon(card, faction, unit, squads, targetNames, options) {
     } else if (card.name === 'Собачья упряжка') {
         living.forEach(s => { s.effects = s.effects || {}; s.effects.dogSled = true; });
     } else if (card.name === 'Taalkwetie (Языковой вопрос)') {
+        // ⚡ v13.252: языковой вопрос — дефф на одно случайное отделение взвода
+        //    (кроме штаба): фламандцы не поняли приказ, данный по-французски.
+        //    На начале каждой фазы 15% вероятность, что это отделение потеряет
+        //    все ОД на всю фазу (см. tacticalApplyTaalkwetiePhasePenalty).
         living.forEach(s => {
             s.effects = s.effects || {};
             s.effects.taalkwetie = true;
             if (typeof refreshTacticalAPForSquad === 'function') refreshTacticalAPForSquad(s);
         });
+        const candidates = living.filter(s => !/штаб/i.test(String(s.name || '')));
+        const target = candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : null;
+        if (target) {
+            target.effects = target.effects || {};
+            target.effects.taalkwetieTarget = true;
+            log(`🗣️ «${card.name}»: случайное отделение «${target.name}» — фламандцы не поняли приказ по-французски (15% шанс потерять все ОД на фазу).`);
+        } else if (living.length) {
+            log(`⚠️ «${card.name}»: в подразделении «${unit.name}» нет отделения кроме штаба — языковой вопрос не на кого воздействовать.`);
+        }
     } else if (card.name === 'Мародёрство') {
         living.forEach(s => { s.effects = s.effects || {}; s.effects.marauding = true; });
     } else if (card.name === 'Пачамама') {
@@ -37697,7 +37731,7 @@ function is82mmMortarSquad(squad) {
 }
 
 function executeDismountOrder(unit, order) {
-    // ⚡ v13.251 (доп. замечание): гекс спешивания выбирает игрок (targetHex);
+    // ⚡ v13.252 (доп. замечание): гекс спешивания выбирает игрок (targetHex);
     //    если он задан и отряд не на нем — выдвигаемся к нему по маршруту
     //    (как для окапывания), и только на целевом гексе спешиваемся.
     if (order && order.status !== 'completed' && order.status !== 'cancelled' && order.targetHex &&
