@@ -5,7 +5,8 @@
 //  3) the terrain step explains which terrain gives which cover;
 //  4) step 10 is the platoon HQ (Штаб взвода), and in-game the platoon HQ boosts the
 //     morale of its squads within 2 hexes by 15 (no stacking from two HQs);
-//  5) the fire lesson comes AFTER encirclement, and the encirclement task names the
+//  5) the fire lesson comes BEFORE encirclement (v13.251 order: recon/binoculars,
+//     then fire, then encirclement), and the encirclement task names the
 //     hexes to occupy to encircle the enemy;
 //  6) the done-step text says «Уничтожив два вражеских отряда».
 const assert = require('node:assert/strict');
@@ -106,8 +107,10 @@ const root = path.resolve(__dirname, '..');
         doneText: done.text,
       };
     });
-    assert(stepsInfo.encircleIdx >= 0 && stepsInfo.fireIdx >= 0 && stepsInfo.encircleIdx < stepsInfo.fireIdx,
-      'encircle step comes before the fire step');
+    // v13.251: recon (binoculars) before fire; morale before encircle; supply
+    // after combat steps. So fire comes before encircle, and binoculars before fire.
+    assert(stepsInfo.encircleIdx >= 0 && stepsInfo.fireIdx >= 0 && stepsInfo.fireIdx < stepsInfo.encircleIdx,
+      'fire step comes before the encircle step (v13.251 order)');
     assert(stepsInfo.detectionIdx >= 0, 'training guide has a detection step');
     assert(stepsInfo.terrainIdx >= 0 && stepsInfo.detectionIdx > stepsInfo.terrainIdx,
       'detection step comes after the terrain step');
@@ -256,7 +259,7 @@ const root = path.resolve(__dirname, '..');
 
     assert.deepEqual(errors, [], 'no browser runtime errors');
     await browser.close(); browser = null;
-    console.log('PASS browser v13.248: training map 8.8 forest/road, phone panel fix, terrain cover, platoon-HQ morale +15 (no stacking), encircle-before-fire, done-text fix.');
+    console.log('PASS browser v13.248: training map 8.8 forest/road, phone panel fix, terrain cover, platoon-HQ morale +15 (no stacking), fire-before-encircle (v13.251), done-text fix.');
   } finally {
     if (browser) try { await browser.close(); } catch (e) {}
     server.close();

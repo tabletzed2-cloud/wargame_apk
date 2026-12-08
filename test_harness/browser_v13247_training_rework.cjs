@@ -83,10 +83,11 @@ const root = path.resolve(__dirname, '..');
     assert.strictEqual(enemyInfo.foxholeHexType, 'trenches', 'foxhole hex 7.8 has terrain trenches (from the campaign map)');
     assert.ok(enemyInfo.foxholeEnemyOnHex >= 1, 'an enemy squad stands on the foxhole hex 7.8');
 
-    // The guide has the binoculars-recon step after hq.
+    // v13.251: binoculars-recon step comes before fire and hq (recon first).
     const stepIds = await page.evaluate(() => TRAINING_STEPS.map(s => s.id));
     assert.ok(stepIds.includes('binoculars'), 'training guide includes binoculars-recon step');
-    assert(stepIds.indexOf('binoculars') > stepIds.indexOf('hq'), 'binoculars step after hq step');
+    assert(stepIds.indexOf('binoculars') < stepIds.indexOf('fire'), 'binoculars step comes before the fire step (v13.251)');
+    assert(stepIds.indexOf('binoculars') < stepIds.indexOf('hq'), 'binoculars step comes before the hq step (v13.251)');
 
     // End the battle to reset for the campaign-training part.
     await page.evaluate(() => { try { closeTraining(); } catch (e) {} });

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.250 — offline enemy visibility follows detection rules.
+// ⚡ BUILD-МАРКЕР: v13.251 — offline enemy visibility follows detection rules.
 (function () {
   'use strict';
 
@@ -42,6 +42,7 @@
   function setStage(stage) {
     const c = campaign();
     if (!c || !STAGES.includes(stage)) return;
+    const prevStage = c.opSetupStage;
     c.opSetupStage = stage;
     if (typeof placementLocked !== 'undefined') placementLocked = stage === 'orders' || stage === 'cards';
     if (typeof placementUnlockCount !== 'undefined') placementUnlockCount = 0;
@@ -58,6 +59,11 @@
           try { if (typeof showCommunicationPanel === 'function') showCommunicationPanel(true); } catch (e) {}
         }
       }, 0);
+    } else if (prevStage === 'communications') {
+      // ⚡ v13.251 (замечание 3 по кампании): когда этап связи завершён и игрок
+      //    переходит на следующий этап (карты/приказы), панель связи закрывается
+      //    автоматически — не остаётся открытой, закрывая интерфейс.
+      try { if (typeof closeOperationalSidePanels === 'function') closeOperationalSidePanels(); } catch (e) {}
     }
     try { saveData(); } catch (e) {}
     renderSetup();
@@ -756,8 +762,14 @@
         // ⚡ v13.095 (п.1): раздача бонусных карт — ОТДЕЛЬНЫЙ этап ПОСЛЕ связи.
         if (!c.initialPlatoonCardsAssigned) {
           c.initialCardStageMinimized = false;
+          // ⚡ v13.251 (замечание 4 по кампании): подсказка (памятка) показывается
+          //    ВСЕРЕДИ — а потом только меню распределения, а не наоборот. Флаг
+          //    briefingSeen сбрасываем при каждом новом входе на этап карт, чтобы
+          //    уже ранее видевший подсказку игрок (например, из сохранённой игры)
+          //    опять сначала увидел памятку, а не сразу вылетело меню выбора.
+          c.initialCardBriefingSeen = false;
           setStage('cards');
-          setMapMessage('🎖️ Этап связи завершён. Теперь распределите бонусные карты по взводам.', '#f1c40f');
+          setMapMessage('🎖️ Этап связи завершён. Сначала ознакомьтесь с памяткой, затем распределите бонусные карты по взводам.', '#f1c40f');
           if (typeof window.openInitialCardDistributionStage === 'function') window.openInitialCardDistributionStage();
         } else {
           setStage('orders');
@@ -1293,6 +1305,14 @@
         body += `<div class="op-cmd-note">Гекс выполнения: <b>${esc(hexKey || 'не выбран')}</b>${draft.targetHex ? '' : ' (по умолчанию — текущий гекс)'}. Отряд подойдёт к нему и выполнит действие.</div>` +
           pointPicker('Выбрать гекс на карте', 'special');
       }
+      // ⚡ v13.251 (доп. замечание): приказ «Спешиться» — игрок выбирает гекс
+      //    спешивания на маршруте; отряд подходит к нему и спешивается там.
+      if (draft.specialAction === 'dismount') {
+        const hexKey = draft.targetHex || unitHexKey(unit);
+        body += `<div class="op-cmd-note">Гекс спешивания: <b>${esc(hexKey || 'не выбран')}</b>${draft.targetHex ? '' : ' (по умолчанию — текущий гекс)'}. Отряд подойдет к нему по маршруту и спешится там.</div>` +
+          pointPicker('Выбрать гекс спешивания', 'special');
+        if (state.mapPick === 'special') body += mapPickHint();
+      }
       if (draft.specialAction === 'embark') {
         body += `<label class="op-cmd-field">БТР для посадки<select data-draft-field="btrUnitId"><option value="">Выберите БТР</option>${btrOptions(unit, draft.btrUnitId)}</select></label>` +
           `<div class="op-cmd-note">Отряд подойдёт к выбранной машине и сядет в неё, даже если она стоит на другом гексе.</div>`;
@@ -1812,6 +1832,10 @@
       }
       if (type === 'disembark') {
         // ⚡ v13.088 (пункт 3): гекс высадки; по умолчанию — гекс машины
+        options.targetHex = draft.targetHex || unitHexKey(unit) || null;
+      }
+      // ⚡ v13.251 (доп. замечание): гекс спешивания выбирает игрок; по умолчанию — текущий
+      if (type === 'dismount') {
         options.targetHex = draft.targetHex || unitHexKey(unit) || null;
       }
       if (type === 'embark') {
@@ -2600,6 +2624,8 @@
   window.toggleCommPanelBody = function () { state.commCollapsed = !state.commCollapsed; syncStageLayout(); };
   window.showWinchInfo = showWinchInfo;
   window.opStageLayoutSync = syncStageLayout;
+  // ⚡ v13.251: expose stage control for tests / external callers.
+  window.opSetStage = setStage;
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);
   else install();
