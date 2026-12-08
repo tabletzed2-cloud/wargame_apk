@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.249
+// ⚡ BUILD-МАРКЕР: v13.250
 // Метки состояния над иконками отрядов на тактической карте.
 // Модуль только ЧИТАЕТ состояние отряда: никаких записей в appData, бросков и
 // побочных эффектов (вместимость БК считается без supplySquadCapacity(), которая
@@ -8,10 +8,13 @@
 
   // Порядок = приоритет показа (сверху вниз в колонке у иконки).
   const SQUAD_STATUS_DEFS = {
-    detected:    { icon: 'images/status/detected.png',    fallback: '👁️', label: 'Обнаружен',
+    // ⚡ v13.250 (замечание 7): значок глазка 👁️ теперь означает НЕобнаруженный
+    //    (скрыт) отряд; значок 🥷 — обнаруженный. Раньше наоборот, что
+    //    сбивало с толку: отряд в лесу показывал «обнаружен».
+    detected:    { icon: 'images/status/hidden.png',      fallback: '🥷', label: 'Обнаружен',
                    hint: 'Противник видит этот отряд.' },
-    hidden:      { icon: 'images/status/hidden.png',      fallback: '🥷', label: 'Скрыт',
-                   hint: 'Противник не видит отряд. Движение и стрельба могут раскрыть позицию.' },
+    hidden:      { icon: 'images/status/detected.png',    fallback: '👁️', label: 'Скрыт',
+                   hint: 'Отряд не обнаружен: противник его не видит. Движение и стрельба могут раскрыть позицию.' },
     surrendered: { icon: 'images/status/surrendered.png', fallback: '🏳️', label: 'Сдался',
                    hint: 'Отряд сдался и больше не участвует в бою.' },
     routing:     { icon: 'images/status/routing.png',     fallback: '🏃', label: 'Бегство',
