@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.249
+// ⚡ BUILD-МАРКЕР: v13.250
 // Standalone preparation only. Campaign rosters are never reused as draft storage.
 function standaloneMapEditable() {
     if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) return onlineStandaloneCanDraft() && ONLINE.role === 'p1';
@@ -510,6 +510,33 @@ function showStandaloneVictoryDialog(sum) {
     return dlg;
 }
 function standaloneFinishBattle() {
+    // ⚡ v13.250 (замечания 4/9): в обучении бой не завершается, пока не
+    //    пройдены все шаги обучения. Окно итогов боя в обучении не
+    //    показывается — только сообщение «обучение завершено».
+    if (appData && appData._trainingMode && trainingGuide) {
+        const lastIdx = (typeof TRAINING_STEPS !== 'undefined' ? TRAINING_STEPS.length : 1) - 1;
+        if (trainingGuide.idx < lastIdx) {
+            const remaining = (typeof TRAINING_STEPS !== 'undefined' ? TRAINING_STEPS.length : 1) - trainingGuide.idx;
+            const msg = `🎓 Обучение ещё не завершено: осталось пройти ${remaining} шаг(ов) обучения. Пройдите все шаги гидa, прежде чем бой завершится.`;
+            try { log(msg); } catch (e) {}
+            return false;
+        }
+        // Все шаги пройдены/пропущены и враги уничтожены — завершаем
+        //    обучение: сообщение, сброс гидa и выход в меню (без окна итогов).
+        try {
+            if (typeof renderTrainingGuide === 'function') {
+                trainingGuide.idx = (typeof TRAINING_STEPS !== 'undefined' ? TRAINING_STEPS.length : 1) - 1;
+                renderTrainingGuide();
+            }
+            log('🎓 Обучение завершено: пройдены все шаги и все враги уничтожены. Бой окончен.');
+        } catch (e) { console.warn('training completion:', e); }
+        try { if (typeof closeTraining === 'function') closeTraining(); } catch (e) {}
+        if (appData) appData.lastSession = null;
+        const btn = document.getElementById('btnFinishStandaloneBattle');
+        if (btn) btn.style.display = 'none';
+        if (typeof exitToMainMenu === 'function') exitToMainMenu();
+        return true;
+    }
     if (!standaloneVictoryAchieved()) {
         const left = typeof tacticalUnresolvedEnemies === 'function' ? tacticalUnresolvedEnemies().length : 0;
         try { log(`⛔ Бой продолжается: осталось противников ${left}.`); } catch (e) {}

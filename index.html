@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.249 — операция</title>
+  <title>Боевой модуль v13.250 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -23,7 +23,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.249</h1>
+    <h1>⚔️ Боевой модуль v13.250</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -42,7 +42,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.249</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.250</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -103,7 +103,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.249 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.250 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -771,7 +771,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.249';
+var APP_VERSION = 'v13.250';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -856,7 +856,7 @@ let inStandaloneBattle = false; // ⚡ v13.045 (R30): открыт одиноч�
 
 // Каркас этапных подсказок кампании. Для каждого этапа позже добавим свой скриншот.
 const CAMPAIGN_TUTORIAL_STAGES = {
-  placement: { title: 'Размещение войск', text: 'Панель «Подготовка операции» раскрыта автоматически. Выберите отряд в списке «Юнит» или перетащите его карточку на гекс — тогда клик по зелёной зоне разместит его (простой клик по карте без выбора не размещает юнит). Красные кресты — гексы, куда выбранный отряд не может встать.\n\nСоветы: Штаб батальона и штаб роты — беречь, ставьте подальше от передовой и под охраной. Взвод снабжения — на доступной местности, где может проехать грузовик для подвоза на склад. Пехоту и самокатный взвод — к зоне боя; ПТО и САУ — сзади для огня по дальней цели.' },
+  placement: { title: 'Размещение войск', text: 'Панель «Подготовка операции» раскрыта автоматически. Выберите отряд в списке «Юнит» или перетащите его карточку на гекс — тогда клик по зелёной зоне разместит его (простой клик по карте без выбора не размещает юнит). Размещать юниты можно только в зелёной зоне — подсвеченная зелёным область на карте.\n\nСоветы: Штаб батальона и штаб роты — беречь, ставьте подальше от передовой и под охраной. Взвод снабжения — на доступной местности, где может проехать грузовик для подвоза на склад. Пехоту и самокатный взвод — к зоне боя; ПТО и САУ — сзади для огня по дальней цели.' },
   fortifications: { title: 'Расстановка ДОТов', text: 'Нажмите «🪖 Расставить ДОты». ДОты уже стоят на гексаах стартовых позиций — укажите на карте клетку каждого гекса, где будет ДОТ. ДОТ — бетонное укрытие с пулемётом: держит позицию, даёт укрытие и стреляет по атакующим. Разместите ДОты на ключевых направлениях, затем перейдите к связи.' },
   communications: { title: 'Связь: рации и телефоны', text: 'Откройте «📡 Меню связи». У штаба батальона уже есть рация и телефон.\n\nРации: выберите подразделение и нажмите «Выдать рацию» — она работает в радиусе (15 гексов у BeVe) и передаёт приказы без проводов.\nТелефоны: выберите подразделение и нажмите «Выдать телефон», затем проложите кабель от штаба до юнита — кликните по гексам на карте. При прокладке маршрут янтарный, проложенный кабель — голубой. Кабель тянется не более чем на 7 гексов; штаб роты (коммутатор) удлиняет линию, юнит с телефоном может двигаться, продлевая кабель. Линию можно перерезать (✂️, красная) — переложите кабель по новому маршруту.\nБез связи приказ доставляет посыльный вручную (пешим или мотоциклистом) — дольше и не всегда гарантировано. Проложив линии, подтвердите готовность.' },
   cards: { title: 'Бонусные карты', text: 'Нажмите «Распределить карты», чтобы открыть меню раздачи. Распределите карты между пехотными, сапёрными и разведывательными взводами: карты дают особые возможности (боеприпасы, огонь, разведка). Проверьте ограничения и подтвердите выбор — после этого перейдите к приказам.' },
@@ -1190,13 +1190,13 @@ let trainingGuide = null; // { idx, snapshot, timer, collapsed }
 const TRAINING_STEPS = [
     { id: 'select', title: 'Выберите свой отряд', text: 'Обучение открывает вкладку «🗺️ Поле боя». Нажмите на любой из своих отрядов на карте — справа появятся шкалы его статов: дух, в строю, патроны, гранаты.' },
     { id: 'stats', title: 'Прочитайте шкалы статов', text: 'Зелёные шкалы — полные. Пока хватает ОД и боекомплекта, отряд готов к действиям; красные — низкие, нужна помощь. Над иконкой отряда — луны: сколько очков действий (ОД) осталось.' },
-    { id: 'status', title: 'Значки статуса отряда', text: 'Над иконкой отряда могут появляться значки статуса: 👁️ Обнаружен — противник видит отряд; 🥷 Скрыт — противник не видит (движение и стрельба раскрывают позицию); 💫 Подавлен — прижат к земле, стреляет хуже и двигается медленнее; ⚔️ Связан рукопашной — может только атаковать или отступить; ⛔ Нет боеприпасов — оружие молчит; ⚠️ Мало боеприпасов — меньше 20 % боекомплекта; 🏃 Бегство — бежит к краю карты; ↩️ Отход — организованно выходит из боя; 🚫 Обездвижен — машина не может двигаться, но стреляет. Подробное описание значков — в справке «📋 Ещё» → легенда статусов.' },
-    { id: 'move', title: 'Переместите отряд', text: 'После выбора подсветятся зелёным гексы, куда отряд может переместиться. Перемещайте, кликая по подсвеченному гексу. Перемещение тратит очки действий (ОД).' },
-    { id: 'terrain', title: 'Местность: цена движения и укрытие', text: 'На карте есть разные типы местности — и цена движения по ним разная, и укрытие, которое они дают, разное. Дорога и трава — 2 ОД за гекс и без укрытия; окопы и склоны — 2 ОД, но дают укрытие; кусты и лес — 3 ОД и хорошее укрытие; болото и камни — 4 ОД, камни дают лучшее укрытие из всех. Вода и непроходимое болото — перейти нельзя. Укрытие защищает отряд от вражеского огня: чем лучше местность, тем выше шанс, что выйдет промах. Лес и высоты также закрывают линию обзора: через них не видно врагов и не получится стрелять прямой наводкой, зато в лесу отряд скрыт от противника. Планируйте маршрут: по дороге идёт быстрее, в окопах и лесу — медленнее, но безопаснее.' },
+    { id: 'status', title: 'Значки статуса отряда', text: 'Над иконкой отряда могут появляться значки статуса: 👁️ Скрыт — отряд НЕ обнаружен, противник его не видит (движение и стрельба раскрывают позицию); 🥷 Обнаружен — противник видит отряд; 💫 Подавлен — прижат к земле, стреляет хуже и двигается медленнее; ⚔️ Связан рукопашной — может только атаковать или отступить; ⛔ Нет боеприпасов — оружие молчит; ⚠️ Мало боеприпасов — меньше 20 % боекомплекта; 🏃 Бегство — бежит к краю карты; ↩️ Отход — организованно выходит из боя; 🚫 Обездвижен — машина не может двигаться, но стреляет. Подробное описание значков — в справке «📋 Ещё» → легенда статусов.' },
+    { id: 'move', title: 'Переместите отряд', text: 'После выбора подсветятся зелёным гексы, куда отряд может переместиться. Перемещайте, кликая по подсвеченному гексу. Перемещение тратит очки действий (ОД) — над иконкой отряда остаётся сколько лун (1 полная луна = 2 ОД).' },
+    { id: 'terrain', title: 'Местность: цена движения и укрытие', text: 'На карте есть разные типы местности — и цена движения по ним разная, и укрытие, которое они дают, разное. Над иконкой отряда — луны: это очки действий (ОД) — одна полная луна = 2 ОД, полулуна = 1 ОД. Цены движения по местности: дорога и трава — 1 полная луна за гекс (2 ОД) и без укрытия; окопы и склоны — 1 полная луна, но дают укрытие; кусты и лес — 1 полная луна плюс полулуна (3 ОД) и хорошее укрытие; болото и камни — 2 полные луны (4 ОД), камни дают лучшее укрытие из всех. Вода и непроходимое болото — перейти нельзя. Укрытие защищает отряд от вражеского огня: чем лучше местность, тем выше шанс, что выйдет промах. Лес и высоты также закрывают линию обзора: через них не видно врагов и не получится стрелять прямой наводкой, зато в лесу отряд скрыт от противника. Планируйте маршрут: по дороге идёт быстрее, в окопах и лесу — медленнее, но безопаснее.' },
     // ⚡ v13.249 (замечание 5): окружение — с конкретными гексами. Враг на 9.6
     //    окружается кольцем из гексов 8.6, 9.7 и 10.5.
     // ⚡ v13.249 (замечание 2): шаг об обнаружении и скрытом движении.
-    { id: 'detection', title: 'Обнаружение и скрытое движение', text: 'Каждый ход игра проверяет, заметил ли противник отряд: бросок d10 плюс модификаторы — 8 и выше — 👁️ Обнаружен, 5–7 — ❗ Шум (противник знает, что там кто-то, но не видит, кто), 4 и ниже — скрыт. На обнаружение влияют: стрельба (выстрел сразу выдаёт стрелка), шумное движение (+2), неподвижность (−1 рядом с наблюдателем, −2 в целом), местность (лес и кусты −1, окопы и здания −2 — лучше прятать; дорога и трава без бонуса), ночь (−1/−2 — заметить труднее, осветительная ракета возвращает дневной обзор), близость к наблюдателю с линией обзора (чем ближе — тем выше шанс), численность отряда (от 10 бойцов +1) и броня (+3). Дымовая завеса скрывает отряд от всех наблюдателей, а контакт в одном гексе обнаруживает обе стороны автоматически. Для СКРЫТНОГО движения перед перемещением откройте переключатель «🥷 Скрытный темп»: отряд идёт медленнее (3 ОД за гекс вместо 2), но тише (−1 к обнаружению). Прячьтесь в лесу, кустах и окопах, двигайтесь тихо и не стреляйте на незнакомой местности — дух и тайна сохранятся.' },
+    { id: 'detection', title: 'Обнаружение и скрытое движение', text: 'Каждый ход игра проверяет, заметил ли противник отряд: бросок d10 плюс модификаторы — 8 и выше — 🥷 Обнаружен, 5–7 — ❗ Шум (противник знает, что там кто-то, но не видит, кто), 4 и ниже — 👁️ скрыт (значок глазка на отряде означает, что он НЕ обнаружен). На обнаружение влияют: стрельба (выстрел сразу выдаёт стрелка), шумное движение (+2), неподвижность (−1 рядом с наблюдателем, −2 в целом), местность (лес и кусты −1, окопы и здания −2 — лучше прятать; дорога и трава без бонуса), ночь (−1/−2 — заметить труднее, осветительная ракета возвращает дневной обзор), близость к наблюдателю с линией обзора (чем ближе — тем выше шанс), численность отряда (от 10 бойцов +1) и броня (+3). Дымовая завеса скрывает отряд от всех наблюдателей, а контакт в одном гексе обнаруживает обе стороны автоматически. Для СКРЫТНОГО движения перед перемещением откройте переключатель «🥷 Скрытный темп»: отряд идёт медленнее (3 ОД за гекс вместо 2), но тише (−1 к обнаружению). Прячьтесь в лесу, кустах и окопах, двигайтесь тихо и не стреляйте на незнакомой местности — дух и тайна сохранятся.' },
     { id: 'encircle', title: 'Окружение врага', text: 'Окружение — когда противнику перерезают пути отхода и загоняют его в кольцо. Окружённый отряд чувствует давление: дух падает, он может сдаться или попытаться прорваться. На данной карте второй вражеский отряд стоит на гексе 9.6: подойдите к нему и займите гексы 8.6, 9.7 и 10.5 — кольцом перекройте ему пути отхода. Как только кольцо сомкнётся, враг начнёт терять дух. Держите свои пути отхода открытыми, чтобы не оказаться окружённым самим.' },
     { id: 'fire', title: 'Откройте огонь', text: 'Выберите тип атаки — стрелковое, орудия, гранаты, связка или рукопашная — и цель. Подтвердите атаку: попадает только при наличии ОД и боекомплекта. По бронетехнике учитывается пробитие оружия.' },
     { id: 'grenades', title: 'Бросок гранат', text: 'Гранатная атака — отдельный тип действия: бросок гранат по пехоте в соседнем гексе или связка по технике и ДОТу. Гранатами можно подавить врага.' },
@@ -1438,25 +1438,59 @@ function renderTrainingGuide() {
     }
     const step = TRAINING_STEPS[trainingGuide.idx];
     const total = TRAINING_STEPS.length;
-    const dots = TRAINING_STEPS.map((_, i) =>
-        `<span class="training-dot ${i === trainingGuide.idx ? 'is-current' : ''} ${i < trainingGuide.idx ? 'is-done' : ''}"></span>`).join('');
+    const dots = TRAINING_STEPS.map((step, i) =>
+        `<span class="training-dot ${i === trainingGuide.idx ? 'is-current' : ''} ${i < trainingGuide.idx ? 'is-done' : ''}" title="${typeof escapeCardHtml === 'function' ? escapeCardHtml(step.title) : step.title}" onclick="trainingJumpTo(${i})" style="cursor:pointer;"></span>`).join('');
     panel.innerHTML = `
         <div class="training-guide-head">
           <b>🎓 Обучение · шаг ${trainingGuide.idx + 1} из ${total}</b>
           <div class="training-guide-dots">${dots}</div>
-          <button type="button" class="training-guide-collapse" onclick="document.getElementById('trainingGuidePanel').classList.toggle('is-collapsed')">—</button>
+          <button type="button" class="training-guide-collapse" onclick="toggleTrainingGuide()" title="Свернуть или развернуть гид обучения">—</button>
         </div>
         <div class="training-guide-body">
           <h3>${step.title}</h3>
           <p>${step.text}</p>
           <div class="training-guide-actions">
+            ${trainingGuide.idx > 0
+                ? `<button type="button" class="menu-btn" onclick="trainingPrevStep()">◀ Предыдущий шаг</button>` : ''}
             ${trainingGuide.idx < total - 1
                 ? `<button type="button" class="menu-btn" onclick="trainingNextStep()">Следующий шаг ▶</button>`
                 : `<button type="button" class="menu-btn" style="background:#27ae60;" onclick="closeTraining()">Готово, выйти из обучения</button>`}
           </div>
         </div>`;
+    if (trainingGuide.collapsed) {
+        // ⚡ v13.250 (замечание 1): свернутый гид — маленькая круглая кнопка
+        //    с пульсирующей подсветкой (как кнопка выхода в меню), чтобы игрок
+        //    её не потерял.
+        panel.classList.add('is-collapsed-round');
+        panel.innerHTML = `<button type="button" class="training-guide-fab" onclick="trainingExpandGuide()" title="Развернуть гид обучения" aria-label="Развернуть гид обучения">🎓</button>`;
+        panel.style.display = 'block';
+        return;
+    }
+    panel.classList.remove('is-collapsed-round');
     panel.classList.toggle('is-collapsed', trainingGuide.collapsed);
     panel.style.display = 'block';
+}
+function toggleTrainingGuide() {
+    if (!trainingGuide) return;
+    trainingGuide.collapsed = !trainingGuide.collapsed;
+    renderTrainingGuide();
+}
+function trainingExpandGuide() {
+    if (!trainingGuide) return;
+    trainingGuide.collapsed = false;
+    renderTrainingGuide();
+}
+function trainingPrevStep() {
+    if (!trainingGuide) return;
+    if (trainingGuide.idx > 0) { trainingGuide.idx--; renderTrainingGuide(); }
+}
+function trainingJumpTo(idx) {
+    // ⚡ v13.250 (замечания 2/8): можно вернуться к любому пропущенному шагу.
+    if (!trainingGuide) return;
+    if (Number.isInteger(idx) && idx >= 0 && idx < TRAINING_STEPS.length) {
+        trainingGuide.idx = idx;
+        renderTrainingGuide();
+    }
 }
 function trainingNextStep() {
     if (!trainingGuide) return;
@@ -1637,6 +1671,10 @@ function newCampaignTrainingFromMenu() {
             //    батальона были выданы и телефон можно было назначать на этапе связи.
             try { if (typeof initHardMode === 'function') initHardMode(); } catch (e) { console.warn('camp training initHardMode:', e && e.message); }
             try { showOperationalMap(); } catch (e) { console.warn('camp training showMap:', e && e.message); }
+            // ⚡ v13.250 (замечание 4): на ПК открытие обучения показывало крошечную
+            //    карту. Авто-подгоняем масштаб под размер экрана, как кнопка
+            //    «⤢ Вся карта» — при открытии обучения.
+            try { fitOpMapZoom(); } catch (e) { console.warn('camp training fit:', e && e.message); }
             // Враг — один разведвзвод, пассивно выставленный в стартовой зоне.
             try { autoPlaceEnemyUnits({ manual: false }); } catch (e) { console.warn('camp training enemy:', e && e.message); }
             // ⚡ v13.249 (замечание 3): пассивный враг обучения — разведвзвод
@@ -1777,12 +1815,12 @@ function campaignTrainingTrainingTick() {
 }
 // Модальное окно «что требуется на этом этапе» (замечание 11).
 function campaignTrainingShowStageModal(force) {
+    // ⚡ v13.250 (замечание 3): в обучении НЕ показываем отдельную память этапа —
+    //    она дублирует гид обучения. Только гид. Гид и так описывает этап.
     if (!campaignTrainingGuide) return;
     const step = CAMPAIGN_TRAINING_STEPS[campaignTrainingGuide.idx];
     if (!step || !step.stage) return;
-    if (!force && campaignTrainingGuide.modalShown[step.stage]) return;
     campaignTrainingGuide.modalShown[step.stage] = true;
-    try { showCampaignTutorialStage(step.stage, true); } catch (e) {}
 }
 // v13.249: гид уступает место, когда открывается меню этапа — иначе на телефоне
 //   он перекрывает кнопки связи, меню раздачи карт и «Приказ». Свернутый гид
@@ -1792,23 +1830,14 @@ function campaignTrainingYieldGuide(reason) {
     if (campaignTrainingGuide.collapsed) return;
     campaignTrainingGuide.collapsed = true;
     campaignTrainingGuide.yielded = true;
-    const panel = document.getElementById('campaignTrainingGuidePanel');
-    if (panel) {
-        panel.classList.add('is-collapsed');
-        const btn = panel.querySelector('.training-guide-collapse');
-        if (btn) btn.textContent = '+';
-    }
-    if (reason) { try { setMapMessage('🎓 Гид свернут, чтобы освободить меню этапа. Развернуть можно шапкой гида.', '#8fd3ff'); } catch (e) {} }
+    renderCampaignTrainingGuide();
+    if (reason) { try { setMapMessage('🎓 Гид свёрнут в кнопку — чтобы освободить меню этапа. Развернуть можно круглой кнопкой 🎓.', '#8fd3ff'); } catch (e) {} }
 }
 function toggleCampaignTrainingGuide() {
     if (!campaignTrainingGuide) return;
-    const panel = document.getElementById('campaignTrainingGuidePanel');
-    if (!panel) return;
     campaignTrainingGuide.collapsed = !campaignTrainingGuide.collapsed;
     if (!campaignTrainingGuide.collapsed) campaignTrainingGuide.yielded = false;
-    panel.classList.toggle('is-collapsed', campaignTrainingGuide.collapsed);
-    const btn = panel.querySelector('.training-guide-collapse');
-    if (btn) btn.textContent = campaignTrainingGuide.collapsed ? '+' : '—';
+    renderCampaignTrainingGuide();
 }
 function renderCampaignTrainingGuide() {
     if (!campaignTrainingGuide) return;
@@ -1822,8 +1851,8 @@ function renderCampaignTrainingGuide() {
     }
     const step = CAMPAIGN_TRAINING_STEPS[campaignTrainingGuide.idx];
     const total = CAMPAIGN_TRAINING_STEPS.length;
-    const dots = CAMPAIGN_TRAINING_STEPS.map((_, i) =>
-        `<span class="training-dot ${i === campaignTrainingGuide.idx ? 'is-current' : ''} ${i < campaignTrainingGuide.idx ? 'is-done' : ''}"></span>`).join('');
+    const dots = CAMPAIGN_TRAINING_STEPS.map((step, i) =>
+        `<span class="training-dot ${i === campaignTrainingGuide.idx ? 'is-current' : ''} ${i < campaignTrainingGuide.idx ? 'is-done' : ''}" title="${typeof escapeCardHtml === 'function' ? escapeCardHtml(step.title) : step.title}" onclick="campaignTrainingJumpTo(${i})" style="cursor:pointer;"></span>`).join('');
     panel.innerHTML = `
         <div class="training-guide-head">
           <b>🎓 Обучение · кампания · шаг ${campaignTrainingGuide.idx + 1} из ${total}</b>
@@ -1835,13 +1864,42 @@ function renderCampaignTrainingGuide() {
           ${step.task ? `<div class="training-guide-task">🎯 Задача: ${step.task}</div>` : ''}
           <p style="white-space:pre-line;">${step.text}</p>
           <div class="training-guide-actions">
+            ${campaignTrainingGuide.idx > 0
+                ? `<button type="button" class="menu-btn" onclick="campaignTrainingPrevStep()">◀ Предыдущий шаг</button>` : ''}
             ${campaignTrainingGuide.idx < total - 1
                 ? `<button type="button" class="menu-btn" onclick="campaignTrainingNextStep()">Следующий шаг ▶</button>`
                 : `<button type="button" class="menu-btn" style="background:#27ae60;" onclick="campaignTrainingStopGuide()">Готово, выйти из обучения</button>`}
           </div>
         </div>`;
+    if (campaignTrainingGuide.collapsed) {
+        // ⚡ v13.250 (замечание 1 по кампании): свернутый гид — круглая кнопка
+        //    с подсветкой, не перекрывает кнопки этапа (в т.ч. «✅ Продолжить»).
+        panel.classList.add('is-collapsed-round');
+        panel.innerHTML = `<button type="button" class="training-guide-fab" onclick="campaignTrainingExpandGuide()" title="Развернуть гид обучения" aria-label="Развернуть гид обучения">🎓</button>`;
+        panel.style.display = 'block';
+        return;
+    }
+    panel.classList.remove('is-collapsed-round');
     panel.classList.toggle('is-collapsed', campaignTrainingGuide.collapsed);
     panel.style.display = 'block';
+}
+function campaignTrainingExpandGuide() {
+    if (!campaignTrainingGuide) return;
+    campaignTrainingGuide.collapsed = false;
+    campaignTrainingGuide.yielded = false;
+    renderCampaignTrainingGuide();
+}
+function campaignTrainingPrevStep() {
+    if (!campaignTrainingGuide) return;
+    if (campaignTrainingGuide.idx > 0) { campaignTrainingGuide.idx--; renderCampaignTrainingGuide(); }
+}
+function campaignTrainingJumpTo(idx) {
+    // ⚡ v13.250 (замечание 8): можно вернуться к любому пропущенному шагу.
+    if (!campaignTrainingGuide) return;
+    if (Number.isInteger(idx) && idx >= 0 && idx < CAMPAIGN_TRAINING_STEPS.length) {
+        campaignTrainingGuide.idx = idx;
+        renderCampaignTrainingGuide();
+    }
 }
 function campaignTrainingNextStep() {
     if (!campaignTrainingGuide) return;
@@ -6291,6 +6349,19 @@ function redrawOperationalMapNow() {
         ? (appData.campaign.opUnits || [])[Number(placeSelect.value)]
         : (appData.campaign.selectedOpUnit || null);
     if ((appData.campaign.online && (onlinePlacementPhase || hasUnplacedPlayerUnits)) || localPlacementMode || localSetupZone) {
+        // ⚡ v13.250 (замечание 5): без кэша opPlacementHexSafety вычислялся для
+        //    ВСЕХ гексов зоны в КАЖДОМ кадре — это и была задержка зоны для
+        //    юнитов, ограниченных местностью. Кэшируем результат на время
+        //    отрисовки для выбранного юнита (зона не меняется в кадр).
+        const safetyCache = (typeof performance !== 'undefined' && performance.now) ? {} : {};
+        const safetyFor = (unit, col, row) => {
+            if (!unit) return { ok: true, reason: '' };
+            const key = (unit.id || unit.uid || unit.name || (appData.campaign.opUnits || []).indexOf(unit)) + ',' + col + ',' + row;
+            if (!(key in safetyCache)) {
+                safetyCache[key] = opPlacementHexSafety(unit, col, row);
+            }
+            return safetyCache[key];
+        };
         // ⚡ v13.088: зона делается заметно ярче нейтральной подложки гексов.
         ctx.fillStyle = 'rgba(46, 204, 113, 0.45)';
         ctx.strokeStyle = 'rgba(150, 255, 190, 1)';
@@ -6301,7 +6372,7 @@ function redrawOperationalMapNow() {
                 const placementTerrain = (typeof getOpHexTypes === 'function') ? getOpHexTypes(zCol, zRow) : [];
                 const hardBlocked = placementTerrain.includes('water') || placementTerrain.includes('swamp_impassable');
                 const unsafeForSelected = !!(placementSelectedUnit &&
-                    !opPlacementHexSafety(placementSelectedUnit, zCol, zRow).ok);
+                    !safetyFor(placementSelectedUnit, zCol, zRow).ok);
                 // Недоступные клетки не выделяем вообще: ни красным крестом, ни зелёным.
                 if (hardBlocked || unsafeForSelected) continue;
                 const zx = zCol * Math.sqrt(3) * size + (zRow % 2) * Math.sqrt(3) * size / 2 + Math.sqrt(3) * size / 2;
@@ -6328,7 +6399,7 @@ function redrawOperationalMapNow() {
         const setupPlacementDisplay = appData.campaign.opSetupStage === 'placement' || localPlacementMode || onlinePlacementPhase;
         selectedUnit.availableHexes.forEach(h => {
             if (setupPlacementDisplay && (!isHexInPlacementZone(appData.campaign.scenario, appData.campaign.playerFaction, h.col, h.row).ok ||
-                !opPlacementHexSafety(selectedUnit, h.col, h.row).ok)) return;
+                !(safetyFor ? safetyFor(selectedUnit, h.col, h.row).ok : opPlacementHexSafety(selectedUnit, h.col, h.row).ok))) return;
             const x = h.col * Math.sqrt(3) * size + (h.row % 2) * Math.sqrt(3) * size / 2 + Math.sqrt(3) * size / 2;
             const y = h.row * 1.5 * size + size;
             ctx.beginPath();
@@ -14381,6 +14452,22 @@ function joinHexLeftoversIntoBattle(battle) {
 }
 
 function finishBattle() {
+    // ⚡ v13.250 (замечания 4/9): в обучении бой не завершается, пока не
+    //    пройдены все шаги обучения (или не пропущены). Окно итогов боя в
+    //    обучении не показывается — только сообщение об окончании обучения.
+    if (appData && appData._trainingMode && trainingGuide) {
+        const lastIdx = TRAINING_STEPS.length - 1;
+        if (trainingGuide.idx < lastIdx) {
+            const remaining = TRAINING_STEPS.length - trainingGuide.idx;
+            const msg = `🎓 Обучение ещё не завершено: осталось пройти ${remaining} шаг(ов) обучения. Пройдите все шаги гидa, прежде чем бой завершится.`;
+            try { log(msg); } catch (e) {}
+            try { if (typeof setMapMessage === 'function') setMapMessage(msg, '#f1c40f'); } catch (e) {}
+            return false;
+        }
+        // Все шаги пройдены/пропущены — бой завершается; итоговое окно
+        //    боя в обучении не показываем (замечание 9): только гид
+        //    «обучение завершено» (см. конец finishBattle).
+    }
     if (appData.campaign && appData.campaign.standaloneOnline) return onlineStandaloneFinish('victory');
     // ⚡ v13.216 (п.8): перед завершением проверяем «хвост» — живые взводы на
     //    гексе, не участвовавшие в бою. Есть — бой продолжается с ними.
@@ -14473,6 +14560,25 @@ function finishBattle() {
     isCrouchMode: false
   };
   appData.currentBattleId = null;
+
+  // ⚡ v13.250: учебный бой завершён — сбрасываем режим обучения и гид
+  //    ПЕРЕД campaign-DOM-звонами (они могут бросить в контексте одиночного
+  //    учебного боя и перекрыть сброс). Сообщение «обучение завершено» логируется
+  //    здесь же.
+  if (appData && appData._trainingMode) {
+    try {
+      if (trainingGuide) {
+        trainingGuide.idx = TRAINING_STEPS.length - 1;
+        renderTrainingGuide();
+        log('🎓 Обучение завершено: пройдены все шаги и все враги уничтожены. Бой окончен.');
+      }
+      appData._trainingMode = false;
+      trainingGuide = null;
+      const tgp = document.getElementById('trainingGuidePanel');
+      if (tgp) tgp.style.display = 'none';
+    } catch (e) { console.warn('training completion:', e); }
+  }
+
     syncCampaignBattleTabVisibility();
 
   // Возвращаемся на карту кампании
@@ -14494,7 +14600,11 @@ function finishBattle() {
   try { if (typeof drainPendingAmbushDeployments === 'function') drainPendingAmbushDeployments(); } catch (e) {}
   // ⚡ v13.051 (R36#5): онлайн — бои оппонента, отложенные пока я был в этом бою
   if (typeof onlineBattlesRecheck === 'function') { try { onlineBattlesRecheck(); } catch (e) {} }
-  try { showTacticalBattleResult(); } catch (e) { console.warn('tactical battle result UI:', e); }
+  // ⚡ v13.250 (замечание 9): в обучении окно итогов боя не показываем —
+  //    режим обучения уже сброшен выше, и showTacticalBattleResult() не вызываем.
+  if (!(appData && appData._trainingMode)) {
+    try { showTacticalBattleResult(); } catch (e) { console.warn('tactical battle result UI:', e); }
+  }
 }
 
 // Временная аварийная кнопка: закрывает зависший бой как ничью, не меняя
@@ -31588,8 +31698,10 @@ async function loadInfoFile(filename, containerId) {
 // В WebView эмодзи рисуются квадратиками — статусы отрядов теперь PNG-иконками;
 // эмодзи остаются запасным вариантом, пока картинки не загрузились.
 const TACTICAL_STATUS_ICONS = {
-  detected: 'images/status/detected.png',
-  hidden: 'images/status/hidden.png',
+  // ⚡ v13.250 (замечание 7): значок глазка = скрыт (не обнаружен),
+  //    значок ниндзя = обнаружен. Иконки поменяны местами.
+  detected: 'images/status/hidden.png',
+  hidden: 'images/status/detected.png',
   suppressed: 'images/status/suppressed.png',
   routing: 'images/status/routing.png',
   destroyed: 'images/status/destroyed.png',
@@ -32217,6 +32329,9 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
       try { if (typeof renderMapActionPanel === 'function') renderMapActionPanel(); } catch (e) {}
       // ⚡ v13.055 (R39#3): зона размещения атакующего + панель фазы размещения
       try { if (typeof drawPlacementZone === 'function') drawPlacementZone(ctx, size); if (typeof drawAmbushDeployment==='function') drawAmbushDeployment(ctx,size); drawTacticalAimOverlay(ctx,size); } catch (e) {}
+      // ⚡ v13.250 (замечание 3): подсветка гексов обучения — разведка
+      //    местности (террейн/бинокль) и зоны окружения врага.
+      try { drawTrainingHighlights(ctx, size); } catch (e) { console.warn('training highlights:', e.message); }
       try { if (typeof drawTacticalAmmoRunners === 'function') drawTacticalAmmoRunners(ctx, size); } catch (e) {}
       try { if (typeof renderPlacementPanel === 'function') renderPlacementPanel(); } catch (e) {}
       // v13.096: секторы выбора амбразуры — поверх ВСЕЙ карты, не под иконкой.
@@ -32226,6 +32341,54 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
       }
     }
 
+    // ⚡ v13.250 (замечание 3): подсветка целевых гексов обучения на карте.
+    //    Гексы, которые нужно разведать (бинокль) — жёлтый; зоны окружения —
+    //    голубые кольца; враг, вокруг которого нужно замкнуть кольцо — красный.
+    function drawTrainingHighlights(ctx, size) {
+        if (!appData || !appData._trainingMode || !trainingGuide) return;
+        const step = TRAINING_STEPS[trainingGuide.idx];
+        if (!step) return;
+        const drawHexOverlay = (key, fill, stroke, label, fontSize) => {
+            const center = (appData.map.centers || []).find(c => c.key === key);
+            if (!center) return;
+            ctx.save();
+            ctx.beginPath();
+            for (let i = 0; i < 6; i++) {
+                const angle = Math.PI / 180 * (60 * i - 30);
+                const xi = center.x + size * Math.cos(angle);
+                const yi = center.y + size * Math.sin(angle);
+                if (i === 0) ctx.moveTo(xi, yi); else ctx.lineTo(xi, yi);
+            }
+            ctx.closePath();
+            ctx.fillStyle = fill;
+            ctx.fill();
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = Math.max(2, size * 0.06);
+            ctx.setLineDash([size * 0.25, size * 0.2]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            if (label) {
+                ctx.font = `bold ${fontSize || Math.max(10, size * 0.28)}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#111';
+                ctx.fillText(label, center.x, center.y);
+                ctx.fillStyle = stroke;
+                ctx.fillText(label, center.x, center.y - 1);
+            }
+            ctx.restore();
+        };
+        const id = step.id;
+        if (id === 'terrain' || id === 'binoculars') {
+            // Разведка местности: подсвечиваем окоп для бинокля.
+            drawHexOverlay('7,8', 'rgba(241,196,15,0.35)', '#f1c40f', '🔍 7.8', size * 0.3);
+        }
+        if (id === 'encircle') {
+            // Кольцо окружения — голубое; враг в центре — красный.
+            ['8,6', '9,7', '10,5'].forEach(key => drawHexOverlay(key, 'rgba(52,152,219,0.35)', '#3498db', '🎯', size * 0.3));
+            drawHexOverlay('9,6', 'rgba(231,76,60,0.35)', '#e74c3c', '👹', size * 0.3);
+        }
+    }
     function drawTacticalVehicleSectorOverlay(ctx, size) {
       const map = appData && appData.map;
       if (!map || !map.grid) return;
@@ -32770,7 +32933,8 @@ if (squadIds.length > 0) {
         const statusBadges = (tacticalSquadIsSuppressed(squad) ? '💫' : '') +
           ((squad.isRouting || squad.isRetreated || squad.status === 'retreated') ? '🏃' : '') +
           ((squad.isSurrendered || squad.status === 'surrendered') ? '🏳️' : '');
-        ctx.fillText((squad.detected ? '👁️' : '🥷') + statusBadges, drawX + iconSize/2, drawY - iconSize/2);
+        // ⚡ v13.250 (замечание 7): 👁️ = скрыт (не обнаружен), 🥷 = обнаружен.
+        ctx.fillText((squad.detected ? '🥷' : '👁️') + statusBadges, drawX + iconSize/2, drawY - iconSize/2);
       }
     }
     const turnLosses = Math.max(0, Math.floor(Number(squad.lossesAtTurnStart) || 0));

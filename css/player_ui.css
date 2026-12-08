@@ -372,6 +372,30 @@
 .training-guide-body p { margin: 0 0 12px; line-height: 1.5; color: #c7d3dd; }
 .training-guide-actions { display: flex; justify-content: flex-end; gap: 8px; }
 #trainingGuidePanel.is-collapsed .training-guide-body { display: none; }
+/* ⚡ v13.250 (замечание 1): свернутый гид — маленькая круглая кнопка с
+   пульсирующей подсветкой, как кнопка выхода в меню. */
+#trainingGuidePanel.is-collapsed-round,
+#campaignTrainingGuidePanel.is-collapsed-round {
+  width: 46px; height: 46px; max-height: none; overflow: visible;
+  padding: 0; border-radius: 50%; background: #17212b;
+  display: flex; align-items: center; justify-content: center;
+  animation: trainingGuideGlow 2s ease-in-out infinite;
+  /* ⚡ v13.250 (замечание 1 по кампании): док этапа лежит внизу на всю
+     ширину — свернутую кнопку переносим в верхний правый угол, чтобы она
+     не перекрывала кнопки этапа и «✅ Продолжить». */
+  bottom: auto; top: 10px; right: 10px; left: auto;
+}
+.training-guide-fab {
+  width: 42px; height: 42px; border-radius: 50%;
+  background: #27ae60; border: 2px solid #2ecc71; color: #fff;
+  font-size: 1.25rem; line-height: 1; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 14px rgba(0,0,0,.5);
+}
+@keyframes trainingGuideGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(46,204,113,.55), 0 10px 30px #000; }
+  50% { box-shadow: 0 0 0 10px rgba(46,204,113,0), 0 10px 30px #000; }
+}
 /* ⚡ v13.249 (замечание 2): на телефоне панель обучения не должна выдавливать
    и перекрывать панель «Отряд и размещение» — уже узкая и короткая, без фиксированной
    ширины 340px и без 60vh высоты. */
@@ -403,6 +427,8 @@
     bottom: 10px; left: auto; right: 10px;
     width: min(320px, calc(100vw - 20px)); max-height: 46vh;
   }
+  /* Свернутая кнопка — в верхний правый угол, не перекрывая док этапа. */
+  #campaignTrainingGuidePanel.is-collapsed-round { bottom: auto; top: 10px; }
 }
 #playerStatusLegend { margin-bottom: 12px; border: 1px solid var(--player-border); border-radius: 8px; padding: 8px; }
 #playerStatusLegend > summary { cursor: pointer; font-weight: 700; }
