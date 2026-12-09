@@ -3661,7 +3661,6 @@ function showCampaignCardTrainingHint() {
   overlay.innerHTML = `<div class="training-hint-panel">
     <h2>🃏 Подсказка: распределение бонусных карт</h2>
     <p>Сначала ознакомьтесь с правилами, затем откройте меню раздачи и раздайте карты подразделениям.</p>
-    <img src="images/подсказка-раздачи-картов.png" alt="Схема распределения бонусных карт по взводам" style="max-width:100%;height:auto;border-radius:6px;border:1px solid #555;margin:6px 0 12px;display:block;">
     <ul>
       <li>Карты распределяются отдельно между пехотными, сапёрными и разведывательными взводами.</li>
       <li>Обычно можно выбрать до 2 бонусных карт на взвод, сапёрному — 3; при полном выборе добавляется случайная карта — бонус или дебафф.</li>
@@ -42321,10 +42320,11 @@ function fillEscortInfantrySelect() {
         units.map((u, i) => (u && isInfantryOpUnit(u) && u.col != null) ? `<option value="${i}">${u.name}</option>` : '').join('');
     if (prev && sel.querySelector('option[value="'+prev+'"]')) sel.value = prev;
 }
-// ⚡ v13.254 (замечание 7): сопровождение — двигаться ВМЕСТЕ с отрядом,
-//    а не попятам за ним. Цель движения сопровождения — свободный гекс
-//    СПИСОМ к сопровождаемому отряду (не сам гекс отряда): escort
-//    перемещается рядом с отрядом и идёт вместе с ним по мере движения.
+// ⚡ v13.254 (замечание 7): сопровождение — escort всегда держится В ОДНОМ
+//    гексе с сопровождаемым, но без «догонялок»: если сопровождаемый движется
+//    от сопровождения, цель движения escort — гекс, где отряд БУДЕТ (конечная
+//    точка его активного приказа движения), а не гекс, где он был в прошлом
+//    ходу. Если приказа движения нет — цель = текущий гекс отряда.
 function executeEscortOrder(unit, order) {
     const units = (appData.campaign && appData.campaign.opUnits) || [];
     const inf = units[order.escortInfantryId]; // ⚡ v13.088: сопровождается любой отряд
@@ -42340,39 +42340,16 @@ function executeEscortOrder(unit, order) {
     if (inf.col == null || inf.row == null) return;
     const infAp = Number.isFinite(inf.maxAp) ? inf.maxAp : 4;
     if (Number.isFinite(unit.ap) && unit.ap > infAp) unit.ap = infAp;
-    if (unit.col === inf.col && unit.row === inf.row) {
-        log(`🛡️ [${unit.name}] держится рядом с «${inf.name}» (сопровождение).`);
-        return;
-    }
-    // ⚡ v13.254 (замечание 7): цель — свободный гекс рядом с отрядом,
-    //    чтобы escort шёл вместе с сопровождаемым, а не в его следах.
-    const unitsAll = (appData.campaign && appData.campaign.opUnits) || [];
-    const enemies = (appData.campaign && appData.campaign.enemyOpUnits) || [];
-    const occupied = (c, r) => {
-        if (unitsAll.some(u => u && u !== unit && !u.isDestroyed && u.col === c && u.row === r)) return true;
-        if (enemies.some(e => e && !e.isDestroyed && e.col === c && e.row === r)) return true;
-        return false;
-    };
-    const neighbors = getOpHexNeighbors(inf.col, inf.row).filter(n => !occupied(n.col, n.row));
-    let target = { col: inf.col, row: inf.row }; // все соседи заняты — к самому отряду
-    if (neighbors.length) {
-        // Самый короткий путь из текущей позиции escort к соседнему гексу.
-        // getRouteToTarget может отсутствовать в тестовой песочнице — тогда
-        // падаем на эвристику манхэттенского расстояния.
-        let best = null, bestLen = Infinity;
-        for (const n of neighbors) {
-            let pathLen;
-            if (typeof getRouteToTarget === 'function') {
-                pathLen = getRouteToTarget(unit.col, unit.row, n.col, n.row, unit).length;
-            } else {
-                pathLen = Math.abs(unit.col - n.col) + Math.abs(unit.row - n.row);
-            }
-            if (pathLen < bestLen) { bestLen = pathLen; best = n; }
-        }
-        if (best) target = best;
+    // ⚡ v13.254 (замечание 7): цель — гекс, где сопровождаемый БУДЕТ:
+    //    конечная точка его активного приказа движения. Если приказа нет
+    //    (отряд стоит на месте) — текущий гекс отряда.
+    let target = { col: inf.col, row: inf.row };
+    if (typeof operationalMoveOrderEndForUnit === 'function') {
+        const end = operationalMoveOrderEndForUnit(order.escortInfantryId, order.id);
+        if (end && Number.isFinite(end.col) && Number.isFinite(end.row)) target = end;
     }
     if (unit.col === target.col && unit.row === target.row) {
-        log(`🛡️ [${unit.name}] держится рядом с «${inf.name}» (сопровождение).`);
+        log(`🛡️ [${unit.name}] держится с «${inf.name}» (сопровождение).`);
         return;
     }
     const follow = { type: 'move', waypoints: [{ col: target.col, row: target.row }], targetHex: target.col + ',' + target.row, behavior: order.behavior || 'hold', stealth: !!order.stealth, status: 'active' };

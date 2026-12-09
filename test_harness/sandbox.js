@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { sliceFunction, ROOT } = require('./extract');
+const { sliceFunction, sliceConst, ROOT } = require('./extract');
 
 function makeEl(id) {
     return {
@@ -180,8 +180,16 @@ function createSandbox(appData, options = {}) {
         'tacticalHexIconLayout', 'tacticalCellIconLayout', 'recordOperationalShelling',
         // v13.236: helpers that later versions call from many sliced functions
         'operationalUnitInTacticalBattle', 'notifyUnitVehicleStatusOnSelect',
-        'infantryAmmoEligible', 'initializeInfantryAmmo', 'syncInfantryAmmoStrength']) {
+        'infantryAmmoEligible', 'initializeInfantryAmmo', 'syncInfantryAmmoStrength',
+        // v13.254: escort movement helper
+        'operationalMoveOrderEndForUnit', 'operationalOrderEndHex']) {
         vm.runInContext(sliceFunction(htmlSource, name), ctx);
+    }
+    // v13.254: const used by operationalMoveOrderEndForUnit.
+    // Защита от дублирования: тесты (например regression_v13154) могут
+    // сами деклариновать эту константу после создания песочницы.
+    if (vm.runInContext('typeof OP_MOVE_CHAIN_TYPES === "undefined"', ctx)) {
+      vm.runInContext(sliceConst(htmlSource, 'OP_MOVE_CHAIN_TYPES'), ctx);
     }
     {
         const mapActionsSource = fs.readFileSync(path.join(ROOT, 'js/map_actions.js'), 'utf8');

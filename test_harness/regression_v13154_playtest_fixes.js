@@ -77,7 +77,7 @@ function ok(condition, label, detail) {
 
     // функция находит конец активного приказа движения и игнорирует завершённые
     const s = createSandbox(freshAppData(), {prelude: sandboxPrelude});
-    s.run(sliceConst(HTML, 'OP_MOVE_CHAIN_TYPES'));
+    // OP_MOVE_CHAIN_TYPES подгружает песочница (v13.254) — не декларируем заново
     s.run(sliceFunction(HTML, 'operationalOrderEndHex'));
     s.run(sliceFunction(HTML, 'operationalMoveOrderEndForUnit'));
     s.run(sliceFunction(HTML, 'operationalMoveChainStart'));
