@@ -9,6 +9,13 @@
   border-radius: 8px; min-height: 38px; padding: 7px 12px; margin: 0; font-size: .88rem;
 }
 .player-ui button[aria-expanded="true"] { border-color: #61baf5; background: #1d4965; }
+/* ⚡ v13.252: кнопки «Бои»/«События» подсвечиваются красным, когда есть
+   талктический бой, ещё не отыгранный в этом оперативном ходу, или новые
+   уведомления, ещё не просмотренные игроком. */
+.player-ui .player-nav button.player-panel-alert {
+  border-color: #e74c3c; background: #4a1d1d; color: #ffd9d3;
+  box-shadow: 0 0 0 1px #e74c3c, 0 0 10px rgba(231, 76, 60, 0.5);
+}
 .player-ui:not(.player-sandbox) .player-editor-only { display: none !important; }
 /* Selecting the opposing army is legitimate during an explicitly configured standalone battle. */
 .player-ui.player-standalone-setup #tacticalEnemyPlacementPanel { display: flex !important; }
