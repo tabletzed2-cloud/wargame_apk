@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.252
+// ⚡ BUILD-МАРКЕР: v13.254
 // Separate online battle: lobby transactions + the existing tactical merge/damage engine.
 // Client role checks are UX/concurrency guarantees, not a replacement for server authentication.
 function onlineStandaloneRoom(room) {

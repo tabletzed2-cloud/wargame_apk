@@ -9,6 +9,13 @@
   border-radius: 8px; min-height: 38px; padding: 7px 12px; margin: 0; font-size: .88rem;
 }
 .player-ui button[aria-expanded="true"] { border-color: #61baf5; background: #1d4965; }
+/* ⚡ v13.252: кнопки «Бои»/«События» подсвечиваются красным, когда есть
+   талктический бой, ещё не отыгранный в этом оперативном ходу, или новые
+   уведомления, ещё не просмотренные игроком. */
+.player-ui .player-nav button.player-panel-alert {
+  border-color: #e74c3c; background: #4a1d1d; color: #ffd9d3;
+  box-shadow: 0 0 0 1px #e74c3c, 0 0 10px rgba(231, 76, 60, 0.5);
+}
 .player-ui:not(.player-sandbox) .player-editor-only { display: none !important; }
 /* Selecting the opposing army is legitimate during an explicitly configured standalone battle. */
 .player-ui.player-standalone-setup #tacticalEnemyPlacementPanel { display: flex !important; }
@@ -416,6 +423,28 @@
     max-height: 42vh;
     font-size: .82rem;
   }
+}
+/* ⚡ v13.254 (замечание 5): подсказка обучения по правилам распределения
+   карт — открывается поверх открывающегося меню раздачи (#initialCardStageOverlay,
+   z-index 9000), поэтому выше него и с диммированным фоном за текстом. */
+#campaignCardTrainingHintOverlay {
+  position: fixed; inset: 0; z-index: 9100; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background: rgba(8, 10, 14, .82); padding: 12px; box-sizing: border-box;
+}
+#campaignCardTrainingHintOverlay .training-hint-panel {
+  max-width: 760px; margin: 24px auto; background: #17212b; color: #ecf0f1;
+  border: 1px solid #27ae60; border-radius: 10px; padding: 16px 18px;
+  box-shadow: 0 10px 36px #000; font-size: .92rem;
+}
+#campaignCardTrainingHintOverlay .training-hint-panel h2 {
+  margin: 0 0 10px; color: #f1c40f; font-size: 1.1rem;
+}
+#campaignCardTrainingHintOverlay .training-hint-panel > p { margin: 0 0 12px; color: #b9c6d0; line-height: 1.5; }
+#campaignCardTrainingHintOverlay .training-hint-panel ul { margin: 0 0 14px; padding-left: 1.4rem; color: #dfe7ee; line-height: 1.6; }
+#campaignCardTrainingHintOverlay .training-hint-panel li { margin: 6px 0; }
+#campaignCardTrainingHintOverlay .training-hint-actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 760px) {
+  #campaignCardTrainingHintOverlay .training-hint-panel { margin: 10px; padding: 12px; }
 }
 #campaignTrainingGuidePanel {
   position: fixed; bottom: 10px; left: 10px; z-index: 3400;

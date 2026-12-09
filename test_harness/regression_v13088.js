@@ -235,10 +235,30 @@ test('v13.088 (п.4): executeEscortOrder работает для техники 
     var order3 = { type: 'escort', escortInfantryId: 1, status: 'active' };
     executeEscortOrder(tank, order3);
   `);
-  assert.equal(s.evalCtx('followHex'), '7,9', 'техника идёт к сопровождаемому отряду');
+  // без приказа движения сопровождения — escort идёт к текущему гексу отряда
+  assert.equal(s.evalCtx('followHex'), '7,9', 'escort идёт к гексу сопровождаемого');
   assert.equal(s.evalCtx('apCap'), 4, 'ОД сопровождающего ограничены ОД отряда');
   assert.equal(s.evalCtx('escortId'), 0, 'отряд знает, кто его сопровождает');
   assert.match(s.logs.join('\n'), /держится с «1-й взвод»/, 'на одном гексе — просто следует рядом');
+});
+
+test('v13.254 (замечание 7): escort идёт к гексу, где отряд БУДЕТ (конец приказа движения)', () => {
+  const s = createSandbox(freshAppData());
+  s.run('var moved = null; function executeMoveOrder(u, o){ moved = { unit: u.name, hex: o.targetHex }; }');
+  s.run(sliceFunction(HTML, 'executeEscortOrder'));
+  s.run(`
+    var tank = { name: 'Танк №1', col: 3, row: 4, ap: 6, maxAp: 6 };
+    var inf = { name: '1-й взвод', col: 5, row: 5, ap: 4, maxAp: 4 };
+    appData.campaign.opUnits = [tank, inf];
+    hardMode.orders = [
+      { id: 101, type: 'move', toUnitId: 1, status: 'active',
+        targetHex: '9,9', waypoints: [{ col: 7, row: 7 }, { col: 9, row: 9 }] }
+    ];
+    executeEscortOrder(tank, { id: 202, type: 'escort', escortInfantryId: 1, status: 'active', behavior: 'hold' });
+    var followHex = moved && moved.hex;
+  `);
+  // escort идёт не к текущему гексу (5,5), а к конечному точке приказа движения (9,9)
+  assert.equal(s.evalCtx('followHex'), '9,9', 'escort идёт к гексу, где отряд будет после приказа движения, а не к текущему');
 });
 
 test('v13.088 (п.4): приказы сопровождаемого копируются сопровождающему', () => {

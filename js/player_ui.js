@@ -1,10 +1,10 @@
-// ⚡ BUILD-МАРКЕР: v13.252
+// ⚡ BUILD-МАРКЕР: v13.254
 // Map-first presentation. Reuses live controls; never copies game state or combat handlers.
 (function () {
   'use strict';
   const byId = id => document.getElementById(id);
   const visible = el => !!el && el.style.display !== 'none' && !el.hidden && getComputedStyle(el).display !== 'none';
-  const state = { screen: '', drawer: null, returnFocus: null, sandbox: false, frame: 0, unitSignature: '', tacticalSelection: null, seenToasts: new WeakSet(), notifications: [] };
+  const state = { screen: '', drawer: null, returnFocus: null, sandbox: false, frame: 0, unitSignature: '', tacticalSelection: null, seenToasts: new WeakSet(), notifications: [], eventsReviewedCount: 0 };
   const titles = { setup: 'Подготовка операции', units: 'Ваши подразделения', briefing: 'Задачи и обстановка', battles: 'Текущие бои', orders: 'Приказы выбранного подразделения', events: 'Уведомления', tools: 'Управление и настройки' };
   const stageNames = { placement: '1/5 · Размещение', fortifications: '2/5 · Укрепления', communications: '3/5 · Связь', cards: '4/5 · Карты', orders: 'Операция · Приказы' };
   let observer;
@@ -48,7 +48,7 @@
     drawer.hidden = false; state.drawer = drawer;
     document.querySelectorAll('[data-player-panel]').forEach(b => b.setAttribute('aria-expanded', String(b.dataset.playerPanel === kind)));
     if (kind === 'units') renderUnits();
-    if (kind === 'events') renderNotifications();
+    if (kind === 'events') { renderNotifications(); state.eventsReviewedCount = state.notifications.length; updatePanelAlerts(); }
     if (kind === 'orders') {
       invoke('renderActiveOrders');
       const orders = byId('activeOrdersList'); if (orders) orders.style.display = 'block';
@@ -59,6 +59,17 @@
     const b = button(label, () => openPanel(kind, b), id);
     b.dataset.playerPanel = kind; b.setAttribute('aria-controls', 'playerOpDrawer'); b.setAttribute('aria-expanded', 'false');
     return b;
+  }
+
+  // ⚡ v13.254: красная подсветка кнопок панели — «Бои», когда есть тактический
+  //    бой, ещё не отыгранный в этом оперативном ходу (активный, незавершённый),
+  //    и «События», когда есть новые уведомления, ещё не просмотренные игроком.
+  function updatePanelAlerts() {
+    const battles = (campaign().activeBattles || []).filter(b => b && !b.finished);
+    const battlesBtn = byId('playerBattlesButton');
+    if (battlesBtn) battlesBtn.classList.toggle('player-panel-alert', battles.length > 0);
+    const eventsBtn = byId('playerEventsButton');
+    if (eventsBtn) eventsBtn.classList.toggle('player-panel-alert', state.notifications.length > state.eventsReviewedCount);
   }
 
   function buildOperational() {
@@ -331,6 +342,7 @@
       byId('playerSetupButton').hidden = stage === 'orders';
       const battles = (c.activeBattles || []).filter(b => !b.finished);
       text(byId('playerBattlesButton'), 'Бои' + (battles.length ? ' · ' + battles.length : ''));
+      updatePanelAlerts();
       const u = c.selectedOpUnit;
       text(byId('playerOpSelection'), u ? `${u.name} · ОД ${u.ap == null ? '—' : u.ap} · ${u.col == null ? 'не размещён' : '(' + u.col + ',' + u.row + ')'}` : 'Выберите свой отряд на карте');
       const sig = JSON.stringify((c.opUnits || []).map(u => [u.name, u.col, u.row, u.isDestroyed, u.isSurrendered, (u.squads || []).map(s => (s.fighters || []).filter(f => f && f.hp > 0).length)]));
