@@ -235,10 +235,14 @@ test('v13.088 (п.4): executeEscortOrder работает для техники 
     var order3 = { type: 'escort', escortInfantryId: 1, status: 'active' };
     executeEscortOrder(tank, order3);
   `);
-  assert.equal(s.evalCtx('followHex'), '7,9', 'техника идёт к сопровождаемому отряду');
+  assert.notEqual(s.evalCtx('followHex'), '7,9', 'escort идёт к гексу рядом с отрядом, а не на его гекс');
+  const followHexStr = s.evalCtx('followHex');
+  assert.match(followHexStr, /^\d+,\d+$/, 'целевой гекс задан');
+  const [fc, fr] = String(followHexStr).split(',').map(Number);
+  assert.equal(Math.abs(fc - 7) + Math.abs(fr - 9), 1, 'escort движется в соседний гекс к сопровождаемому');
   assert.equal(s.evalCtx('apCap'), 4, 'ОД сопровождающего ограничены ОД отряда');
   assert.equal(s.evalCtx('escortId'), 0, 'отряд знает, кто его сопровождает');
-  assert.match(s.logs.join('\n'), /держится с «1-й взвод»/, 'на одном гексе — просто следует рядом');
+  assert.match(s.logs.join('\n'), /держится рядом с «1-й взвод»/, 'на одном гексе — просто следует рядом');
 });
 
 test('v13.088 (п.4): приказы сопровождаемого копируются сопровождающему', () => {

@@ -424,6 +424,28 @@
     font-size: .82rem;
   }
 }
+/* ⚡ v13.254 (замечание 5): подсказка обучения по правилам распределения
+   карт — открывается поверх открывающегося меню раздачи (#initialCardStageOverlay,
+   z-index 9000), поэтому выше него и с диммированным фоном за текстом. */
+#campaignCardTrainingHintOverlay {
+  position: fixed; inset: 0; z-index: 9100; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background: rgba(8, 10, 14, .82); padding: 12px; box-sizing: border-box;
+}
+#campaignCardTrainingHintOverlay .training-hint-panel {
+  max-width: 760px; margin: 24px auto; background: #17212b; color: #ecf0f1;
+  border: 1px solid #27ae60; border-radius: 10px; padding: 16px 18px;
+  box-shadow: 0 10px 36px #000; font-size: .92rem;
+}
+#campaignCardTrainingHintOverlay .training-hint-panel h2 {
+  margin: 0 0 10px; color: #f1c40f; font-size: 1.1rem;
+}
+#campaignCardTrainingHintOverlay .training-hint-panel > p { margin: 0 0 12px; color: #b9c6d0; line-height: 1.5; }
+#campaignCardTrainingHintOverlay .training-hint-panel ul { margin: 0 0 14px; padding-left: 1.4rem; color: #dfe7ee; line-height: 1.6; }
+#campaignCardTrainingHintOverlay .training-hint-panel li { margin: 6px 0; }
+#campaignCardTrainingHintOverlay .training-hint-actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 760px) {
+  #campaignCardTrainingHintOverlay .training-hint-panel { margin: 10px; padding: 12px; }
+}
 #campaignTrainingGuidePanel {
   position: fixed; bottom: 10px; left: 10px; z-index: 3400;
   width: min(360px, 92vw); max-height: 60vh; overflow: auto;

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.253 — offline enemy visibility follows detection rules.
+// ⚡ BUILD-МАРКЕР: v13.254 — offline enemy visibility follows detection rules.
 (function () {
   'use strict';
 
@@ -60,7 +60,7 @@
         }
       }, 0);
     } else if (prevStage === 'communications') {
-      // ⚡ v13.253 (замечание 3 по кампании): когда этап связи завершён и игрок
+      // ⚡ v13.254 (замечание 3 по кампании): когда этап связи завершён и игрок
       //    переходит на следующий этап (карты/приказы), панель связи закрывается
       //    автоматически — не остаётся открытой, закрывая интерфейс.
       try { if (typeof closeOperationalSidePanels === 'function') closeOperationalSidePanels(); } catch (e) {}
@@ -174,6 +174,10 @@
     //    его панелью (на телефоне это блокировало «Перейти к связи»).
     if (['communications', 'cards', 'orders'].includes(stage) &&
         typeof campaignTrainingYieldGuide === 'function') campaignTrainingYieldGuide('stage:' + stage);
+    // ⚡ v13.254 (замечание 2): кнопка «Завершить оперативный ход» доступна
+    //    только на этапе распределения приказов — на этапах подготовки она
+    //    скрыта (пропуск хода раньше готовности привёл бы к потере действий).
+    setDisplay('opEndTurnBtn', stage === 'orders');
     ['showOrderPanelBtn', 'showCommPanelBtn', 'showSupplyPanelBtn'].forEach(id => setDisplay(id, false));
     const onlineEnemyPanel = document.getElementById('opEnemyPanel');
     if (onlineEnemyPanel && c.online) onlineEnemyPanel.style.display = 'none';
@@ -762,7 +766,7 @@
         // ⚡ v13.095 (п.1): раздача бонусных карт — ОТДЕЛЬНЫЙ этап ПОСЛЕ связи.
         if (!c.initialPlatoonCardsAssigned) {
           c.initialCardStageMinimized = false;
-          // ⚡ v13.253 (замечание 4 по кампании): подсказка (памятка) показывается
+          // ⚡ v13.254 (замечание 4 по кампании): подсказка (памятка) показывается
           //    ВСЕРЕДИ — а потом только меню распределения, а не наоборот. Флаг
           //    briefingSeen сбрасываем при каждом новом входе на этап карт, чтобы
           //    уже ранее видевший подсказку игрок (например, из сохранённой игры)
@@ -1305,7 +1309,7 @@
         body += `<div class="op-cmd-note">Гекс выполнения: <b>${esc(hexKey || 'не выбран')}</b>${draft.targetHex ? '' : ' (по умолчанию — текущий гекс)'}. Отряд подойдёт к нему и выполнит действие.</div>` +
           pointPicker('Выбрать гекс на карте', 'special');
       }
-      // ⚡ v13.253 (доп. замечание): приказ «Спешиться» — игрок выбирает гекс
+      // ⚡ v13.254 (доп. замечание): приказ «Спешиться» — игрок выбирает гекс
       //    спешивания на маршруте; отряд подходит к нему и спешивается там.
       if (draft.specialAction === 'dismount') {
         const hexKey = draft.targetHex || unitHexKey(unit);
@@ -1834,7 +1838,7 @@
         // ⚡ v13.088 (пункт 3): гекс высадки; по умолчанию — гекс машины
         options.targetHex = draft.targetHex || unitHexKey(unit) || null;
       }
-      // ⚡ v13.253 (доп. замечание): гекс спешивания выбирает игрок; по умолчанию — текущий
+      // ⚡ v13.254 (доп. замечание): гекс спешивания выбирает игрок; по умолчанию — текущий
       if (type === 'dismount') {
         options.targetHex = draft.targetHex || unitHexKey(unit) || null;
       }
@@ -2624,7 +2628,7 @@
   window.toggleCommPanelBody = function () { state.commCollapsed = !state.commCollapsed; syncStageLayout(); };
   window.showWinchInfo = showWinchInfo;
   window.opStageLayoutSync = syncStageLayout;
-  // ⚡ v13.253: expose stage control for tests / external callers.
+  // ⚡ v13.254: expose stage control for tests / external callers.
   window.opSetStage = setStage;
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);

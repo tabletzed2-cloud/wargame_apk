@@ -109,16 +109,16 @@ const root = path.resolve(__dirname, '..');
     assert.strictEqual(collapseNote.exists, true, 'campaign guide shows the collapse note');
     assert(/свернуть/i.test(collapseNote.text) && /🎓/.test(collapseNote.text), 'collapse note tells the player to fold the guide into the 🎓 button');
 
-    // ============ Campaign point 2: cable color text (amber route / blue laid) ============
+    // ============ Campaign point 2: cable color text (голубой при прокладке / синий проложенный) ============
     const commsText = await page.evaluate(() => {
       const stage = CAMPAIGN_TUTORIAL_STAGES.communications;
       const step = CAMPAIGN_TRAINING_STEPS.find(s => s.id === 'communications');
       return { tutorial: stage.text, training: step ? step.text : '' };
     });
-    assert(/янтарн/.test(commsText.tutorial) && /синим/.test(commsText.tutorial), 'tutorial comms text: amber route + blue laid cable');
-    assert(!/голуб/.test(commsText.tutorial), 'tutorial comms text does not say «голубой» for the laid cable');
-    assert(/янтарн/.test(commsText.training) && /синим/.test(commsText.training), 'training comms text: amber route + blue laid cable');
-    assert(!/голуб/.test(commsText.training), 'training comms text does not say «голубой» for the laid cable');
+    assert(/голуб/.test(commsText.tutorial) && /синим/.test(commsText.tutorial), 'tutorial comms text: голубой laying + синий laid cable');
+    assert(!/янтарн/.test(commsText.tutorial), 'tutorial comms text does not say «янтарный» for the cable');
+    assert(/голуб/.test(commsText.training) && /синим/.test(commsText.training), 'training comms text: голубой laying + синий laid cable');
+    assert(!/янтарн/.test(commsText.training), 'training comms text does not say «янтарный» for the cable');
 
     // ============ Campaign point 3: comms stage — squad cards don't open + menu auto-closes ============
     // Advance the campaign to the communications stage.
