@@ -23669,6 +23669,26 @@ function tacticalArtilleryResolveCall(call, battle) {
 //    фаз отступают с карты штатной логикой бегства. Раньше потрёпанный враг
 //    мог «зависнуть» у края карты на несколько оперативных ходов.
 const TACTICAL_STALEMATE_PHASES = 4;
+// ⚡ v13.256 (п.3): бездействие по вине отряда и бездействие по нужде — разные
+//    вещи. Отряд, который всю фазу ждал бойца у пункта боепитания, или не мог
+//    стрелять из-за пустого БК, пока снабжение уже в пути, — не «безынициативен»:
+//    он ждёт патроны. Раньше такие фазы копились в tacticalIdlePhases, и отряд
+//    уходил с карты вместо того, чтобы дождаться БК (жалоба по патовым боям).
+//    Отряд без БК и БЕЗ источника снабжения по-прежнему считается бездействующим:
+//    ждать ему нечего — пусть отходит.
+function tacticalAIIdleExcused(squad) {
+    if (!squad) return true;
+    const fighters = squad.fighters || [];
+    if (fighters.some(f => f && f.isAway && f.ammoRun)) return true;
+    const noSmall = !(Number(squad.ammoSmall) > 0);
+    const noOrdnance = !(Number(squad.ammoOrdnance) > 0);
+    if (!noSmall && !noOrdnance) return false;
+    const source = typeof tacticalAmmoSourceUnit === 'function' ? tacticalAmmoSourceUnit(squad, 'enemy') : null;
+    const reserve = (source && source.ammoReserve) || {};
+    if (noSmall && Number(reserve.small) > 0) return true;
+    if (noOrdnance && Number(reserve.ordnance) > 0) return true;
+    return false;
+}
 function tacticalEnemyStalemateUpdate(stats) {
     const battle = (typeof getTacticalBattleRecord === 'function') ? getTacticalBattleRecord() : null;
     const holder = battle || appData.map;
@@ -23688,6 +23708,8 @@ function tacticalEnemyStalemateUpdate(stats) {
         if (typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(s)) return;
         const suppressed = (typeof tacticalMoraleIsSuppressed === 'function') ? tacticalMoraleIsSuppressed(s) : !!s.tacticalMoraleIsSuppressed;
         if (suppressed) return;
+        // ⚡ v13.256 (п.3): фаза ожидания БК бездействием не считается.
+        if (typeof tacticalAIIdleExcused === 'function' && tacticalAIIdleExcused(s)) return;
         s.tacticalIdlePhases = (Number(s.tacticalIdlePhases) || 0) + 1;
         if (s.tacticalIdlePhases >= TACTICAL_STALEMATE_PHASES) {
             log(`🏳️ «${s.name}»: ${TACTICAL_STALEMATE_PHASES} фаз бездействия — противник не атакует и не отступает сам, отряд отходит с карты боя.`);

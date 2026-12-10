@@ -11,6 +11,20 @@
   let phaseRunning = false;
   let phaseToken = 0;
   let activePhasePlan = null;
+  // ⚡ v13.256 (п.4): доктрина, выбранная для отряда в этой фазе. Раньше
+  //    chooseDoctrine вызывался 7 раз за ход отряда (buildPhasePlan,
+  //    localDoctrineForHarass ×2 внутри одного вызова, движение, рывок и т. д.) —
+  //    уже ПОСЛЕ того, как отряд походил и расстрелял БК, поэтому «стой» и
+  //    «отходи» могли относиться к двум разным решениям в одной и той же фазе.
+  //    Теперь решение принимается один раз и переиспользуется; сбрасывается
+  //    на смене хода, смене строя и вместе с планом фазы.
+  let activeDoctrine = null;
+  function tacticalDoctrineCacheKey() {
+    return `${Number(typeof currentTurn !== 'undefined' ? currentTurn : 0) || 0}|${battleIsAttacker() ? 'a' : 'd'}`;
+  }
+  function forgetDoctrineCache() {
+    activeDoctrine = null;
+  }
 
   function liveSquads(side) {
     return side === 'enemy'
@@ -208,26 +222,83 @@
       ? Number(squad.currentMorale) : max;
     return Math.max(0, Number.isFinite(value) ? value : max) / max;
   }
-  // ⚡ v13.256: соотношение сил по видимым отрядам игрока в 6 гексах.
+  // ⚡ v13.256 (п.1): соотношение сил в 6 гексах — по БОЕВОЙ СИЛЕ отряда, а не
+  //    по числу живых бойцов. Раньше танк и ПТО «весили» как стрелковое
+  //    отделение: 3 отделения без техники объявляли себя сильнее 2 отделений с
+  //    танком и лезли в лоб, а танк с пехотой уходил в 'delay' против 5 отделений.
+  //    Считаем как в оперативном расчёте (operationalAIUnitStrength): боец = его
+  //    HP; бронированная единица дополнительно ×1.5 и +8 «за броню» — экипаж
+  //    защищён, а чтобы его выбить, нужны ПТО/связки, которых не у всякого
+  //    отделения достаточно; орудие/миномёт — половина расчёта сверху (оружие
+  //    ценно, но расчёт уязвим), штаб — 3.
+  //    Дух и БК учитываются коэффициентом к силе отряда, а не отдельными
+  //    слагаемыми: подавленное и снарядное отделение слабее, пусть и полное.
+  function aiUnitCombatPower(unit) {
+    if (!unit || !alive(unit)) return 0;
+    const fighters = (unit.fighters || []).filter(f => f && Number(f.hp) > 0);
+    let power = fighters.length;
+    fighters.forEach(f => { const hp = Number(f.hp); if (Number.isFinite(hp)) power += Math.max(0, hp - 1); });
+    const armored = !!(unit.armor || unit.isVehicle);
+    if (armored) power = power * 1.5 + 8;
+    const role = squadRole(unit);
+    if (!armored && ['antiArmor', 'mortar'].includes(role)) power += fighters.length * 0.5;
+    if (role === 'headquarters') power += 3;
+    // Дух: ниже 50 % — отряд «почти не боец» (тот же порог, что у подавления).
+    const morale = squadMoraleRatio(unit);
+    if (morale < 1) power *= 0.6 + 0.4 * Math.max(0, morale);
+    // БК: пустое отделение ещё держит гекс, но не выигрывает перестрелку.
+    const smallArms = Number(unit.ammoSmall);
+    if (Number.isFinite(smallArms)) power *= smallArms > 10 ? 1 : (smallArms > 0 ? 0.9 : 0.7);
+    return power;
+  }
+  // ⚡ v13.256 (п.1): соотношение сил ИИ и игрока в 6 гексах вокруг отряда.
   function aiLocalBalance(squad) {
     const own = position(squad, 'enemy');
-    if (!own) return { ours: 0, theirs: 0 };
-    const alive = squad => (squad.fighters || []).filter(f => f && Number(f.hp) > 0).length;
-    const ours = ((appData.map && appData.map.enemySquads) || []).filter(s => s && !s.isDestroyed && !s.isRetreated)
-      .reduce((sum, s) => {
-        const pos = position(s, 'enemy');
-        if (!pos || hexGridDistance(own.col, own.row, pos.col, pos.row) > 6) return sum;
-        return sum + alive(s);
-      }, 0);
-    const theirs = (appData.squads || []).filter(targetVisible)
-      .reduce((sum, s) => {
-        const pos = position(s, 'player');
-        if (!pos || hexGridDistance(own.col, own.row, pos.col, pos.row) > 6) return sum;
-        return sum + alive(s);
-      }, 0);
-    return { ours, theirs };
+    if (!own) return { ours: 0, theirs: 0, oursUnits: 0, theirsUnits: 0 };
+    const inRadius = (other, side) => {
+      const pos = position(other, side);
+      return !!pos && hexGridDistance(own.col, own.row, pos.col, pos.row) <= 6;
+    };
+    const oursUnits = ((appData.map && appData.map.enemySquads) || [])
+      .filter(other => other && inRadius(other, 'enemy'));
+    // Обнаруженное иначе не цель: невидимую силу в баланс не заносим — это
+    // оценка того, что ИИ РЕАЛЬНО видит, а не подглядывание за игроком.
+    const theirsUnits = (appData.squads || []).filter(other => targetVisible(other) && inRadius(other, 'player'));
+    const ours = oursUnits.reduce((sum, other) => sum + aiUnitCombatPower(other), 0);
+    const theirs = theirsUnits.reduce((sum, other) => sum + aiUnitCombatPower(other), 0);
+    return { ours, theirs, oursUnits: oursUnits.length, theirsUnits: theirsUnits.length };
+  }
+  // ⚡ v13.256 (п.4): решение, уже принятое общим планом фазы для этого отряда.
+  function plannedDoctrineFor(squad) {
+    if (!squad || !activePhasePlan || !(activePhasePlan.doctrines instanceof Map)) return null;
+    const index = liveSquads('enemy').indexOf(squad);
+    if (index < 0) return null;
+    const planned = activePhasePlan.doctrines.get(index);
+    return planned || null;
   }
   function chooseDoctrine(squad) {
+    if (!squad) return 'hold';
+    const planned = plannedDoctrineFor(squad);
+    if (planned) return planned;
+    const key = tacticalDoctrineCacheKey();
+    const cached = activeDoctrine && activeDoctrine.squad === squad && activeDoctrine.key === key
+      ? activeDoctrine : null;
+    if (cached) return cached.doctrine;
+    const doctrine = chooseDoctrineNow(squad);
+    // ⚡ v13.256 (п.4): запоминаем только для отрядов, чей ход сейчас идёт:
+    //    план смешивает индексы сторон, поэтому на списках из buildPhasePlan
+    //    кэш не включается (см. beginDoctrineTurn).
+    if (doctrineTurnSquad && doctrineTurnSquad === squad) {
+      activeDoctrine = { squad, key, doctrine };
+    }
+    return doctrine;
+  }
+  let doctrineTurnSquad = null;
+  function beginDoctrineTurn(squad) {
+    doctrineTurnSquad = squad || null;
+    if (activeDoctrine && activeDoctrine.squad !== doctrineTurnSquad) activeDoctrine = null;
+  }
+  function chooseDoctrineNow(squad) {
     const role = squadRole(squad);
     const enemy = (appData && appData.squads || []).filter(alive).map(target => ({ target, pos: position(target, 'player') }))
       .filter(x => x.pos);
@@ -247,7 +318,11 @@
     // ⚡ v13.256: превосходство противника. Оборонительный бой без шансов —
     //    не «сидеть и прятаться», а сдерживать (harass) и отходить (delay).
     const balance = aiLocalBalance(squad);
-    const outnumbered = balance.theirs >= Math.max(3, balance.ours * 1.6);
+    // ⚡ v13.256 (п.1): порог считается в единицах боевой силы. «Не менее двух
+    //    отделений» — это 2 единицы по старой шкале, теперь примерно 2 авто-
+    //    матчика-силы: один танк (9 единиц) на гексе больше не «копейка» и сам
+    //    по себе включает осторожный режим, а два отделения пехоты — нет.
+    const outnumbered = balance.theirs >= Math.max(2, balance.ours * 1.6);
     // ⚡ v13.256: после разведки боем отряд отходит в укрытие, а не остаётся
     //    стоять на вскрытом гексе под огнём.
     if (squad.tacticalAIProbeRevealed && !pinnedByStubbornness && role !== 'headquarters' &&
@@ -442,7 +517,9 @@
     return dist <= 8;
   }
   function localDoctrineForHarass(squad) {
-    try { return chooseDoctrine(squad) === 'harass' || chooseDoctrine(squad) === 'delay'; } catch (e) { return false; }
+    // ⚡ v13.256 (п.4): раньше здесь было два вызова chooseDoctrine подряд —
+    //    на отряде, который уже израсходовал ОД и БК, они могли разойтись.
+    try { const doctrine = chooseDoctrine(squad); return doctrine === 'harass' || doctrine === 'delay'; } catch (e) { return false; }
   }
   function shotKey(action) { return `${action.id}|${JSON.stringify(action.extra ?? null)}`; }
   function selectShot(squad, shooterIndex, exclude) {
@@ -680,11 +757,32 @@
       }
     }
     const mobileCount = units.filter(x => !supportRoles.has(x.role)).length;
+    // ⚡ v13.256 (п.4): доктрины отрядов считаются ЗДЕСЬ и один раз за фазу:
+    //    общий план уже знает, кто атакует, кто держит; движение и стрельба
+    //    той же фазы берут решение отсюда, а не пересчитывают его после
+    //    расхода БК и ОД. Локальные ветки (fallback/breakthrough/delay/standoff/
+    //    evasive) по-прежнему главнее плана — они про выживание, а не про замысел.
+    const doctrines = new Map();
+    // Предыдущий план на время расчёта убираем: иначе chooseDoctrine вернул бы
+    // доктрину ИЗ СТАРОГО плана и новый план унаследовал бы её как «свежую».
+    const previousPlan = activePhasePlan;
+    activePhasePlan = null;
+    try {
+      units.forEach(unit => {
+        const previous = doctrineTurnSquad;
+        doctrineTurnSquad = unit.squad;
+        try { doctrines.set(unit.index, chooseDoctrine(unit.squad)); }
+        finally { doctrineTurnSquad = previous; }
+      });
+    } finally {
+      activePhasePlan = previousPlan;
+    }
     const plan = { attacking, focusTargetIndex: focus ? focus.index : null,
-      focusTargetName: focus && focus.squad.name || null, assignments,
+      focusTargetName: focus && focus.squad.name || null, assignments, doctrines,
       maneuver: !attacking ? (Object.values(assignments).some(a => a && a.doctrine === 'siege') ? 'siege' : 'defend')
         : (!focus ? 'probe' : (mobileCount > 1 ? 'assault-and-flank' : 'assault')) };
     activePhasePlan = plan;
+    activeDoctrine = null;
     return plan;
   }
   function ensurePhasePlan(squads) {
@@ -834,7 +932,10 @@
     const ap = getTacticalSideAP(squad, 'enemy');
     if (!(ap > 0) || !tacticalActionAllowed(squad, 'move', true, { side: 'enemy', ai: true, index: shooterIndex, squad })) return null;
     const role = squadRole(squad);
-    const localDoctrine = chooseDoctrine(squad);
+    // ⚡ v13.256 (п.4): доктрина фазы из плана; chooseDoctrine — только если
+    //    плана нет (например, отряд двигается вне общей фазы).
+    const plannedDoctrine = activePhasePlan && activePhasePlan.doctrines && activePhasePlan.doctrines.get(shooterIndex);
+    const localDoctrine = plannedDoctrine || chooseDoctrine(squad);
     const assignment = activePhasePlan && activePhasePlan.assignments[shooterIndex];
     let doctrine = ['fallback', 'breakthrough', 'delay'].includes(localDoctrine)
       ? localDoctrine : ((assignment && assignment.doctrine) || localDoctrine);
@@ -1234,6 +1335,10 @@
     if (!alive(squad) || squad.hidden || !squadPos) return;
     disembarkBtrPassengerWhenUseful(squad);
     ensurePhasePlan(appData.map.enemySquads || []);
+    // ⚡ v13.256 (п.4): с этого места и до конца хода отряда действует ОДНА
+    //    доктрина — та, что выбрана в начале хода, а не пересчитанная после
+    //    расхода ОД и БК (см. chooseDoctrine).
+    beginDoctrineTurn(squad);
     if (squad.retreatToHQ || squad.isRouting || squad.isRetreated || squad.isSurrendered ||
         (typeof tacticalMaraudingBlocksAction === 'function' && tacticalMaraudingBlocksAction(squad))) return;
     if (typeof tacticalUseFighterIPP === 'function') {
@@ -1449,6 +1554,9 @@
       });
     } finally {
       activePhasePlan = null;
+      // Ход отряда закончен — доктрина фазы больше не «его»: следующий отряд
+      // считает свою, и никто не наследует чужое решение.
+      beginDoctrineTurn(null);
     }
     log(`🤖 Фаза тактического ИИ завершена: действий огня ${stats.attacks}, перемещений ${stats.moves}, разведывательных действий ${stats.recon}, отправок за БК ${stats.supply}, перевязок ${stats.heals || 0}, подъёмов духа ${stats.morale || 0}, рывков ${stats.dashes || 0}, дымовых завес ${stats.smoke}, осветительных ракет ${stats.flares}.`);
     // ⚡ v13.216 (п.9): учёт бездействия — патовые бои завершаются отходом врага.
@@ -1493,6 +1601,11 @@
     buildPhasePlan,
     squadRole,
     chooseDoctrine,
+    // ⚡ v13.256 (п.1/п.4): наружу — оценка боевой силы и выбор доктрины в
+    //    обход кэша фазы, чтобы это можно было проверить поведенческим тестом.
+    unitCombatPower: aiUnitCombatPower,
+    localBalance: aiLocalBalance,
+    chooseDoctrineNow,
     prepareStealthManeuver,
     deployDefensiveSmoke,
     faceArmorThreat,

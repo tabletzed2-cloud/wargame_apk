@@ -1,0 +1,284 @@
+'use strict';
+// ⚡ v13.256 (доработка оценки ИИ): три поведенческие правки тактического ИИ.
+//   • п.1 — соотношение сил считается по БОЕВОЙ СИЛЕ (танк/ПТО/дух/БК), а не
+//     по числу живых бойцов;
+//   • п.4 — доктрина отряда выбирается ОДИН раз на фазу: одно и то же решение
+//     не пересчитывается после расхода ОД и БК;
+//   • п.3 — фаза ожидания боепитания не считается бездействием, из-за которого
+//     отряд уходит с карты боя.
+// Тест поведенческий: песочница грузит настоящий js/tactical_ai.js и настоящие
+// тактические правила, проверяются решения функций, а не регулярки по тексту.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { sliceFunction, HTML, ROOT } = require('./extract');
+
+let n = 0;
+const failed = [];
+function test(name, fn) {
+  try { fn(); n++; console.log('✓', name); }
+  catch (e) { failed.push(name + ': ' + e.message); console.log('✗', name, e.message); }
+}
+
+const TACTICAL_AI = fs.readFileSync(path.join(ROOT, 'js', 'tactical_ai.js'), 'utf8');
+const TACTICAL_RULES = fs.readFileSync(path.join(ROOT, 'js', 'tactical_rules.js'), 'utf8');
+const PLAYTEST_RULES = fs.readFileSync(path.join(ROOT, 'js', 'playtest_rules.js'), 'utf8');
+
+function squad(name, coords, extra = {}) {
+  return {
+    name, hexPos: coords, detected: true, tacticalAP: 6, ammoSmall: 40,
+    fighters: [{ hp: 3 }, { hp: 3 }, { hp: 3 }, { hp: 3 }], ...extra
+  };
+}
+
+// Песочница: карта 12×12, обе стороны на расстоянии 3 гекса — цель «в радиусе 6».
+function makeContext({ own, players, extra = {}, attackerSide = 'player' }) {
+  const grid = {};
+  for (let col = 0; col <= 11; col++) {
+    for (let row = 0; row <= 11; row++) grid[`${col},${row}`] = { type: 'open' };
+  }
+  own.hexPos.forEach((_, i) => {});
+  const appData = {
+    squads: players,
+    map: { attackerSide, grid, enemySquads: [own], mapSize: 12 },
+    campaign: { online: false },
+    ...extra
+  };
+  const context = {
+    appData, currentTurn: 1, console,
+    getBattleSquadHex: (_grid, index, enemy) => {
+      const s = (enemy ? appData.map.enemySquads : appData.squads)[index];
+      return s && { key: s.hexPos.join(','), col: s.hexPos[0], row: s.hexPos[1] };
+    },
+    getTacticalBattleRecord: () => null,
+    getTacticalSideAP: s => Number(s.tacticalAP) || 0,
+    spendTacticalSideAP: (s, amount) => { if (s.tacticalAP < amount) return false; s.tacticalAP -= amount; return true; },
+    tacticalActionAllowed: () => true,
+    getMovementCost: () => 1,
+    getHexNeighbors: () => [],
+    hexGridDistance: (a, b, x, y) => Math.max(Math.abs(a - x), Math.abs(b - y)),
+    tacticalIsHeadquartersSquad: s => /штаб/i.test(s.name || ''),
+    tacticalIsDotSquad: s => /дот|дзот|бункер/i.test(s.name || ''),
+    tacticalIsMeleeEngaged: () => false,
+    activeSupplyPointKeys: () => [],
+    tacticalMaraudingBlocksAction: () => false,
+    tacticalMaybeTriggerFireField: () => null,
+    tacticalCheckMaraudingOnEntry: () => false,
+    tacticalMarkTacticalHexOccupied: () => {},
+    tacticalAutoEngageMelee: () => {},
+    tacticalBreakCamouflage: () => {},
+    tacticalMapEdgeHexKeys: map => Object.keys(map.grid).filter(key => {
+      const [c, r] = key.split(',').map(Number);
+      return c === 0 || r === 0 || c >= map.mapSize - 1 || r >= map.mapSize - 1;
+    }),
+    getTacticalCoverMod: () => 0,
+    tacticalSquadsDistance: (a, b) => Math.max(Math.abs(a.hexPos[0] - b.hexPos[0]), Math.abs(a.hexPos[1] - b.hexPos[1])),
+    mapActionHasSniper: () => false,
+    mapActionCanUseBinoculars: () => false,
+    getFactionCrewWeapons: () => [],
+    log: () => {}, saveData: () => {}, updateUI: () => {}, redrawMap: () => {},
+    getTacticalActiveSide: () => 'enemy',
+    mapActionAvailableTargetsForSide: () => [],
+    ...extra
+  };
+  vm.createContext(context);
+  vm.runInContext(TACTICAL_RULES, context);
+  vm.runInContext(PLAYTEST_RULES, context);
+  vm.runInContext(TACTICAL_AI, context);
+  return context;
+}
+
+// ── п.1: боевая сила, а не число бойцов ──
+test('боевая сила: техника и орудия весят больше стрелкового отделения', () => {
+  const infantry = squad('Стрелковое отделение', [5, 5]);
+  const tank = squad('Танк', [5, 5], { armor: { front: 10 }, isVehicle: true });
+  const gun = squad('Расчёт ПТО', [5, 5], { crewInstances: [{ weaponName: 'ПТО', active: true, fighterIndices: [0, 1] }] });
+  const ctx = makeContext({ own: infantry, players: [squad('Пехота игрока', [8, 5])],
+    extra: { getFactionCrewWeapons: () => [{ name: 'ПТО', type: 'at_gun' }] } });
+  const powerOf = name => {
+    const s = { Стрелковое: infantry, Танк: tank, ПТО: gun }[name];
+    ctx.__squad = s;
+    return vm.runInContext('tacticalEnemyAI.unitCombatPower(__squad)', ctx);
+  };
+  const pInf = powerOf('Стрелковое'), pTank = powerOf('Танк'), pGun = powerOf('ПТО');
+  assert.ok(pTank > pInf * 2, `танк (${pTank}) сильнее отделения (${pInf}) более чем вдвое`);
+  assert.ok(pGun > pInf, `оружейный расчёт (${pGun}) сильнее обычного отделения (${pInf})`);
+});
+
+test('баланс: 2 отделения + танк не уступают 3 отделениям игрока', () => {
+  const own = squad('1-й взвод', [4, 5]);
+  const tank = squad('Танк', [4, 4], { armor: { front: 10 }, isVehicle: true });
+  const players = [squad('Пехота 1', [7, 5]), squad('Пехота 2', [7, 6]), squad('Пехота 3', [6, 4])];
+  const ctx = makeContext({ own, players });
+  ctx.appData.map.enemySquads.push(tank);
+  const balance = vm.runInContext('tacticalEnemyAI.localBalance(appData.map.enemySquads[0])', ctx);
+  assert.ok(balance.ours > balance.theirs,
+    `свои (${balance.ours}) сильнее игрока (${balance.theirs}) — танк учтён`);
+  assert.equal(balance.oursUnits, 2);
+  assert.equal(balance.theirsUnits, 3);
+  // Доктрина обороняющегося не «delay»: даже без превосходства по числу бойцов
+  // танк в строю не даёт считать бой безнадёжным.
+  ctx.__own = own;
+  assert.notEqual(vm.runInContext('tacticalEnemyAI.chooseDoctrineNow(__own)', ctx), 'delay');
+});
+
+test('баланс: без техники 1 отделение против 3 уходит в осторожный режим', () => {
+  const own = squad('1-й взвод', [4, 5]);
+  const players = [squad('Пехота 1', [7, 5]), squad('Пехота 2', [7, 6]), squad('Пехота 3', [6, 4])];
+  const ctx = makeContext({ own, players });
+  ctx.__own = own;
+  assert.equal(vm.runInContext('tacticalEnemyAI.chooseDoctrineNow(__own)', ctx), 'delay');
+});
+
+test('баланс: подавленный и без патронов отряд весит меньше', () => {
+  const fresh = squad('Отделение', [5, 5]);
+  const spent = squad('Отделение', [5, 5], { ammoSmall: 0, currentMorale: 30, tacticalMoraleMax: 100 });
+  const ctx = makeContext({ own: fresh, players: [squad('Пехота', [8, 5])] });
+  ctx.__a = fresh; ctx.__b = spent;
+  const a = vm.runInContext('tacticalEnemyAI.unitCombatPower(__a)', ctx);
+  const b = vm.runInContext('tacticalEnemyAI.unitCombatPower(__b)', ctx);
+  assert.ok(b < a * 0.7, `истощённый отряд (${b}) заметно слабее свежего (${a})`);
+});
+
+test('баланс: необнаруженный противник в оценку не попадает', () => {
+  const own = squad('1-й взвод', [4, 5]);
+  const hidden = squad('Засада', [5, 5], { detected: false });
+  const ctx = makeContext({ own, players: [hidden] });
+  const balance = vm.runInContext('tacticalEnemyAI.localBalance(appData.map.enemySquads[0])', ctx);
+  assert.equal(balance.theirs, 0);
+  assert.equal(balance.theirsUnits, 0);
+});
+
+// ── п.4: одна доктрина на фазу ──
+test('доктрина фазы не меняется после расхода БК и ОД', () => {
+  // Обороняющийся стрелок в 2 гексах от противника: полным составом — контратака,
+  // разбитым и обескровленным — отход. Раньше второе решение пересчитывалось
+  // уже посреди хода отряда и могло противоречить плану фазы.
+  const own = squad('Стрелковое отделение', [4, 5]);
+  const ally = squad('2-й взвод', [4, 6]);
+  const players = [squad('Пехота 1', [6, 5]), squad('Пехота 2', [6, 6])];
+  const ctx = makeContext({ own, players });
+  ctx.appData.map.enemySquads.push(ally);
+  ctx.__own = own;
+  const before = vm.runInContext('tacticalEnemyAI.chooseDoctrineNow(__own)', ctx);
+  assert.equal(before, 'counterattack', 'полный состав контратакует');
+
+  vm.runInContext('tacticalEnemyAI.buildPhasePlan(appData.map.enemySquads)', ctx);
+  assert.equal(vm.runInContext('tacticalEnemyAI.chooseDoctrine(__own)', ctx), before,
+    'решение фазы взято из плана');
+
+  // Отряд отработал фазу: бойцы выбиты, патроны кончились, ОД нет.
+  own.ammoSmall = 0;
+  own.tacticalAP = 0;
+  own.fighters = [{ hp: 1 }, { hp: 0 }, { hp: 0 }, { hp: 0 }];
+  ally.ammoSmall = 0;
+  ally.fighters = [{ hp: 1 }, { hp: 0 }, { hp: 0 }, { hp: 0 }];
+  assert.equal(vm.runInContext('tacticalEnemyAI.chooseDoctrine(__own)', ctx), before,
+    'решение фазы переиспользуется, а не пересчитывается');
+  const fresh = vm.runInContext('tacticalEnemyAI.chooseDoctrineNow(__own)', ctx);
+  assert.notEqual(fresh, before, `без кэша решение меняется («${before}» → «${fresh}»)`);
+});
+
+test('кэш доктрины сбрасывается на следующем плане фазы', () => {
+  const own = squad('1-й взвод', [4, 5]);
+  const players = [squad('Пехота 1', [5, 5])];
+  const ctx = makeContext({ own, players });
+  ctx.__own = own;
+  const first = vm.runInContext('tacticalEnemyAI.buildPhasePlan(appData.map.enemySquads)', ctx);
+  const firstDoctrine = first.doctrines.get(0);
+  assert.ok(firstDoctrine, 'первый план посчитал доктрину');
+  assert.equal(vm.runInContext('tacticalEnemyAI.chooseDoctrine(__own)', ctx), firstDoctrine);
+  // Противник ушёл совсем: следующий план обязан пересчитать решение.
+  ctx.appData.squads[0].detected = false;
+  ctx.appData.squads[0].hexPos = [11, 11];
+  const next = vm.runInContext('tacticalEnemyAI.buildPhasePlan(appData.map.enemySquads)', ctx);
+  assert.ok(next.doctrines.get(0), 'новый план содержит новую доктрину');
+  assert.notEqual(next.doctrines.get(0), 'fallback', 'цели нет — не отход');
+});
+
+test('новый план пересчитывает доктрину, а не наследует старую', () => {
+  // Защита от «самоунаследования»: при расчёте плана chooseDoctrine не должен
+  // подсмотреть доктрину из предыдущего плана и объявить её свежей.
+  const own = squad('Стрелковое отделение', [4, 5]);
+  const players = [squad('Пехота', [6, 5])];
+  const ctx = makeContext({ own, players });
+  ctx.__own = own;
+  const first = vm.runInContext('tacticalEnemyAI.buildPhasePlan(appData.map.enemySquads)', ctx);
+  assert.equal(first.doctrines.get(0), 'counterattack');
+  // Противник ушёл из радиуса: решение обязано измениться в НОВОМ плане.
+  ctx.appData.squads[0].hexPos = [11, 11];
+  const second = vm.runInContext('tacticalEnemyAI.buildPhasePlan(appData.map.enemySquads)', ctx);
+  assert.notEqual(second.doctrines.get(0), first.doctrines.get(0),
+    'план пересчитан, а не унаследован');
+});
+
+test('два вызова подряд в одной фазе дают одно решение (без кэша — тоже)', () => {
+  const own = squad('1-й взвод', [4, 5]);
+  const ctx = makeContext({ own, players: [squad('Пехота', [5, 5])] });
+  ctx.__own = own;
+  // localDoctrineForHarass раньше вызывал chooseDoctrine дважды за вызов.
+  assert.equal(vm.runInContext('tacticalEnemyAI.chooseDoctrine(__own)', ctx),
+    vm.runInContext('tacticalEnemyAI.chooseDoctrine(__own)', ctx));
+});
+
+// ── п.3: бездействие по нужде — не бездействие ──
+test('ожидание бойца у пункта боепитания не считается бездействием', () => {
+  const ctx = { console, log: () => {} };
+  vm.createContext(ctx);
+  vm.runInContext(sliceFunction(HTML, 'tacticalAIIdleExcused'), ctx);
+  ctx.__runner = { name: 'Отделение', ammoSmall: 0, fighters: [{ hp: 3, isAway: true, ammoRun: true }] };
+  assert.equal(vm.runInContext('tacticalAIIdleExcused(__runner)', ctx), true);
+});
+
+test('пустой БК при живом резерве — ждём, а не отходим', () => {
+  const ctx = { console, log: () => {}, tacticalAmmoSourceUnit: () => ({ ammoReserve: { small: 40, ordnance: 0 } }) };
+  vm.createContext(ctx);
+  vm.runInContext(sliceFunction(HTML, 'tacticalAIIdleExcused'), ctx);
+  ctx.__empty = { name: 'Отделение', ammoSmall: 0, fighters: [{ hp: 3 }] };
+  ctx.__full = { name: 'Отделение', ammoSmall: 40, fighters: [{ hp: 3 }] };
+  assert.equal(vm.runInContext('tacticalAIIdleExcused(__empty)', ctx), true, 'есть откуда взять БК');
+  assert.equal(vm.runInContext('tacticalAIIdleExcused(__full)', ctx), false, 'БК есть — бездействие реальное');
+});
+
+test('пустой БК без источника снабжения — бездействие (отряд отходит)', () => {
+  const ctx = { console, log: () => {}, tacticalAmmoSourceUnit: () => null };
+  vm.createContext(ctx);
+  vm.runInContext(sliceFunction(HTML, 'tacticalAIIdleExcused'), ctx);
+  ctx.__empty = { name: 'Отделение', ammoSmall: 0, ammoOrdnance: 0, fighters: [{ hp: 3 }] };
+  assert.equal(vm.runInContext('tacticalAIIdleExcused(__empty)', ctx), false);
+});
+
+test('патовый счётчик пропускает отряд, ждущий БК', () => {
+  const ctx = {
+    console, log: () => {}, appData: { map: { enemySquads: [] } },
+    tacticalAmmoSourceUnit: (squad) => (squad.waiting ? { ammoReserve: { small: 30 } } : null),
+    getTacticalBattleRecord: () => null,
+    tacticalEnemyIsNeutralized: () => false,
+    tacticalIsMeleeEngaged: () => false,
+    tacticalIsDotSquad: () => false,
+    tacticalMoraleIsSuppressed: () => false,
+    processTacticalRouts: () => {}
+  };
+  vm.createContext(ctx);
+  vm.runInContext(sliceFunction(HTML, 'tacticalAIIdleExcused'), ctx);
+  ctx.appData.map.enemySquads = [
+    { name: 'Ждёт БК', ammoSmall: 0, waiting: true, fighters: [{ hp: 3 }] },
+    { name: 'Просто стоит', ammoSmall: 40, fighters: [{ hp: 3 }] },
+    { name: 'ДОТ', fighters: [{ hp: 3 }] }
+  ];
+  vm.runInContext(sliceFunction(HTML, 'tacticalEnemyStalemateUpdate'), ctx);
+  vm.runInContext('globalThis.TACTICAL_STALEMATE_PHASES = 1;', ctx);
+  // Один раунд бездействия при пороге 1: уходит только тот, кому ждать нечего.
+  vm.runInContext('tacticalEnemyStalemateUpdate({attacks:0,moves:0})', ctx);
+  const list = ctx.appData.map.enemySquads;
+  assert.equal(list[0].isRouting, undefined, 'ожидающий БК остался');
+  assert.equal(list[1].isRouting, true, 'бездействующий отходит');
+});
+
+if (failed.length) {
+  console.error(`\n${failed.length} failed / ${n} passed`);
+  failed.forEach(f => console.error(' - ' + f));
+  process.exit(1);
+}
+console.log(`\nv13.256 качество ИИ: ${n} проверок PASS`);

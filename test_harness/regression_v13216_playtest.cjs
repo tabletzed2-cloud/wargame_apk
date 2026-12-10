@@ -125,6 +125,8 @@ test('п.9: 4 фазы бездействия → противник отход�
     tacticalMoraleIsSuppressed: () => false,
     processTacticalRouts() { appDataMock.map.routedCalled = true; }
   });
+  // ⚡ v13.256 (п.3): ожидание боепитания — не бездействие; помощник нужен патовому учёту.
+  vm.runInContext(sliceFunction(HTML, 'tacticalAIIdleExcused'), ctx);
   vm.runInContext(sliceFunction(HTML, 'tacticalEnemyStalemateUpdate'), ctx);
   ctx.stats = { attacks: 0, moves: 0, recon: 0, smoke: 0, flares: 0, supply: 0 };
   for (let i = 0; i < 4; i++) vm.runInContext('tacticalEnemyStalemateUpdate(stats)', ctx);
