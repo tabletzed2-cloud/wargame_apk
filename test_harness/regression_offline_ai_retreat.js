@@ -13,6 +13,7 @@ const context = {
   isArmoredUnit: () => false,
   isStaticOpUnit: () => false,
   hasAtGunWeapons: () => false,
+  tacticalIsEngineer: () => false,
   operationalUnitInTacticalBattle: () => false,
   getOpHexDistance: (a, b, x, y) => Math.max(Math.abs(a - x), Math.abs(b - y)),
   getRouteToTarget: (a, b, x, y) => a === x && b === y ? [] : [{ col: x, row: y }],

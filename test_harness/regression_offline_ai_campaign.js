@@ -128,6 +128,10 @@ function makeDoctrine(faction, strategyId, mode, routePoints) {
     enemyAIDoctrine: { version: 1, faction: 'BeVe', strategyId: 'beve_defense', mode: 'defense', label: 'Оборона',
       plan: { objectives: [[4, 7]], retreatHexes: [[3, 5], [4, 5], [5, 6], [4, 7]] } } };
   const context = makeContext(campaign);
+  // ⚡ v13.256: гарнизон строится из данных сценария, а не из констант BeVe.
+  context.CAMPAIGN_OBJECTIVE_DEFINITIONS = { 'ai-test': { 'BeVe': { primary: [
+    { id: 'ai-test-hold-4-7', kind: 'hold_at_deadline', col: 4, row: 7, label: 'Держать (4,7).' }], additional: [] } } };
+  context.SCENARIO_PLACEMENT_ZONE_EXTRA_HEXES = { 'ai-test': { 'BeVe': [[2, 7], [3, 7], [4, 7]] } };
   for (let turn = 1; turn <= 4; turn++) {
     campaign.currentTurn = turn;
     infantry.ap = 2;

@@ -38256,8 +38256,13 @@ function planEnemyArtilleryFire() {
     (plan.route || []).concat(plan.objectives || [], plan.followUpTargets || []).forEach(point => {
         if (Array.isArray(point) && point.length >= 2) strategicHexes.push({ col: Number(point[0]), row: Number(point[1]) });
     });
-    if (doctrine && doctrine.faction === 'BeVe') strategicHexes.push({ col: 4, row: 7 }, { col: 8, row: 10 }, { col: 11, row: 8 });
-    if (doctrine && doctrine.faction === 'A.I.R.F.') strategicHexes.push({ col: 11, row: 8 }, { col: 7, row: 0 });
+    // ⚡ v13.256: приоритетные гексы обстрела берутся из целей сценария для
+    //    фракции ИИ, а не из констант карты «Валенсия».
+    if (typeof operationalAIScenarioObjectiveHexes === 'function') {
+        try {
+            operationalAIScenarioObjectiveHexes(doctrine).forEach(hex => strategicHexes.push({ col: hex.col, row: hex.row, kind: hex.kind }));
+        } catch (e) {}
+    }
     const hexGroups = new Map();
     ours.forEach(unit => {
         const key = `${unit.col},${unit.row}`;
@@ -38316,6 +38321,24 @@ function planEnemyArtilleryFire() {
         art.enemyAIFireStreak = Number(art.enemyAILastFireTurn) === Number(turn) - 1
             ? (Number(art.enemyAIFireStreak) || 0) + 1 : 1;
         art.enemyAILastFireTurn = Number(turn);
+        // ⚡ v13.256 (п.2): паритет с игроком. Батарея ИИ после залпа проходит
+        //    ТУ ЖЕ проверку обнаружения, что и своя артиллерия
+        //    (opCheckUnitDetection, fireType:'indirect'): обезличенные маркеры
+        //    «Шум» достаются другой стороне, а точное раскрытие считает обычная
+        //    проверка наблюдателями. Так контрбатарейная борьба работает в обе
+        //    стороны, и батарея не «исчезает» после выстрела.
+        let detection = null;
+        if (typeof opCheckUnitDetection === 'function') {
+            try { detection = opCheckUnitDetection(art, { fireType: 'indirect', log: false }); } catch (e) { detection = null; }
+        }
+        if (!detection || detection.result !== 'noise' || art.enemyAIDetectLoggedTurn !== turn) {
+            art.enemyAIDetectLoggedTurn = turn;
+            try {
+                const outcome = detection && detection.result;
+                if (outcome === 'detected') log('🔴 Батарея противника после залпа вскрыта: позиция видна вашим наблюдателям.');
+                else if (outcome === 'noise') log('❗ Залп батареи противника: в её гексе и двух соседних появились обезличенные маркеры «Шум».');
+            } catch (e) {}
+        }
         planned++;
         if (chosen.remembered && art.enemyAIMemoryLoggedTurn !== turn) {
             art.enemyAIMemoryLoggedTurn = turn;

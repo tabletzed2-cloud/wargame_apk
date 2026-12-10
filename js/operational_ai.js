@@ -409,25 +409,229 @@ function operationalAIPlanRouteTask(unit, doctrine) {
         label: `${doctrine.label}: этап ${step + 1}`, kind: 'plan', strategyTask: true } };
 }
 
+// ⚡ v13.256: ГАРНИЗОНЫ ОБОРОНЫ ИЗ ДАННЫХ СЦЕНАРИЯ.
+//    Раньше operationalAIStrategyTasks возвращал десять констант карты
+//    «Валенсия» (2,7 / 4,7 / 8,10 / 3,5 / 5,6 / 7,8 / 8,8 / 10,7). Теперь задачи
+//    строятся из CAMPAIGN_OBJECTIVE_DEFINITIONS своей фракции, из фактических
+//    ДОТов и укреплений на оперативной карте и из зоны размещения фракции.
+//    Смена карты или целей сценария не требует правки ИИ.
+
+// Приоритет гарнизона по типу цели сценария (чем важнее — тем ниже число:
+// в скоринге приоритет вычитается из стоимости маршрута).
+const OPERATIONAL_AI_TASK_PRIORITY_BY_KIND = {
+    hold_at_deadline: 9,
+    limit_enemy_hold: 8,
+    hold: 7,
+    control_at_deadline: 6
+};
+
+// Гекс из любого формата: строка 'c,r', объект {col,row} или
+// пара [col,row]. getOpHexNeighbors в движке возвращает объекты, а тесты могут
+// подавать строки — ломаться на этом нельзя.
+function operationalAIHexParts(point) {
+    if (point && typeof point === 'object') {
+        const col = Number(point.col !== undefined ? point.col : point[0]);
+        const row = Number(point.row !== undefined ? point.row : point[1]);
+        return Number.isFinite(col) && Number.isFinite(row) ? { col, row } : null;
+    }
+    const parts = String(point).split(',').map(Number);
+    if (parts.length !== 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) return null;
+    return { col: parts[0], row: parts[1] };
+}
+
+function operationalAIHexOk(scenario, col, row) {
+    const c = Number(col), r = Number(row);
+    if (!Number.isFinite(c) || !Number.isFinite(r)) return false;
+    if (typeof isHexInPlayableArea !== 'function') return true;
+    try { return !!isHexInPlayableArea(scenario, c, r); } catch (e) { return true; }
+}
+
+function operationalAIHexDistanceTo(a, b) {
+    if (typeof getOpHexDistance === 'function') {
+        try { return Number(getOpHexDistance(a.col, a.row, b.col, b.row)) || 0; } catch (e) {}
+    }
+    return Math.abs(Number(a.col) - Number(b.col)) + Math.abs(Number(a.row) - Number(b.row));
+}
+
+// Все гексы-цели сценария для фракции ИИ.
+function operationalAIScenarioObjectiveHexes(doctrine) {
+    const campaign = (appData && appData.campaign) || {};
+    const faction = (doctrine && doctrine.faction) || operationalAIEnemyFaction();
+    const scenario = campaign.scenario;
+    let defs = null;
+    try {
+        if (typeof CAMPAIGN_OBJECTIVE_DEFINITIONS !== 'undefined' && CAMPAIGN_OBJECTIVE_DEFINITIONS) {
+            defs = (CAMPAIGN_OBJECTIVE_DEFINITIONS[scenario] || {})[faction] || null;
+        }
+    } catch (e) { defs = null; }
+    const hexes = [];
+    const push = (col, row, kind, label, id) => {
+        if (!operationalAIHexOk(scenario, col, row)) return;
+        const c = Number(col), r = Number(row);
+        if (hexes.some(item => item.col === c && item.row === r)) return;
+        hexes.push({ col: c, row: r, kind: kind || 'hold', label: label || '', id: id || `${c},${r}` });
+    };
+    const collect = list => (list || []).forEach(obj => {
+        if (!obj) return;
+        const kind = obj.kind || 'hold';
+        if (Array.isArray(obj.hexes)) obj.hexes.forEach(pair => Array.isArray(pair) && push(pair[0], pair[1], kind, obj.label, obj.id));
+        if (obj.col !== undefined && obj.row !== undefined) push(obj.col, obj.row, kind, obj.label, obj.id);
+    });
+    if (defs) {
+        collect(defs.primary);
+        collect(defs.additional);
+    }
+    if (!hexes.length) {
+        const plan = (doctrine && doctrine.plan) || {};
+        (plan.objectives || []).forEach(point => Array.isArray(point) && push(point[0], point[1], 'hold', doctrine.label || 'цель плана', `plan:${point[0]},${point[1]}`));
+    }
+    return hexes;
+}
+
+// ДОТы и долговременные укрепления на карте: их держит пехота по факту наличия.
+function operationalAIMapFortificationHexes() {
+    const campaign = (appData && appData.campaign) || {};
+    const grid = campaign.opMapGrid || {};
+    const scenario = campaign.scenario;
+    const out = [];
+    Object.keys(grid).forEach(key => {
+        const cell = grid[key];
+        if (!cell) return;
+        const point = operationalAIHexParts(key);
+        if (!point || !operationalAIHexOk(scenario, point.col, point.row)) return;
+        const markers = Array.isArray(cell.markers) ? cell.markers : [];
+        const types = Array.isArray(cell) ? cell : (Array.isArray(cell.types) ? cell.types : []);
+        const fortified = markers.concat(types).some(value => /dot|bunker|fortification|pillbox|дот/i.test(String(value)));
+        if (!fortified) return;
+        out.push({ col: point.col, row: point.row, kind: 'fortification', label: `Оборона ДОТа ${key}`, id: `dot:${key}` });
+    });
+    return out;
+}
+
+// Своя зона размещения (данные сценария) — тыл фракции ИИ.
+function operationalAIEnemyRearHexes() {
+    const campaign = (appData && appData.campaign) || {};
+    const faction = operationalAIEnemyFaction();
+    const scenario = campaign.scenario;
+    const out = [];
+    try {
+        if (typeof SCENARIO_PLACEMENT_ZONE_EXTRA_HEXES !== 'undefined' && SCENARIO_PLACEMENT_ZONE_EXTRA_HEXES) {
+            ((SCENARIO_PLACEMENT_ZONE_EXTRA_HEXES[scenario] || {})[faction] || []).forEach(point => {
+                if (!Array.isArray(point) || point.length < 2) return;
+                const hex = { col: Number(point[0]), row: Number(point[1]) };
+                if (operationalAIHexOk(scenario, hex.col, hex.row)) out.push(hex);
+            });
+        }
+    } catch (e) {}
+    return out;
+}
+
+function operationalAIEnemyRearCenter() {
+    const hexes = operationalAIEnemyRearHexes();
+    if (!hexes.length) return null;
+    return {
+        col: Math.round(hexes.reduce((sum, point) => sum + point.col, 0) / hexes.length),
+        row: Math.round(hexes.reduce((sum, point) => sum + point.row, 0) / hexes.length)
+    };
+}
+
+// Передовые гексы (заслон): ближайшие к противнику гексы своей зоны размещения.
+// Они дают приказ «держать в поле» без окапывания.
+function operationalAIScreenHexes() {
+    const zone = operationalAIEnemyRearHexes();
+    if (!zone.length) return [];
+    const targets = (appData && appData.campaign && appData.campaign.opUnits || []).filter(unit => unit && !unit.isDestroyed);
+    const reference = targets.length
+        ? { col: Math.round(targets.reduce((sum, unit) => sum + Number(unit.col || 0), 0) / targets.length),
+            row: Math.round(targets.reduce((sum, unit) => sum + Number(unit.row || 0), 0) / targets.length) }
+        : (operationalAIEnemyEntryCenter() || operationalAIEnemyRearCenter());
+    if (!reference) return [];
+    const scored = zone.map(hex => ({ ...hex, distance: operationalAIHexDistanceTo(hex, reference) }))
+        .sort((a, b) => a.distance - b.distance);
+    const closest = scored[0].distance;
+    return scored.filter(hex => hex.distance <= closest + 1).slice(0, 2);
+}
+
+// Центр входа противника: противоположная сторона поля зрения карты.
+function operationalAIEnemyEntryCenter() {
+    const rear = operationalAIEnemyRearCenter();
+    if (!rear) return null;
+    const campaign = (appData && appData.campaign) || {};
+    const area = (typeof SCENARIO_PLAYABLE_AREA !== 'undefined' && SCENARIO_PLAYABLE_AREA)
+        ? SCENARIO_PLAYABLE_AREA[campaign.scenario] : null;
+    if (!area) return rear;
+    const col = Math.min(area.maxCol, Math.max(area.minCol, area.maxCol - rear.col));
+    const row = Math.min(area.maxRow, Math.max(area.minRow, area.maxRow - rear.row));
+    return { col, row };
+}
+
+// Второй эшелон: на 2 гекса вглубь от позиции, в сторону своего тыла.
+function operationalAISecondEchelonHex(hex) {
+    const rear = operationalAIEnemyRearCenter();
+    if (!rear || typeof getOpHexNeighbors !== 'function') return null;
+    const scenario = (appData && appData.campaign && appData.campaign.scenario) || null;
+    let neighbors = [];
+    try { neighbors = getOpHexNeighbors(hex.col, hex.row) || []; } catch (e) { neighbors = []; }
+    const candidates = [];
+    neighbors.map(operationalAIHexParts).filter(Boolean).forEach(point => {
+        let second = [];
+        try { second = getOpHexNeighbors(point.col, point.row) || []; } catch (e) { second = []; }
+        second.map(operationalAIHexParts).filter(Boolean).forEach(step => {
+            if (step.col === Number(hex.col) && step.row === Number(hex.row)) return;
+            if (!operationalAIHexOk(scenario, step.col, step.row)) return;
+            candidates.push({ ...step, rearDistance: operationalAIHexDistanceTo(step, rear) });
+        });
+    });
+    if (!candidates.length) return null;
+    candidates.sort((a, b) => a.rearDistance - b.rearDistance);
+    return candidates[0];
+}
+
 function operationalAIStrategyTasks(doctrine) {
-    if (!doctrine || doctrine.faction !== 'BeVe' || doctrine.strategyId !== 'beve_defense') return [];
-    const make = (id, point, role, priority, capacity) => ({
-        objective: { col: point[0], row: point[1], objectiveId: `garrison:${id}`,
-            label: `Оборонительная позиция ${id}`, kind: 'plan', strategyTask: true },
+    if (!doctrine) return [];
+    const defensive = String(doctrine.mode || '') === 'defense' || /defen[cs]e|defense|оборон/i.test(String(doctrine.strategyId || ''));
+    if (!defensive) return [];
+    const tasks = [];
+    const seen = new Set();
+    const make = (id, col, row, role, priority, capacity, kind, label) => ({
+        objective: { col: Number(col), row: Number(row), objectiveId: `garrison:${id}`, label,
+            kind: 'plan', taskKind: kind, strategyTask: true },
         role, priority, capacity
     });
-    return [
-        make('screen_2_7', [2, 7], 'infantry', 8, 1),
-        make('dot_4_7', [4, 7], 'infantry', 7, 1),
-        make('dot_8_10', [8, 10], 'infantry', 7, 1),
-        make('support_3_5', [3, 5], 'infantry', 4, 1),
-        make('support_5_6', [5, 6], 'infantry', 4, 1),
-        make('support_7_8', [7, 8], 'infantry', 3, 1),
-        make('support_8_8', [8, 8], 'infantry', 3, 1),
-        make('reserve_10_7', [10, 7], 'mobile', 6, 1),
-        make('reserve_7_8', [7, 8], 'mobile', 4, 1),
-        make('reserve_8_8', [8, 8], 'mobile', 4, 1)
-    ];
+    const add = (hex, role, priority, capacity, prefix, kind, label) => {
+        const key = `${hex.col},${hex.row}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        tasks.push(make(`${prefix}_${hex.col}_${hex.row}`, hex.col, hex.row, role, Math.max(1, priority), capacity,
+            kind, label || `Позиция ${hex.col},${hex.row}`));
+    };
+    // 1. ДОТы и укрепления на карте — пехота.
+    operationalAIMapFortificationHexes().forEach(hex => add(hex, 'infantry', 9, 1, 'dot', 'fortification', hex.label));
+    // 2. Цели сценария: приоритет по типу цели, резерв за двумя главными.
+    const objectiveHexes = operationalAIScenarioObjectiveHexes(doctrine);
+    objectiveHexes.forEach((hex, index) => {
+        const base = OPERATIONAL_AI_TASK_PRIORITY_BY_KIND[hex.kind] !== undefined ? OPERATIONAL_AI_TASK_PRIORITY_BY_KIND[hex.kind] : 5;
+        add(hex, 'infantry', base, 1, 'obj', hex.kind, hex.label || `Цель ${hex.col},${hex.row}`);
+        if (index < Math.min(2, objectiveHexes.length)) {
+            const back = operationalAISecondEchelonHex(hex);
+            if (!back) return;
+            const key = `${back.col},${back.row}`;
+            if (seen.has(key)) return;
+            seen.add(key);
+            tasks.push(make(`reserve_${hex.col}_${hex.row}`, back.col, back.row, 'mobile', 5, 1,
+                'reserve', `Резерв за позицией ${hex.col},${hex.row}`));
+        }
+    });
+    // 3. Заслон: передовые гексы своей зоны размещения — держать в поле.
+    operationalAIScreenHexes().forEach(hex => add(hex, 'infantry', 6, 1, 'screen', 'screen', `Заслон ${hex.col},${hex.row}`));
+    // 4. Нет данных целей и заслона — держим тыл своей зоны размещения.
+    if (!tasks.length) {
+        operationalAIEnemyRearHexes().slice(0, 3).forEach((hex, index) => {
+            tasks.push(make(`rear_${hex.col}_${hex.row}`, hex.col, hex.row, 'infantry', Math.max(1, 6 - index), 1,
+                'rear', `Тыл ${hex.col},${hex.row}`));
+        });
+    }
+    return tasks;
 }
 
 function operationalAIHasEnemyPhoneConnection(fromUnit, toUnit) {
@@ -595,7 +799,9 @@ function operationalAIPlanAssignments(targets) {
         const selectedIsRoute = !!(selected && routeTask && selected.objectiveId === routeTask.objective.objectiveId);
         const selectedIsGarrison = !!(selected && selected.strategyTask && String(selected.objectiveId).startsWith('garrison:'));
         const selectedIsReserve = !!(selected && selected.strategyTask && String(selected.objectiveId).startsWith('garrison:reserve_'));
-        const selectedIsScreen = !!(selected && selected.strategyTask && String(selected.objectiveId).includes('screen_2_7'));
+        // ⚡ v13.256: тип задачи берём из данных (taskKind), а не из имени гекса.
+        const selectedTaskKind = (selected && selected.taskKind) || '';
+        const selectedIsScreen = selectedTaskKind === 'screen' || selectedTaskKind === 'reserve';
         let orderType = 'hold';
         if (selectedIsRoute) orderType = 'move';
         else if (selectedIsGarrison) orderType = selectedIsReserve || selectedIsScreen ? 'defend' :
@@ -612,7 +818,8 @@ function operationalAIPlanAssignments(targets) {
             unitName: unit.name, role: unitRole, objectiveId: selected ? selected.objectiveId : null, orderType,
             strategyId: doctrine ? doctrine.strategyId : null,
             ...(selected ? { targetHex: { col: Number(selected.col), row: Number(selected.row) } } : {}),
-            ...(selected && selected.strategyTask ? { planTarget: { col: selected.col, row: selected.row, id: selected.objectiveId } } : {}),
+            ...(selected && selected.strategyTask ? { planTarget: { col: selected.col, row: selected.row, id: selected.objectiveId,
+                taskKind: selected.taskKind || '' } } : {}),
             ...(best && best.planStep !== null && best.planStep !== undefined ? { planStep: best.planStep, routeId: selectedIsRoute ? routeTask.routeId : doctrine.strategyId } : {}),
             ...(reconAhead ? { reconAhead: true } : {})
         };
@@ -700,10 +907,45 @@ function operationalAIUnitCasualtyRatio(unit) {
     return initial > 0 ? Math.max(0, Math.min(1, 1 - living / initial)) : 0;
 }
 
+// ⚡ v13.256: ОБЩИЙ ОТХОД ДЛЯ ОБЕИХ ФРАКЦИЙ.
+//    Раньше отход был привязан к фракции BeVe, доктрине beve_defense и
+//    жёстко заданному гексу 2,7, а маршрут брался из констант
+//    [[3,5],[4,5],[5,6],[4,7]]. Теперь:
+//      • порог давления одинаков для любой фракции и любой оборонительной
+//        (и не только) доктрины — решает соотношение сил, дух и потери;
+//      • уходить разрешено с любой позиции, а не только с 2,7;
+//      • гексы отхода берутся из доктрины (plan.retreatHexes), а при их
+//        отсутствии — из своей зоны размещения по данным сценария.
+//    Решение остаётся честным: видны только обнаруженные цели (visibleTargets),
+//    позиции в тумане не читаются.
+
+// Кандидаты отхода: сначала доктрина, затем тыл из данных сценария.
+function operationalAIRetreatHexes(unit, doctrine) {
+    const campaign = (appData && appData.campaign) || {};
+    const scenario = campaign.scenario;
+    const points = [];
+    // Источник важен: линия отхода из доктрины — приказ командира, она
+    // приоритетнее автоматически выведенного второго эшелона.
+    const add = (col, row, source) => {
+        const c = Number(col), r = Number(row);
+        if (!operationalAIHexOk(scenario, c, r)) return;
+        if (Number(c) === Number(unit.col) && Number(r) === Number(unit.row)) return;
+        if (points.some(point => point.col === c && point.row === r)) return;
+        points.push({ col: c, row: r, source });
+    };
+    ((doctrine && doctrine.plan && doctrine.plan.retreatHexes) || []).forEach(point => Array.isArray(point) && add(point[0], point[1], 'doctrine'));
+    // Резерв из данных: тыл своей зоны размещения и второй эшелон от текущей позиции.
+    operationalAIEnemyRearHexes().forEach(point => add(point.col, point.row, 'rear'));
+    const echelon = operationalAISecondEchelonHex({ col: unit.col, row: unit.row });
+    if (echelon) add(echelon.col, echelon.row, 'echelon');
+    return points;
+}
+
 function operationalAIRetreatTask(unit, doctrine, visibleTargets) {
-    if (!unit || !doctrine || doctrine.faction !== 'BeVe' || doctrine.strategyId !== 'beve_defense') return null;
+    if (!unit || !doctrine || !unit.enemyAI) return null;
+    const campaign = (appData && appData.campaign) || {};
     const alreadyRetreating = !!unit.enemyAIForcedRetreat;
-    if (!alreadyRetreating && !(Number(unit.col) === 2 && Number(unit.row) === 7)) return null;
+    // Уже уходит: доводим марш до выбранной точки.
     if (alreadyRetreating && unit.enemyAIRetreatTarget) {
         const retreatTarget = unit.enemyAIRetreatTarget;
         if (Number(unit.col) === Number(retreatTarget.col) && Number(unit.row) === Number(retreatTarget.row)) {
@@ -715,55 +957,64 @@ function operationalAIRetreatTask(unit, doctrine, visibleTargets) {
         try { retreatRoute = getRouteToTarget(Number(unit.col), Number(unit.row), Number(retreatTarget.col), Number(retreatTarget.row), unit) || []; } catch (e) {}
         return retreatRoute.length ? { target: retreatTarget, route: retreatRoute } : { waiting: true };
     }
+    // Не уходит отряд, который не может двигаться сам (тыловой/штабной), и
+    // тот, кому запрещено покидать позицию приказом «держать до конца».
+    const role = typeof operationalAIRole === 'function' ? operationalAIRole(unit) : 'infantry';
+    if (!operationalAIRoleCanAdvance(role)) return null;
     const nearbyEnemies = (visibleTargets || []).filter(enemy => operationalAIUnitDistance(unit, enemy) <= 2);
-    if (!alreadyRetreating) {
-        if (!nearbyEnemies.length) return null;
-        const allies = (appData.campaign.enemyOpUnits || []).filter(friend => friend && friend !== unit &&
-            !friend.isDestroyed && !friend.isSurrendered && !operationalUnitInTacticalBattle(friend) &&
-            operationalAIUnitDistance(unit, friend) <= 2);
-        const ourStrength = operationalAIUnitStrength(unit) + allies.reduce((sum, friend) => sum + operationalAIUnitStrength(friend), 0);
-        const enemyStrength = nearbyEnemies.reduce((sum, enemy) => sum + operationalAIUnitStrength(enemy), 0);
-        const enemyArmor = nearbyEnemies.some(enemy => isArmoredUnit(enemy));
-        const morale = typeof getOperationalMorale === 'function' &&
-            (typeof isOperationalMoraleUnit !== 'function' || isOperationalMoraleUnit(unit))
-            ? Number(getOperationalMorale(unit)) : 100;
-        const casualtyRatio = operationalAIUnitCasualtyRatio(unit);
-        const lowMorale = morale <= 40;
-        const heavyLosses = casualtyRatio >= 0.4;
-        const criticalLosses = casualtyRatio >= 0.6;
-        const outnumbered = enemyStrength > ourStrength;
-        const severePressure = enemyStrength >= Math.max(1, ourStrength) * 1.4 ||
-            (enemyArmor && enemyStrength >= Math.max(1, ourStrength) * 1.1) ||
-            (nearbyEnemies.length >= allies.length + 2 && outnumbered) ||
-            (nearbyEnemies.length > 0 && lowMorale && enemyStrength >= Math.max(1, ourStrength) * 0.85) ||
-            (nearbyEnemies.length > 0 && heavyLosses && enemyStrength >= Math.max(1, ourStrength) * 0.8) ||
-            (nearbyEnemies.length > 0 && criticalLosses);
-        if (!severePressure) return null;
-        unit.enemyAIForcedRetreat = true;
-        if (unit.enemyAI) {
-            unit.enemyAI.retreatStartedTurn = Number(appData.campaign.currentTurn) || 1;
-            unit.enemyAI.orderType = 'retreat';
-        }
-        const reason = criticalLosses ? 'критические потери' : lowMorale ? 'низкий боевой дух' :
-            heavyLosses ? 'тяжёлые потери при локальном давлении' : 'локальное превосходство атакующего';
-        try { log(`🏃 БеВе: ${unit.name} оставляет гекс 2,7 — ${reason}; ` +
-            `соотношение сил ${Math.round(enemyStrength)}:${Math.round(ourStrength)}, дух ${Math.round(morale)}/100, потери ${Math.round(casualtyRatio * 100)}%.`); } catch (e) {}
-    }
-    const candidates = (doctrine.plan && doctrine.plan.retreatHexes || [[3, 5], [4, 5], [5, 6], [4, 7]])
-        .filter(point => !(Number(point[0]) === Number(unit.col) && Number(point[1]) === Number(unit.row)))
-        .map(point => ({ col: Number(point[0]), row: Number(point[1]) }))
+    if (!nearbyEnemies.length) return null;
+    const allies = (campaign.enemyOpUnits || []).filter(friend => friend && friend !== unit &&
+        !friend.isDestroyed && !friend.isSurrendered && !operationalUnitInTacticalBattle(friend) &&
+        operationalAIUnitDistance(unit, friend) <= 2);
+    const ourStrength = operationalAIUnitStrength(unit) + allies.reduce((sum, friend) => sum + operationalAIUnitStrength(friend), 0);
+    const enemyStrength = nearbyEnemies.reduce((sum, enemy) => sum + operationalAIUnitStrength(enemy), 0);
+    const enemyArmor = nearbyEnemies.some(enemy => isArmoredUnit(enemy));
+    const morale = typeof getOperationalMorale === 'function' &&
+        (typeof isOperationalMoraleUnit !== 'function' || isOperationalMoraleUnit(unit))
+        ? Number(getOperationalMorale(unit)) : 100;
+    const casualtyRatio = operationalAIUnitCasualtyRatio(unit);
+    const lowMorale = morale <= 40;
+    const heavyLosses = casualtyRatio >= 0.4;
+    const criticalLosses = casualtyRatio >= 0.6;
+    const outnumbered = enemyStrength > ourStrength;
+    const severePressure = enemyStrength >= Math.max(1, ourStrength) * 1.4 ||
+        (enemyArmor && enemyStrength >= Math.max(1, ourStrength) * 1.1) ||
+        (nearbyEnemies.length >= allies.length + 2 && outnumbered) ||
+        (nearbyEnemies.length > 0 && lowMorale && enemyStrength >= Math.max(1, ourStrength) * 0.85) ||
+        (nearbyEnemies.length > 0 && heavyLosses && enemyStrength >= Math.max(1, ourStrength) * 0.8) ||
+        (nearbyEnemies.length > 0 && criticalLosses);
+    if (!severePressure) return null;
+    // Точка отхода: ближайшая безопасная из данных доктрины/сценария.
+    const candidates = operationalAIRetreatHexes(unit, doctrine)
         .filter(point => !nearbyEnemies.some(enemy => Number(enemy.col) === point.col && Number(enemy.row) === point.row))
         .map(point => {
             let route = [];
             try { route = getRouteToTarget(Number(unit.col), Number(unit.row), point.col, point.row, unit) || []; } catch (e) {}
-            const unsafe = route.some(step => (appData.campaign.opUnits || []).some(enemy => enemy && !enemy.isDestroyed &&
+            const unsafe = route.some(step => (campaign.opUnits || []).some(enemy => enemy && !enemy.isDestroyed &&
                 Number(enemy.col) === Number(step.col) && Number(enemy.row) === Number(step.row)));
-            return { ...point, route, unsafe };
+            // Приоритет источников: приказ доктрины, затем тыл своей зоны
+            // размещения, затем выведенный второй эшелон.
+            const rank = point.source === 'doctrine' ? 0 : point.source === 'rear' ? 1 : 2;
+            return { ...point, route, unsafe, rank };
         }).filter(point => !point.unsafe && point.route.length)
-        .sort((a, b) => a.route.length - b.route.length);
-    if (!candidates.length) return { waiting: true };
+        .sort((a, b) => a.rank - b.rank || a.route.length - b.route.length);
+    // Уходить некуда — держим позицию и не тратим ход на пустой манёвр.
+    if (!candidates.length) return null;
     const target = candidates[0];
+    unit.enemyAIForcedRetreat = true;
     unit.enemyAIRetreatTarget = { col: target.col, row: target.row };
+    unit.enemyAI.retreatStartedTurn = Number(campaign.currentTurn) || 1;
+    unit.enemyAI.retreatFromHex = { col: Number(unit.col), row: Number(unit.row) };
+    unit.enemyAI.orderType = 'retreat';
+    const reason = criticalLosses ? 'критические потери'
+        : lowMorale ? 'низкий боевой дух'
+        : heavyLosses ? 'тяжёлые потери при локальном давлении'
+        : 'локальное превосходство атакующего';
+    try {
+        log(`🏃 ${doctrine.faction || 'ИИ'}: ${unit.name} оставляет гекс ${unit.col},${unit.row} — ${reason}; ` +
+            `соотношение сил ${Math.round(enemyStrength)}:${Math.round(ourStrength)}, дух ${Math.round(morale)}/100, ` +
+            `потери ${Math.round(casualtyRatio * 100)}%. Отход на ${target.col},${target.row}.`);
+    } catch (e) {}
     return { target, route: target.route };
 }
 
@@ -786,9 +1037,14 @@ function operationalAIAmmoAllowsShot(unit, target, distance) {
 }
 
 function operationalAIImproveDefensivePosition(unit, doctrine, visibleTargets) {
-    if (!unit || !doctrine || doctrine.strategyId !== 'beve_defense' || operationalAIRole(unit) !== 'infantry' ||
+    // ⚡ v13.256: окапывание доступно любой оборонительной доктрине любой
+    //    фракции. Гекс заслона отличаем по типу задачи из данных (taskKind),
+    //    а не по имени цели screen_2_7.
+    const taskKind = String((unit.enemyAI && unit.enemyAI.planTarget && unit.enemyAI.planTarget.taskKind) || '');
+    const defenceMode = !doctrine || doctrine.mode === 'defense' || /defen[cs]e|defense|оборон/i.test(String(doctrine.strategyId || ''));
+    if (!unit || !defenceMode || operationalAIRole(unit) !== 'infantry' ||
         !unit.enemyAI || !unit.enemyAI.planTarget || !String(unit.enemyAI.planTarget.id || '').startsWith('garrison:') ||
-        String(unit.enemyAI.planTarget.id || '').includes('screen_2_7') ||
+        taskKind === 'screen' || taskKind === 'reserve' ||
         Number(unit.enemyAI.planTarget.col) !== Number(unit.col) || Number(unit.enemyAI.planTarget.row) !== Number(unit.row) || Number(unit.ap) <= 0) return false;
     if ((visibleTargets || []).some(enemy => operationalAIUnitDistance(unit, enemy) <= 2)) {
         unit.enemyAIDigProgress = 0;
