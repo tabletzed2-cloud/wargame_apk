@@ -5,6 +5,8 @@
   'use strict';
 
   const MAX_ACTIONS_PER_SQUAD = 3;
+  // ⚡ v13.256: минимум ОД на разведочный заход (шаг вперёд + отход).
+  const AI_PROBE_MIN_AP = 2;
   const AI_ACTIONS = ['smallArms', 'ordnance', 'vehicle', 'sniper', 'suppressiveFire', 'dotmg'];
   let phaseRunning = false;
   let phaseToken = 0;
@@ -186,6 +188,15 @@
     log(`🎭 «${squad.name}» занял скрытую позицию для манёвра и не раскрывает себя до появления цели.`);
     return true;
   }
+  // ⚡ v13.256: разведочный заход доступен, пока в бою нет ни одной
+  //    обнаруженной цели игрока и у отряда есть ОД на манёвр. Отход после
+  //    раскрытия — обычный шаг назад в укрытие, а не телепорт.
+  function aiReconProbeAvailable(squad) {
+    if (!squad || squad.tacticalAIProbeDoneTurn === (Number(currentTurn) || 1)) return false;
+    const visible = (appData.squads || []).some(target => targetVisible(target));
+    if (visible) return false;
+    return getTacticalSideAP(squad, 'enemy') >= AI_PROBE_MIN_AP;
+  }
   function squadStrength(squad) {
     const fighters = (squad && squad.fighters || []).filter(f => f && Number(f.hp) > 0);
     const original = Math.max(fighters.length, Number(squad && squad.tacticalOriginalRosterSize) || 0);
@@ -237,17 +248,29 @@
     //    не «сидеть и прятаться», а сдерживать (harass) и отходить (delay).
     const balance = aiLocalBalance(squad);
     const outnumbered = balance.theirs >= Math.max(3, balance.ours * 1.6);
+    // ⚡ v13.256: после разведки боем отряд отходит в укрытие, а не остаётся
+    //    стоять на вскрытом гексе под огнём.
+    if (squad.tacticalAIProbeRevealed && !pinnedByStubbornness && role !== 'headquarters' &&
+        role !== 'fortification' && threatened) {
+      squad.tacticalAIProbeRevealed = false;
+      return 'fallback';
+    }
     if (battleIsAttacker() && !pinnedByStubbornness && role !== 'headquarters' && role !== 'fortification' &&
         (squadStrength(squad) <= 0.25 || moraleAllowsWithdrawal) && threatened) return 'breakthrough';
     if (role === 'sapper' && (appData.squads || []).some(t => targetVisible(t) && tacticalFortifiedTarget(t))) return 'assault';
     if (role === 'transport') return 'assault';
+    // ⚡ v13.256: разведка боем. Пока цели не вскрыты, атака вслепую — плохая
+    //    идея: разведчик/снайпер выдвигается вперёд «пробным» заходом и
+    //    отходит, как только его раскрыли. Это не бессмертие: он под огнём.
+    if (battleIsAttacker() && !threatened && ['recon', 'sniper'].includes(role) &&
+        aiReconProbeAvailable(squad)) return 'probe';
     if (!battleIsAttacker()) {
       if (outnumbered && !pinnedByStubbornness) return 'delay';
+      // ⚡ v13.256: пулемётчик не отходит, а придерживает наступающих огнём —
+      //    проверка стоит ДО общего отхода, иначе роль уходила в fallback.
+      if (role === 'machineGun') return threatened ? 'harass' : 'hold';
       if (threatened && (role !== 'rifle' || squadStrength(squad) < 0.55 || squadMoraleRatio(squad) < 0.45)) return 'fallback';
       if (role === 'headquarters' || role === 'fortification' || role === 'mortar' || role === 'antiArmor' || role === 'sniper') return 'hold';
-      // ⚡ v13.256: пулемётчик не отходит, а придерживает наступающих огнём.
-      if (role === 'machineGun' && threatened) return 'harass';
-      if (role === 'machineGun') return 'hold';
       return threatened ? 'counterattack' : 'hold';
     }
     if (role === 'sapper') return 'assault';
@@ -572,11 +595,25 @@
       //    перекрываются: скрытая сторона попадает в блокаду и теряет дух
       //    (−10 сразу, −5 за фазу) — то же правило, что у игрока.
       if (!attacking && !targets.length && units.length >= 2) {
-        const zones = typeof TACTICAL_SIEGE_ZONES !== 'undefined' ? TACTICAL_SIEGE_ZONES : [];
+        // Зоны определяем локально: тактика не должна зависеть от порядка
+        // загрузки index.html и от глобальных помощников.
+        const zones = [{ id: 'north' }, { id: 'east' }, { id: 'south' }, { id: 'west' }];
+        const mapSize = Number(appData.map && appData.map.mapSize) || 20;
+        const edgeLimit = Math.max(1, mapSize - 1);
+        const siegeZoneOf = (key) => {
+          const [col, row] = String(key).split(',').map(Number);
+          if (!Number.isFinite(col) || !Number.isFinite(row)) return null;
+          if (!(col === 0 || row === 0 || col >= edgeLimit || row >= edgeLimit)) return null;
+          if (row <= edgeLimit * 0.34) return 'north';
+          if (row >= edgeLimit * 0.66) return 'south';
+          if (col <= edgeLimit * 0.34) return 'west';
+          if (col >= edgeLimit * 0.66) return 'east';
+          const vertical = Math.abs(row) >= Math.abs(col);
+          return vertical ? (row < edgeLimit / 2 ? 'north' : 'south') : (col < edgeLimit / 2 ? 'west' : 'east');
+        };
         const zoneKeys = {};
         Object.keys((appData.map && appData.map.grid) || {}).forEach(key => {
-          if (typeof tacticalSiegeEdgeZoneOf !== 'function') return;
-          const zone = tacticalSiegeEdgeZoneOf(key, appData.map.mapSize || 20);
+          const zone = siegeZoneOf(key);
           if (!zone) return;
           (zoneKeys[zone] = zoneKeys[zone] || []).push(key);
         });
@@ -585,10 +622,16 @@
         const targetZones = zones
           .map(zone => ({ zone: zone.id, keys: zoneKeys[zone.id] || [] }))
           .filter(entry => entry.keys.length)
-          .filter(entry => !(entry.keys.some(key => {
+          // Берём зоны, где уже стоит хотя бы один наш взвод (его выход) или
+          // которые ещё никем не заняты. Уже перекрытая зона не в счёт.
+          .filter(entry => !(entry.keys.every(key => {
             const cell = (appData.map.grid[key] || {});
             return (cell.enemySquadIds || []).some(i => alive((appData.map.enemySquads || [])[i]));
           })));
+        if (targetZones.length && appData.map.tacticalSiegeNoticeTurn !== currentTurn) {
+          appData.map.tacticalSiegeNoticeTurn = currentTurn;
+          try { log('🚧 Противник перекрывает зоны отхода: игрок затаился — его выходы занимают.'); } catch (e) {}
+        }
         mobileToSiege.forEach((unit, position) => {
           const entry = targetZones[position % Math.max(1, targetZones.length)];
           if (!entry) return;
@@ -639,7 +682,8 @@
     const mobileCount = units.filter(x => !supportRoles.has(x.role)).length;
     const plan = { attacking, focusTargetIndex: focus ? focus.index : null,
       focusTargetName: focus && focus.squad.name || null, assignments,
-      maneuver: !attacking ? 'defend' : (!focus ? 'probe' : (mobileCount > 1 ? 'assault-and-flank' : 'assault')) };
+      maneuver: !attacking ? (Object.values(assignments).some(a => a && a.doctrine === 'siege') ? 'siege' : 'defend')
+        : (!focus ? 'probe' : (mobileCount > 1 ? 'assault-and-flank' : 'assault')) };
     activePhasePlan = plan;
     return plan;
   }
@@ -854,6 +898,7 @@
     let positional = null;
     const aiAttacking = battleIsAttacker();
     if (doctrine === 'siege') { /* блокада выходов: цель — краевой гекс своей зоны, ветка оценки ниже */ }
+    else if (doctrine === 'probe') { /* разведка боем: короткий шаг вперёд, затем отход — ветка ниже */ }
     else if (standoff || evasive) { /* отъезд от пехоты с гранатами / уход из-под орудия — свои ветки оценки ниже */ }
     else if (hunting) doctrine = 'assault'; // сближение с техникой — обычная ветка «assault» ниже
     else if (role === 'transport' && doctrine !== 'fallback' && doctrine !== 'breakthrough') {
@@ -931,6 +976,13 @@
       } else if (doctrine === 'standoff') {
         const nearestTarget = allVisibleTargets.length ? Math.min(...allVisibleTargets.map(x => hexGridDistance(col, row, x.pos.col, x.pos.row))) : 0;
         score = Math.min(assaultDist, 5) * 2 - Math.max(0, nearestTarget - 5) * 0.4 + cover * 0.2 - spent * 0.05;
+      } else if (doctrine === 'probe') {
+        // Разведка боем: короткий шаг вперёд по укрытиям, но не вплотную к
+        // противнику и не под его прямые линии огня. Сидим в кустах/лесу/руинах.
+        const nearestThreat = allThreats.length ? Math.min(...allThreats.map(x => hexGridDistance(col, row, x.pos.col, x.pos.row))) : 99;
+        if (nearestThreat < 3) return;
+        const before = allThreats.length ? Math.min(...allThreats.map(x => hexGridDistance(start.col, start.row, x.pos.col, x.pos.row))) : 99;
+        score = (before - nearestThreat) * 2.2 + cover * 0.6 + height * 0.2 - spent * 0.08;
       } else if (doctrine === 'evasive') {
         const guns = visibleGunThreats();
         let exposed = 0, nearestGun = 99;
@@ -987,7 +1039,7 @@
       path.unshift(key);
     }
     if (positional === 'occupy' && positionalGoal) squad.tacticalAIPositionGoal = positionalGoal.key;
-    return { start: start.key, path, destination: chosen.key, apCost: chosen.cost, doctrine: positional || doctrine, positional,
+    return { start: start.key, path, destination: chosen.key, apCost: chosen.cost, doctrine: positional || doctrine, positional, probe: doctrine === 'probe',
       exitKey: doctrine === 'breakthrough' ? exitKey : null,
       guardFor: doctrine === 'guard' && assignment ? assignment.guardFor : null };
   }
@@ -1279,6 +1331,18 @@
         if (plan && ['assault', 'encircle'].includes(plan.doctrine) && deployAssaultSmoke(squad, index)) stats.smoke++;
         movedNow = !!(plan && moveSquad(squad, index, plan));
         if (movedNow) stats.moves++;
+        // ⚡ v13.256: разведка боем сработала — цель вскрыта. Отряд отходит:
+        //    следующий шаг планируется как отход, а не как продолжение атаки.
+        if (movedNow && plan.probe) {
+          squad.tacticalAIProbeDoneTurn = Number(currentTurn) || 1;
+          const revealed = (appData.squads || []).some(target => targetVisible(target)) ||
+            (appData.map.enemySquads || []).some(other => other && other !== squad && other.detected === true);
+          if (revealed) {
+            squad.tacticalAIProbeRevealed = true;
+            stats.recon = (stats.recon || 0) + 1;
+            try { log(`👁️ «${squad.name}» провёл разведку боем — цель вскрыта, отряд отходит.`); } catch (e) {}
+          }
+        }
         tryAdrenalineStep(squad,index,stats);
         // БТР, который больше не может продвинуться к рубежу, высаживает десант на месте.
         disembarkBtrPassengerWhenUseful(squad, { force: delivering && !movedNow });

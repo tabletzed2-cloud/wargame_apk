@@ -242,6 +242,14 @@ function operationalAIHexAcceptable(unit, col, row) {
     const armor = typeof isArmoredUnit === 'function' && isArmoredUnit(unit);
     // Броня не входит в зону ПТО/танков игрока, пехота в лесу/окопах — может.
     if (armor && operationalAIHexUnderPlayerGuns(col, row)) return { ok: false, reason: 'guns' };
+    // ⚡ v13.256: память об огне. Там, откуда игрок недавно стрелял (2 хода,
+    //    3 гекса), вероятна огневая точка — броня туда не суётся, если это не
+    //    её собственный рубеж (позицию обороны она не оставляет).
+    if (armor && typeof operationalAIHexNearRememberedFire === 'function' &&
+        operationalAIHexNearRememberedFire(col, row, 2, 3)) {
+        const ownHex = `${Number(unit.col)},${Number(unit.row)}`;
+        if (ownHex !== key) return { ok: false, reason: 'remembered-fire' };
+    }
     return { ok: true, reason: '' };
 }
 
@@ -955,7 +963,10 @@ function operationalAIRepositionArmor(unit, grid) {
     const ownKey = `${Number(unit.col)},${Number(unit.row)}`;
     const shelled = operationalAIHexUnderPlayerFire(ownKey, grid);
     const underGuns = operationalAIHexUnderPlayerGuns(Number(unit.col), Number(unit.row), { range: OPERATIONAL_AI_ARMOR_STANDOFF + 1 });
-    if (!shelled && !underGuns) return false;
+    // ⚡ v13.256: стоять там, откуда/куда недавно били — плохая идея для брони.
+    const rememberedFire = typeof operationalAIHexNearRememberedFire === 'function' &&
+        operationalAIHexNearRememberedFire(Number(unit.col), Number(unit.row), 1, 2);
+    if (!shelled && !underGuns && !rememberedFire) return false;
     const map = grid || campaign.opMapGrid || {};
     const occupied = new Set(((campaign.enemyOpUnits) || []).filter(other => other && other !== unit && !other.isDestroyed &&
         Number.isFinite(Number(other.col)) && Number.isFinite(Number(other.row))).map(other => `${other.col},${other.row}`));
@@ -966,6 +977,8 @@ function operationalAIRepositionArmor(unit, grid) {
         if (typeof isHexInPlayableArea === 'function' && !isHexInPlayableArea(campaign.scenario, col, row)) return null;
         if (operationalAIHexUnderPlayerFire(key, map)) return null;
         if (operationalAIHexUnderPlayerGuns(col, row, { range: OPERATIONAL_AI_ARMOR_STANDOFF + 1 })) return null;
+        if (typeof operationalAIHexNearRememberedFire === 'function' &&
+            operationalAIHexNearRememberedFire(col, row, 1, 2)) return null;
         if (operationalAIHexFriendlyCount(key, unit) >= OPERATIONAL_AI_STACK_CAP_DECISIVE) return null;
         let route = [];
         try { route = getRouteToTarget(Number(unit.col), Number(unit.row), col, row, unit) || []; } catch (e) { return null; }
@@ -1025,6 +1038,7 @@ function operationalAIMove(unit, route, options) {
                     const reason = verdict.reason === 'stack'
                         ? `гекс ${hex.col},${hex.row} уже занят своими (предел ${operationalAIDoctrineStance(appData.campaign && appData.campaign.enemyAIDoctrine).stackCap})`
                         : verdict.reason === 'shelled' ? `гекс ${hex.col},${hex.row} накрыт огнём артиллерии`
+                        : verdict.reason === 'remembered-fire' ? `с гекса ${hex.col},${hex.row} недавно стреляли — там вероятна огневая точка`
                         : `гекс ${hex.col},${hex.row} простреливается ПТО/танками`;
                     try { log(`🧠 ${unit.name}: марш остановлен — ${reason}.`); } catch (e) {}
                 }

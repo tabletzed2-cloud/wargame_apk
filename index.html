@@ -15631,6 +15631,55 @@ function opShotLinesCurrent() {
 }
 
 // Записывает линию обстрела от стрелка к цели (юнит или {col,row}).
+// ⚡ v13.256: ПАМЯТЬ ОБ ОГНЕ ДЛЯ ИИ.
+//    Игрок, стрелявший с гекса, оставляет в памяти противника запись «здесь
+//    была огневая точка» на OP_FIRE_MEMORY_TURNS ходов. Это честный аналог
+//    того, что видит живой командир: вспышки выстрелов и донесения соседей.
+const OP_FIRE_MEMORY_TURNS = 4;
+function noteEnemyAIFireMemory(shooter) {
+    try {
+        const camp = appData && appData.campaign;
+        if (!camp || !shooter) return null;
+        const col = Number(shooter.col), row = Number(shooter.row);
+        if (!Number.isFinite(col) || !Number.isFinite(row)) return null;
+        const turn = Number(camp.currentTurn) || 1;
+        const memory = camp.enemyAIFireMemory || (camp.enemyAIFireMemory = {});
+        const key = `${col},${row}`;
+        const entry = memory[key] || (memory[key] = { col, row, count: 0 });
+        entry.count = Math.min(20, (Number(entry.count) || 0) + 1);
+        entry.turn = turn;
+        entry.unitName = String(shooter.name || '');
+        Object.keys(memory).forEach(other => {
+            if (turn - (Number(memory[other] && memory[other].turn) || 0) > OP_FIRE_MEMORY_TURNS * 2) delete memory[other];
+        });
+        return entry;
+    } catch (e) { return null; }
+}
+
+// Свежие записи памяти (не старше maxAge ходов), горячие — первыми.
+function enemyAIFireMemoryHexes(maxAge) {
+    const camp = appData && appData.campaign;
+    const memory = (camp && camp.enemyAIFireMemory) || {};
+    const turn = Number(camp && camp.currentTurn) || 1;
+    const age = Math.max(1, Number(maxAge) || OP_FIRE_MEMORY_TURNS);
+    return Object.keys(memory).map(key => {
+        const entry = memory[key] || {};
+        const col = Number(entry.col), row = Number(entry.row);
+        if (!Number.isFinite(col) || !Number.isFinite(row)) return null;
+        const live = turn - (Number(entry.turn) || 0);
+        if (live < 0 || live > age) return null;
+        return { key, col, row, age: live, count: Number(entry.count) || 1,
+            score: (Number(entry.count) || 1) * 2 - live * 1.5 };
+    }).filter(Boolean).sort((a, b) => b.score - a.score);
+}
+
+// Рядом с гексом недавно стреляли — для брони это подозрительная огневая позиция.
+function operationalAIHexNearRememberedFire(col, row, maxAge, radius) {
+    const limit = Math.max(1, Number(radius) || 3);
+    return enemyAIFireMemoryHexes(maxAge || 2).some(entry =>
+        getOpHexDistance(entry.col, entry.row, Number(col), Number(row)) <= limit);
+}
+
 function recordOpShotLine(shooter, target, meta) {
     try {
         const camp = appData && appData.campaign;
@@ -15643,6 +15692,9 @@ function recordOpShotLine(shooter, target, meta) {
         const list = opShotLinesCurrent();
         const side = (camp.enemyOpUnits || []).includes(shooter) ? 'enemy' : 'player';
         const kind = (meta && meta.kind) || 'mg';
+        // Память ИИ пополняет только огонь игрока: противник запоминает его
+        // огневые точки, а не собственные.
+        if (side === 'player' && typeof noteEnemyAIFireMemory === 'function') noteEnemyAIFireMemory(shooter);
         const existing = list.find(l => l && l.fc === fromCol && l.fr === fromRow && l.tc === toCol && l.tr === toRow && l.side === side);
         if (existing) {
             existing.count = (Number(existing.count) || 1) + 1;
@@ -38213,6 +38265,8 @@ function planEnemyArtilleryFire() {
         hexGroups.get(key).push(unit);
     });
     const fireHexes = new Set();
+    // ⚡ v13.256: контрбатарейные цели из памяти об огне игрока.
+    const remembered = (typeof enemyAIFireMemoryHexes === 'function') ? enemyAIFireMemoryHexes(OP_FIRE_MEMORY_TURNS) : [];
     let planned = 0;
     (campaign.enemyOpUnits || []).forEach(art => {
         if (!art || art.isDestroyed || art.isSurrendered || operationalUnitInTacticalBattle(art) || art.col == null || art.row == null) return;
@@ -38232,7 +38286,20 @@ function planEnemyArtilleryFire() {
             const score = clusterValue + strategicValue + unitValue - distance * 0.2;
             return { key, col, row, group, distance, score };
         }).filter(Boolean).sort((a, b) => b.score - a.score || a.distance - b.distance);
-        const chosen = candidates[0];
+        // ⚡ v13.256: контрбатарейные цели из памяти об огне игрока. Гекс, с
+        //    которого недавно стреляли, остаётся подозрительной огневой
+        //    точкой даже после того, как отряд ушёл в тень.
+        const bestVisible = candidates[0] ? candidates[0].score : -Infinity;
+        const memoryTarget = remembered.map(entry => {
+            const distance = getOpHexDistance(art.col, art.row, entry.col, entry.row);
+            if (distance > range) return null;
+            if (typeof isHexInPlayableArea === 'function' && !isHexInPlayableArea(campaign.scenario, entry.col, entry.row)) return null;
+            const cell = grid[entry.key] || (grid[entry.key] = { types: ['grass'], markers: [] });
+            if (cell.areaFire || fireHexes.has(entry.key)) return null;
+            return { key: entry.key, col: entry.col, row: entry.row, group: [], distance,
+                score: 3.2 + entry.score - distance * 0.2, remembered: true };
+        }).filter(Boolean).sort((a, b) => b.score - a.score || a.distance - b.distance)[0] || null;
+        const chosen = (!candidates[0] || (memoryTarget && memoryTarget.score > bestVisible)) ? memoryTarget : candidates[0];
         if (!chosen) return;
         const cell = grid[chosen.key];
         fireHexes.add(chosen.key);
@@ -38250,6 +38317,10 @@ function planEnemyArtilleryFire() {
             ? (Number(art.enemyAIFireStreak) || 0) + 1 : 1;
         art.enemyAILastFireTurn = Number(turn);
         planned++;
+        if (chosen.remembered && art.enemyAIMemoryLoggedTurn !== turn) {
+            art.enemyAIMemoryLoggedTurn = turn;
+            try { log('🎯 Артиллерия противника: огонь по запомненной огневой точке на гексе ' + chosen.key + ' — там недавно стреляли.'); } catch (e) {}
+        }
         if (art.enemyAIFireStreak >= 2) operationalAIRepositionEnemyArtillery(art, ours, grid);
     });
     if (planned) {

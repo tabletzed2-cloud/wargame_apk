@@ -169,8 +169,8 @@ function tacticalContext() {
     'окружённый не прячется: прорыв или бой');
   ok(/return 'breakthrough';\n      return 'assault';/.test(src),
     'окружённый с потерями прорывается к краю карты');
-  ok(/if \(role === 'machineGun' && threatened\) return 'harass';/.test(src),
-    'пулемёт придерживает наступающих огнём (harass)');
+  ok(/if \(role === 'machineGun'\) return threatened \? 'harass' : 'hold';/.test(src),
+    'пулемёт придерживает наступающих огнём (harass) и не уходит в общий отход');
   ok(/const harassBonus = action\.id === 'suppressiveFire' && localDoctrineForHarass\(squad\) \? 2\.4 : 0;/.test(src),
     'сдерживание предпочитает заградительный огонь');
   ok(/const finisherBonus = \['grenades', 'melee', 'satchel'\]\.includes\(action\.id\)/.test(src),
@@ -180,10 +180,18 @@ function tacticalContext() {
     'наступление без превосходства идёт под дымовой завесой');
   ok(/assignments\[unit\.index\] = \{ doctrine: 'siege', targetIndex: null, goalKey: goal\.key, siegeZone: entry\.zone \};/.test(src),
     'если игрок спрятался — ИИ перекрывает зоны отхода (siege)');
+  ok(/const siegeZoneOf = \(key\) =>/.test(src),
+    'зоны для блокады считаются внутри планировщика (без зависимости от порядка загрузки)');
   ok(/if \(doctrine === 'siege'\) score = -goalDistance \* 2\.4/.test(src),
     'блокада выводит отряды на краевые гексы своих зон');
   ok(/if \(typeof tacticalAICallArtillery === 'function' &&\n        tacticalAICallArtillery\(squad, index/.test(src),
     'тактический ИИ вызывает артиллерию через радиста');
+  ok(/aiReconProbeAvailable\(squad\)\) return 'probe';/.test(src),
+    'разведка боем: пока цели не вскрыты, разведчик идёт пробным заходом (probe)');
+  ok(/if \(nearestThreat < 3\) return;\n        const before = allThreats.length/.test(src),
+    'разведка боем не подходит к противнику ближе 3 гексов');
+  ok(/squad\.tacticalAIProbeRevealed = true;/.test(src) && /if \(squad\.tacticalAIProbeRevealed && !pinnedByStubbornness/.test(src),
+    'после вскрытия цели отряд отходит (fallback), а не стоит под огнём');
 }
 
 {
@@ -223,6 +231,30 @@ function tacticalContext() {
   ctx.appData.map.enemySquads.pop();
   ok(vm.runInContext('tacticalSiegeEncirclementForSide("player").size', ctx) === 0,
     '2 из 4 перекрытых выходов — ещё не окружение');
+}
+
+// ───────────────────────── память об огне ─────────────────────────
+{
+  const vmCtx = { console, appData: { campaign: { currentTurn: 5, opUnits: [], enemyOpUnits: [] } },
+    log: () => {}, getOpHexDistance: (a, b, c, d) => Math.max(Math.abs(a - c), Math.abs(b - d)) };
+  vmCtx.window = vmCtx;
+  vm.createContext(vmCtx);
+  vm.runInContext(sliceConst(HTML, 'OP_FIRE_MEMORY_TURNS'), vmCtx);
+  ['noteEnemyAIFireMemory', 'enemyAIFireMemoryHexes', 'operationalAIHexNearRememberedFire', 'opShotLinesCurrent']
+    .forEach(name => vm.runInContext(sliceFunction(HTML, name), vmCtx));
+  const run = code => vm.runInContext(code, vmCtx);
+  run("noteEnemyAIFireMemory({name:'ПТО', col:7, row:4});");
+  ok(run('enemyAIFireMemoryHexes(4).length') === 1 && run("enemyAIFireMemoryHexes(4)[0].key") === '7,4',
+    'огонь игрока запоминается как огневая точка');
+  ok(run('operationalAIHexNearRememberedFire(8,4,2,3)') === true,
+    'броня видит подозрительную огневую точку рядом');
+  ok(run('operationalAIHexNearRememberedFire(15,4,2,3)') === false,
+    'далеко от памяти об огне гекс считается спокойным');
+  run("appData.campaign.currentTurn = 12;");
+  ok(run('enemyAIFireMemoryHexes(4).length') === 0,
+    'память об огне стареет и не висит вечно');
+  run("appData.campaign.currentTurn = 5; noteEnemyAIFireMemory({name:'ПТО', col:7, row:4});");
+  ok(run('OP_FIRE_MEMORY_TURNS') === 4, 'срок памяти — 4 оперативных хода');
 }
 
 console.log(`\nv13.256 AI doctrines: ${pass} passed, ${fail} failed`);
