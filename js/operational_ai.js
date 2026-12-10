@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.255
+// ⚡ BUILD-МАРКЕР: v13.256
 /* Single-player campaign AI. This script intentionally does nothing in online games. */
 function isOfflineCampaignAIEnabled() {
     const campaign = (typeof appData !== 'undefined' && appData) ? appData.campaign : null;
@@ -134,6 +134,115 @@ function operationalAITargets() {
         .map(obj => ({ col: Number(obj.col), row: Number(obj.row), label: obj.label || 'цель кампании',
             objectiveId: obj.id, kind: obj.objectivePriority, objectiveType: obj.kind })) : [];
     return { enemies, visible, objectives };
+}
+
+// ⚡ v13.256: ОПЕРАТИВНАЯ ДОКТРИНА ИИ.
+//    Осторожное наступление = скрытность и раздельные маршруты: не более двух
+//    взводов на гекс, обход обнаруженных опорных точек, танки не входят в
+//    зону, накрытую огнём артиллерии/ПТО игрока. Решительное наступление =
+//    параллельные маршруты, 1–3 взвода на гекс, соседние гексы, одновременный
+//    подход. Правила одинаковы для обеих сторон: это тактика, а не поблажка.
+const OPERATIONAL_AI_STACK_CAP_CAUTIOUS = 2;
+const OPERATIONAL_AI_STACK_CAP_DECISIVE = 3;
+const OPERATIONAL_AI_ARMOR_STANDOFF = 3;      // танк не подходит ближе к ПТО/танкам игрока
+
+function operationalAIDoctrineStance(doctrine) {
+    const mode = String((doctrine && doctrine.mode) || 'balanced');
+    const cautious = mode === 'concealed_flank' || mode === 'defense' || mode === 'recon_prepare' || mode === 'dot_bypass';
+    const decisive = mode === 'main_breakthrough' || mode === 'heights_assault' || mode === 'flexible_raid' || mode === 'aggressive';
+    return {
+        mode, cautious, decisive,
+        stackCap: cautious ? OPERATIONAL_AI_STACK_CAP_CAUTIOUS : decisive ? OPERATIONAL_AI_STACK_CAP_DECISIVE : OPERATIONAL_AI_STACK_CAP_CAUTIOUS,
+        // Осторожный режим идёт скрытно и не перекрывает себе пути отхода.
+        stealth: cautious,
+        // Решительный режим допускает потери, но всё равно не ставит больше
+        // трёх взводов на гекс: плотная цель получает +25% урона за каждого.
+        avoidConcentration: true
+    };
+}
+
+// ⚡ v13.256 (п.2): БРОНЯ ИДЁТ ЗА ПЕХОТОЙ, ЕСЛИ ВПЕРЕДИ ПТО.
+//    Обнаруженные ПТО/танки игрока у цели — повод не гнать броню первой:
+//    она сопровождает ближайший пехотный взвод, идя на соседний гекс за ним.
+//    Если пехоты рядом нет, танк остаётся на месте до подавления (артиллерия
+//    ИИ в это время накрывает раскрытые позиции).
+function operationalAIEscortInfantryForArmor(unit, objective, visibleTargets) {
+    if (!unit || !objective || typeof isArmoredUnit !== 'function' || !isArmoredUnit(unit)) return null;
+    const guns = (visibleTargets || []).filter(target => target && !target.isDestroyed && target.detected === true &&
+        ((typeof hasAtGunWeapons === 'function' && hasAtGunWeapons(target)) || (typeof isArmoredUnit === 'function' && isArmoredUnit(target))));
+    if (!guns.length) return null;
+    const threatened = guns.some(gun => getOpHexDistance(Number(gun.col), Number(gun.row), Number(objective.col), Number(objective.row)) <= 3);
+    if (!threatened) return null;
+    const infantry = ((appData.campaign && appData.campaign.enemyOpUnits) || []).filter(other => other && other !== unit &&
+        !other.isDestroyed && !other.isSurrendered && !operationalUnitInTacticalBattle(other) &&
+        operationalAIRole(other) === 'infantry' && Number.isFinite(Number(other.col)) && Number.isFinite(Number(other.row)));
+    if (!infantry.length) return null;
+    // Ближайший к цели пехотный взвод — тот, за кем идёт броня.
+    const leader = infantry.sort((a, b) => getOpHexDistance(Number(a.col), Number(a.row), Number(objective.col), Number(objective.row)) -
+        getOpHexDistance(Number(b.col), Number(b.row), Number(objective.col), Number(objective.row)))[0];
+    return {
+        objective: {
+            col: Number(leader.col), row: Number(leader.row),
+            objectiveId: `escort:${leader.name}`, label: `Сопровождение «${leader.name}»`, kind: 'escort'
+        },
+        leader
+    };
+}
+
+// Сколько своих уже стоит на гексе (сам юнит не считается).
+function operationalAIHexFriendlyCount(key, exclude) {
+    const list = (appData.campaign && appData.campaign.enemyOpUnits) || [];
+    return list.filter(unit => unit && unit !== exclude && !unit.isDestroyed && !unit.isSurrendered &&
+        !operationalUnitInTacticalBattle(unit) && Number.isFinite(Number(unit.col)) && Number.isFinite(Number(unit.row)) &&
+        `${Number(unit.col)},${Number(unit.row)}` === String(key)).length;
+}
+
+// Сколько своих стоит на соседних гексах — подсказка «подходить соседними
+// гексами», а не колонной в одну точку.
+function operationalAIAdjacentFriendlyCount(col, row, exclude) {
+    const list = (appData.campaign && appData.campaign.enemyOpUnits) || [];
+    return list.filter(unit => unit && unit !== exclude && !unit.isDestroyed && !unit.isSurrendered &&
+        !operationalUnitInTacticalBattle(unit) && Number.isFinite(Number(unit.col)) && Number.isFinite(Number(unit.row)) &&
+        getOpHexDistance(Number(unit.col), Number(unit.row), Number(col), Number(row)) === 1).length;
+}
+
+// Гекс накрыт залпом игрока (артиллерия/миномёты/САУ) — там не стоят.
+function operationalAIHexUnderPlayerFire(key, grid) {
+    const map = grid || (appData.campaign && appData.campaign.opMapGrid) || {};
+    const cell = map[key];
+    const mark = cell && cell.areaFire;
+    return !!(mark && mark.owner === 'player');
+}
+
+// Гекс в зоне поражения ПТО/танков игрока: прямое поле зрения до 3 гексов.
+function operationalAIHexUnderPlayerGuns(col, row, opts) {
+    const options = opts || {};
+    const range = Number(options.range) || OPERATIONAL_AI_ARMOR_STANDOFF;
+    const units = (appData.campaign && appData.campaign.opUnits) || [];
+    return units.some(unit => {
+        if (!unit || unit.isDestroyed || unit.isSurrendered || unit.embarkedInBtr || unit.hidden) return false;
+        if (unit.detected !== true) return false;                     // не знаем о цели — не боимся
+        if (Number(unit.col) == null || Number(unit.row) == null) return false;
+        const gun = (typeof hasAtGunWeapons === 'function' && hasAtGunWeapons(unit)) ||
+            (typeof isArmoredUnit === 'function' && isArmoredUnit(unit));
+        if (!gun && !options.anyUnit) return false;
+        const distance = getOpHexDistance(Number(unit.col), Number(unit.row), Number(col), Number(row));
+        if (distance > range) return false;
+        return typeof opLineOfSightBlocked === 'function'
+            ? !opLineOfSightBlocked(Number(unit.col), Number(unit.row), Number(col), Number(row)) : true;
+    });
+}
+
+// Гекс пригоден для въезда с точки зрения доктрины.
+function operationalAIHexAcceptable(unit, col, row) {
+    const key = `${Number(col)},${Number(row)}`;
+    const stance = operationalAIDoctrineStance(appData.campaign && appData.campaign.enemyAIDoctrine);
+    if (operationalAIHexFriendlyCount(key, unit) >= stance.stackCap) return { ok: false, reason: 'stack' };
+    if (operationalAIHexUnderPlayerFire(key)) return { ok: false, reason: 'shelled' };
+    const armor = typeof isArmoredUnit === 'function' && isArmoredUnit(unit);
+    // Броня не входит в зону ПТО/танков игрока, пехота в лесу/окопах — может.
+    if (armor && operationalAIHexUnderPlayerGuns(col, row)) return { ok: false, reason: 'guns' };
+    return { ok: true, reason: '' };
 }
 
 function operationalAIUnitDistance(a, b) {
@@ -434,13 +543,39 @@ function operationalAIPlanAssignments(targets) {
             const importance = objective.kind === 'primary' ? 3 : 0;
             const garrisonAdjustment = alreadyHeld ? 2 : 0;
             const contactAdjustment = contestedByPlayer ? -4 : 0;
-            const score = route.length + used * 3 - importance + garrisonAdjustment + contactAdjustment - (taskPriority || 0);
+            // ⚡ v13.256: не скучиваться. Свои на целевом гексе — сильный минус,
+            //    на соседних — слабый: подход идёт соседними гексами, а не
+            //    колонной в одну точку.
+            const key = `${Number(objective.col)},${Number(objective.row)}`;
+            const sameHex = operationalAIHexFriendlyCount(key, unit);
+            const stance = operationalAIDoctrineStance(doctrine);
+            const stackedPenalty = sameHex >= stance.stackCap ? 40 : sameHex * 8;
+            const neighbours = operationalAIAdjacentFriendlyCount(Number(objective.col), Number(objective.row), unit);
+            const neighbourPenalty = stance.cautious ? neighbours * 2 : neighbours * 0.5;
+            // Осторожный режим обходит гексы под залпом и не лезет под орудия.
+            const bracketed = stance.cautious && operationalAIHexUnderPlayerFire(key) ? 25 : 0;
+            const underGuns = stance.cautious && (typeof isArmoredUnit === 'function' && isArmoredUnit(unit)) &&
+                operationalAIHexUnderPlayerGuns(Number(objective.col), Number(objective.row)) ? 20 : 0;
+            const score = route.length + used * 3 - importance + garrisonAdjustment + contactAdjustment
+                + stackedPenalty + neighbourPenalty + bracketed + underGuns - (taskPriority || 0);
             if (!best || score < best.score) best = { objective, route, score, planStep };
         };
         targets.objectives.forEach(objective => consider(objective, 0, null));
         if (unitRole === 'sapper') targets.visible.filter(target => target && !target.isDestroyed &&
             (isStaticOpUnit(target) || target.isDugIn || (typeof getOpHexTypes === 'function' && getOpHexTypes(target.col,target.row).some(type => /trenches|fortification|bunker/.test(String(type)))) || (target.squads || []).some(s => s && (s.fixedTacticalPosition || s.isDugIn || s.inTrench))))
             .forEach(target => consider({col:Number(target.col),row:Number(target.row),objectiveId:'sapper-fort-'+target.col+','+target.row,kind:'fortification',name:target.name},18,null));
+        // Броня ищет не точку прорыва, а пехоту, за которой идти, если впереди ПТО.
+        const escort = operationalAIEscortInfantryForArmor(unit, best && best.objective, targets.visible);
+        if (escort) {
+            let escortRoute = [];
+            try { escortRoute = getRouteToTarget(Number(unit.col), Number(unit.row), escort.objective.col, escort.objective.row, unit) || []; } catch (e) {}
+            if (escortRoute.length) {
+                unit.enemyAIEscortFor = escort.leader.name;
+                best = { objective: escort.objective, route: escortRoute, score: (best ? best.score : 0) - 2, planStep: best ? best.planStep : null };
+            }
+        } else if (unit.enemyAIEscortFor) {
+            unit.enemyAIEscortFor = null;
+        }
         const routeTask = operationalAIPlanRouteTask(unit, doctrine);
         if (routeTask) consider(routeTask.objective, 8, routeTask.planStep);
         strategyTasks.filter(task => task.role === unitRole &&
@@ -459,12 +594,19 @@ function operationalAIPlanAssignments(targets) {
             (Number(unit.col) === Number(selected.col) && Number(unit.row) === Number(selected.row) ? 'dig_in' : 'defend');
         else if (selected) orderType = targets.visible.some(enemy => enemy && !enemy.isDestroyed &&
             Number(enemy.col) === Number(selected.col) && Number(enemy.row) === Number(selected.row)) ? 'attack' : 'move';
+        // ⚡ v13.256 (п.2): разведка впереди наступления. Пока опорные точки
+        //    игрока не вскрыты, разведвзвод выдвигается первым (флаг
+        //    reconAhead в задании): он вскрывает ПТО и ДОТы, а линейные взводы
+        //    подтягиваются за ним. Тип приказа остаётся 'move' — исполнение
+        //    идёт тем же маршем, меняется только порядок и приоритет.
+        const reconAhead = unitRole === 'recon' && !targets.visible.length && !!selected;
         const assignment = {
             unitName: unit.name, role: unitRole, objectiveId: selected ? selected.objectiveId : null, orderType,
             strategyId: doctrine ? doctrine.strategyId : null,
             ...(selected ? { targetHex: { col: Number(selected.col), row: Number(selected.row) } } : {}),
             ...(selected && selected.strategyTask ? { planTarget: { col: selected.col, row: selected.row, id: selected.objectiveId } } : {}),
-            ...(best && best.planStep !== null && best.planStep !== undefined ? { planStep: best.planStep, routeId: selectedIsRoute ? routeTask.routeId : doctrine.strategyId } : {})
+            ...(best && best.planStep !== null && best.planStep !== undefined ? { planStep: best.planStep, routeId: selectedIsRoute ? routeTask.routeId : doctrine.strategyId } : {}),
+            ...(reconAhead ? { reconAhead: true } : {})
         };
         unit.enemyAI = assignment;
         if (selected) objectiveUse[selected.objectiveId] = (objectiveUse[selected.objectiveId] || 0) + 1;
@@ -687,9 +829,76 @@ function operationalAIIsValidEnemy(unit) {
         Number.isFinite(Number(unit.col)) && Number.isFinite(Number(unit.row)) && Number(unit.ap) > 0);
 }
 
+// ⚡ v13.256: огонь по готовности артиллерии ИИ — ровно те же ограничения, что
+//    у игрока: только обнаруженные цели, только зона видимости (3 гекса),
+//    только прямая видимость, только при наличии снарядов. Дальний навесной
+//    огонь по гексу — отдельная артиллерийская фаза (planEnemyArtilleryFire).
+function operationalAIArtilleryFire(unit, visibleTargets) {
+    if (!unit || unit.firedThisTurn || operationalUnitInTacticalBattle(unit)) return false;
+    if (typeof operationalFireAtWillRange !== 'function') return false;
+    const range = operationalFireAtWillRange(unit);
+    const isSau = unit.type === 'sau_battery' || /САУ/i.test(String(unit.name || ''));
+    const isMortar = typeof isMortarUnit === 'function' && isMortarUnit(unit);
+    const hasAT = typeof hasAtGunWeapons === 'function' && hasAtGunWeapons(unit);
+    const candidates = (visibleTargets || []).filter(target => target && !target.isDestroyed && !target.isSurrendered &&
+        !target.embarkedInBtr && !target.hidden && target.detected === true &&
+        !operationalUnitInTacticalBattle(target) && Number.isFinite(Number(target.col)) && Number.isFinite(Number(target.row)))
+        .map(target => ({ target, distance: operationalAIUnitDistance(unit, target) }))
+        .filter(item => item.distance > 0 && item.distance <= range)
+        .filter(item => typeof opLineOfSightBlocked !== 'function' ||
+            !opLineOfSightBlocked(Number(unit.col), Number(unit.row), Number(item.target.col), Number(item.target.row)))
+        // Миномёты бьют только по пехоте — броня не их цель (как у игрока).
+        .filter(item => !isMortar || !(typeof isArmoredUnit === 'function' && isArmoredUnit(item.target)))
+        .filter(item => operationalAIAmmoAllowsShot(unit, item.target, item.distance))
+        .sort((a, b) => {
+            const armorFirst = (candidate) => (hasAT && typeof isArmoredUnit === 'function' && isArmoredUnit(candidate.target)) ? -1 : 0;
+            return armorFirst(a) - armorFirst(b) || a.distance - b.distance;
+        });
+    if (!candidates.length) return false;
+    const { target, distance } = candidates[0];
+    const armored = typeof isArmoredUnit === 'function' && isArmoredUnit(target);
+    const previous = { active: opShootingState.active, shooter: opShootingState.shooter,
+        targets: opShootingState.targets, weaponType: opShootingState.weaponType };
+    try {
+        opShootingState.active = true;
+        opShootingState.shooter = unit;
+        opShootingState.targets = [target];
+        opShootingState.weaponType = armored ? 'at' : 'artillery';
+        unit.firedThisTurn = true;
+        if (isSau || isMortar) {
+            const rounds = isSau ? 7 * Math.max(1, (unit.isGroup && Array.isArray(unit.vehicleList))
+                ? unit.vehicleList.filter(v => v && !v.destroyed).length : 1) : ((typeof mortarRoundsForUnit === 'function')
+                    ? mortarRoundsForUnit(unit, 15) : 15);
+            if (typeof executeMortarSalvo === 'function') executeMortarSalvo(unit, [target], distance, rounds, isSau ? '1d10' : '1d6');
+            else if (typeof executeOpShoot === 'function') executeOpShoot([target], distance);
+        } else if (hasAT && armored && typeof executeOpShootAt === 'function') executeOpShootAt([target], distance);
+        else if (typeof executeLightArtilleryBarrage === 'function') executeLightArtilleryBarrage(unit, [target], distance);
+        else if (typeof executeOpShoot === 'function') executeOpShoot([target], distance);
+        return true;
+    } catch (e) {
+        console.warn('Operational enemy artillery fire:', e && e.message);
+        return false;
+    } finally {
+        if (opShootingState.active && opShootingState.shooter === unit) {
+            opShootingState.active = previous.active;
+            opShootingState.shooter = previous.shooter;
+            opShootingState.targets = previous.targets;
+            opShootingState.weaponType = previous.weaponType;
+        }
+    }
+}
+
 function operationalAIEngage(unit, visibleTargets) {
     if (!unit || unit.firedThisTurn || operationalUnitInTacticalBattle(unit)) return false;
-    if (typeof isMediumArtillery === 'function' && isMediumArtillery(unit)) return false; // её ведёт отдельная артиллерийская фаза
+    // ⚡ v13.256: миномёты, САУ и орудия ИИ ведут огонь по готовности ПО ТЕМ ЖЕ
+    //    правилам, что и игрок: только по обнаруженным целям в зоне видимости
+    //    (3 гекса), навесной огонь по гексу — отдельным приказом (см.
+    //    planEnemyArtilleryFire). Одна реализация — одно правило для двух сторон.
+    if (typeof isMediumArtillery === 'function' && isMediumArtillery(unit)) {
+        // unitAutoFire смотрит на enemyOpUnits (сторона игрока) — для ИИ нужен
+        // зеркальный вызов по обнаруженным отрядам игрока с теми же лимитами.
+        return operationalAIArtilleryFire(unit, visibleTargets);
+    }
     if (unit.movedThisTurn && typeof opMovingFireAllowed === 'function' && !opMovingFireAllowed(unit)) return false;
     const role = operationalAIRole(unit);
     const range = (typeof operationalFireAtWillRange === 'function') ? operationalFireAtWillRange(unit) : 3;
@@ -732,10 +941,96 @@ function operationalAIEngage(unit, visibleTargets) {
     }
 }
 
-function operationalAIMove(unit, route) {
+// ⚡ v13.256 (п.2): БРОНЯ НЕ ЗАДЕРЖИВАЕТСЯ ПОД ОГНЁМ.
+//    Если танк/БТР/бронеавтомобиль стоит на гексе, накрытом залпом игрока,
+//    или в прямой видимости его ПТО/танков, он снимается с гекса: короткий
+//    отход в безопасную точку в пределах ОД. Это не отступление из боя —
+//    это выход из-под обстрела с сохранением задачи (продолжит с нового гекса).
+function operationalAIRepositionArmor(unit, grid) {
+    if (!unit || Number(unit.ap) <= 0 || typeof isArmoredUnit !== 'function' || !isArmoredUnit(unit)) return false;
+    if (typeof getRouteToTarget !== 'function' || isStaticOpUnit(unit)) return false;
+    const campaign = appData.campaign || {};
+    const currentTurn = Number(campaign.currentTurn) || 1;
+    if (unit.enemyAIRepositionedTurn === currentTurn) return false;
+    const ownKey = `${Number(unit.col)},${Number(unit.row)}`;
+    const shelled = operationalAIHexUnderPlayerFire(ownKey, grid);
+    const underGuns = operationalAIHexUnderPlayerGuns(Number(unit.col), Number(unit.row), { range: OPERATIONAL_AI_ARMOR_STANDOFF + 1 });
+    if (!shelled && !underGuns) return false;
+    const map = grid || campaign.opMapGrid || {};
+    const occupied = new Set(((campaign.enemyOpUnits) || []).filter(other => other && other !== unit && !other.isDestroyed &&
+        Number.isFinite(Number(other.col)) && Number.isFinite(Number(other.row))).map(other => `${other.col},${other.row}`));
+    const candidates = Object.keys(map || {}).map(key => {
+        const [col, row] = key.split(',').map(Number);
+        if (!Number.isFinite(col) || !Number.isFinite(row)) return null;
+        if (key === ownKey || occupied.has(key)) return null;
+        if (typeof isHexInPlayableArea === 'function' && !isHexInPlayableArea(campaign.scenario, col, row)) return null;
+        if (operationalAIHexUnderPlayerFire(key, map)) return null;
+        if (operationalAIHexUnderPlayerGuns(col, row, { range: OPERATIONAL_AI_ARMOR_STANDOFF + 1 })) return null;
+        if (operationalAIHexFriendlyCount(key, unit) >= OPERATIONAL_AI_STACK_CAP_DECISIVE) return null;
+        let route = [];
+        try { route = getRouteToTarget(Number(unit.col), Number(unit.row), col, row, unit) || []; } catch (e) { return null; }
+        if (!route.length) return null;
+        let cost = 0, prev = { col: Number(unit.col), row: Number(unit.row) };
+        for (const step of route) {
+            const stepCost = typeof getOpPlannedMoveCost === 'function'
+                ? getOpPlannedMoveCost(unit, prev.col, prev.row, Number(step.col), Number(step.row))
+                : getOpMoveCost(unit, prev.col, prev.row, Number(step.col), Number(step.row));
+            if (!Number.isFinite(stepCost)) return null;
+            cost += stepCost; prev = step;
+        }
+        if (cost > Number(unit.ap)) return null;
+        const cover = (map[key] && map[key].markers || []).some(marker => /forest|bushes|rocks|trenches|fortification/.test(String(marker))) ? 1 : 0;
+        // Ближе к своим и в укрытие — лучше; длиннее марш — хуже.
+        const friendly = operationalAIAdjacentFriendlyCount(col, row, unit);
+        return { col, row, route, cost, score: cover * 4 + friendly * 2 - cost };
+    }).filter(Boolean).sort((a, b) => b.score - a.score || a.cost - b.cost);
+    const destination = candidates[0];
+    if (!destination) return false;
+    let moved = 0;
+    for (const step of destination.route) {
+        const cost = typeof getOpPlannedMoveCost === 'function'
+            ? getOpPlannedMoveCost(unit, Number(unit.col), Number(unit.row), Number(step.col), Number(step.row))
+            : getOpMoveCost(unit, Number(unit.col), Number(unit.row), Number(step.col), Number(step.row));
+        if (!Number.isFinite(cost) || cost <= 0 || cost > Number(unit.ap)) break;
+        unit.ap -= cost;
+        if (typeof opRecordPrevPos === 'function') opRecordPrevPos(unit);
+        unit.col = Number(step.col); unit.row = Number(step.row);
+        unit.movedThisTurn = true; moved++;
+    }
+    if (moved) {
+        unit.enemyAIRepositionedTurn = currentTurn;
+        try {
+            log(`🛡️ ${unit.name}: броня выведена из-под огня на гекс ${unit.col},${unit.row}` +
+                `${shelled ? ' (гекс был накрыт артиллерией)' : ' (позиция простреливалась ПТО)'}.`);
+        } catch (e) {}
+        return true;
+    }
+    return false;
+}
+
+function operationalAIMove(unit, route, options) {
     if (!route || !route.length || Number(unit.ap) <= 0 || isStaticOpUnit(unit)) return 0;
+    const opts = options || {};
+    // ⚡ v13.256: приказ «движение» ИИ уважает ту же доктрину, что и выбор
+    //    цели: не более N взводов на гекс, не входить в накрытый залпом гекс,
+    //    броня не подставляется под ПТО/танки игрока. Отступление (retreat)
+    //    идёт без ограничения на скученность: уходить можно и к своим.
+    const enforceDoctrine = opts.ignoreDoctrine !== true;
     let moved = 0;
     for (const hex of route) {
+        if (enforceDoctrine) {
+            const verdict = operationalAIHexAcceptable(unit, Number(hex.col), Number(hex.row));
+            if (!verdict.ok) {
+                if (!opts.silent) {
+                    const reason = verdict.reason === 'stack'
+                        ? `гекс ${hex.col},${hex.row} уже занят своими (предел ${operationalAIDoctrineStance(appData.campaign && appData.campaign.enemyAIDoctrine).stackCap})`
+                        : verdict.reason === 'shelled' ? `гекс ${hex.col},${hex.row} накрыт огнём артиллерии`
+                        : `гекс ${hex.col},${hex.row} простреливается ПТО/танками`;
+                    try { log(`🧠 ${unit.name}: марш остановлен — ${reason}.`); } catch (e) {}
+                }
+                break;
+            }
+        }
         let cost = getOpPlannedMoveCost(unit, Number(unit.col), Number(unit.row), Number(hex.col), Number(hex.row));
         if (!Number.isFinite(cost) && (unit.mobility === 'bicycle' || unit.mobility === 'motorcycle') && !unit.dismounted &&
             typeof autoDismountOperational === 'function') {
@@ -979,7 +1274,9 @@ function processOfflineCampaignAI() {
             const storedOrder = (campaign.enemyAIState && campaign.enemyAIState.orders || []).find(order => order && order.unitName === unit.name);
             if (storedOrder) { storedOrder.type = 'retreat'; if (retreat.target) storedOrder.target = { col: retreat.target.col, row: retreat.target.row }; }
             if (retreat.route && retreat.route.length) {
-                moved += operationalAIMove(unit, retreat.route);
+                // Отступление выходит из боя: скученность и «накрытый гекс» здесь
+                // не блокируют марш — иначе отряд останется под огнём.
+                moved += operationalAIMove(unit, retreat.route, { ignoreDoctrine: true });
                 const retreatTarget = retreat.target;
                 if (retreatTarget && Number(unit.col) === Number(retreatTarget.col) && Number(unit.row) === Number(retreatTarget.row)) {
                     unit.enemyAIForcedRetreat = false;
@@ -996,6 +1293,9 @@ function processOfflineCampaignAI() {
             }
             return;
         }
+        // ⚡ v13.256 (п.2): броня, стоящая под залпом или под прямым огнём ПТО,
+        //    сначала уходит с гекса, и только потом ведёт огонь/движение.
+        if (operationalAIRepositionArmor(unit, campaign.opMapGrid)) { moved++; return; }
         if (operationalAIEngage(unit, targets.visible)) { fired++; return; }
         const assignment = assignmentByName.get(unit.name) || { role: operationalAIRole(unit), objectiveId: null };
         const choice = operationalAIChooseTarget(unit, targets, assignment);

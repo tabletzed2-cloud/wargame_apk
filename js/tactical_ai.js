@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.255
+// ⚡ BUILD-МАРКЕР: v13.256
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -197,6 +197,25 @@
       ? Number(squad.currentMorale) : max;
     return Math.max(0, Number.isFinite(value) ? value : max) / max;
   }
+  // ⚡ v13.256: соотношение сил по видимым отрядам игрока в 6 гексах.
+  function aiLocalBalance(squad) {
+    const own = position(squad, 'enemy');
+    if (!own) return { ours: 0, theirs: 0 };
+    const alive = squad => (squad.fighters || []).filter(f => f && Number(f.hp) > 0).length;
+    const ours = ((appData.map && appData.map.enemySquads) || []).filter(s => s && !s.isDestroyed && !s.isRetreated)
+      .reduce((sum, s) => {
+        const pos = position(s, 'enemy');
+        if (!pos || hexGridDistance(own.col, own.row, pos.col, pos.row) > 6) return sum;
+        return sum + alive(s);
+      }, 0);
+    const theirs = (appData.squads || []).filter(targetVisible)
+      .reduce((sum, s) => {
+        const pos = position(s, 'player');
+        if (!pos || hexGridDistance(own.col, own.row, pos.col, pos.row) > 6) return sum;
+        return sum + alive(s);
+      }, 0);
+    return { ours, theirs };
+  }
   function chooseDoctrine(squad) {
     const role = squadRole(squad);
     const enemy = (appData && appData.squads || []).filter(alive).map(target => ({ target, pos: position(target, 'player') }))
@@ -208,13 +227,27 @@
     // This is a survival choice, not a free battle victory.
     const moraleAllowsWithdrawal = squadMoraleRatio(squad) >= 0.3 && squadMoraleRatio(squad) <= 0.4;
     const pinnedByStubbornness = typeof tacticalStubbornAtStartingHex === 'function' && tacticalStubbornAtStartingHex(squad);
+    // ⚡ v13.256: окружённый не прячется. Кольцо/блокада снимается только
+    //    боем или выходом к краю карты: сидим — теряем по 5 духа за фазу.
+    if (squad.tacticalEncircled && !pinnedByStubbornness && role !== 'headquarters' && role !== 'fortification') {
+      if (squadStrength(squad) < 0.6 || squadMoraleRatio(squad) < 0.5) return 'breakthrough';
+      return 'assault';
+    }
+    // ⚡ v13.256: превосходство противника. Оборонительный бой без шансов —
+    //    не «сидеть и прятаться», а сдерживать (harass) и отходить (delay).
+    const balance = aiLocalBalance(squad);
+    const outnumbered = balance.theirs >= Math.max(3, balance.ours * 1.6);
     if (battleIsAttacker() && !pinnedByStubbornness && role !== 'headquarters' && role !== 'fortification' &&
         (squadStrength(squad) <= 0.25 || moraleAllowsWithdrawal) && threatened) return 'breakthrough';
     if (role === 'sapper' && (appData.squads || []).some(t => targetVisible(t) && tacticalFortifiedTarget(t))) return 'assault';
     if (role === 'transport') return 'assault';
     if (!battleIsAttacker()) {
+      if (outnumbered && !pinnedByStubbornness) return 'delay';
       if (threatened && (role !== 'rifle' || squadStrength(squad) < 0.55 || squadMoraleRatio(squad) < 0.45)) return 'fallback';
-      if (role === 'headquarters' || role === 'fortification' || role === 'machineGun' || role === 'mortar' || role === 'antiArmor' || role === 'sniper') return 'hold';
+      if (role === 'headquarters' || role === 'fortification' || role === 'mortar' || role === 'antiArmor' || role === 'sniper') return 'hold';
+      // ⚡ v13.256: пулемётчик не отходит, а придерживает наступающих огнём.
+      if (role === 'machineGun' && threatened) return 'harass';
+      if (role === 'machineGun') return 'hold';
       return threatened ? 'counterattack' : 'hold';
     }
     if (role === 'sapper') return 'assault';
@@ -385,6 +418,9 @@
     }
     return dist <= 8;
   }
+  function localDoctrineForHarass(squad) {
+    try { return chooseDoctrine(squad) === 'harass' || chooseDoctrine(squad) === 'delay'; } catch (e) { return false; }
+  }
   function shotKey(action) { return `${action.id}|${JSON.stringify(action.extra ?? null)}`; }
   function selectShot(squad, shooterIndex, exclude) {
     const options = actionOptions(squad).filter(action => !(exclude && exclude.has(shotKey(action))));
@@ -401,8 +437,17 @@
         const sharedFocus = assignment && Number.isInteger(assignment.targetIndex)
           ? assignment.targetIndex : (activePhasePlan && activePhasePlan.focusTargetIndex);
         const focusBonus = Number.isInteger(sharedFocus) && item.idx === sharedFocus ? 1.25 : 0;
+        // ⚡ v13.256: сдерживание — приоритет заградительному огню: подавленный
+        //    противник теряет темп, а не только бойцов.
+        const harassBonus = action.id === 'suppressiveFire' && localDoctrineForHarass(squad) ? 2.4 : 0;
+        // ⚡ v13.256: добивание. Подавленный, обескровленный или окружённый
+        //    противник в одном гексе не «перестреливается» издалека — его
+        //    добивают гранатой и штыком: ближний бой решает быстрее.
+        const finisherBonus = ['grenades', 'melee', 'satchel'].includes(action.id) &&
+          (item.squad.suppressed || item.squad.tacticalEncircled || squadStrength(item.squad) <= 0.4) ? 2.2 : 0;
+        const finisher = finisherBonus;
         const score = targetPriority(squad, item.squad, distance, action.id) +
-          (action.id === 'smallArms' ? 0.35 : 0) + focusBonus;
+          (action.id === 'smallArms' ? 0.35 : 0) + focusBonus + harassBonus + finisher;
         let extra = action.extra;
         // ⚡ v13.238: по ДОТу связка фиксирована (10 гранат, 60 %) — часть выберет satchelCharge.
         if (action.id === 'satchel' && typeof mapActionEnemyIsDot === 'function' && mapActionEnemyIsDot(item.squad)) {
@@ -520,6 +565,44 @@
             })[0] : null;
           assignments[unit.index] = { doctrine: goal && target.distance <= 3 ? 'counterattack' : 'hold',
             targetIndex: target.index, goalKey: goal && goal.key || null };
+        });
+      }
+      // ⚡ v13.256: ПРОТИВНИК НЕ ДАЁТ СПРЯТАТЬСЯ. Если отряды игрока не
+      //    обнаружены (затаились, не ведут огня), три из четырёх зон отхода
+      //    перекрываются: скрытая сторона попадает в блокаду и теряет дух
+      //    (−10 сразу, −5 за фазу) — то же правило, что у игрока.
+      if (!attacking && !targets.length && units.length >= 2) {
+        const zones = typeof TACTICAL_SIEGE_ZONES !== 'undefined' ? TACTICAL_SIEGE_ZONES : [];
+        const zoneKeys = {};
+        Object.keys((appData.map && appData.map.grid) || {}).forEach(key => {
+          if (typeof tacticalSiegeEdgeZoneOf !== 'function') return;
+          const zone = tacticalSiegeEdgeZoneOf(key, appData.map.mapSize || 20);
+          if (!zone) return;
+          (zoneKeys[zone] = zoneKeys[zone] || []).push(key);
+        });
+        const mobileToSiege = units.filter(x => !supportRoles.has(x.role) && x.role !== 'fortification')
+          .sort((a, b) => hexGridDistance(a.pos.col, a.pos.row, 0, 0) - hexGridDistance(b.pos.col, b.pos.row, 0, 0));
+        const targetZones = zones
+          .map(zone => ({ zone: zone.id, keys: zoneKeys[zone.id] || [] }))
+          .filter(entry => entry.keys.length)
+          .filter(entry => !(entry.keys.some(key => {
+            const cell = (appData.map.grid[key] || {});
+            return (cell.enemySquadIds || []).some(i => alive((appData.map.enemySquads || [])[i]));
+          })));
+        mobileToSiege.forEach((unit, position) => {
+          const entry = targetZones[position % Math.max(1, targetZones.length)];
+          if (!entry) return;
+          const goal = entry.keys
+            .map(key => {
+              const [col, row] = key.split(',').map(Number);
+              const cell = appData.map.grid[key] || {};
+              const cover = typeof getTacticalCoverMod === 'function' ? getTacticalCoverMod(cell.type) : 0;
+              const blocked = (cell.squadIds || []).some(i => alive((appData.squads || [])[i])) ||
+                (cell.enemySquadIds || []).some(i => alive((appData.map.enemySquads || [])[i]));
+              return { key, col, row, score: (blocked ? -20 : 0) + cover * 0.4 - hexGridDistance(unit.pos.col, unit.pos.row, col, row) * 0.3 };
+            }).sort((a, b) => b.score - a.score)[0];
+          if (!goal) return;
+          assignments[unit.index] = { doctrine: 'siege', targetIndex: null, goalKey: goal.key, siegeZone: entry.zone };
         });
       }
       // ⚡ v13.209 (п.6): ИИ охраняет свои ПТО, миномёты и ДОТы. Когда обнаруженный
@@ -709,7 +792,7 @@
     const role = squadRole(squad);
     const localDoctrine = chooseDoctrine(squad);
     const assignment = activePhasePlan && activePhasePlan.assignments[shooterIndex];
-    let doctrine = ['fallback', 'breakthrough'].includes(localDoctrine)
+    let doctrine = ['fallback', 'breakthrough', 'delay'].includes(localDoctrine)
       ? localDoctrine : ((assignment && assignment.doctrine) || localDoctrine);
     const allVisibleTargets = (appData.squads || []).map((target, idx) => ({ target, idx, pos: position(target, 'player') }))
       .filter(x => targetVisible(x.target) && x.pos);
@@ -761,7 +844,8 @@
     // Defensive support crews and command units keep their firing position unless
     // immediate danger makes a bounded withdrawal necessary.
     const supportRole = ['headquarters', 'fortification', 'machineGun', 'mortar', 'antiArmor', 'sniper', 'vehicle'].includes(role);
-    if (doctrine === 'fallback' && !allThreats.some(x => hexGridDistance(start.col, start.row, x.pos.col, x.pos.row) <= 2)) return null;
+    if ((doctrine === 'fallback' || doctrine === 'delay') &&
+        !allThreats.some(x => hexGridDistance(start.col, start.row, x.pos.col, x.pos.row) <= 3)) return null;
     if (doctrine === 'breakthrough' && !exitKey) return null;
     // ⚡ v13.227: без видимой цели ИИ больше не стоит у края карты.
     //    • Атакующий выдвигается к объекту атаки от укрытия к укрытию
@@ -769,7 +853,8 @@
     //    • Обороняющийся занимает окопы, здания, лес и высоты рядом со своим рубежом.
     let positional = null;
     const aiAttacking = battleIsAttacker();
-    if (standoff || evasive) { /* отъезд от пехоты с гранатами / уход из-под орудия — свои ветки оценки ниже */ }
+    if (doctrine === 'siege') { /* блокада выходов: цель — краевой гекс своей зоны, ветка оценки ниже */ }
+    else if (standoff || evasive) { /* отъезд от пехоты с гранатами / уход из-под орудия — свои ветки оценки ниже */ }
     else if (hunting) doctrine = 'assault'; // сближение с техникой — обычная ветка «assault» ниже
     else if (role === 'transport' && doctrine !== 'fallback' && doctrine !== 'breakthrough') {
       // ⚡ v13.228: БТР с десантом везёт пехоту к рубежу высадки (2 гекса от
@@ -778,7 +863,9 @@
     } else if (doctrine === 'support') {
       if (aiAttacking && !selectShot(squad, shooterIndex)) positional = 'advance-support';
       else return null;
-    } else if (doctrine === 'hold' || (doctrine === 'counterattack' && supportRole)) {
+    } else if (doctrine === 'harass' && !threatenedEnoughForHarassHold(start)) {
+      positional = 'occupy';
+    } else if (doctrine === 'hold' || doctrine === 'harass' || (doctrine === 'counterattack' && supportRole)) {
       positional = 'occupy';
     } else if (doctrine !== 'fallback' && doctrine !== 'breakthrough' && !targetList.length) {
       positional = aiAttacking ? 'advance' : 'occupy';
@@ -833,7 +920,7 @@
         const scored = aiPositionalScore(positional, positionalGoal, squad, shooterIndex, start, key, col, row, cell, spent, role);
         if (scored === null) return;
         score = scored;
-      } else if (doctrine === 'fallback') {
+      } else if (doctrine === 'fallback' || doctrine === 'delay') {
         const before = allThreats.length ? Math.min(...allThreats.map(x => hexGridDistance(start.col, start.row, x.pos.col, x.pos.row))) : 0;
         const after = allThreats.length ? Math.min(...allThreats.map(x => hexGridDistance(col, row, x.pos.col, x.pos.row))) : 0;
         if (after <= before) return;
@@ -861,7 +948,8 @@
         const exitDistance = hexGridDistance(col, row, exitCol, exitRow);
         const clearance = allThreats.length ? Math.min(...allThreats.map(x => hexGridDistance(col, row, x.pos.col, x.pos.row))) : 99;
         score = -exitDistance * 2 + clearance * 0.25 + cover * 0.1 - spent * 0.04;
-      } else if (!hunting && !fortified.length && assignment && assignment.goalKey && ['assault', 'encircle', 'counterattack', 'guard'].includes(doctrine)) {
+      } else if (!hunting && !fortified.length && assignment && assignment.goalKey &&
+                 ['assault', 'encircle', 'counterattack', 'guard', 'siege'].includes(doctrine)) {
         const [goalCol, goalRow] = assignment.goalKey.split(',').map(Number);
         const startDistance = hexGridDistance(start.col, start.row, goalCol, goalRow);
         const goalDistance = hexGridDistance(col, row, goalCol, goalRow);
@@ -872,6 +960,8 @@
         if (doctrine === 'guard' && nearestThreat < 2) return;
         const exposure = allThreats.filter(x => hexGridDistance(col, row, x.pos.col, x.pos.row) <= 2).length;
         score = -goalDistance * 1.8 - exposure * (doctrine === 'encircle' ? 0.5 : 0.25) + cover * 0.42 + height * 0.16 - spent * 0.06;
+        // Блокада: стоит дойти до краевого гекса своей зоны и держать выход.
+        if (doctrine === 'siege') score = -goalDistance * 2.4 + cover * 0.3 - exposure * 0.2 - spent * 0.05;
       } else {
         const targetDistances = targetList.map(x => ({ target: x.target, dist: hexGridDistance(col, row, x.pos.col, x.pos.row) }));
         const nearest = Math.min(...targetDistances.map(x => x.dist));
@@ -919,6 +1009,53 @@
     const pos = position(squad, 'enemy');
     if (!pos) return false;
     return visibleGunThreats().some(g => hexGridDistance(pos.col, pos.row, g.pos.col, g.pos.row) <= g.reach);
+  }
+  // ⚡ v13.256: сдерживающий огонь не отходит, пока противник дальше 3 гексов.
+  function threatenedEnoughForHarassHold(start) {
+    return (appData.squads || []).some(target => {
+      if (!targetVisible(target)) return false;
+      const pos = position(target, 'player');
+      return pos && hexGridDistance(start.col, start.row, pos.col, pos.row) <= 2;
+    });
+  }
+  // ⚡ v13.256: дым не только при отходе. Наступление без превосходства идёт
+  //    под завесой: подразделение, которое видят и по которому стреляют с 3–5
+  //    гексов, ставит дым перед рывком к рубежу (стоимость и правила те же,
+  //    что у игрока: 3 гранаты, 1 ОД, ветер).
+  function deployAssaultSmoke(squad, index) {
+    const pos = position(squad, 'enemy');
+    const map = appData && appData.map;
+    const turn = typeof currentTurn !== 'undefined' ? Number(currentTurn) || 1 : 1;
+    if (!pos || !map || squad.armor || (Number(squad.smokeGrenades) || 0) < 3 ||
+        squad.tacticalAIAssaultSmokeTurn === turn ||
+        typeof tacticalCreateSmokeCloud !== 'function' || typeof tacticalSmokeWindDestination !== 'function' ||
+        typeof rollD12 !== 'function' || getTacticalSideAP(squad, 'enemy') < 1) return false;
+    const cell = map.grid[pos.key] || {};
+    const cover = typeof getTacticalCoverMod === 'function' ? getTacticalCoverMod(cell.type) : 0;
+    if (cover >= 3) return false;                       // в лесу/окопах дым не нужен
+    const shooters = (appData.squads || []).filter(target => {
+      if (!targetVisible(target)) return false;
+      const targetPos = position(target, 'player');
+      if (!targetPos) return false;
+      const distance = hexGridDistance(pos.col, pos.row, targetPos.col, targetPos.row);
+      return distance >= 3 && distance <= 5;
+    });
+    if (!shooters.length) return false;
+    const context = { side: 'enemy', ai: true, index, squad };
+    if (!tacticalActionAllowed(squad, 'utility', true, context)) return false;
+    if (!spendTacticalSideAP(squad, 1, 'utility', context)) return false;
+    squad.smokeGrenades -= 3;
+    const wind = rollD12();
+    const center = tacticalSmokeWindDestination(pos.key, wind, map);
+    const cloud = tacticalCreateSmokeCloud(center, 'enemy');
+    if (!cloud) {
+      squad.smokeGrenades += 3;
+      squad.tacticalAP = (Number(squad.tacticalAP) || 0) + 1;
+      return false;
+    }
+    squad.tacticalAIAssaultSmokeTurn = turn;
+    try { log(`💨 «${squad.name}» ставит дымовую завесу перед рывком к рубежу.`); } catch (e) {}
+    return true;
   }
   function deployDefensiveSmoke(squad, index) {
     const pos = position(squad, 'enemy');
@@ -1075,6 +1212,11 @@
     }
     if (typeof tacticalAISupplyAction==='function' && tacticalAISupplyAction(squad,index)) stats.supply++;
     if (typeof tacticalAIReconAction==='function' && tacticalAIReconAction(squad,index)) stats.recon++;
+    // ⚡ v13.256: радист с рацией и связью со штабом вызывает налёт по
+    //    скоплению/окопу/брони игрока. Батарея должна быть свободна —
+    //    правило то же, что у игрока (см. tacticalBatteryBusyReason).
+    if (typeof tacticalAICallArtillery === 'function' &&
+        tacticalAICallArtillery(squad, index, { side:'enemy', ai:true, squad, index })) stats.artillery=(stats.artillery||0)+1;
     if (chooseDoctrine(squad) === 'stealth') {
       prepareStealthManeuver(squad, index);
       return;
@@ -1133,6 +1275,8 @@
           stats.smoke++;
           plan = movementPlan(squad, index);
         }
+        // ⚡ v13.256: наступление без превосходства — под дымом.
+        if (plan && ['assault', 'encircle'].includes(plan.doctrine) && deployAssaultSmoke(squad, index)) stats.smoke++;
         movedNow = !!(plan && moveSquad(squad, index, plan));
         if (movedNow) stats.moves++;
         tryAdrenalineStep(squad,index,stats);

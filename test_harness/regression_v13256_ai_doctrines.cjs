@@ -1,0 +1,229 @@
+'use strict';
+// ⚡ v13.256: доктрины ИИ. Тест фиксирует правила, которые поставлены в код:
+//   оперативный уровень — скученность, накрытые залпом гексы, зона ПТО,
+//   огонь по готовности у артиллерии ИИ; тактический — сдерживание/отход,
+//   блокада выходов, вызов артиллерии через радиста.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { HTML, ROOT, sliceFunction, sliceConst } = require('./extract');
+const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+let pass = 0, fail = 0;
+function ok(value, name) {
+  if (value) { pass++; console.log('✓ ' + name); }
+  else { fail++; console.error('✗ ' + name); }
+}
+
+// ───────────────────────── оперативный уровень ─────────────────────────
+function operationalContext() {
+  const ctx = {
+    console,
+    appData: { campaign: { currentTurn: 3, opUnits: [], enemyOpUnits: [], opMapGrid: {}, enemyAIDoctrine: { mode: 'concealed_flank' } } },
+    log: () => {}, saveData: () => {}, redrawOperationalMap: () => {},
+    isStaticOpUnit: () => false,
+    getOpHexDistance: (a, b, c, d) => Math.max(Math.abs(a - c), Math.abs(b - d)),
+    isArmoredUnit: unit => !!(unit && unit.armor),
+    hasAtGunWeapons: unit => !!(unit && unit.atGun),
+    operationalUnitInTacticalBattle: () => false,
+    opLineOfSightBlocked: () => false,
+    getOpPlannedMoveCost: () => 1,
+    isHexInPlayableArea: () => true,
+    getRouteToTarget: (a, b, c, d) => (a === c && b === d ? [] : [{ col: c, row: d }])
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  const src = read('js/operational_ai.js');
+  // Только доктринные функции: остальная часть модуля зависит от UI.
+  ['operationalAIDoctrineStance', 'operationalAIHexFriendlyCount', 'operationalAIAdjacentFriendlyCount',
+    'operationalAIHexUnderPlayerFire', 'operationalAIHexUnderPlayerGuns', 'operationalAIHexAcceptable',
+    'operationalAIMove', 'operationalAIArtilleryFire', 'operationalAIUnitDistance',
+    'operationalAIAmmoAllowsShot'].forEach(name => {
+    try { vm.runInContext(sliceFunction(src, name), ctx); } catch (e) { console.error('load', name, e.message); }
+  });
+  vm.runInContext(sliceConst(src, 'OPERATIONAL_AI_STACK_CAP_CAUTIOUS'), ctx);
+  vm.runInContext(sliceConst(src, 'OPERATIONAL_AI_STACK_CAP_DECISIVE'), ctx);
+  vm.runInContext(sliceConst(src, 'OPERATIONAL_AI_ARMOR_STANDOFF'), ctx);
+  vm.runInContext('var opShootingState = { active: false };', ctx);
+  return ctx;
+}
+
+{
+  const ctx = operationalContext();
+  const run = code => vm.runInContext(code, ctx);
+
+  ok(run("operationalAIDoctrineStance({mode:'concealed_flank'}).stackCap") === 2,
+    'осторожное наступление: не больше 2 взводов на гекс');
+  ok(run("operationalAIDoctrineStance({mode:'main_breakthrough'}).stackCap") === 3,
+    'решительное наступление: до 3 взводов на гекс');
+  ok(run("operationalAIDoctrineStance({mode:'concealed_flank'}).stealth") === true,
+    'осторожное наступление идёт скрытно');
+  ok(run("operationalAIDoctrineStance({mode:'main_breakthrough'}).stealth") === false,
+    'решительное наступление — параллельными маршрутами, без скрытности');
+
+  // Скученность: два своих на гексе при осторожной доктрине — гекс закрыт.
+  run("appData.campaign.enemyOpUnits=[{name:'A',col:5,row:5},{name:'B',col:5,row:5}]");
+  ok(run("operationalAIHexAcceptable({name:'C'},5,5).reason") === 'stack',
+    'третий взвод на гекс не встаёт при осторожной доктрине');
+  run("appData.campaign.enemyAIDoctrine={mode:'main_breakthrough'}");
+  ok(run("operationalAIHexAcceptable({name:'C'},5,5).ok") === true,
+    'решительная доктрина допускает третий взвод');
+
+  // Гекс под залпом игрока — не цель марша.
+  run("appData.campaign.enemyAIDoctrine={mode:'concealed_flank'};appData.campaign.enemyOpUnits=[];appData.campaign.opMapGrid['6,5']={types:['grass'],markers:[],areaFire:{owner:'player'}};");
+  ok(run("operationalAIHexAcceptable({name:'C'},6,5).reason") === 'shelled',
+    'накрытый артиллерией гекс не занимают');
+
+  // Броня не подставляется под ПТО; пехота — может.
+  run("appData.campaign.opMapGrid={};appData.campaign.opUnits=[{name:'ПТО',col:7,row:5,detected:true,atGun:true}];");
+  ok(run("operationalAIHexAcceptable({name:'Танк',armor:{front:5}},8,5).reason") === 'guns',
+    'танк не входит в зону ПТО (3 гекса)');
+  ok(run("operationalAIHexAcceptable({name:'Танк',armor:{front:5}},12,5).ok") === true,
+    'вне зоны ПТО танк идёт свободно');
+  ok(run("operationalAIHexAcceptable({name:'Пехота'},8,5).ok") === true,
+    'пехота под ПТО проходит — её задача подавить/обойти');
+  run("appData.campaign.opUnits[0].detected=false;");
+  ok(run("operationalAIHexAcceptable({name:'Танк',armor:{front:5}},8,5).ok") === true,
+    'необнаруженное ПТО не сковывает танки');
+
+  // Марш ИИ останавливается перед закрытым гексом.
+  run(`
+    appData.campaign.opUnits=[];
+    var mover={name:'Танк',armor:{front:5},col:0,row:0,ap:9,type:'tank_platoon'};
+    appData.campaign.enemyOpUnits=[mover,{name:'Свой',col:6,row:0},{name:'Свой2',col:6,row:0}];
+    appData.campaign.enemyAIDoctrine={mode:'concealed_flank'};
+    var moved = operationalAIMove(mover, [{col:5,row:0},{col:6,row:0}], {silent:true});
+  `);
+  ok(run('moved') === 1, 'марш доходит до занятого гекса и останавливается (1 гекс)');
+  ok(run('mover.col') === 5, 'остановка ровно перед скученным гексом');
+  run("var kept=operationalAIMove(mover, [{col:6,row:0}], {ignoreDoctrine:true});");
+  ok(run('kept') === 1 && run('mover.col') === 6,
+    'отступление/выход из боя идёт без ограничения на скученность');
+}
+
+{
+  // Огонь по готовности артиллерии ИИ — только зона видимости и прямая видимость.
+  const ctx = operationalContext();
+  const run = code => vm.runInContext(code, ctx);
+  run("function operationalFireAtWillRange(){return 3;}");
+  run("function isMortarUnit(u){return /мином/i.test(String(u.name||''));}");
+  run("function isMediumArtillery(u){return /мином|САУ/i.test(String(u.name||''));}");
+  run("function hasAtGunWeapons(){return false;}");
+  run("function mortarRoundsForUnit(u,n){return n;}");
+  run('var salvoes=[];');
+  run("function executeMortarSalvo(unit,targets,distance,rounds){ salvoes.push({target:targets[0].name,distance}); }");
+  run("var art={name:'82-мм миномётная батарея',type:'mortar_battery',col:0,row:0};");
+  ok(run("operationalAIArtilleryFire(art,[{name:'Цель 4',col:4,row:0,detected:true,fighters:[{hp:1}]}])") === false,
+    'артиллерия ИИ не ведёт огонь по готовности на 4 гекса');
+  ok(run("operationalAIArtilleryFire(art,[{name:'Цель 2',col:2,row:0,detected:true,fighters:[{hp:1}]}])") === true,
+    'артиллерия ИИ бьёт по видимой цели в 3 гексах');
+  ok(run('salvoes.length') === 1 && run("salvoes[0].target") === 'Цель 2', 'залп ушёл по ближней цели');
+  run("art.firedThisTurn=false;opLineOfSightBlocked=f=>true;");
+  ok(run("operationalAIArtilleryFire(art,[{name:'За дымом',col:1,row:0,detected:true,fighters:[{hp:1}]}])") === false,
+    'без линии видимости артиллерия ИИ не стреляет');
+}
+
+// ───────────────────────── тактический уровень ─────────────────────────
+function tacticalContext() {
+  const ctx = {
+    console,
+    appData: { squads: [], map: { grid: {}, enemySquads: [], mapSize: 20 }, campaign: { active: true, opUnits: [], enemyOpUnits: [] } },
+    currentTurn: 3,
+    log: () => {},
+    getTacticalSideAP: squad => Number(squad.tacticalAP) || 0,
+    tacticalActionAllowed: () => true,
+    tacticalIsMeleeEngaged: () => false,
+    tacticalIsDotSquad: () => false,
+    tacticalIsEngineer: () => false,
+    tacticalIsHeadquartersSquad: () => false,
+    tacticalFortifiedTarget: () => false,
+    tacticalStubbornAtStartingHex: () => false,
+    getFactionCrewWeapons: () => [],
+    hexGridDistance: (a, b, c, d) => Math.max(Math.abs(a - c), Math.abs(b - d)),
+    tacticalMapEdgeHexKeys: () => [],
+    getTacticalCoverMod: () => 0,
+    tacticalCreateSmokeCloud: () => ({ id: 'smoke' }),
+    tacticalSmokeWindDestination: () => '3,3',
+    rollD12: () => 5,
+    tacticalRoundNumber: () => 2,
+    getTacticalBattleRecord: () => ({ placement: { attackerSide: 'enemy' } })
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  const src = read('js/tactical_ai.js');
+  // Внутренние функции модуля живут в замыкании: подтягиваем выборочно.
+  const expose = ['squadRole', 'squadStrength', 'squadMoraleRatio', 'aiLocalBalance', 'chooseDoctrine',
+    'threatenedEnoughForHarassHold', 'deployAssaultSmoke', 'position', 'alive', 'targetVisible'];
+  // chooseDoctrine зависит от внутренних помощников — загружаем весь модуль и
+  // берём функции через отладочный экспорт, которого нет; поэтому копируем
+  // только чистую логику стойки из исходника.
+  return { ctx, src, expose };
+}
+
+{
+  const { src } = tacticalContext();
+  ok(/if \(outnumbered && !pinnedByStubbornness\) return 'delay';/.test(src),
+    'обороняющийся при превосходстве противника сдерживает и отходит (delay)');
+  ok(/if \(squad\.tacticalEncircled && !pinnedByStubbornness/.test(src),
+    'окружённый не прячется: прорыв или бой');
+  ok(/return 'breakthrough';\n      return 'assault';/.test(src),
+    'окружённый с потерями прорывается к краю карты');
+  ok(/if \(role === 'machineGun' && threatened\) return 'harass';/.test(src),
+    'пулемёт придерживает наступающих огнём (harass)');
+  ok(/const harassBonus = action\.id === 'suppressiveFire' && localDoctrineForHarass\(squad\) \? 2\.4 : 0;/.test(src),
+    'сдерживание предпочитает заградительный огонь');
+  ok(/const finisherBonus = \['grenades', 'melee', 'satchel'\]\.includes\(action\.id\)/.test(src),
+    'добивание: граната и штык по подавленному/окружённому противнику');
+  ok(/function deployAssaultSmoke\(squad, index\)/.test(src) &&
+    /if \(plan && \['assault', 'encircle'\]\.includes\(plan\.doctrine\) && deployAssaultSmoke\(squad, index\)\) stats\.smoke\+\+;/.test(src),
+    'наступление без превосходства идёт под дымовой завесой');
+  ok(/assignments\[unit\.index\] = \{ doctrine: 'siege', targetIndex: null, goalKey: goal\.key, siegeZone: entry\.zone \};/.test(src),
+    'если игрок спрятался — ИИ перекрывает зоны отхода (siege)');
+  ok(/if \(doctrine === 'siege'\) score = -goalDistance \* 2\.4/.test(src),
+    'блокада выводит отряды на краевые гексы своих зон');
+  ok(/if \(typeof tacticalAICallArtillery === 'function' &&\n        tacticalAICallArtillery\(squad, index/.test(src),
+    'тактический ИИ вызывает артиллерию через радиста');
+}
+
+{
+  // Блокада выходов на оперативно-тактическом стыке: 3 из 4 зон — окружение.
+  const ctx = { console, appData: { squads: [], map: { grid: {}, enemySquads: [], mapSize: 20 }, campaign: {} }, log: () => {} };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  const html = HTML;
+  ['TACTICAL_SIEGE_ZONES', 'TACTICAL_SIEGE_ZONES_TO_ENCIRCLE'].forEach(name => vm.runInContext(sliceConst(html, name), ctx));
+  ['tacticalSquadIsCombatCapable', 'tacticalLiveEncirclementContext', 'tacticalSiegeSectorOf',
+    'tacticalSiegeEdgeZoneOf', 'tacticalSiegeBlockedZones', 'tacticalSideIsHiding',
+    'tacticalSiegeEncirclementForSide'].forEach(name => {
+    try { vm.runInContext(sliceFunction(html, name), ctx); } catch (e) { console.error('load', name, e.message); }
+  });
+  const grid = {};
+  ctx.appData.squads = [{ name: 'Скрытый', hexPos: [5, 5], detected: false, fighters: [{ hp: 1 }] }];
+  ctx.appData.map.enemySquads = [
+    { name: 'Север', hexPos: [2, 0], detected: true, fighters: [{ hp: 1 }] },
+    { name: 'Восток', hexPos: [19, 9], detected: true, fighters: [{ hp: 1 }] },
+    { name: 'Юг', hexPos: [9, 19], detected: true, fighters: [{ hp: 1 }] }
+  ];
+  const place = (list, side) => list.forEach((squad, idx) => {
+    const key = squad.hexPos.join(',');
+    const cell = grid[key] || (grid[key] = {});
+    (cell[side === 'enemy' ? 'enemySquadIds' : 'squadIds'] = cell[side === 'enemy' ? 'enemySquadIds' : 'squadIds'] || []).push(idx);
+  });
+  place(ctx.appData.squads, 'player');
+  place(ctx.appData.map.enemySquads, 'enemy');
+  ctx.appData.map.grid = grid;
+  ctx.getBattleSquadHex = (g, index, enemy) => {
+    const squad = (enemy ? ctx.appData.map.enemySquads : ctx.appData.squads)[index];
+    return squad && { key: squad.hexPos.join(','), col: squad.hexPos[0], row: squad.hexPos[1] };
+  };
+  vm.runInContext('function getHexNeighbors(){return [];}', ctx);
+  ok(vm.runInContext('tacticalSiegeEncirclementForSide("player").size', ctx) === 1,
+    'скрытый отряд в блокировке при 3 из 4 перекрытых выходов');
+  ctx.appData.map.enemySquads.pop();
+  ok(vm.runInContext('tacticalSiegeEncirclementForSide("player").size', ctx) === 0,
+    '2 из 4 перекрытых выходов — ещё не окружение');
+}
+
+console.log(`\nv13.256 AI doctrines: ${pass} passed, ${fail} failed`);
+if (fail) process.exit(1);

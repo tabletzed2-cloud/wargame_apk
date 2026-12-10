@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.255 — offline enemy visibility follows detection rules.
+// ⚡ BUILD-МАРКЕР: v13.256 — offline enemy visibility follows detection rules.
 (function () {
   'use strict';
 
@@ -1878,10 +1878,13 @@
     if (c && c.online) return !(typeof onlineEnemyVisible === 'function' && !onlineEnemyVisible(enemy));
     return typeof opEnemyVisibleToPlayer !== 'function' || opEnemyVisibleToPlayer(enemy);
   }
+  // ⚡ v13.256: огонь ПО ГОТОВНОСТИ у всех подразделений ограничен зоной
+  //    видимости (3 гекса). Штатная дальность орудия (4/10 гексов) работает
+  //    только через приказ «🎯 Обстрелять гекс» с выбранной длительностью —
+  //    там батарея бьёт навесом по площади, а не «сама открывает огонь»
+  //    по цели, которую не видит.
   function operationalWeaponRange(unit) {
-    if (typeof isMediumArtillery === 'function' && isMediumArtillery(unit)) {
-      return (typeof operationalMediumArtilleryRange === 'function') ? operationalMediumArtilleryRange(unit) : 10;
-    }
+    if (typeof operationalFireAtWillRange === 'function') return operationalFireAtWillRange(unit);
     return 3;
   }
   function executeOperationalTargetOrder(unit, order) {
