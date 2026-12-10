@@ -37,6 +37,45 @@ const SCENARIOS = [
     defender: {faction: 'A.I.R.F.', units: ['infantry_platoon'], molotov: true}}
 ];
 
+// ⚡ v13.256 (итерация 11, измерение баланса п.1): ИСХОД БОЯ.
+//    Раньше отчёт писал только потери, и понять, кто выиграл, было нельзя: два
+//    прогона с одинаковыми потерями могли кончиться по-разному. Без счёта побед
+//    нельзя ни поставить базовую линию, ни утверждать, что правка ИИ не
+//    сдвинула баланс.
+//    Правило простое и симметричное: победитель — сторона, у которой остались
+//    боеспособные отряды; остались обе — сравниваем долю сохранённых бойцов
+//    (урон за фазы считается одинаково для обеих сторон, так что это честно);
+//    Разница в пределах 15 процентных пунктов — ничья, иначе случайные броски выдавали бы
+//    «победу» там, где бой шёл на равных.
+function duelSurvivors(list) {
+  return (list || []).filter(s => s && !s.destroyed && !s.gone && Number(s.fighters) > 0);
+}
+function duelOutcome(startA, startB, endA, endB) {
+  const total = list => (list || []).reduce((n, s) => n + Math.max(0, Number(s.fighters) || 0), 0);
+  const a0 = total(startA), b0 = total(startB);
+  const a1 = total(duelSurvivors(endA)), b1 = total(duelSurvivors(endB));
+  const aAlive = duelSurvivors(endA).length, bAlive = duelSurvivors(endB).length;
+  const shareA = a1 / Math.max(1, a0), shareB = b1 / Math.max(1, b0);
+  let winner = 'draw', reason = '';
+  if (aAlive > 0 && bAlive === 0) { winner = 'A'; reason = 'Обороняющийся уничтожен'; }
+  else if (bAlive > 0 && aAlive === 0) { winner = 'B'; reason = 'Атакующий уничтожен'; }
+  else if (aAlive === 0 && bAlive === 0) { winner = 'draw'; reason = 'Обе стороны выбиты'; }
+  else {
+    const diff = shareB - shareA; // >0 — лучше сохранился атакующий? нет: shareA — оборона
+    if (Math.abs(shareA - shareB) < 0.15) { winner = 'draw'; reason = `Ничья: сохранились ${Math.round(shareA * 100)}% против ${Math.round(shareB * 100)}%`; }
+    else if (shareA > shareB) { winner = 'A'; reason = `Обороняющийся сохранил ${Math.round(shareA * 100)}% бойцов против ${Math.round(shareB * 100)}%`; }
+    else { winner = 'B'; reason = `Атакующий сохранил ${Math.round(shareB * 100)}% бойцов против ${Math.round(shareA * 100)}%`; }
+  }
+  return { winner, reason, attackers0: a0, attackers1: a1, defenders0: b0, defenders1: b1,
+    attackersAlive: aAlive, defendersAlive: bAlive,
+    attackersShare: Number(shareA.toFixed(3)), defendersShare: Number(shareB.toFixed(3)) };
+}
+const DUEL_TALLY = { A: 0, B: 0, draw: 0 };
+// Чистые функции отчёта экспортируются для регрессии: считать исход можно
+// без браузера, и это единственная часть дуэли, которую можно проверить в CI.
+module.exports = { duelOutcome, duelSurvivors };
+if (require.main !== module) return;
+
 (async () => {
   const server = http.createServer((req, res) => {
     const file = path.resolve(root, '.' + (req.url.split('?')[0] === '/' ? '/index.html' : decodeURIComponent(req.url.split('?')[0])));
@@ -160,6 +199,7 @@ const SCENARIOS = [
           return {phases, startA, startB, endA: end(appData.squads), endB: end(appData.map.enemySquads), stats, logs: allLogs};
         }, {sc, rounds: ROUNDS});
         result.errors = errors;
+        result.outcome = duelOutcome(startA, startB, result.endA, result.endB);
         if (process.env.AI_DUEL_LOG) fs.writeFileSync(path.join(root, 'node_modules', `ai-duel-${sc.id}-${run}.log`), result.logs.join('\n'));
         delete result.logs;
         runs.push(result);
@@ -180,19 +220,29 @@ const SCENARIOS = [
         return s;
       };
       const A = agg('A'), B = agg('B');
+      const tally = runs.reduce((acc, r) => { acc[r.outcome.winner] = (acc[r.outcome.winner] || 0) + 1; return acc; },
+        { A: 0, B: 0, draw: 0 });
+      DUEL_TALLY.A += tally.A; DUEL_TALLY.B += tally.B; DUEL_TALLY.draw += tally.draw;
       const st = runs.reduce((acc, r) => { Object.keys(r.stats).forEach(k => acc[k] = (acc[k] || 0) + r.stats[k]); return acc; }, {});
       const pct = (a, b) => b ? Math.round(100 * (b - a) / b) + '%' : '—';
       const line = `\n=== ${sc.title} (${RUNS}×${ROUNDS} раундов) ===\n` +
         `  Атакующий: потери бойцов ${pct(A.fighters1, A.fighters0)} (${A.fighters0}→${A.fighters1}), техника выбита ${A.armorLost}/${A.armor0}, обездвижена ${A.armorImmob}, отошло отрядов ${A.squadsGone}\n` +
         `  Обороняющийся: потери бойцов ${pct(B.fighters1, B.fighters0)} (${B.fighters0}→${B.fighters1}), техника выбита ${B.armorLost}/${B.armor0}, обездвижена ${B.armorImmob}, отошло отрядов ${B.squadsGone}\n` +
+        `  Исход: атакующий ${tally.B}, обороняющийся ${tally.A}, ничья ${tally.draw} из ${runs.length}\n` +
+        `  ${runs.map((r, i) => `прогон ${i + 1}: ${r.outcome.winner} (${r.outcome.reason})`).join('; ')}\n` +
         `  События: ${JSON.stringify(st)}; фаз сыграно: ${runs.map(r => r.phases).join(', ')}` +
         (runs.some(r => r.errors.length) ? `\n  ⚠️ Ошибки страницы: ${[...new Set(runs.flatMap(r => r.errors))].slice(0, 5).join(' | ')}` : '');
       console.log(line);
-      summary.push({id: sc.id, A, B, events: st, runs});
+      summary.push({id: sc.id, A, B, events: st, tally,
+        outcomes: runs.map(r => r.outcome), runs});
     }
   } finally {
     if (browser) await browser.close();
     server.close();
+  }
+  if (summary.length > 1) {
+    const total = DUEL_TALLY.A + DUEL_TALLY.B + DUEL_TALLY.draw;
+    console.log(`\n=== ИГОГО: атакующий ${DUEL_TALLY.B}, обороняющийся ${DUEL_TALLY.A}, ничья ${DUEL_TALLY.draw} из ${total} ===`);
   }
   const out = path.join(root, 'node_modules', 'ai-duel-report.json');
   try { fs.writeFileSync(out, JSON.stringify(summary, null, 2)); console.log(`\nПодробности: ${path.relative(root, out)}`); } catch (e) {}
