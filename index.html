@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.254 — операция</title>
+  <title>Боевой модуль v13.255 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -23,7 +23,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.254</h1>
+    <h1>⚔️ Боевой модуль v13.255</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -42,7 +42,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.254</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.255</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -103,7 +103,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.254 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.255 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -771,7 +771,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.254';
+var APP_VERSION = 'v13.255';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -2011,15 +2011,15 @@ function startFreshCampaignProgress() {
 function openCampaign() {
   console.log('openCampaign вызвана');
   inStandaloneBattle = false; // ⚡ v13.045 (R30): контекст карт — кампания
-  // ⚡ v13.086: «Компания» всегда ведёт к выбору сценария и фракции.
-  //    Продолжение текущей кампании — отдельная кнопка на этом экране.
+  // ⚡ v13.255: «Кампания» ведёт к экрану карты мира с каталогом кампаний.
+  //    Продолжение текущей кампании и «Быстрый старт» — на этом экране.
   showOnlyAppScreen('campaignApp');
 
   // Скрываем карту и ростер
   document.getElementById('campaignMapScreen').style.display = 'none';
   document.getElementById('battalionRosterScreen').style.display = 'none';
 
-  showScenarioSelection();
+  showCampaignWorldMap();
 }
 
 function closeCampaign() {
@@ -3066,6 +3066,129 @@ if (opt.templates) {
 
   return battalion;
 }
+// ⚡ v13.255: экран запуска кампании — карта мира + каталог кампаний.
+//    Поток: карта мира → выбор кампании → выбор фракции → интро-экран фракции
+//    → выбор сценария → сбор батальона. «Продолжить» и «Быстрый старт»
+//    сохранены для backward-compat.
+function showCampaignWorldMap() {
+  document.getElementById('campaignMapScreen').style.display = 'none';
+  document.getElementById('battalionRosterScreen').style.display = 'none';
+  const container = document.getElementById('campaignContent');
+  const defs = (typeof CAMPAIGN_DEFS !== 'undefined' && CAMPAIGN_DEFS) ? CAMPAIGN_DEFS : {};
+  const ids = Object.keys(defs);
+
+  // ⚡ v13.086: незавершённая кампания — кнопка «Продолжить» (поведение прежнее)
+  const resumeHtml = campaignCanResume()
+    ? `<div style="margin-bottom:12px;"><button class="menu-btn" style="background:#27ae60;" onclick="returnToCampaignFromMenu()">▶️ Продолжить текущую кампанию</button>
+       <p style="color:#aaa; font-size:0.85em;">Выбор кампании ниже начнёт новую кампанию и сбросит прогресс текущей.</p></div>`
+    : '';
+  // ⚡ v13.226: «Быстрый старт» — вариант новой кампании (поведение прежнее)
+  const quickHtml = `<div style="margin-bottom:12px;"><button class="menu-btn" id="btnQuickStartScenario" style="background:#27ae60; font-weight:700;" onclick="quickStartCampaign()">⚡ Быстрый старт</button>
+       <p style="color:#aaa; font-size:0.85em;">Валенсия за BeVe с рекомендуемыми поддержками — сразу на карту расстановки.</p></div>`;
+
+  // Карта мира — артельное изображение (первой кампании)
+  const firstDef = ids.length ? defs[ids[0]] : null;
+  const worldMapSrc = (firstDef && firstDef.worldMap) ? firstDef.worldMap : 'images/campaign-world-map.png';
+  const worldMapHtml = `<img class="campaign-world-map" src="${worldMapSrc}" alt="Карта мира">`;
+
+  // Карточки кампаний: название + точное описание, клик — выбор фракции
+  const cardsHtml = ids.map(id => {
+    const c = defs[id];
+    return `
+    <div class="campaign-world-card" onclick="showCampaignFactionSelection('${id}')">
+      <h2>${c.name}</h2>
+      <div class="campaign-world-desc">${c.description}</div>
+      <p><em>Нажмите, чтобы выбрать кампанию</em></p>
+    </div>`;
+  }).join('');
+
+  container.innerHTML = `
+    <h3>Кампании</h3>
+    ${resumeHtml}
+    ${quickHtml}
+    ${worldMapHtml}
+    ${cardsHtml}
+  `;
+}
+
+// ⚡ v13.255: выбор фракции для кампании (A.I.R.F. / BeVe) — модель showScenarioDetails.
+function showCampaignFactionSelection(campaignId) {
+  document.getElementById('campaignMapScreen').style.display = 'none';
+  document.getElementById('battalionRosterScreen').style.display = 'none';
+  const container = document.getElementById('campaignContent');
+  const def = (typeof CAMPAIGN_DEFS !== 'undefined' && CAMPAIGN_DEFS && CAMPAIGN_DEFS[campaignId])
+    ? CAMPAIGN_DEFS[campaignId] : null;
+  if (!def) { showCampaignWorldMap(); return; }
+
+  container.innerHTML = `
+    <h2>${def.name} — выберите фракцию</h2>
+    <div style="display:flex; gap:20px; justify-content:center;">
+      <div class="faction-card" onclick="showCampaignIntro('${campaignId}', 'BeVe')">
+        <img src="images/BeVe/BeVe.png" alt="BeVe">
+        <div class="faction-name">BeVe (Бенелюкс)</div>
+      </div>
+      <div class="faction-card" onclick="showCampaignIntro('${campaignId}', 'A.I.R.F.')">
+        <img src="images/AIRF/AIRF.png" alt="AIRF">
+        <div class="faction-name">A.I.R.F. (Революционный фронт)</div>
+      </div>
+    </div>
+    ${factionBonusHtml('BeVe')}
+    ${factionBonusHtml('A.I.R.F.')}
+    <button onclick="showCampaignWorldMap()" style="background:#555; margin-top:14px;">← Назад к карте мира</button>
+  `;
+}
+
+// ⚡ v13.255: интро-экран кампании для фракции — фракционное искусство
+//    (BeVe → images/campaign-intro-beve.png, A.I.R.F. → images/campaign-intro-airf.png)
+//    плюс список доступных сценариев (пока только первый — «Сражение у озера Валенсия»).
+function showCampaignIntro(campaignId, faction) {
+  document.getElementById('campaignMapScreen').style.display = 'none';
+  document.getElementById('battalionRosterScreen').style.display = 'none';
+  const container = document.getElementById('campaignContent');
+  const def = (typeof CAMPAIGN_DEFS !== 'undefined' && CAMPAIGN_DEFS && CAMPAIGN_DEFS[campaignId])
+    ? CAMPAIGN_DEFS[campaignId] : null;
+  if (!def) { showCampaignWorldMap(); return; }
+
+  const factionName = faction === 'BeVe' ? 'BeVe (Бенелюкс)' : 'A.I.R.F. (Революционный фронт)';
+  // Задача фракции (текст прежнего брифинга selectCampaignFaction)
+  const taskText = faction === 'BeVe'
+    ? 'Главная задача: Не допустить прорыв противника к перекрестку дорог Валенсия-Гиугуэ до 22:00 16.09.1941.'
+    : 'Главная задача: Перерезать дорогу на Валенсию от Гиугуэ и занять перекрестку дорог Валенсия-Гиугуэ до 22:00 16.09.1941.';
+  const art = (def.introArt && def.introArt[faction]) ? def.introArt[faction] : null;
+  const artHtml = art ? `<img class="campaign-intro-art" src="${art}" alt="Интро фракции ${faction}">` : '';
+
+  // Доступные сценарии — только разблокированные из каталога
+  const missions = (def.missions || []).filter(m => m && m.unlocked);
+  const missionsHtml = missions.length
+    ? missions.map(m => `
+    <div class="campaign-mission-card" onclick="startCampaignScenario('${campaignId}', '${faction}', '${m.id}')">
+      <div class="mission-name">${m.name}</div>
+      <div class="mission-state">Доступен</div>
+      <p><em>Нажмите, чтобы выбрать сценарий</em></p>
+    </div>`).join('')
+    : '<p>Нет доступных сценариев.</p>';
+
+  container.innerHTML = `
+    <h2>${def.name} — ${factionName}</h2>
+    <p><strong>Задача:</strong> ${taskText}</p>
+    ${artHtml}
+    <h3>Доступные сценарии</h3>
+    ${missionsHtml}
+    <button onclick="showCampaignFactionSelection('${campaignId}')" style="background:#555; margin-top:14px;">← Назад к выбору фракции</button>
+  `;
+}
+
+// ⚡ v13.255: запуск сценария кампании для выбранной фракции.
+//    selectScenario загружает карту местности, затем — сбор батальона фракции
+//    (фракционный экран уже пройдён, повторный выбор фракции не нужен).
+function startCampaignScenario(campaignId, faction, scenarioId) {
+  try {
+    selectScenario(scenarioId, { keepProgress: false, onMapReady: function () {
+      startBattalionAssembly(faction);
+    }});
+  } catch (e) { console.warn('startCampaignScenario:', e); }
+}
+
 function showScenarioSelection() {
   // Скрываем карту и ростер
   document.getElementById('campaignMapScreen').style.display = 'none';
@@ -44647,11 +44770,11 @@ function returnToCampaignFromMenu() {
       try { onlineEnsureSubscribed(); } catch (e) { console.warn('onlineEnsureSubscribed:', e.message); }
   }
   showOnlyAppScreen('campaignApp');
-  // Показываем карту операции или экран выбора сценария в зависимости от этапа
+  // Показываем карту операции или экран запуска кампании (карта мира) в зависимости от этапа
   if (appData.campaign.battalions.player) {
     showOperationalMap();
   } else {
-    showScenarioSelection();
+    showCampaignWorldMap();
   }
 }
 function showCurrentMapParams() {
@@ -52631,7 +52754,7 @@ async function onlineCreateRoom() {
     for (let attempt = 0; attempt < 5; attempt++) {
       const code = onlineGenCode(), ref = db.collection('matches').doc(code);
       try {
-        await onlineCreateRoomRecord(db, ref, {code, status:'lobby', gameMode:'campaign', scenario:'valencia', currentTurn:1,
+        await onlineCreateRoomRecord(db, ref, {code, status:'lobby', gameMode:'campaign', campaign:'libertador', scenario:'valencia', currentTurn:1,
           players:{p1:{id:playerId,name:'Игрок 1',faction:null,supportIds:[],ready:false,placed:false},p2:null},
           state:null,events:[]});
       } catch (error) {
@@ -52713,8 +52836,14 @@ function renderOnlineLobby() {
     const isHost = (ONLINE.role === 'p1');
 
     if (m.status === 'lobby') {
-        const scenOpts = Object.keys(SCENARIO_OP_MAP_SETTINGS || { valencia: {} }).map(id =>
-            `<option value="${id}" ${m.scenario === id ? 'selected' : ''}>${id === 'valencia' ? 'Валенсия (озеро)' : id}</option>`).join('');
+        // ⚡ v13.255: онлайн-аналог порядка старта кампании — кампания → сценарий → фракция.
+        const campDefs = (typeof CAMPAIGN_DEFS !== 'undefined' && CAMPAIGN_DEFS) ? CAMPAIGN_DEFS : {};
+        const campOpts = Object.keys(campDefs).map(id =>
+            `<option value="${id}" ${m.campaign === id ? 'selected' : ''}>${campDefs[id].name}</option>`).join('');
+        const curCamp = (m.campaign && campDefs[m.campaign]) ? m.campaign : (Object.keys(campDefs)[0] || 'libertador');
+        const missions = (campDefs[curCamp] && campDefs[curCamp].missions) ? campDefs[curCamp].missions : [];
+        const scenOpts = missions.map(mission =>
+            `<option value="${mission.id}" ${m.scenario === mission.id ? 'selected' : ''}>${mission.name}</option>`).join('');
         const factionOpts = ['BeVe', 'A.I.R.F.'].map(f =>
             `<option value="${f}" ${(me && me.faction === f) ? 'selected' : ''}>${f === 'BeVe' ? 'BeVe (Бенелюкс)' : 'A.I.R.F. (Революционный фронт)'}</option>`).join('');
         const supports = (me && me.faction) ? ((BATTALION_PRESETS[me.faction] || {}).supportOptions || []) : [];
@@ -52743,6 +52872,8 @@ function renderOnlineLobby() {
             <div style="font-size:2.4rem; letter-spacing:0.45em; color:#f1c40f; font-weight:bold;">${m.code}</div>
           </div>
           ${typeof onlineGameModeControl === 'function' ? onlineGameModeControl(m,isHost) : ''}
+          <label style="color:#aaa;">Кампания ${isHost ? '' : '(выбирает создатель комнаты)'}:</label>
+          <select id="onlineCampaign" ${isHost ? '' : 'disabled'} onchange="onlineSetCampaign(this.value)" style="width:100%; background:#444; color:#fff; border-radius:6px; padding:6px;">${campOpts}</select>
           <label style="color:#aaa;">Сценарий ${isHost ? '' : '(выбирает создатель комнаты)'}:</label>
           <select id="onlineScenario" ${isHost ? '' : 'disabled'} onchange="onlineSetScenario(this.value)" style="width:100%; background:#444; color:#fff; border-radius:6px; padding:6px;">${scenOpts}</select>
           <label style="display:block; margin-top:10px; color:#aaa;">Ваша фракция:</label>
@@ -52841,6 +52972,19 @@ function onlineCheckMatchProgress() {
 function onlineSetScenario(v) {
     if (ONLINE.role !== 'p1' || !ONLINE.docRef) return;
     ONLINE.docRef.update({ scenario: v }).catch(e => alert(e.message));
+}
+
+// ⚡ v13.255: выбор кампании хостом — сценарий переключается на первую
+//    миссию выбранной кампании (порядок: кампания → сценарий → фракция).
+function onlineSetCampaign(v) {
+    if (ONLINE.role !== 'p1' || !ONLINE.docRef) return;
+    const campDefs = (typeof CAMPAIGN_DEFS !== 'undefined' && CAMPAIGN_DEFS) ? CAMPAIGN_DEFS : {};
+    const def = campDefs[v];
+    const firstMission = (def && def.missions && def.missions.length) ? def.missions[0].id : null;
+    ONLINE.docRef.update({
+      campaign: v,
+      scenario: firstMission || v
+    }).catch(e => alert(e.message));
 }
 
 function onlineSetFaction(v) {
