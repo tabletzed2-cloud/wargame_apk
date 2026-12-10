@@ -15636,6 +15636,10 @@ function opShotLinesCurrent() {
 //    была огневая точка» на OP_FIRE_MEMORY_TURNS ходов. Это честный аналог
 //    того, что видит живой командир: вспышки выстрелов и донесения соседей.
 const OP_FIRE_MEMORY_TURNS = 4;
+// ⚡ v13.256 (п.3): сколько ходов потерянный контакт остаётся целью для навесного
+// огня по месту. Свежее всего стрелят по свежим записям: через два хода гекс
+// уже ничего не говорит о текущем положении противника.
+const OP_AI_CONTACT_FIRE_AGE = 2;
 function noteEnemyAIFireMemory(shooter) {
     try {
         const camp = appData && appData.campaign;
@@ -38295,7 +38299,24 @@ function planEnemyArtilleryFire() {
         //    которого недавно стреляли, остаётся подозрительной огневой
         //    точкой даже после того, как отряд ушёл в тень.
         const bestVisible = candidates[0] ? candidates[0].score : -Infinity;
-        const memoryTarget = remembered.map(entry => {
+        // ⚡ v13.256 (п.3): контакты, потерянные из виду, тоже остаются целями для
+        //    навесного огня: это не стрельба «по невидимому отряду», а обстрел
+        //    места, где противника видели недавно. Урон по-прежнему получают
+        //    только обнаруженные отряды (resolveOperationalAreaFire фильтрует detected === true).
+        let lostContacts = [];
+        if (typeof operationalAIKnownContactHexes === 'function') {
+            try { lostContacts = operationalAIKnownContactHexes(OP_AI_CONTACT_FIRE_AGE); } catch (e) { lostContacts = []; }
+        }
+        const memoryTarget = lostContacts.map(entry => {
+            const distance = getOpHexDistance(art.col, art.row, entry.col, entry.row);
+            if (distance > range) return null;
+            if (typeof isHexInPlayableArea === 'function' && !isHexInPlayableArea(campaign.scenario, entry.col, entry.row)) return null;
+            const cell = grid[entry.key] || (grid[entry.key] = { types: ['grass'], markers: [] });
+            if (cell.areaFire || fireHexes.has(entry.key)) return null;
+            return { key: entry.key, col: entry.col, row: entry.row, group: [], distance, contact: true,
+                score: 2.6 + entry.strength * 0.2 - entry.age * 1.2 - distance * 0.2, remembered: true };
+        }).filter(Boolean).sort((a, b) => b.score - a.score || a.distance - b.distance)[0] || null;
+        const fireMemoryTarget = remembered.map(entry => {
             const distance = getOpHexDistance(art.col, art.row, entry.col, entry.row);
             if (distance > range) return null;
             if (typeof isHexInPlayableArea === 'function' && !isHexInPlayableArea(campaign.scenario, entry.col, entry.row)) return null;
@@ -38304,7 +38325,10 @@ function planEnemyArtilleryFire() {
             return { key: entry.key, col: entry.col, row: entry.row, group: [], distance,
                 score: 3.2 + entry.score - distance * 0.2, remembered: true };
         }).filter(Boolean).sort((a, b) => b.score - a.score || a.distance - b.distance)[0] || null;
-        const chosen = (!candidates[0] || (memoryTarget && memoryTarget.score > bestVisible)) ? memoryTarget : candidates[0];
+        // Объединяем два источника памяти: контакты штаба и память об огне.
+        const rememberedTarget = [memoryTarget, fireMemoryTarget].filter(Boolean)
+            .sort((a, b) => b.score - a.score || a.distance - b.distance)[0] || null;
+        const chosen = (!candidates[0] || (rememberedTarget && rememberedTarget.score > bestVisible)) ? rememberedTarget : candidates[0];
         if (!chosen) return;
         const cell = grid[chosen.key];
         fireHexes.add(chosen.key);
@@ -38342,7 +38366,11 @@ function planEnemyArtilleryFire() {
         planned++;
         if (chosen.remembered && art.enemyAIMemoryLoggedTurn !== turn) {
             art.enemyAIMemoryLoggedTurn = turn;
-            try { log('🎯 Артиллерия противника: огонь по запомненной огневой точке на гексе ' + chosen.key + ' — там недавно стреляли.'); } catch (e) {}
+            try {
+                log(chosen.contact
+                    ? '🎯 Артиллерия противника: обстрел гекса ' + chosen.key + ' — там недавно был контакт.'
+                    : '🎯 Артиллерия противника: огонь по запомненной огневой точке на гексе ' + chosen.key + ' — там недавно стреляли.');
+            } catch (e) {}
         }
         if (art.enemyAIFireStreak >= 2) operationalAIRepositionEnemyArtillery(art, ours, grid);
     });

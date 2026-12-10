@@ -150,6 +150,42 @@ test('залп батареи ИИ списывает снаряды', () => {
   assert.ok(spent[0].shots > 0 && spent[0].shots <= 5, `списано ${spent[0].shots} снарядов`);
 });
 
+// ── 6. Обстрел по свежему потерянному контакту ──
+//    Артиллерия может накрыть место, где отряд видели недавно: это не стрельба
+//    по невидимой цели, а обстрел района. Урон получат только обнаруженные.
+test('артиллерия накрывает гекс свежего потерянного контакта', () => {
+  const campaign = scenario({
+    opUnits: [{ name: 'Наш взвод', col: 9, row: 9, detected: true, squads: [{ fighters: [{ hp: 1 }] }] }]
+  });
+  const ctx = artillerySandbox(campaign, {
+    OP_AI_CONTACT_FIRE_AGE: 2,
+    operationalAIKnownContactHexes: () => [
+      { key: '5,5', col: 5, row: 5, age: 0, strength: 4, state: 'lost', kind: 'пехотный взвод' }
+    ]
+  });
+  ctx.operationalAIScenarioObjectiveHexes = () => [];
+  ctx.planEnemyArtilleryFire();
+  assert.ok(campaign.opMapGrid['5,5'] && campaign.opMapGrid['5,5'].areaFire, 'обстрел лёг по гексу контакта');
+  assert.ok(ctx.logs.some(line => /недавно был контакт/.test(line)), 'в логе объяснён обстрел по контакту');
+});
+
+// ── 7. Видимая цель приоритетнее протухшего контакта ──
+test('видимая цель важнее старого контакта', () => {
+  const campaign = scenario({
+    opUnits: [{ name: 'Наш взвод', col: 3, row: 1, detected: true, squads: [{ fighters: [{ hp: 1 }] }] }]
+  });
+  const ctx = artillerySandbox(campaign, {
+    OP_AI_CONTACT_FIRE_AGE: 2,
+    operationalAIKnownContactHexes: () => [
+      { key: '6,6', col: 6, row: 6, age: 2, strength: 1, state: 'lost', kind: 'отряд' }
+    ]
+  });
+  ctx.operationalAIScenarioObjectiveHexes = () => [];
+  ctx.planEnemyArtilleryFire();
+  assert.ok(campaign.opMapGrid['3,1'] && campaign.opMapGrid['3,1'].areaFire, 'огонь по видимой цели');
+  assert.ok(campaign.opMapGrid['6,6'].areaFire === undefined, 'старый контакт не обстрелян');
+});
+
 console.log(failed.length
   ? `\nFAIL: ${failed.length} из ${n + failed.length}\n` + failed.map(line => ' - ' + line).join('\n')
   : `\nPASS: ${n} проверок честной артиллерии ИИ.`);

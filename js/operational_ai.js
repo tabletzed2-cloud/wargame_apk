@@ -119,6 +119,124 @@ function operationalAIEnsureStrategy() {
     return campaign.enemyAIDoctrine;
 }
 
+// ⚡ v13.256 (п.3 обзора): РЕЕСТР КОНТАКТОВ ИИ.
+//    Раньше противник «забывал» отряд игрока в тот же ход, как тот уходил в
+//    тень: оставалась только память об огне (гекс, откуда стреляли) и больше
+//    ничего. Теперь ИИ ведёт журнал известных контактов, как живой штаб:
+//    где и когда отряд видели, что это было и насколько сильным он выглядел.
+//    Записи стареют и через OPERATIONAL_AI_CONTACT_MEMORY_TURNS ходов
+//    удаляются, а потерянный контакт переводит разведку в «проверить
+//    последнее известное место».
+//
+//    ЧЕСТНОСТЬ: в реестр попадают только те отряды, которые сторона ИИ
+//    реально обнаружила (detected === true). Позиции в тумане не читаются,
+//    реестр не даёт права стрелять по невидимой цели — он задаёт только
+//    точку, куда идти проверять. Протухший контакт — это «здесь были», а не
+//    «здесь стоят».
+const OPERATIONAL_AI_CONTACT_MEMORY_TURNS = 4;   // сколько ходов помним потерянный контакт
+const OPERATIONAL_AI_CONTACT_RECON_PRIORITY = 8; // разведке есть смысл идти проверять
+const OPERATIONAL_AI_CONTACT_LINE_PRIORITY = 4;  // линейным взводам — только если дел нет
+
+function operationalAIContactKey(unit) {
+    if (!unit) return null;
+    const name = String(unit.name || '').trim();
+    if (name) return name;
+    if (unit.id !== undefined && unit.id !== null) return `id:${unit.id}`;
+    return null;
+}
+
+// Что штаб записывает о контакте: тип, роль, броня, примерная сила.
+function operationalAIContactSnapshot(unit, turn) {
+    let strength = 0;
+    try { strength = typeof operationalAIUnitStrength === 'function' ? operationalAIUnitStrength(unit) : 0; } catch (e) { strength = 0; }
+    let kind = String(unit.type || '');
+    try { if (typeof opUnitKindLabel === 'function') kind = opUnitKindLabel(unit); } catch (e) {}
+    return {
+        id: operationalAIContactKey(unit),
+        type: String(unit.type || ''),
+        kind,
+        role: typeof operationalAIRole === 'function' ? operationalAIRole(unit) : 'infantry',
+        armored: typeof isArmoredUnit === 'function' ? !!isArmoredUnit(unit) : false,
+        strength: Math.round(Number(strength) || 0),
+        lastHex: { col: Number(unit.col), row: Number(unit.row) },
+        lastTurn: Number(turn) || 1,
+        state: 'visible',
+        seenCount: 1
+    };
+}
+
+function operationalAIContactRegistry() {
+    const campaign = appData && appData.campaign;
+    if (!campaign) return null;
+    const faction = operationalAIEnemyFaction();
+    const scenario = campaign.scenario || null;
+    let registry = campaign.enemyAIKnownContacts;
+    if (!registry || registry.version !== 1 || registry.scenario !== scenario || registry.faction !== faction) {
+        registry = campaign.enemyAIKnownContacts = { version: 1, scenario, faction, records: {} };
+    }
+    if (!registry.records || typeof registry.records !== 'object') registry.records = {};
+    return registry;
+}
+
+// Обновление журнала по итогам хода: увиденное записывается, потерянное
+// помечается, старое и уничтоженное вычищается.
+function operationalAIUpdateKnownContacts(targets) {
+    const campaign = appData && appData.campaign;
+    const registry = operationalAIContactRegistry();
+    if (!campaign || !registry) return null;
+    const turn = Number(campaign.currentTurn) || 1;
+    const visible = (targets && targets.visible) || [];
+    const seenIds = new Set();
+    visible.forEach(unit => {
+        const id = operationalAIContactKey(unit);
+        if (!id) return;
+        seenIds.add(id);
+        const snapshot = operationalAIContactSnapshot(unit, turn);
+        const previous = registry.records[id];
+        registry.records[id] = {
+            ...snapshot,
+            seenCount: previous ? Math.max(1, Number(previous.seenCount) || 1) + 1 : 1,
+            firstTurn: previous && previous.firstTurn ? previous.firstTurn : turn
+        };
+    });
+    // Ранее виденные, но не видимые сейчас — «потерян», а не «исчез».
+    Object.keys(registry.records).forEach(id => {
+        const record = registry.records[id];
+        if (!record) { delete registry.records[id]; return; }
+        if (!seenIds.has(id) && record.state === 'visible') record.state = 'lost';
+        // Уничтоженный/сдавшийся отряд больше не контакт.
+        const source = (campaign.opUnits || []).find(unit => operationalAIContactKey(unit) === id);
+        if (source && (source.isDestroyed || source.isSurrendered)) { delete registry.records[id]; return; }
+        if (turn - (Number(record.lastTurn) || 0) > OPERATIONAL_AI_CONTACT_MEMORY_TURNS) delete registry.records[id];
+    });
+    const records = Object.keys(registry.records).length;
+    const lost = Object.keys(registry.records).filter(id => registry.records[id].state === 'lost').length;
+    return { records, lost, turn };
+}
+
+// Живые записи журнала в виде гексов: свежие и сильные — первыми.
+function operationalAIKnownContactHexes(maxAge) {
+    const campaign = appData && appData.campaign;
+    const registry = campaign && campaign.enemyAIKnownContacts;
+    if (!registry || !registry.records) return [];
+    const turn = Number(campaign.currentTurn) || 1;
+    const age = Math.max(1, Number(maxAge) || OPERATIONAL_AI_CONTACT_MEMORY_TURNS);
+    return Object.keys(registry.records).map(id => {
+        const record = registry.records[id];
+        if (!record || !record.lastHex) return null;
+        const col = Number(record.lastHex.col), row = Number(record.lastHex.row);
+        if (!Number.isFinite(col) || !Number.isFinite(row)) return null;
+        const live = Math.max(0, turn - (Number(record.lastTurn) || 0));
+        if (live > age) return null;
+        return {
+            contactId: id, key: `${col},${row}`, col, row, age: live,
+            state: record.state || 'lost', strength: Number(record.strength) || 0,
+            kind: record.kind || record.type || 'отряд', armored: !!record.armored,
+            role: record.role || 'infantry', lastTurn: Number(record.lastTurn) || 0
+        };
+    }).filter(Boolean).sort((a, b) => b.strength - a.strength || a.age - b.age);
+}
+
 function operationalAITargets() {
     const campaign = appData.campaign;
     const enemies = (campaign.opUnits || []).filter(unit => unit && !unit.isDestroyed && !unit.isSurrendered &&
@@ -133,7 +251,16 @@ function operationalAITargets() {
         (!obj.id || !campaign.objectiveProgress || !campaign.objectiveProgress.status || campaign.objectiveProgress.status[obj.id] !== 'completed'))
         .map(obj => ({ col: Number(obj.col), row: Number(obj.row), label: obj.label || 'цель кампании',
             objectiveId: obj.id, kind: obj.objectivePriority, objectiveType: obj.kind })) : [];
-    return { enemies, visible, objectives };
+    // ⚡ v13.256 (п.3): потерянные контакты — не цели для огня, а точки, куда
+    //    имеет смысл сходить на проверку. Гексы, где противник виден сейчас,
+    //    в список не попадают.
+    const remembered = operationalAIKnownContactHexes()
+        .filter(record => !visible.some(unit => Number(unit.col) === record.col && Number(unit.row) === record.row))
+        .map(record => ({ col: record.col, row: record.row, contactId: record.contactId,
+            lastKnown: true, age: record.age, strength: record.strength,
+            objectiveId: `contact:${record.contactId}`,
+            label: `Последнее известное место: ${record.kind} (${record.col},${record.row})` }));
+    return { enemies, visible, objectives, remembered };
 }
 
 // ⚡ v13.256: ОПЕРАТИВНАЯ ДОКТРИНА ИИ.
@@ -249,6 +376,16 @@ function operationalAIHexAcceptable(unit, col, row) {
         operationalAIHexNearRememberedFire(col, row, 2, 3)) {
         const ownHex = `${Number(unit.col)},${Number(unit.row)}`;
         if (ownHex !== key) return { ok: false, reason: 'remembered-fire' };
+    }
+    // ⚡ v13.256 (п.3): свежий потерянный контакт. Броня не въезжает на гекс,
+    //    где ход назад видели ПТО/танки: отряд мог залечь рядом. Это не чтение
+    //    тумана: место запомнено, стоит ли там кто-то сейчас — неизвестно.
+    if (armor && typeof operationalAIKnownContactHexes === 'function') {
+        const ownKey = `${Number(unit.col)},${Number(unit.row)}`;
+        const risky = operationalAIKnownContactHexes(1).some(contact => contact.state === 'lost' &&
+            (contact.armored || contact.role === 'anti_armor') &&
+            getOpHexDistance(contact.col, contact.row, Number(col), Number(row)) <= 2);
+        if (risky && ownKey !== key) return { ok: false, reason: 'recent-contact' };
     }
     return { ok: true, reason: '' };
 }
@@ -773,6 +910,15 @@ function operationalAIPlanAssignments(targets) {
             if (!best || score < best.score) best = { objective, route, score, planStep };
         };
         targets.objectives.forEach(objective => consider(objective, 0, null));
+        // ⚡ v13.256 (п.3): потерянный контакт — задача разведки. Штаб не
+        //    стреляет по пустому гексу, а посылает туда разведку: если противник
+        //    ушёл — точка закрыта, если стоит — он будет обнаружен и станет целью.
+        //    Линейным взводам это низкий приоритет: они идут туда, только если своих задач нет.
+        if (unitRole === 'recon' || unitRole === 'infantry' || unitRole === 'mobile') {
+            const contactPriority = unitRole === 'recon' ? OPERATIONAL_AI_CONTACT_RECON_PRIORITY : OPERATIONAL_AI_CONTACT_LINE_PRIORITY;
+            (targets.remembered || []).forEach(contact => consider({ col: contact.col, row: contact.row,
+                objectiveId: contact.objectiveId, kind: 'contact', label: contact.label, lastKnown: true }, contactPriority, null));
+        }
         if (unitRole === 'sapper') targets.visible.filter(target => target && !target.isDestroyed &&
             (isStaticOpUnit(target) || target.isDugIn || (typeof getOpHexTypes === 'function' && getOpHexTypes(target.col,target.row).some(type => /trenches|fortification|bunker/.test(String(type)))) || (target.squads || []).some(s => s && (s.fixedTacticalPosition || s.isDugIn || s.inTrench))))
             .forEach(target => consider({col:Number(target.col),row:Number(target.row),objectiveId:'sapper-fort-'+target.col+','+target.row,kind:'fortification',name:target.name},18,null));
@@ -813,7 +959,9 @@ function operationalAIPlanAssignments(targets) {
         //    reconAhead в задании): он вскрывает ПТО и ДОТы, а линейные взводы
         //    подтягиваются за ним. Тип приказа остаётся 'move' — исполнение
         //    идёт тем же маршем, меняется только порядок и приоритет.
-        const reconAhead = unitRole === 'recon' && !targets.visible.length && !!selected;
+        //    v13.256 (п.3): если видимых целей нет, но есть потерянный контакт,
+    //    разведка идёт проверять именно его последнее известное место.
+    const reconAhead = unitRole === 'recon' && !targets.visible.length && !!selected;
         const assignment = {
             unitName: unit.name, role: unitRole, objectiveId: selected ? selected.objectiveId : null, orderType,
             strategyId: doctrine ? doctrine.strategyId : null,
@@ -821,7 +969,8 @@ function operationalAIPlanAssignments(targets) {
             ...(selected && selected.strategyTask ? { planTarget: { col: selected.col, row: selected.row, id: selected.objectiveId,
                 taskKind: selected.taskKind || '' } } : {}),
             ...(best && best.planStep !== null && best.planStep !== undefined ? { planStep: best.planStep, routeId: selectedIsRoute ? routeTask.routeId : doctrine.strategyId } : {}),
-            ...(reconAhead ? { reconAhead: true } : {})
+            ...(reconAhead ? { reconAhead: true } : {}),
+            ...(selected && selected.lastKnown ? { verifyContact: true, lastKnownContactId: selected.objectiveId } : {})
         };
         unit.enemyAI = assignment;
         if (selected) objectiveUse[selected.objectiveId] = (objectiveUse[selected.objectiveId] || 0) + 1;
@@ -845,6 +994,7 @@ function operationalAIPlanAssignments(targets) {
         assignments,
         orders: assignments.map(assignment => ({ unitName: assignment.unitName, role: assignment.role,
             type: assignment.orderType || 'hold', objectiveId: assignment.objectiveId,
+            ...(assignment.verifyContact ? { verifyContact: true } : {}),
             target: assignment.targetHex ? { col: assignment.targetHex.col, row: assignment.targetHex.row } :
                 assignment.planTarget ? { col: assignment.planTarget.col, row: assignment.planTarget.row } : null,
             issuedTurn: Number(assignment.commandIssuedTurn) || Number(campaign.currentTurn) || 1,
@@ -1057,6 +1207,14 @@ function operationalAIImproveDefensivePosition(unit, doctrine, visibleTargets) {
     const cell = grid[key] || (grid[key] = { types: ['grass'], markers: [] });
     if (Array.isArray(cell)) grid[key] = { types: cell, markers: [] };
     if (!Array.isArray(grid[key].markers)) grid[key].markers = [];
+    // ⚡ v13.256 (п.3): не копать там, где только что видели противника. Если
+    //    отряд ушёл только что или виден с гекса, работа под огнём погубит взвод.
+    if ((visibleTargets || []).some(enemy => operationalAIUnitDistance(unit, enemy) <= 3)) return false;
+    if (typeof operationalAIKnownContactHexes === 'function') {
+        const shelled = operationalAIKnownContactHexes(1).some(contact => contact.state === 'lost' &&
+            getOpHexDistance(contact.col, contact.row, Number(unit.col), Number(unit.row)) <= 1);
+        if (shelled) return false;
+    }
     if (grid[key].markers.includes('trenches')) { unit.enemyAIDigProgress = 0; return false; }
     unit.enemyAIDigProgress = Number(unit.enemyAIDigProgress) || 0;
     unit.ap = 0;
@@ -1235,6 +1393,11 @@ function operationalAIRepositionArmor(unit, grid) {
         if (operationalAIHexUnderPlayerGuns(col, row, { range: OPERATIONAL_AI_ARMOR_STANDOFF + 1 })) return null;
         if (typeof operationalAIHexNearRememberedFire === 'function' &&
             operationalAIHexNearRememberedFire(col, row, 1, 2)) return null;
+        // ⚡ v13.256 (п.3): и не вставать в свежий след ПТО/танков противника.
+        if (typeof operationalAIKnownContactHexes === 'function' &&
+            operationalAIKnownContactHexes(1).some(contact => contact.state === 'lost' &&
+                (contact.armored || contact.role === 'anti_armor') &&
+                getOpHexDistance(contact.col, contact.row, col, row) <= 2)) return null;
         if (operationalAIHexFriendlyCount(key, unit) >= OPERATIONAL_AI_STACK_CAP_DECISIVE) return null;
         let route = [];
         try { route = getRouteToTarget(Number(unit.col), Number(unit.row), col, row, unit) || []; } catch (e) { return null; }
@@ -1497,6 +1660,10 @@ function processOfflineCampaignAI() {
     try { operationalAIEnsureEnemyCards(); } catch (e) { console.warn('Enemy AI card setup:', e && e.message); }
     const transportHandled = operationalAIProcessBtrTransports();
     const targets = operationalAITargets();
+    // ⚡ v13.256 (п.3): журнал контактов обновляется каждый оперативный ход:
+    //    видимое записывается, потерянное помечается, старое вычищается.
+    //    Планирование уже учитывает журнал в targets.remembered.
+    try { operationalAIUpdateKnownContacts(targets); } catch (e) { console.warn('Enemy AI contacts:', e && e.message); }
     const assignments = operationalAIPlanAssignments(targets);
     const assignmentByName = new Map(assignments.map(assignment => [assignment.unitName, assignment]));
     let moved = 0, fired = 0, improved = 0;
