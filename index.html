@@ -23471,19 +23471,43 @@ function tacticalAICallArtillery(squad, index, context) {
         const pos = getBattleSquadHex(appData.map.grid, idx, false);
         if (pos) occupiedKeys.add(pos.key);
     });
+    // ⚡ v13.256 (итерация 8): СВОИ ТОЖЕ ПОД СНАРЯДОМ.
+    //    Прежний комментарий утверждал «свои отделения не задеты», но это не так:
+    //    tacticalArtilleryHexOccupants возвращает ОБЕ стороны, а налёт бьёт по всем
+    //    damageable — включая свои отделения на гексе боя и на гексах сноса.
+    //    Теперь свои вычитаются из оценки гекса (свой штаб дороже цели — вес 1.6),
+    //    а если своих не меньше целей — вызов отменяется с объяснением в журнале.
+    const hexValue = entry => {
+        const target = entry.squad;
+        const living = ((target && target.fighters) || []).filter(f => f && f.hp > 0).length;
+        const armor = target && (target.armor || target.isVehicle) ? 1 : 0;
+        const hq = target && typeof tacticalIsHeadquartersSquad === 'function' && tacticalIsHeadquartersSquad(target) ? 3 : 0;
+        return living * 0.4 + armor * 3 + hq * 3;
+    };
     const ranked = Array.from(occupiedKeys).map(key => {
-        const list = tacticalArtilleryHexOccupants(key).filter(entry => entry.side === 'player');
-        const score = list.reduce((sum, entry) => {
-            const target = entry.squad;
-            const living = ((target && target.fighters) || []).filter(f => f && f.hp > 0).length;
-            const armor = target && (target.armor || target.isVehicle) ? 1 : 0;
-            const hq = target && typeof tacticalIsHeadquartersSquad === 'function' && tacticalIsHeadquartersSquad(target) ? 3 : 0;
-            return sum + living * 0.4 + armor * 3 + hq * 3;
-        }, 0);
-        return { key, score };
-    }).filter(item => item.score > 0).sort((a, b) => b.score - a.score);
+        const occupantsOfHex = tacticalArtilleryHexOccupants(key);
+        const score = occupantsOfHex.filter(entry => entry.side === 'player')
+            .reduce((sum, entry) => sum + hexValue(entry), 0);
+        const ownScore = occupantsOfHex.filter(entry => entry.side === 'enemy')
+            .reduce((sum, entry) => sum + hexValue(entry) * 1.6, 0);
+        return { key, score, ownScore };
+    }).filter(item => item.score > item.ownScore && item.score > 0)
+      .sort((a, b) => (b.score - b.ownScore) - (a.score - a.ownScore));
     const target = ranked[0];
-    if (!target || target.score < 3) return false;
+    if (!target || target.score < 3) {
+        if (!ranked.length) {
+            const crowded = Array.from(occupiedKeys).some(key => {
+                const occupantsOfHex = tacticalArtilleryHexOccupants(key);
+                return occupantsOfHex.some(entry => entry.side === 'player') &&
+                    occupantsOfHex.some(entry => entry.side === 'enemy');
+            });
+            if (crowded && squad.tacticalAIArtilleryOwnTurn !== turn) {
+                squad.tacticalAIArtilleryOwnTurn = turn;
+                try { log(`📻 «${name}» не вызывает артиллерию: на гексах целей стоят свои — налёт накрыл бы и их.`); } catch (e) {}
+            }
+        }
+        return false;
+    }
     const occupants = tacticalArtilleryHexOccupants(target.key);
     if (!occupants.length) return false;
     if (typeof tacticalActionAllowed === 'function' &&

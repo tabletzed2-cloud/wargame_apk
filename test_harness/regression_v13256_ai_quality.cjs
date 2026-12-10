@@ -276,6 +276,99 @@ test('патовый счётчик пропускает отряд, ждущи�
   assert.equal(list[1].isRouting, true, 'бездействующий отходит');
 });
 
+// ─────────────────────────────────────────────────────────────────────────────
+// п.2 (итерация 8): своя артиллерия считает своих. Прежний комментарий обещал
+// «свои отделения не задеты», но tacticalArtilleryHexOccupants возвращает обе
+// стороны, а налёт бьёт по всем damageable — то есть по своим тоже.
+// ─────────────────────────────────────────────────────────────────────────────
+function artillerySandbox(occupantsByHex, { turn = 3 } = {}) {
+  const logs = [];
+  const squad = { name: 'Взвод', fighters: [{ hp: 1 }], opUnitName: 'Взвод' };
+  const battle = { pendingArtillery: [] };
+  const ctx = {
+    console,
+    appData: { currentTurn: turn, campaign: { active: true, enemyOpUnits: [] }, squads: [], map: { grid: {} } },
+    TACTICAL_ARTY_ARRIVE_DELAY: 1,
+    TACTICAL_ARTY_AP_COST: 1,
+    tacticalArtilleryRecord: () => battle,
+    tacticalAIArtillerySpotterStatus: () => ({ ok: true }),
+    tacticalArtilleryStatus: () => ({ ok: true, hex: { col: 1, row: 1, key: '1,1' },
+      battery: { unitId: 'b1', shells: 4, unit: { name: 'Батарея' }, isSau: false } }),
+    getBattleSquadHex: () => ({ key: '1,1', col: 1, row: 1 }),
+    tacticalArtilleryHexOccupants: key => (occupantsByHex[key] || []),
+    tacticalIsHeadquartersSquad: s => /штаб/i.test(s.name || ''),
+    tacticalActionAllowed: () => true,
+    spendTacticalSideAP: () => true,
+    operationalAmmoShotsAvailable: () => 4,
+    consumeOperationalAmmo: () => 4,
+    tacticalSquadIndexOnMap: () => 0,
+    log: message => logs.push(String(message))
+  };
+  ctx.squad = squad;
+  ctx.battle = battle;
+  ctx.logs = logs;
+  vm.createContext(ctx);
+  vm.runInContext(sliceFunction(HTML, 'tacticalAICallArtillery'), ctx);
+  return ctx;
+}
+const target = (name, extra = {}) => ({ name, fighters: [{ hp: 2 }, { hp: 2 }, { hp: 2 }], ...extra });
+const friendly = (name, extra = {}) => ({ name, fighters: [{ hp: 2 }, { hp: 2 }], ...extra });
+const callArty = ctx => vm.runInContext('tacticalAICallArtillery(squad, 0, { side: "enemy", ai: true })', ctx);
+
+test('цель без своих под снарядом — налёт вызывается', () => {
+  const ctx = artillerySandbox({ '1,1': [
+    { squad: target('Пехота №1'), side: 'player', index: 0 },
+    { squad: target('Пехота №2'), side: 'player', index: 1 },
+    { squad: target('Пехота №3'), side: 'player', index: 2 }
+  ] });
+  assert.equal(callArty(ctx), true);
+  assert.equal(ctx.battle.pendingArtillery.length, 1);
+});
+
+test('свои на гексе цели не слабее целей — налёт отменяется и объясняется', () => {
+  const ctx = artillerySandbox({ '1,1': [
+    { squad: target('Пехота'), side: 'player', index: 0 },
+    { squad: friendly('Своё отделение'), side: 'enemy', index: 0 }
+  ] });
+  assert.equal(callArty(ctx), false, 'накрыли бы своих');
+  assert.equal(ctx.battle.pendingArtillery.length, 0);
+  assert.ok(ctx.logs.some(line => /накрыл бы и их/.test(line)), 'причина в журнале');
+});
+
+test('свой штаб под целью дороже цели — налёт отменяется', () => {
+  const ctx = artillerySandbox({ '1,1': [
+    { squad: target('Пехота'), side: 'player', index: 0 },
+    { squad: friendly('Штаб батальона'), side: 'enemy', index: 0 }
+  ] });
+  assert.equal(callArty(ctx), false);
+});
+
+test('своих заметно меньше целей — налёт оправдан', () => {
+  const ctx = artillerySandbox({ '1,1': [
+    { squad: target('Пехота №1'), side: 'player', index: 0 },
+    { squad: target('Пехота №2'), side: 'player', index: 1 },
+    { squad: target('Пехота №3'), side: 'player', index: 2 },
+    { squad: friendly('Один боец'), side: 'enemy', index: 0 }
+  ] });
+  assert.equal(callArty(ctx), true, '3 отделения игрока против 1 своего — огонь оправдан');
+});
+
+test('гекс без целей не обстреливается даже при одном своём', () => {
+  const ctx = artillerySandbox({ '1,1': [{ squad: friendly('Своё отделение'), side: 'enemy', index: 0 }] });
+  assert.equal(callArty(ctx), false);
+});
+
+test('объяснение отмены пишется один раз за фазу', () => {
+  const ctx = artillerySandbox({ '1,1': [
+    { squad: target('Пехота'), side: 'player', index: 0 },
+    { squad: friendly('Своё отделение'), side: 'enemy', index: 0 }
+  ] });
+  callArty(ctx);
+  callArty(ctx);
+  const lines = ctx.logs.filter(line => /накрыл бы и их/.test(line));
+  assert.equal(lines.length, 1, 'журнал не спамится');
+});
+
 if (failed.length) {
   console.error(`\n${failed.length} failed / ${n} passed`);
   failed.forEach(f => console.error(' - ' + f));
