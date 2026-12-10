@@ -45,6 +45,146 @@
   function targetVisible(squad) {
     return !!(squad && squad.detected && squad.hidden !== true && !squad.camouflaged && alive(squad));
   }
+  // ⚡ v13.256 (итерация 10, улучшение ИИ №5): ТАКТИЧЕСКАЯ ПАМЯТЬ КОНТАКТОВ.
+  //    На оперативном уровне такой журнал уже есть
+  //    (operationalAIUpdateKnownContacts / operationalAIKnownContactHexes). В тактике
+  //    было только «вижу прямо сейча» (targetVisible): как только
+  //    противник пропадал из видимости (затаился, ушёл в лес, поставил дым),
+  //    ИИ терял цель и начинал метаться (probe/stealth/encircle по кругу).
+  //    Теперь штаб помнит: где и когда видел отряд и каким он был. Память —
+  //    это НЕ видение: по последнему месту не стреляют и не выбирают целью
+  //    (стрельба по-прежнему только по targetVisible), по нему ИИ шёл проверить:
+  //    пусто — точка закрыта, стоит — отряд будет обнаружен обычной
+  //    проверкой при сближении.
+  const TACTICAL_AI_CONTACT_MEMORY_PHASES = 6;
+  let tacticalContactRegistry = null;
+  function resetTacticalContactMemory() {
+    tacticalContactRegistry = null;
+    if (appData && appData.map) delete appData.map.tacticalAIKnownContacts;
+  }
+
+  function tacticalContactKey(squad, index) {
+    const idx = Number.isInteger(index) ? index : (appData.squads || []).indexOf(squad);
+    const name = String((squad && squad.name) || '').trim();
+    return name ? `n:${name}` : (idx >= 0 ? `i:${idx}` : null);
+  }
+  function tacticalContactRegistryRef() {
+    const map = appData && appData.map;
+    if (!map) return null;
+    if (tacticalContactRegistry
+        && tacticalContactRegistry.map === map
+        && tacticalContactRegistry.registry === map.tacticalAIKnownContacts) return map.tacticalAIKnownContacts;
+    let registry = map.tacticalAIKnownContacts;
+    if (!registry || registry.version !== 1) registry = map.tacticalAIKnownContacts = { version: 1, records: {} };
+    if (!registry.records || typeof registry.records !== 'object') registry.records = {};
+    tacticalContactRegistry = { map, registry };
+    return registry;
+  }
+  // Фаза (тактический раунд × фазы в раунде): возраст считается в фазах ИИ,
+  //    чтобы память не старела за один раунд.
+  function tacticalAIPhaseClock() {
+    let round = 1;
+    try {
+      round = typeof tacticalRoundNumber === 'function' ? Number(tacticalRoundNumber())
+        : (typeof currentTurn !== 'undefined' ? Number(currentTurn) : 1);
+    } catch (e) { round = 1; }
+    round = Math.max(1, Number(round) || 1);
+    return round * 4 + (round >= 1 ? 1 : 0);
+  }
+  function tacticalContactSnapshot(squad, index, phase) {
+    let role = 'rifle';
+    try { role = squadRole(squad); } catch (e) { role = 'rifle'; }
+    const fighters = (squad.fighters || []).filter(f => f && Number(f.hp) > 0).length;
+    const own = position(squad, 'player');
+    return {
+      id: tacticalContactKey(squad, index),
+      name: String(squad.name || 'отряд'),
+      role,
+      armored: !!(squad.armor || squad.isVehicle),
+      strength: fighters,
+      lastHex: own ? { col: own.col, row: own.row, key: own.key } : null,
+      lastPhase: phase,
+      state: 'visible',
+      seenCount: 1
+    };
+  }
+  // Запись по итогам фазы: увиденное пишется, покинутое помечается
+  // «потерянным», уничтоженное и старое вычищается.
+  function updateTacticalKnownContacts() {
+    const registry = tacticalContactRegistryRef();
+    if (!registry) return null;
+    const phase = tacticalAIPhaseClock();
+    const players = appData.squads || [];
+    const seen = new Set();
+    players.forEach((squad, index) => {
+      if (!targetVisible(squad)) return;
+      const snapshot = tacticalContactSnapshot(squad, index, phase);
+      if (!snapshot.id) return;
+      seen.add(snapshot.id);
+      const previous = registry.records[snapshot.id];
+      registry.records[snapshot.id] = {
+        ...snapshot,
+        seenCount: previous ? Math.max(1, Number(previous.seenCount) || 1) + 1 : 1,
+        firstPhase: previous && previous.firstPhase ? previous.firstPhase : phase
+      };
+    });
+    Object.keys(registry.records).forEach(id => {
+      const record = registry.records[id];
+      if (!record) { delete registry.records[id]; return; }
+      if (!seen.has(id) && record.state === 'visible') record.state = 'lost';
+      const source = players.find((squad, index) => tacticalContactKey(squad, index) === id);
+      if (source && (!alive(source) || source.isRetreated || source.status === 'retreated')) { delete registry.records[id]; return; }
+      if (phase - (Number(record.lastPhase) || 0) > TACTICAL_AI_CONTACT_MEMORY_PHASES) delete registry.records[id];
+    });
+    const ids = Object.keys(registry.records);
+    return { records: ids.length, lost: ids.filter(id => registry.records[id].state === 'lost').length };
+  }
+  // Живые потерянные контакты: свежие и сильные — первыми.
+  function tacticalRememberedContacts(maxAge) {
+    const registry = tacticalContactRegistryRef();
+    if (!registry) return [];
+    const phase = tacticalAIPhaseClock();
+    const age = Math.max(1, Number(maxAge) || TACTICAL_AI_CONTACT_MEMORY_PHASES);
+    return Object.keys(registry.records).map(id => {
+      const record = registry.records[id];
+      if (!record || record.state !== 'lost' || !record.lastHex) return null;
+      const live = Math.max(0, phase - (Number(record.lastPhase) || 0));
+      if (live > age) return null;
+      const col = Number(record.lastHex.col), row = Number(record.lastHex.row);
+      if (!Number.isFinite(col) || !Number.isFinite(row)) return null;
+      return { contactId: id, key: `${col},${row}`, col, row, age: live,
+        strength: Number(record.strength) || 0, role: record.role || 'rifle',
+        armored: !!record.armored, name: record.name || 'отряд', lastPhase: Number(record.lastPhase) || 0 };
+    }).filter(Boolean).sort((a, b) => b.strength - a.strength || a.age - b.age);
+  }
+  // Где именно стоит прочёсывать: гекс последнего контакта или соседний,
+  // если там стоят свои или проход закрыт. Доступность пути и цену шага
+  // считает штатный movementPlan — здесь только выбор гекса.
+  function tacticalSweepGoalHex(squad, index, record) {
+    if (!record || !appData || !appData.map || !appData.map.grid) return null;
+    const key = record.key;
+    if (!appData.map.grid[key]) return null;
+    const blocked = (cellKey) => {
+      const cell = appData.map.grid[cellKey] || {};
+      if ((cell.squadIds || []).some(i => i !== index && alive((appData.squads || [])[i]))) return true;
+      if ((cell.enemySquadIds || []).some(i => i !== index && alive((appData.map.enemySquads || [])[i]))) return true;
+      return false;
+    };
+    if (!blocked(key)) return { key, col: record.col, row: record.row, neighbor: false };
+    const neighbors = typeof getHexNeighbors === 'function' ? (getHexNeighbors(key) || []) : [];
+    const free = neighbors.filter(cellKey => appData.map.grid[cellKey] && !blocked(cellKey))
+      .map(cellKey => {
+        const [col, row] = cellKey.split(',').map(Number);
+        return { key: cellKey, col, row, neighbor: true };
+      })
+      .sort((a, b) => {
+        const own = position(squad, 'enemy');
+        const da = own ? hexGridDistance(own.col, own.row, a.col, a.row) : 0;
+        const db = own ? hexGridDistance(own.col, own.row, b.col, b.row) : 0;
+        return da - db;
+      });
+    return free[0] || null;
+  }
   // ⚡ v13.228: когда БТР высаживает десант. Раньше — только если обнаруженный
   //    противник уже в 2 гексах; без обнаруженных целей десант не выходил никогда.
   //    Теперь десант выходит: в 2 гексах от обнаруженного противника; у объекта
@@ -211,6 +351,30 @@
     if (visible) return false;
     return getTacticalSideAP(squad, 'enemy') >= AI_PROBE_MIN_AP;
   }
+  // ⚡ v13.256 (итерация 10): почему стоит идти прочёсывать последнее
+  //    известное место: целей не видно, а контакт недавно был — или
+  //    отряд уже идёт туда (не метается между фазами). Сила контакта и его возраст
+  //    влияют: свежий и крупный — важнее.
+  function tacticalSweepCandidate(squad) {
+    if (!squad || squad.tacticalAISweepDonePhase === tacticalAIPhaseClock()) return null;
+    const registry = tacticalContactRegistryRef();
+    if (!registry) return null;
+    // Есть что стрелять прямо сейчас — прочёсывать нечего.
+    if ((appData.squads || []).some(targetVisible)) return null;
+    if (getTacticalSideAP(squad, 'enemy') < 1) return null;
+    const records = tacticalRememberedContacts();
+    if (!records.length) return null;
+    const own = position(squad, 'enemy');
+    if (!own) return null;
+    const current = (typeof tacticalEnemyAI !== 'undefined' && tacticalEnemyAI && activePhasePlan
+      && activePhasePlan.sweepGoals) ? activePhasePlan.sweepGoals.get(squad) : null;
+    const currentRecord = current ? records.find(record => record.key === current) : null;
+    if (currentRecord) return currentRecord;
+    // Ближайший по маршруту из свежих контактов.
+    return records
+      .map(record => ({ record, d: hexGridDistance(own.col, own.row, record.col, record.row) }))
+      .sort((a, b) => (a.d - a.record.strength * 0.3) - (b.d - b.record.strength * 0.3))[0].record;
+  }
   function squadStrength(squad) {
     const fighters = (squad && squad.fighters || []).filter(f => f && Number(f.hp) > 0);
     const original = Math.max(fighters.length, Number(squad && squad.tacticalOriginalRosterSize) || 0);
@@ -360,6 +524,13 @@
     // ⚡ v13.256: разведка боем. Пока цели не вскрыты, атака вслепую — плохая
     //    идея: разведчик/снайпер выдвигается вперёд «пробным» заходом и
     //    отходит, как только его раскрыли. Это не бессмертие: он под огнём.
+    // ⚡ v13.256 (итерация 10): нет целей, но есть свежий потерянный контакт —
+    //    идём проверить последнее известное место («sweep»), а не мечемся по карте.
+    //    Роли те же, что у оперативного журнала: разведка, пехота, машины; оборона
+    //    тоже проверяет — иначе затаившийся противник так и не будет найден.
+    //    Проверка стоит ДО слепого «пробного захода» (probe): известное место
+    //    осмысленнее, чем шаг вперёд наугад.
+    if (!threatened && ['recon', 'rifle', 'vehicle'].includes(role) && tacticalSweepCandidate(squad)) return 'sweep';
     if (battleIsAttacker() && !threatened && ['recon', 'sniper'].includes(role) &&
         aiReconProbeAvailable(squad)) return 'probe';
     if (!battleIsAttacker()) {
@@ -991,6 +1162,25 @@
     //    бьёт с пристрелкой +2, ~90%) — сдвигается в укрытие или из-под линии огня.
     const evasive = !standoff && forced === 'evasive' && !!(squad.armor || squad.isVehicle);
     if (evasive) doctrine = 'evasive';
+    // ⚡ v13.256 (итерация 10): прочёсывание последнего известного места.
+    //    Гекс выбирается один раз на фазу и лежит в плане,
+    //    чтобы отряд не метался между двумя контактами и не пересчитывал
+    //    цель после каждого шага.
+    let sweepGoal = null;
+    // ⚡ v13.256 (итерация 10): факт выхода на прочёсывание сообщается один раз за фазу.
+    if (doctrine === 'sweep' && activePhasePlan && activePhasePlan.sweepNoticePhase !== tacticalAIPhaseClock()) {
+      const record = tacticalSweepCandidate(squad);
+      if (record) {
+        activePhasePlan.sweepNoticePhase = tacticalAIPhaseClock();
+        try { log(`🔎 Противник не нашёл целей и идёт проверить последнее известное место «${record.name}» (${record.key}).`); } catch (e) {}
+      }
+    }
+    if (doctrine === 'sweep') {
+      const record = tacticalSweepCandidate(squad);
+      sweepGoal = record ? tacticalSweepGoalHex(squad, shooterIndex, record) : null;
+      if (!sweepGoal) doctrine = (assignment && assignment.doctrine && assignment.doctrine !== 'sweep')
+        ? assignment.doctrine : (battleIsAttacker() ? 'assault' : 'hold');
+    }
     const exits = (typeof tacticalMapEdgeHexKeys === 'function' ? tacticalMapEdgeHexKeys(map) : []);
     let exitKey = null;
     if (doctrine === 'breakthrough' && exits.length) {
@@ -1097,6 +1287,14 @@
           const pos = position(other, 'enemy'); return pos && hexGridDistance(col, row, pos.col, pos.row) <= 2;
         }).length;
         score = (after - before) * 2 + cover * 0.65 + height * 0.2 + Math.min(friendlySupport, 3) * 0.3 - spent * 0.08;
+      } else if (doctrine === 'sweep') {
+        // Прочёсывание: идём к гексу последнего контакта, держимся укрытий и не
+        // подходим вплотную к уже известным угрозам. Путь считается штатно.
+        const gd = hexGridDistance(col, row, sweepGoal.col, sweepGoal.row);
+        const beforeSweep = hexGridDistance(start.col, start.row, sweepGoal.col, sweepGoal.row);
+        const threatNear = allThreats.length ? Math.min(...allThreats.map(x => hexGridDistance(col, row, x.pos.col, x.pos.row))) : 99;
+        if (threatNear < 2) return;
+        score = (beforeSweep - gd) * 2.4 + cover * 0.35 + height * 0.15 - spent * 0.07;
       } else if (doctrine === 'standoff') {
         const nearestTarget = allVisibleTargets.length ? Math.min(...allVisibleTargets.map(x => hexGridDistance(col, row, x.pos.col, x.pos.row))) : 0;
         score = Math.min(assaultDist, 5) * 2 - Math.max(0, nearestTarget - 5) * 0.4 + cover * 0.2 - spent * 0.05;
@@ -1163,7 +1361,13 @@
       path.unshift(key);
     }
     if (positional === 'occupy' && positionalGoal) squad.tacticalAIPositionGoal = positionalGoal.key;
-    return { start: start.key, path, destination: chosen.key, apCost: chosen.cost, doctrine: positional || doctrine, positional, probe: doctrine === 'probe',
+    // ⚡ v13.256 (итерация 10): цель прочёсывания запоминается на фазу,
+    //    чтобы отряд не пересчитывал цель на каждом шаге.
+    if (sweepGoal && activePhasePlan) {
+      activePhasePlan.sweepGoals = activePhasePlan.sweepGoals || new Map();
+      activePhasePlan.sweepGoals.set(squad, sweepGoal.key);
+    }
+    return { start: start.key, path, destination: chosen.key, apCost: chosen.cost, doctrine: positional || doctrine, positional, probe: doctrine === 'probe', sweepKey: sweepGoal ? sweepGoal.key : null,
       exitKey: doctrine === 'breakthrough' ? exitKey : null,
       guardFor: doctrine === 'guard' && assignment ? assignment.guardFor : null };
   }
@@ -1561,6 +1765,13 @@
       return { skipped: true };
     }
     const stats = { attacks: 0, moves: 0, recon: 0, flares: 0, smoke: 0, supply: 0 };
+    // ⚡ v13.256 (итерация 10): журнал контактов обновляется в НАЧАЛЕ фазы:
+    //    увиденное записывается, покинутое помечается потерянным.
+    //    План фазы уже видит актуальные потери и может назначить прочёсывание.
+    try {
+      const known = updateTacticalKnownContacts();
+      if (known) { stats.contacts = known.records; stats.contactsLost = known.lost; }
+    } catch (e) { console.warn('Tactical AI contacts:', e && e.message); }
     if (considerEnemyFlare()) stats.flares++;
     if (typeof syncLiveMapSupplyPoints==='function') syncLiveMapSupplyPoints();
     const squads = (appData.map.enemySquads || []).slice();
@@ -1641,6 +1852,12 @@
     localBalance: aiLocalBalance,
     chooseDoctrineNow,
     tacticalBattleMode,
+    // ⚡ v13.256 (итерация 10): наружу — тактический журнал контактов.
+    updateTacticalKnownContacts,
+    tacticalRememberedContacts,
+    tacticalSweepCandidate,
+    tacticalSweepGoalHex,
+    resetTacticalContactMemory,
     prepareStealthManeuver,
     deployDefensiveSmoke,
     faceArmorThreat,
