@@ -20,6 +20,8 @@ function test(name, fn) {
   catch (e) { failed.push(name + ': ' + e.message); console.log('✗', name, e.message); }
 }
 
+const ENGINE = fs.readFileSync(path.join(ROOT, 'js/operational_engine.js'), 'utf8');
+const GARRISON = fs.readFileSync(path.join(ROOT, 'js/operational_garrison.js'), 'utf8');
 const ARTILLERY = fs.readFileSync(path.join(ROOT, 'js/operational_artillery.js'), 'utf8');
 const MEMORY = fs.readFileSync(path.join(ROOT, 'js/operational_memory.js'), 'utf8');
 
@@ -28,9 +30,14 @@ test('модули ИИ загружаются без движка и не бр�
   const ctx = { console, appData: { campaign: null } };
   ctx.window = ctx;
   vm.createContext(ctx);
+  vm.runInContext(ENGINE, ctx);
+  vm.runInContext(GARRISON, ctx);
   vm.runInContext(ARTILLERY, ctx);
   vm.runInContext(MEMORY, ctx);
   assert.equal(typeof ctx.planEnemyArtilleryFire, 'function');
+  assert.equal(typeof ctx.operationalAIStrategyTasks, 'function');
+  // Гарнизоны без кампании — пустой список, а не падение.
+  assert.deepEqual(Array.from(ctx.operationalAIStrategyTasks({ mode: 'defense', faction: 'BeVe' })), []);
   assert.equal(typeof ctx.operationalAIRepositionEnemyArtillery, 'function');
   assert.equal(typeof ctx.refreshOfflineEnemyDetectionAfterAI, 'function');
   assert.equal(typeof ctx.noteEnemyAIFireMemory, 'function');
@@ -42,7 +49,9 @@ test('модули ИИ загружаются без движка и не бр�
 
 // ── 2. Дублей с index.html нет ──
 test('вынесенные функции больше не объявлены в index.html', () => {
-  ['planEnemyArtilleryFire', 'operationalAIRepositionEnemyArtillery',
+  ['operationalAIStrategyTasks', 'operationalAIScenarioObjectiveHexes',
+    'operationalAIHexParts', 'operationalAISecondEchelonHex',
+    'planEnemyArtilleryFire', 'operationalAIRepositionEnemyArtillery',
     'refreshOfflineEnemyDetectionAfterAI', 'noteEnemyAIFireMemory',
     'enemyAIFireMemoryHexes', 'operationalAIHexNearRememberedFire'].forEach(name => {
     const re = new RegExp(`\\bfunction\\s+${name}\\s*\\(`);
@@ -51,16 +60,39 @@ test('вынесенные функции больше не объявлены �
   assert.ok(!/const OP_FIRE_MEMORY_TURNS/.test(HTML), 'константа памяти об огне живёт в модуле');
 });
 
+// ── 2a. Гарнизоны не трогают appData напрямую: только через фасад ──
+test('модуль гарнизонов работает через фасад движка', () => {
+  assert.ok(!/\bappData\b/.test(GARRISON.replace(/\/\/.*$/gm, '')),
+    'в коде гарнизонов нет прямых обращений к appData');
+  assert.ok(!/\bgetOpHexDistance\s*\(/.test(GARRISON), 'расстояние — через фасад');
+  assert.ok(!/\bisHexInPlayableArea\s*\(/.test(GARRISON), 'игровое поле — через фасад');
+  // Фасад сам переживает отсутствие движка: свои фолбэки, а не ReferenceError.
+  const ctx = { console };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(ENGINE, ctx);
+  assert.equal(vm.runInContext('opEngineCampaign()', ctx), null);
+  assert.equal(vm.runInContext('opEngineTurn()', ctx), 1);
+  assert.equal(vm.runInContext('opEngineHexDistance(0,0,3,4)', ctx), 7);
+  assert.deepEqual(Array.from(vm.runInContext('opEngineHexNeighbors(0,0)', ctx)), []);
+});
+
 // ── 3. Файлы подключены в index.html и в офлайн-кэше ──
 test('модули подключены в index.html и в service worker', () => {
-  ['js/operational_artillery.js', 'js/operational_memory.js'].forEach(file => {
+  ['js/operational_engine.js', 'js/operational_garrison.js',
+    'js/operational_artillery.js', 'js/operational_memory.js'].forEach(file => {
     assert.ok(HTML.includes(`<script src="${file}"></script>`), `${file} подключён`);
     const sw = fs.readFileSync(path.join(ROOT, 'service-worker.js'), 'utf8');
     assert.ok(sw.includes(`'./${file}'`), `${file} в офлайн-кэше`);
   });
   // Порядок важен: модули до оперативного ИИ, который их использует.
-  assert.ok(HTML.indexOf('js/operational_memory.js') < HTML.indexOf('js/operational_ai.js'),
-    'модули памяти грузятся до operational_ai.js');
+  ['js/operational_engine.js', 'js/operational_garrison.js',
+    'js/operational_artillery.js', 'js/operational_memory.js'].forEach(file => {
+    assert.ok(HTML.indexOf(file) < HTML.indexOf('js/operational_ai.js'),
+      `${file} грузится до operational_ai.js`);
+  });
+  // Фасад — самый первый: остальные модули на него опираются.
+  assert.ok(HTML.indexOf('js/operational_engine.js') < HTML.indexOf('js/operational_garrison.js'));
 });
 
 // ── 4. Модуль памяти сам считает ход, а не полагается на глобал движка ──

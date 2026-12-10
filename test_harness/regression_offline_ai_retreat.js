@@ -20,6 +20,9 @@ const context = {
   log: () => {}
 };
 vm.createContext(context);
+// ⚡ v13.256 (п.1 обзора): гарнизоны вынесены в js/operational_garrison.js.
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'operational_engine.js'), 'utf8'), context);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'operational_garrison.js'), 'utf8'), context);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'operational_ai.js'), 'utf8'), context);
 
 function makeUnit(name, alive, initial, morale) {

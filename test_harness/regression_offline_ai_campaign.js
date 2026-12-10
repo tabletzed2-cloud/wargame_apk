@@ -6,6 +6,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const AI_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'js', 'operational_ai.js'), 'utf8');
+// ⚡ v13.256 (п.1 обзора): фасад движка и модуль гарнизонов грузятся до
+// оперативного ИИ.
+const ENGINE_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'js', 'operational_engine.js'), 'utf8');
+const GARRISON_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'js', 'operational_garrison.js'), 'utf8');
 
 function route(fromCol, fromRow, toCol, toRow) {
   const result = [];
@@ -37,6 +41,8 @@ function makeContext(campaign) {
   };
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/tactical_rules.js'), 'utf8'), context);
+  vm.runInContext(ENGINE_SOURCE, context);
+  vm.runInContext(GARRISON_SOURCE, context);
   vm.runInContext(AI_SOURCE, context);
   // Replace only combat resolution; the campaign planner, command delivery,
   // movement and battle-contact handoff remain production code.
