@@ -15630,59 +15630,6 @@ function opShotLinesCurrent() {
     return camp.opShotLinesCurrent;
 }
 
-// Записывает линию обстрела от стрелка к цели (юнит или {col,row}).
-// ⚡ v13.256: ПАМЯТЬ ОБ ОГНЕ ДЛЯ ИИ.
-//    Игрок, стрелявший с гекса, оставляет в памяти противника запись «здесь
-//    была огневая точка» на OP_FIRE_MEMORY_TURNS ходов. Это честный аналог
-//    того, что видит живой командир: вспышки выстрелов и донесения соседей.
-const OP_FIRE_MEMORY_TURNS = 4;
-// ⚡ v13.256 (п.3): сколько ходов потерянный контакт остаётся целью для навесного
-// огня по месту. Свежее всего стрелят по свежим записям: через два хода гекс
-// уже ничего не говорит о текущем положении противника.
-const OP_AI_CONTACT_FIRE_AGE = 2;
-function noteEnemyAIFireMemory(shooter) {
-    try {
-        const camp = appData && appData.campaign;
-        if (!camp || !shooter) return null;
-        const col = Number(shooter.col), row = Number(shooter.row);
-        if (!Number.isFinite(col) || !Number.isFinite(row)) return null;
-        const turn = Number(camp.currentTurn) || 1;
-        const memory = camp.enemyAIFireMemory || (camp.enemyAIFireMemory = {});
-        const key = `${col},${row}`;
-        const entry = memory[key] || (memory[key] = { col, row, count: 0 });
-        entry.count = Math.min(20, (Number(entry.count) || 0) + 1);
-        entry.turn = turn;
-        entry.unitName = String(shooter.name || '');
-        Object.keys(memory).forEach(other => {
-            if (turn - (Number(memory[other] && memory[other].turn) || 0) > OP_FIRE_MEMORY_TURNS * 2) delete memory[other];
-        });
-        return entry;
-    } catch (e) { return null; }
-}
-
-// Свежие записи памяти (не старше maxAge ходов), горячие — первыми.
-function enemyAIFireMemoryHexes(maxAge) {
-    const camp = appData && appData.campaign;
-    const memory = (camp && camp.enemyAIFireMemory) || {};
-    const turn = Number(camp && camp.currentTurn) || 1;
-    const age = Math.max(1, Number(maxAge) || OP_FIRE_MEMORY_TURNS);
-    return Object.keys(memory).map(key => {
-        const entry = memory[key] || {};
-        const col = Number(entry.col), row = Number(entry.row);
-        if (!Number.isFinite(col) || !Number.isFinite(row)) return null;
-        const live = turn - (Number(entry.turn) || 0);
-        if (live < 0 || live > age) return null;
-        return { key, col, row, age: live, count: Number(entry.count) || 1,
-            score: (Number(entry.count) || 1) * 2 - live * 1.5 };
-    }).filter(Boolean).sort((a, b) => b.score - a.score);
-}
-
-// Рядом с гексом недавно стреляли — для брони это подозрительная огневая позиция.
-function operationalAIHexNearRememberedFire(col, row, maxAge, radius) {
-    const limit = Math.max(1, Number(radius) || 3);
-    return enemyAIFireMemoryHexes(maxAge || 2).some(entry =>
-        getOpHexDistance(entry.col, entry.row, Number(col), Number(row)) <= limit);
-}
 
 function recordOpShotLine(shooter, target, meta) {
     try {
@@ -38181,204 +38128,6 @@ function resolveOperationalAreaFire() {
 
 // Offline enemy artillery prioritizes concentrated and operationally important
 // targets, rather than always firing at the nearest isolated unit.
-function operationalAIRepositionEnemyArtillery(art, targets, grid) {
-    if (!art || Number(art.ap) <= 0 || !Array.isArray(targets) || !targets.length || typeof getRouteToTarget !== 'function') return false;
-    const range = (typeof operationalHexFireRange === 'function') ? operationalHexFireRange(art) : 10;
-    const currentTurn = Number(appData.campaign.currentTurn) || 1;
-    const streak = Number(art.enemyAIFireStreak) || 0;
-    // ⚡ v13.256 (п.3): батарея меняет позицию не только по счётчику залпов.
-    //    Достаточно того, что её РАСКРЫЛИ и она под обстрелом/под наблюдением:
-    //    «поработал несколько ходов — сменил гекс» против контрбатарейной борьбы.
-    const ownKey = `${Number(art.col)},${Number(art.row)}`;
-    const ownCell = grid && grid[ownKey];
-    const shelledHere = !!(ownCell && ownCell.areaFire && ownCell.areaFire.owner === 'player');
-    const spotted = art.detected === true;
-    const threatened = spotted && (shelledHere || (typeof operationalAIHexUnderPlayerGuns === 'function' &&
-        operationalAIHexUnderPlayerGuns(Number(art.col), Number(art.row), { range: range, anyUnit: true })));
-    if (streak < 2 && !threatened) return false;
-    if (art.enemyAIRepositionedTurn === currentTurn) return false;
-    if (threatened && art.enemyAIThreatLoggedTurn !== currentTurn) {
-        art.enemyAIThreatLoggedTurn = currentTurn;
-        try { log(`🧠 Артиллерия противника «${art.name}»: позиция раскрыта и под огнём — расчёт снимается с гекса.`); } catch (e) {}
-    }
-    const occupied = new Set((appData.campaign.enemyOpUnits || []).filter(u => u && u !== art && !u.isDestroyed && !u.isSurrendered &&
-        Number.isFinite(Number(u.col)) && Number.isFinite(Number(u.row))).map(u => `${u.col},${u.row}`));
-    const playerOccupied = new Set((appData.campaign.opUnits || []).filter(u => u && !u.isDestroyed && !u.isSurrendered &&
-        Number.isFinite(Number(u.col)) && Number.isFinite(Number(u.row))).map(u => `${u.col},${u.row}`));
-    const candidates = Object.keys(grid || {}).map(key => {
-        const [col, row] = key.split(',').map(Number);
-        if (!Number.isFinite(col) || !Number.isFinite(row) || key === `${art.col},${art.row}` || occupied.has(key) || playerOccupied.has(key)) return null;
-        if (typeof isHexInPlayableArea === 'function' && !isHexInPlayableArea(appData.campaign.scenario, col, row)) return null;
-        const nearestThreat = Math.min(...targets.map(target => getOpHexDistance(col, row, target.col, target.row)));
-        if (nearestThreat <= 2 || nearestThreat > range) return null;
-        let route = [];
-        try { route = getRouteToTarget(Number(art.col), Number(art.row), col, row, art) || []; } catch (e) {}
-        if (!route.length) return null;
-        let cost = 0, prev = { col: Number(art.col), row: Number(art.row) };
-        for (const step of route) {
-            const stepCost = (typeof getOpPlannedMoveCost === 'function')
-                ? getOpPlannedMoveCost(art, prev.col, prev.row, Number(step.col), Number(step.row))
-                : getOpMoveCost(art, prev.col, prev.row, Number(step.col), Number(step.row));
-            if (!Number.isFinite(stepCost)) return null;
-            cost += stepCost; prev = step;
-        }
-        return { col, row, route, cost, nearestThreat, cover: (grid[key] && grid[key].markers || []).includes('forest') ? 1 : 0 };
-    }).filter(candidate => candidate && candidate.cost <= Number(art.ap));
-    candidates.sort((a, b) => a.cost - b.cost || b.nearestThreat - a.nearestThreat || b.cover - a.cover);
-    const destination = candidates[0];
-    if (!destination) return false;
-    let moved = 0;
-    for (const step of destination.route) {
-        const cost = (typeof getOpPlannedMoveCost === 'function')
-            ? getOpPlannedMoveCost(art, Number(art.col), Number(art.row), Number(step.col), Number(step.row))
-            : getOpMoveCost(art, Number(art.col), Number(art.row), Number(step.col), Number(step.row));
-        if (!Number.isFinite(cost) || cost <= 0 || cost > Number(art.ap)) break;
-        art.ap -= cost;
-        if (typeof opRecordPrevPos === 'function') opRecordPrevPos(art);
-        art.col = Number(step.col); art.row = Number(step.row); art.movedThisTurn = true; moved++;
-    }
-    if (moved) {
-        art.enemyAIFireStreak = 0;
-        art.enemyAIRepositionedTurn = currentTurn;
-        try { log(`🧠 Артиллерия противника «${art.name}» сменила позицию после серии залпов.`); } catch (e) {}
-        return true;
-    }
-    return false;
-}
-
-function planEnemyArtilleryFire() {
-    const campaign = (typeof appData !== 'undefined' && appData && appData.campaign) ? appData.campaign : null;
-    if (!campaign || campaign.online || !campaign.opMapGrid) return;
-    const turn = campaign.currentTurn || 1;
-    const grid = campaign.opMapGrid;
-    const ours = (campaign.opUnits || []).filter(u => u && !u.isDestroyed && !u.embarkedInBtr &&
-        u.col != null && u.row != null && u.detected === true);
-    if (!ours.length) return;
-    const doctrine = campaign.enemyAIDoctrine;
-    const strategicHexes = [];
-    const plan = doctrine && doctrine.plan || {};
-    (plan.route || []).concat(plan.objectives || [], plan.followUpTargets || []).forEach(point => {
-        if (Array.isArray(point) && point.length >= 2) strategicHexes.push({ col: Number(point[0]), row: Number(point[1]) });
-    });
-    // ⚡ v13.256: приоритетные гексы обстрела берутся из целей сценария для
-    //    фракции ИИ, а не из констант карты «Валенсия».
-    if (typeof operationalAIScenarioObjectiveHexes === 'function') {
-        try {
-            operationalAIScenarioObjectiveHexes(doctrine).forEach(hex => strategicHexes.push({ col: hex.col, row: hex.row, kind: hex.kind }));
-        } catch (e) {}
-    }
-    const hexGroups = new Map();
-    ours.forEach(unit => {
-        const key = `${unit.col},${unit.row}`;
-        if (!hexGroups.has(key)) hexGroups.set(key, []);
-        hexGroups.get(key).push(unit);
-    });
-    const fireHexes = new Set();
-    // ⚡ v13.256: контрбатарейные цели из памяти об огне игрока.
-    const remembered = (typeof enemyAIFireMemoryHexes === 'function') ? enemyAIFireMemoryHexes(OP_FIRE_MEMORY_TURNS) : [];
-    let planned = 0;
-    (campaign.enemyOpUnits || []).forEach(art => {
-        if (!art || art.isDestroyed || art.isSurrendered || operationalUnitInTacticalBattle(art) || art.col == null || art.row == null) return;
-        if (typeof isMediumArtillery !== 'function' || !isMediumArtillery(art)) return;
-        if (typeof operationalAIArtilleryHasAmmo === 'function' && !operationalAIArtilleryHasAmmo(art)) return;
-        const range = (typeof operationalHexFireRange === 'function') ? operationalHexFireRange(art) : 10;
-        const candidates = Array.from(hexGroups.entries()).map(([key, group]) => {
-            const [col, row] = key.split(',').map(Number);
-            const distance = getOpHexDistance(art.col, art.row, col, row);
-            if (distance > range || (typeof isHexInPlayableArea === 'function' && !isHexInPlayableArea(campaign.scenario, col, row))) return null;
-            const cell = grid[key] || (grid[key] = { types: ['grass'], markers: [] });
-            if (cell.areaFire || fireHexes.has(key)) return null;
-            const objectiveValue = strategicHexes.reduce((best, point) => Math.min(best, getOpHexDistance(col, row, point.col, point.row)), Infinity);
-            const clusterValue = Math.max(0, group.length - 1) * 4;
-            const strategicValue = objectiveValue <= 1 ? 5 - objectiveValue * 2 : 0;
-            const unitValue = group.reduce((sum, unit) => sum + (isArmoredUnit(unit) ? 2 : 1), 0);
-            const score = clusterValue + strategicValue + unitValue - distance * 0.2;
-            return { key, col, row, group, distance, score };
-        }).filter(Boolean).sort((a, b) => b.score - a.score || a.distance - b.distance);
-        // ⚡ v13.256: контрбатарейные цели из памяти об огне игрока. Гекс, с
-        //    которого недавно стреляли, остаётся подозрительной огневой
-        //    точкой даже после того, как отряд ушёл в тень.
-        const bestVisible = candidates[0] ? candidates[0].score : -Infinity;
-        // ⚡ v13.256 (п.3): контакты, потерянные из виду, тоже остаются целями для
-        //    навесного огня: это не стрельба «по невидимому отряду», а обстрел
-        //    места, где противника видели недавно. Урон по-прежнему получают
-        //    только обнаруженные отряды (resolveOperationalAreaFire фильтрует detected === true).
-        let lostContacts = [];
-        if (typeof operationalAIKnownContactHexes === 'function') {
-            try { lostContacts = operationalAIKnownContactHexes(OP_AI_CONTACT_FIRE_AGE); } catch (e) { lostContacts = []; }
-        }
-        const memoryTarget = lostContacts.map(entry => {
-            const distance = getOpHexDistance(art.col, art.row, entry.col, entry.row);
-            if (distance > range) return null;
-            if (typeof isHexInPlayableArea === 'function' && !isHexInPlayableArea(campaign.scenario, entry.col, entry.row)) return null;
-            const cell = grid[entry.key] || (grid[entry.key] = { types: ['grass'], markers: [] });
-            if (cell.areaFire || fireHexes.has(entry.key)) return null;
-            return { key: entry.key, col: entry.col, row: entry.row, group: [], distance, contact: true,
-                score: 2.6 + entry.strength * 0.2 - entry.age * 1.2 - distance * 0.2, remembered: true };
-        }).filter(Boolean).sort((a, b) => b.score - a.score || a.distance - b.distance)[0] || null;
-        const fireMemoryTarget = remembered.map(entry => {
-            const distance = getOpHexDistance(art.col, art.row, entry.col, entry.row);
-            if (distance > range) return null;
-            if (typeof isHexInPlayableArea === 'function' && !isHexInPlayableArea(campaign.scenario, entry.col, entry.row)) return null;
-            const cell = grid[entry.key] || (grid[entry.key] = { types: ['grass'], markers: [] });
-            if (cell.areaFire || fireHexes.has(entry.key)) return null;
-            return { key: entry.key, col: entry.col, row: entry.row, group: [], distance,
-                score: 3.2 + entry.score - distance * 0.2, remembered: true };
-        }).filter(Boolean).sort((a, b) => b.score - a.score || a.distance - b.distance)[0] || null;
-        // Объединяем два источника памяти: контакты штаба и память об огне.
-        const rememberedTarget = [memoryTarget, fireMemoryTarget].filter(Boolean)
-            .sort((a, b) => b.score - a.score || a.distance - b.distance)[0] || null;
-        const chosen = (!candidates[0] || (rememberedTarget && rememberedTarget.score > bestVisible)) ? rememberedTarget : candidates[0];
-        if (!chosen) return;
-        const cell = grid[chosen.key];
-        fireHexes.add(chosen.key);
-        if (typeof addOperationalArtilleryNoise === 'function') addOperationalArtilleryNoise(art, undefined, 'player');
-        // ⚡ v13.256: батарея больше не «пропадает» после залпа принудительно.
-        //    Непрямой огонь даёт анонимные маркеры шума, а точное раскрытие
-        //    считает обычная проверка обнаружения (наблюдатель, БПЛА, разведка).
-        //    Игрок, который засёк батарею, получает право на контрбатарейный удар —
-        //    иначе п.3 «сохранять миномёты и САУ» работал бы только для ИИ.
-        art.noiseMarker = false;
-        const mark = buildOpAreaFireMark(art, turn - 1, 3);
-        mark.owner = 'enemy';
-        cell.areaFire = mark;
-        art.enemyAIFireStreak = Number(art.enemyAILastFireTurn) === Number(turn) - 1
-            ? (Number(art.enemyAIFireStreak) || 0) + 1 : 1;
-        art.enemyAILastFireTurn = Number(turn);
-        // ⚡ v13.256 (п.2): паритет с игроком. Батарея ИИ после залпа проходит
-        //    ТУ ЖЕ проверку обнаружения, что и своя артиллерия
-        //    (opCheckUnitDetection, fireType:'indirect'): обезличенные маркеры
-        //    «Шум» достаются другой стороне, а точное раскрытие считает обычная
-        //    проверка наблюдателями. Так контрбатарейная борьба работает в обе
-        //    стороны, и батарея не «исчезает» после выстрела.
-        let detection = null;
-        if (typeof opCheckUnitDetection === 'function') {
-            try { detection = opCheckUnitDetection(art, { fireType: 'indirect', log: false }); } catch (e) { detection = null; }
-        }
-        if (!detection || detection.result !== 'noise' || art.enemyAIDetectLoggedTurn !== turn) {
-            art.enemyAIDetectLoggedTurn = turn;
-            try {
-                const outcome = detection && detection.result;
-                if (outcome === 'detected') log('🔴 Батарея противника после залпа вскрыта: позиция видна вашим наблюдателям.');
-                else if (outcome === 'noise') log('❗ Залп батареи противника: в её гексе и двух соседних появились обезличенные маркеры «Шум».');
-            } catch (e) {}
-        }
-        planned++;
-        if (chosen.remembered && art.enemyAIMemoryLoggedTurn !== turn) {
-            art.enemyAIMemoryLoggedTurn = turn;
-            try {
-                log(chosen.contact
-                    ? '🎯 Артиллерия противника: обстрел гекса ' + chosen.key + ' — там недавно был контакт.'
-                    : '🎯 Артиллерия противника: огонь по запомненной огневой точке на гексе ' + chosen.key + ' — там недавно стреляли.');
-            } catch (e) {}
-        }
-        if (art.enemyAIFireStreak >= 2) operationalAIRepositionEnemyArtillery(art, ours, grid);
-    });
-    if (planned) {
-        try { resolveOperationalAreaFire(); } catch (e) { console.warn('enemy artillery:', e.message); }
-    }
-}
-
 // ⚡ СРЕДНЯЯ АРТИЛЛЕРИЯ: САУ, средний миномет 82-мм, полковая артиллерия
 function isMediumArtillery(unit) {
     if (!unit) return false;
@@ -45683,21 +45432,6 @@ function checkAllUnitsDetection() {
 
 // Re-run detection after the offline opponent's movement, so detection evaluated
 // before its orders cannot reveal an out-of-date hex after the AI advances.
-function refreshOfflineEnemyDetectionAfterAI() {
-  const camp = appData && appData.campaign;
-  if (!camp || camp.online || !Array.isArray(camp.enemyOpUnits)) return 0;
-  const turn = Number(camp.currentTurn) || 1;
-  let checked = 0;
-  camp.enemyOpUnits.forEach(unit => {
-    if (!unit || unit.isDestroyed || unit.isInBattle || unit.col == null || unit.row == null || unit.hidden ||
-        (typeof isStaticOpUnit === 'function' && isStaticOpUnit(unit))) return;
-    if (unit.movedThisTurn && !unit.firedThisTurn && Number(unit.fireDetectionResolvedTurn) === turn) {
-      delete unit.fireDetectionResolvedTurn;
-    }
-    try { opCheckUnitDetection(unit, { log: false }); checked++; } catch (e) {}
-  });
-  return checked;
-}
 
 function openTerrainEditor(hexKey) {
   const typesList = ['grass', 'forest', 'road', 'hill', 'water', 'swamp_passable', 'swamp_impassable', 'bushes', 'rocks', 'trenches'];
@@ -55732,6 +55466,8 @@ window.uxGatesRefresh = function () { uxApplyGates(); uxRenderActionBar(); };
   window.toggleProfileMenu = function () { try { toggleHardMode(); } catch (e) {} };
 })();
 </script>
+<script src="js/operational_artillery.js"></script>
+<script src="js/operational_memory.js"></script>
 <script src="js/operational_ai.js"></script>
 <script src="js/tactical_ai.js"></script>
 <script src="js/operational_management.js"></script>

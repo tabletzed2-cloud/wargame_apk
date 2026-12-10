@@ -3,12 +3,16 @@
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 const path = require('path');
 const src = fs.readFileSync(path.resolve(__dirname, '..', 'index.html'), 'utf8');
+// ⚡ v13.256 (п.1 обзора): артиллерийный планировщик живёт в js/operational_artillery.js.
+const artillerySrc = fs.readFileSync(path.resolve(__dirname, '..', 'js', 'operational_artillery.js'), 'utf8');
 function grabFn(name) {
+  const from = new RegExp('^function ' + name + '\\(', 'm').test(src) ? src : artillerySrc;
   const re = new RegExp('^function ' + name + '\\(', 'm');
-  const m = re.exec(src); if (!m) throw new Error('no fn ' + name);
-  let i = src.indexOf('{', m.index), depth = 0, j = i;
-  for (; j < src.length; j++) { const c = src[j]; if (c === '{') depth++; else if (c === '}') { depth--; if (depth === 0) break; } }
-  return src.slice(m.index, j + 1) + '\n';
+  const m = re.exec(from); if (!m) throw new Error('no fn ' + name);
+  const src2 = from;
+  let i = src2.indexOf('{', m.index), depth = 0, j = i;
+  for (; j < src2.length; j++) { const c = src2[j]; if (c === '{') depth++; else if (c === '}') { depth--; if (depth === 0) break; } }
+  return src2.slice(m.index, j + 1) + '\n';
 }
 function grabConst(name) { const m = new RegExp('^const ' + name + ' = [^\\n]*;', 'm').exec(src); return m[0] + '\n'; }
 const names = ['opHexHasTrenches','opTrenchReducedDamage','normalizeShellMinutes','shellTurnsForMinutes','buildOpAreaFireMark',

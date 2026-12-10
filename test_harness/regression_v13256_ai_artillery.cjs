@@ -11,6 +11,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { sliceFunction, ROOT } = require('./extract');
 const HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const ARTILLERY = fs.readFileSync(path.join(ROOT, 'js/operational_artillery.js'), 'utf8');
 
 let n = 0;
 const failed = [];
@@ -55,7 +56,8 @@ function artillerySandbox(campaign, extra = {}) {
   ctx.logs = logs;
   ctx.window = ctx;
   vm.createContext(ctx);
-  vm.runInContext(sliceFunction(HTML, 'planEnemyArtilleryFire'), ctx);
+  // ⚡ v13.256 (п.1 обзора): артиллерийный планировщик вынесен в js/operational_artillery.js.
+  vm.runInContext(sliceFunction(ARTILLERY, 'planEnemyArtilleryFire'), ctx);
   return ctx;
 }
 

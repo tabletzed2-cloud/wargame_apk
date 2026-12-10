@@ -239,9 +239,12 @@ function tacticalContext() {
     log: () => {}, getOpHexDistance: (a, b, c, d) => Math.max(Math.abs(a - c), Math.abs(b - d)) };
   vmCtx.window = vmCtx;
   vm.createContext(vmCtx);
-  vm.runInContext(sliceConst(HTML, 'OP_FIRE_MEMORY_TURNS'), vmCtx);
-  ['noteEnemyAIFireMemory', 'enemyAIFireMemoryHexes', 'operationalAIHexNearRememberedFire', 'opShotLinesCurrent']
-    .forEach(name => vm.runInContext(sliceFunction(HTML, name), vmCtx));
+  // ⚡ v13.256 (п.1 обзора): память об огне вынесена в js/operational_memory.js.
+  const MEMORY = fs.readFileSync(path.join(ROOT, 'js/operational_memory.js'), 'utf8');
+  vm.runInContext(sliceConst(MEMORY, 'OP_FIRE_MEMORY_TURNS'), vmCtx);
+  ['noteEnemyAIFireMemory', 'enemyAIFireMemoryHexes', 'operationalAIHexNearRememberedFire']
+    .forEach(name => vm.runInContext(sliceFunction(MEMORY, name), vmCtx));
+  vm.runInContext(sliceFunction(HTML, 'opShotLinesCurrent'), vmCtx);
   const run = code => vm.runInContext(code, vmCtx);
   run("noteEnemyAIFireMemory({name:'ПТО', col:7, row:4});");
   ok(run('enemyAIFireMemoryHexes(4).length') === 1 && run("enemyAIFireMemoryHexes(4)[0].key") === '7,4',
