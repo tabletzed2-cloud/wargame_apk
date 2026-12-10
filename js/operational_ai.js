@@ -1305,7 +1305,20 @@ function operationalAIBattleEntry(unit) {
             (appData && appData.campaign && appData.campaign.enemyOpUnits) || [],
             (appData && appData.campaign && appData.campaign.opUnits) || []);
     }
-    return { entry: { attackerSide: 'enemy', entryDir: entryDir || 'W', source: 'offline-ai' } };
+    // ⚡ v13.256 (итерация 9): ОПЕРАТИВНАЯ ДОКТРИНА ЕДЕТ В ТАКТИКУ.
+    //    Досих пор оперативный уровень различал осторожное и решительное
+    //    наступление (operationalAIDoctrineStance), а тактика играла одинаково: enemyAIDoctrine
+    //    в js/tactical_ai.js не читался вовсе. Теперь режим кладётся в варианты входа боя
+    //    (battleMode) и переживает сохранение через запись боя.
+    let battleMode = 'normal';
+    try {
+        const stance = typeof operationalAIDoctrineStance === 'function'
+            ? operationalAIDoctrineStance(typeof operationalAIEnsureStrategy === 'function' ? operationalAIEnsureStrategy() : null) : null;
+        if (stance && stance.mode !== 'balanced' && (stance.cautious || stance.decisive)) {
+            battleMode = stance.cautious ? 'cautious' : 'decisive';
+        }
+    } catch (e) { console.warn('Operational AI battle mode:', e && e.message); }
+    return { entry: { attackerSide: 'enemy', entryDir: entryDir || 'W', source: 'offline-ai', battleMode } };
 }
 
 function operationalAIPlaceEnemyBattleSquads(battle) {

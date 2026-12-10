@@ -12,7 +12,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { sliceFunction, HTML, ROOT } = require('./extract');
+const { sliceFunction, sliceConst, HTML, ROOT } = require('./extract');
 
 let n = 0;
 const failed = [];
@@ -367,6 +367,108 @@ test('объяснение отмены пишется один раз за фа
   callArty(ctx);
   const lines = ctx.logs.filter(line => /накрыл бы и их/.test(line));
   assert.equal(lines.length, 1, 'журнал не спамится');
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// п.6 (итерация 9): оперативная доктрина едет в тактику. Оперативный уровень
+// выбирает осторожное/решительное наступление, но тактика этого не читала:
+// enemyAIDoctrine в js/tactical_ai.js не встречался вовсе.
+// ─────────────────────────────────────────────────────────────────────────────
+function modeContext(mode, { attackerSide = 'enemy', ownCoords = [2, 2], playerCoords = [9, 9], ownExtra = {}, hidePlayer = false } = {}) {
+  const own = squad('Стрелковое отделение', ownCoords, { tacticalAP: 4, ...ownExtra });
+  const players = [squad('Пехота игрока', playerCoords, hidePlayer ? { detected: false, hidden: true } : {})];
+  return makeContext({
+    own, players, attackerSide,
+    extra: {
+      getTacticalBattleRecord: () => ({ battleMode: mode, placement: { attackerSide } })
+    }
+  });
+}
+const doctrineOf = ctx => vm.runInContext('tacticalEnemyAI.chooseDoctrineNow(appData.map.enemySquads[0])', ctx);
+
+test('режим боя читается из записи боя, неизвестный режим — normal', () => {
+  assert.equal(vm.runInContext('tacticalEnemyAI.tacticalBattleMode()', modeContext('decisive')), 'decisive');
+  assert.equal(vm.runInContext('tacticalEnemyAI.tacticalBattleMode()', modeContext('cautious')), 'cautious');
+  assert.equal(vm.runInContext('tacticalEnemyAI.tacticalBattleMode()', modeContext('normal')), 'normal');
+  assert.equal(vm.runInContext('tacticalEnemyAI.tacticalBattleMode()', modeContext('meeting')), 'normal',
+    'встречный бой — не доктрина, режим обычный');
+  assert.equal(vm.runInContext('tacticalEnemyAI.tacticalBattleMode()', modeContext('')), 'normal');
+});
+
+test('решительное наступление: разведка идёт в бой, а не «пробным заходом»', () => {
+  const ctx = modeContext('decisive', { ownExtra: { name: 'Разведвзвод' }, hidePlayer: true });
+  assert.equal(doctrineOf(ctx), 'assault');
+});
+
+test('обычный режим: та же разведка сначала идёт пробным заходом', () => {
+  const ctx = modeContext('normal', { ownExtra: { name: 'Разведвзвод' }, hidePlayer: true });
+  assert.equal(doctrineOf(ctx), 'probe', 'без доктрины разведка по-прежнему вскрывает цель пробным заходом');
+});
+
+test('осторожное наступление: стрелок под угрозой отходит, а не контратакует', () => {
+  const ctx = modeContext('cautious', { ownCoords: [5, 5], playerCoords: [6, 5] });
+  assert.equal(doctrineOf(ctx), 'fallback');
+});
+
+test('осторожное наступление не трогает штаб и ДОТ', () => {
+  const hq = squad('Штаб батальона', [5, 5], { tacticalAP: 4 });
+  const players = [squad('Пехота игрока', [6, 5])];
+  const ctx = makeContext({ own: hq, players, attackerSide: 'enemy',
+    extra: { getTacticalBattleRecord: () => ({ battleMode: 'cautious', placement: { attackerSide: 'enemy' } }) } });
+  const doctrine = vm.runInContext('tacticalEnemyAI.chooseDoctrineNow(appData.map.enemySquads[0])', ctx);
+  assert.notEqual(doctrine, 'fallback', 'штаб не отходит по доктрине');
+});
+
+test('режим не действует на обороняющуюся сторону', () => {
+  // Сторона ИИ — обороняющаяся (атакует игрок): доктрина наступления не влияет.
+  const ctx = modeContext('decisive', { attackerSide: 'player' });
+  const doctrine = doctrineOf(ctx);
+  assert.notEqual(doctrine, 'assault', 'обороне решительность не даёт «штурм»');
+});
+
+test('опасные локальные случаи главнее доктрины: разведка боем после раскрытия — отход', () => {
+  const ctx = modeContext('decisive', { ownCoords: [5, 5], playerCoords: [6, 5], ownExtra: { tacticalAIProbeRevealed: true } });
+  assert.equal(doctrineOf(ctx), 'fallback', 'раскрытый разведчик отходит даже при решительном наступлении');
+});
+
+// ── оперативная сторона: режим доктрины попадает в варианты входа боя ──
+function battleEntryContext(strategy) {
+  const OPERATIONAL_AI = fs.readFileSync(path.join(ROOT, 'js/operational_ai.js'), 'utf8');
+  const ctx = {
+    console,
+    appData: { campaign: { enemyAIDoctrine: strategy, enemyOpUnits: [], opUnits: [] } },
+    opDirectionBetween: (c1, r1, c2, r2) => (c2 < c1 ? 'W' : 'E'),
+    placementFallbackDir: () => 'SW',
+    operationalAIEnsureStrategy: () => strategy
+  };
+  vm.createContext(ctx);
+  // Константы штабеля нужны самой стойке — без них она бросает ReferenceError,
+  // и боевой режим молча остался бы обычным.
+  ['OPERATIONAL_AI_STACK_CAP_CAUTIOUS', 'OPERATIONAL_AI_STACK_CAP_DECISIVE'].forEach(name => {
+    vm.runInContext(sliceConst(OPERATIONAL_AI, name), ctx);
+  });
+  vm.runInContext(sliceFunction(OPERATIONAL_AI, 'operationalAIDoctrineStance'), ctx);
+  vm.runInContext(sliceFunction(OPERATIONAL_AI, 'operationalAIBattleEntry'), ctx);
+  return ctx;
+}
+
+test('осторожная оперативная доктрина даёт осторожный бой', () => {
+  const ctx = battleEntryContext({ version: 1, faction: 'BeVe', strategyId: 'beve_defense', mode: 'defense' });
+  const out = vm.runInContext("operationalAIBattleEntry({col:5,row:4,prevCol:6,prevRow:4,movedThisTurn:true}).entry", ctx);
+  assert.equal(out.battleMode, 'cautious');
+  assert.equal(out.attackerSide, 'enemy');
+});
+
+test('решительная оперативная доктрина даёт решительный бой', () => {
+  const ctx = battleEntryContext({ version: 1, faction: 'BeVe', strategyId: 'beve_attack', mode: 'main_breakthrough' });
+  const out = vm.runInContext("operationalAIBattleEntry({col:5,row:4}).entry", ctx);
+  assert.equal(out.battleMode, 'decisive');
+  assert.equal(out.source, 'offline-ai', 'прочие поля входа не изменились');
+});
+
+test('доктрина без режима (balanced) оставляет обычный бой', () => {
+  const ctx = battleEntryContext({ version: 1, faction: 'BeVe', strategyId: 'beve_hold', mode: 'balanced' });
+  assert.equal(vm.runInContext("operationalAIBattleEntry({col:5,row:4}).entry.battleMode", ctx), 'normal');
 });
 
 if (failed.length) {

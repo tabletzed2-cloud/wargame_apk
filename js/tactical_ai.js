@@ -298,6 +298,17 @@
     doctrineTurnSquad = squad || null;
     if (activeDoctrine && activeDoctrine.squad !== doctrineTurnSquad) activeDoctrine = null;
   }
+  // ⚡ v13.256 (итерация 9): ОПЕРАТИВНАЯ ДОКТРИНА В ТАКТИКЕ.
+  //    Оперативный уровень выбирает осторожное или решительное
+  //    наступление и кладёт режим в варианты входа боя (operationalAIBattleEntry).
+  //    Досих пор тактика этот режим не читала: обе доктрины играли одинаково.
+  function tacticalBattleMode() {
+    let battle = null;
+    try { battle = typeof getTacticalBattleRecord === 'function' ? getTacticalBattleRecord() : null; } catch (e) { battle = null; }
+    const mode = String((battle && battle.battleMode) ||
+      (battle && battle.placement && battle.placement.battleMode) || 'normal');
+    return mode === 'cautious' || mode === 'decisive' ? mode : 'normal';
+  }
   function chooseDoctrineNow(squad) {
     const role = squadRole(squad);
     const enemy = (appData && appData.squads || []).filter(alive).map(target => ({ target, pos: position(target, 'player') }))
@@ -334,6 +345,18 @@
         (squadStrength(squad) <= 0.25 || moraleAllowsWithdrawal) && threatened) return 'breakthrough';
     if (role === 'sapper' && (appData.squads || []).some(t => targetVisible(t) && tacticalFortifiedTarget(t))) return 'assault';
     if (role === 'transport') return 'assault';
+    // ⚡ v13.256 (итерация 9): режим оперативной доктрины.
+    //    • Решительное наступление: манёвренные роли без угрозы
+    //      идут вперёд сразу (assault), без паузы маскировки и без разведки боем
+    //      с отходом: замысел — давление, а не пошаговая разведка.
+    //    • Осторожное наступление: стрелки под угрозой не контратакуют,
+    //      а отходят: беречь позицию выгоднее, чем ближний бой.
+    //      Штаб, ДОТ, пулемёты, миномёты, ПТО и снайперы остаются на своих ветках.
+    const battleMode = tacticalBattleMode();
+    if (battleMode !== 'normal' && battleIsAttacker() && ['rifle', 'sapper', 'vehicle', 'recon'].includes(role)) {
+      if (battleMode === 'decisive' && !threatened) return 'assault';
+      if (battleMode === 'cautious' && threatened) return 'fallback';
+    }
     // ⚡ v13.256: разведка боем. Пока цели не вскрыты, атака вслепую — плохая
     //    идея: разведчик/снайпер выдвигается вперёд «пробным» заходом и
     //    отходит, как только его раскрыли. Это не бессмертие: он под огнём.
@@ -1545,6 +1568,17 @@
     if (!stats.flares) squads.some((s,i)=>alive(s) && typeof tacticalDotAIFlare==='function' && tacticalDotAIFlare(s,i) && ++stats.flares);
     // Reconnaissance benefits the whole side, even rifle squads processed before HQ.
     squads.forEach((s,i)=>{if (alive(s) && typeof tacticalAIReconAction==='function' && tacticalAIReconAction(s,i)) stats.recon++;});
+    // ⚡ v13.256 (итерация 9): режим боя объявляется один раз за бой.
+    try {
+      const mode = tacticalBattleMode();
+      const battleId = appData.currentBattleId || 'single';
+      if (mode !== 'normal' && appData.map && appData.map.tacticalDoctrineModeNotice !== battleId) {
+        appData.map.tacticalDoctrineModeNotice = battleId;
+        log(mode === 'decisive'
+          ? '🎯 Противник атакует решительно: давление без пауз и разведки боем.'
+          : '🎯 Противник атакует осторожно: держит дистанцию и отходит при угрозе.');
+      }
+    } catch (e) {}
     const plan = buildPhasePlan(squads);
     log(`🤖 Тактический ИИ начинает фазу: общий план «${plan.maneuver}»${plan.focusTargetName ? `, главная цель — «${plan.focusTargetName}»` : ', обнаруженных целей нет'}.`);
     try {
@@ -1606,6 +1640,7 @@
     unitCombatPower: aiUnitCombatPower,
     localBalance: aiLocalBalance,
     chooseDoctrineNow,
+    tacticalBattleMode,
     prepareStealthManeuver,
     deployDefensiveSmoke,
     faceArmorThreat,
