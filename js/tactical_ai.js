@@ -82,6 +82,14 @@
   }
   // Фаза (тактический раунд × фазы в раунде): возраст считается в фазах ИИ,
   //    чтобы память не старела за один раунд.
+  // ⚡ v13.256 (итерация 13): номер фазы для одноразовых отметок (высадка).
+  //    Считается от номера раунда так же, как журнал контактов, чтобы отметки
+  //    не совпадали между фазами.
+  function tacticalRunningPhase() {
+    const round = typeof tacticalRoundNumber === 'function' ? Number(tacticalRoundNumber())
+      : (typeof currentTurn !== 'undefined' ? Number(currentTurn) || 1 : 1);
+    return (Number.isFinite(round) ? round : 1) * 4 + 1;
+  }
   function tacticalAIPhaseClock() {
     let round = 1;
     try {
@@ -219,15 +227,58 @@
     if (!(cost > 0) || ap < cost) return false;
     const cell = map.grid[pos.key];
     if (!cell) return false;
+    // ⚡ v13.256 (итерация 13): ВЫСАДКА В СТОРОНУ БОЯ.
+    //    Десант выходил ровно на гекс машины — иногда это гекс в стороне от цели,
+    //    и пехота теряла фазу, шагая обратно к бою. Берём свободный соседний
+    //    гекс, если он ближе к видимой цели; иначе остаёмся гекс машины.
+    //    Правило то же, что у выбора гекса подхода: свои и чужие не считаются свободными.
+    let landingKey = pos.key;
+    if (typeof getHexNeighbors === 'function') {
+      const targets = (appData.squads || []).map(target => targetVisible(target) ? position(target, 'player') : null).filter(Boolean);
+      const nearestTo = key => {
+        const [col, row] = String(key).split(',').map(Number);
+        return targets.length ? Math.min(...targets.map(t => hexGridDistance(col, row, t.col, t.row))) : Infinity;
+      };
+      const occupied = key => {
+        const hex = map.grid[key];
+        if (!hex) return true;
+        const mates = (hex.enemySquadIds || []).some(i => alive((map.enemySquads || [])[i]));
+        const foes = (hex.squadIds || []).some(i => alive((appData.squads || [])[i]));
+        return mates || foes;
+      };
+      const current = nearestTo(pos.key);
+      // Если машина уже в ближнем бою (≤2 гекса), десант выходит на её гекс:
+      //    сдвигать пехоту ради сдвига незачем. Смещение нужно только когда
+      //    БТР встал вдали от цели и сам десант должен приблизиться.
+      const nearEnough = current <= 2;
+      if (!nearEnough) getHexNeighbors(pos.key).forEach(key => {
+        if (!map.grid[key] || occupied(key)) return;
+        if (nearestTo(key) < nearestTo(landingKey)) landingKey = key;
+      });
+      if (landingKey !== pos.key && nearestTo(landingKey) >= current) landingKey = pos.key;
+      // БТР мог встать за два гекса от боя и упереться в занятые соседи.
+      //    Тогда остаётся любой свободный сосед в сторону цели: выйти на гекс машины
+      //    бесполезно — пехота теряет фазу на шаг обратно.
+      if (!nearEnough && landingKey === pos.key && targets.length) {
+        const near = getHexNeighbors(pos.key).filter(key => map.grid[key] && !occupied(key))
+          .sort((a, b) => nearestTo(a) - nearestTo(b));
+        if (near.length && nearestTo(near[0]) < current) landingKey = near[0];
+      }
+    }
+    const landing = map.grid[landingKey] || cell;
     const context = { side: 'enemy', ai: true, squad: carrier, index: carrierIndex };
     if (typeof spendTacticalSideAP !== 'function' || !spendTacticalSideAP(carrier, cost, 'utility', context)) return false;
     const indices = typeof tacticalBtrPassengerIndices === 'function' ? tacticalBtrPassengerIndices(carrier) : [passengerIndex];
     indices.forEach(index => {
       const squad=map.enemySquads[index]; if (!squad) return;
       Object.values(map.grid).forEach(hex=>{ if (Array.isArray(hex.enemySquadIds)) hex.enemySquadIds=hex.enemySquadIds.filter(i=>i!==index); });
-      if (!Array.isArray(cell.enemySquadIds)) cell.enemySquadIds=[];
-      if (!cell.enemySquadIds.includes(index)) cell.enemySquadIds.push(index);
-      squad.hexPos=[pos.col,pos.row]; squad.hidden=false; delete squad.embarkedInBtr;
+      if (!Array.isArray(landing.enemySquadIds)) landing.enemySquadIds=[];
+      if (!landing.enemySquadIds.includes(index)) landing.enemySquadIds.push(index);
+      const [landingCol, landingRow] = String(landingKey).split(',').map(Number);
+      squad.hexPos=[landingCol,landingRow]; squad.hidden=false; delete squad.embarkedInBtr;
+      // ⚡ v13.256 (итерация 13): фаза высадки — это фаза входа в бой, а не бегства:
+      //    только что вышедший отряд делает шаг к цели, даже если стоит под огнём.
+      squad.tacticalAIJustLandedPhase = tacticalRunningPhase ? tacticalRunningPhase() : 0;
       log(`🚌 Тактический ИИ высадил десант «${squad.name}» из ${carrier.name} у противника.`);
     });
     carrier.embarkedSquadIndex = null;
@@ -500,7 +551,7 @@
   // Ролевые поправки: пулемётчик держит огнём, а не уходит; расчёты
   // поддержки работают из глубины. Отрицательная поправка — запрет по сути.
   const TACTICAL_DOCTRINE_ROLE_BONUS = {
-    machineGun: { harass: 0.45, fallback: -0.5, delay: -0.2 },
+    machineGun: { harass: 0.45, support: 0.55, assault: -0.5, fallback: -0.5, delay: -0.2 },
     mortar: { support: 0.5, assault: -0.6, encircle: -0.6 },
     antiArmor: { support: 0.5, assault: -0.5, encircle: -0.5 },
     sniper: { support: 0.45, assault: -0.6, encircle: -0.6 },
@@ -707,12 +758,26 @@
     //    приказ на бой, а не один из вариантов выбора: он определяет смелость всех
     //    решений сразу (см. tacticalDoctrineWeights). Две жёсткие ветки остаются: решительное
     //    наступление без угрозы идёт вперёд, осторожное под угрозой — отходит.
-    const battleMode = typeof tacticalBattleMode === 'function' ? tacticalBattleMode() : 'normal';
+    // ⚡ v13.256 (итерация 13): десант выполняет задачу, а не отступает.
+    //    Машина довезла пехоту к рубежу — её работа с этого момента начинается, а не
+    //    заканчивается: отход по осторожному режиму отправлял высадившиеся отряды
+    //    обратно, встречным курсом к машинам. Поэтому, как и до перехода на счёт,
+    //    транспорт не подчиняется режиму оперативной доктрины.
+    // Только что высаженный отряд в эту фазу выполняет задачу высадки (cautious не уводит его в тыл).
+    const justLanded = Number(squad.tacticalAIJustLandedPhase) === tacticalRunningPhase();
+    const battleMode = role === 'transport' || justLanded ? 'normal'
+      : (typeof tacticalBattleMode === 'function' ? tacticalBattleMode() : 'normal');
     if (battleMode !== 'normal' && battleIsAttacker() && ['rifle', 'sapper', 'vehicle', 'recon'].includes(role)) {
       if (battleMode === 'decisive' && !threatened) return 'assault';
       if (battleMode === 'cautious' && threatened) return 'fallback';
     }
     const picked = tacticalPickDoctrine(squad, ctx);
+    // ⚡ v13.256 (итерация 13): в фазу высадки отряд ещё не «поддержка» на своих
+    //    позициях, а пехота, вышедшая из машин: он входит в бой, а не занимает
+    //    тыловой гекс в трёх шагах позади штурмующих.
+    //    Если до цели ещё дальше двух гексов — задача одна для всех ролей: сблизиться.
+    //    Ролевые стойки (support для штаба и расчётов) начинают действовать с рубежа, а не с места высадки.
+    if (justLanded && battleIsAttacker() && Number.isFinite(nearest) && nearest > 2) return 'assault';
     // Журнал решения: почему выбрана эта доктрина и с каким отрывом.
     // Храним на отряде для диагностики и тестов: разница между вариантами
     // показывает, насколько решение было близким.
@@ -953,7 +1018,25 @@
     }).filter(x => !x.blocked);
   }
   function buildPhasePlan(squads) {
-    const units = (squads || (appData && appData.map && appData.map.enemySquads) || []).map((squad, index) => ({ squad, index, pos: position(squad, 'enemy'), role: squadRole(squad) }))
+    const rawUnits = (squads || (appData && appData.map && appData.map.enemySquads) || []).map((squad, index) => ({ squad, index, pos: position(squad, 'enemy'), role: squadRole(squad) }));
+    // ⚡ v13.256 (итерация 13): десант в машинах — тоже участники фазы.
+    //    Гекса у них нет (едут в БТР), и раньше они выпадали из
+    //    плана: высадившись, отряд не знал задачи и брал стойку по общему счёту
+    //    — в осторожном режиме это значило отход сразу после высадки.
+    //    Задача у них та же, что у машины-носителя (или перешибка пехоты).
+    const raw = squads || (appData && appData.map && appData.map.enemySquads) || [];
+    const riderGoal = (squad) => {
+      if (!squad || squad.hexPos || typeof tacticalBtrPassengerIndices !== 'function') return null;
+      const host = raw.find(carrier => carrier && carrier.hexPos &&
+        tacticalBtrPassengerIndices(carrier).includes(raw.indexOf(squad)));
+      const hostPos = host ? position(host, 'enemy') : null;
+      return hostPos ? { pos: hostPos, role: 'rifle' } : null;
+    };
+    const units = rawUnits.map(unit => {
+      if (unit.pos) return unit;
+      const goal = riderGoal(unit.squad);
+      return goal ? { ...unit, pos: goal.pos, role: goal.role, rider: true } : unit;
+    })
       .filter(x => alive(x.squad) && x.pos && !x.squad.retreatToHQ);
     const targets = (appData && appData.squads || []).map((squad, index) => ({ squad, index, pos: position(squad, 'player') }))
       .filter(x => targetVisible(x.squad) && x.pos);
@@ -994,7 +1077,10 @@
         assignments[unit.index] = { doctrine, targetIndex: focus.index, goalKey: goal && goal.key || null };
       });
       units.filter(x => supportRoles.has(x.role)).forEach(unit => {
-        assignments[unit.index] = { doctrine: 'support', targetIndex: focus.index, goalKey: null };
+        // ⚡ v13.256 (итерация 13): только что высаженный расчёт или штаб
+        //    ещё не на рубеже: для него эта фаза — выдвижение к бою, а не поддержка
+        //    с места высадки. Иначе расчёт остаётся в трёх гексах позади.
+        assignments[unit.index] = { doctrine: unit.rider ? 'assault' : 'support', targetIndex: focus.index, goalKey: null };
       });
     } else {
       // Defenders hold their sectors. A local danger response may still override
@@ -2002,6 +2088,10 @@
 
   root.tacticalEnemyAI = {
     runPhase: runEnemyPhase,
+    // ⚡ v13.256 (итерация 13): высадка десанта публикуется для регрессии:
+    //    правило «выход в сторону боя» проверяется поведением, а не по тексту кода.
+    disembarkBtrPassengerWhenUseful,
+    transportShouldDismount,
     schedulePhase: scheduleEnemyPhase,
     isPhaseRunning,
     selectShot,

@@ -1230,11 +1230,17 @@ function operationalAIMove(unit, route, options) {
     //    броня не подставляется под ПТО/танки игрока. Отступление (retreat)
     //    идёт без ограничения на скученность: уходить можно и к своим.
     const enforceDoctrine = opts.ignoreDoctrine !== true;
+    // ⚡ v13.256 (итерация 13): ПОДБОР ДЕСАНТА — НЕ МАРШ.
+    //    Пункт сбора пехоты переполнен по определению (там стоит весь взвод), поэтому
+    //    правило скученности ни разу не пускало БТР к точке погрузки.
+    //    При loading игнорится только 'скученность': огонь артиллерии, запомненные
+    //    огневые точки и ПТО остаются запретом и для погрузки.
+    const loading = opts.loading === true;
     let moved = 0;
     for (const hex of route) {
         if (enforceDoctrine) {
             const verdict = operationalAIHexAcceptable(unit, Number(hex.col), Number(hex.row));
-            if (!verdict.ok) {
+            if (!verdict.ok && !(loading && verdict.reason === 'stack')) {
                 if (!opts.silent) {
                     const reason = verdict.reason === 'stack'
                         ? `гекс ${hex.col},${hex.row} уже занят своими (предел ${operationalAIDoctrineStance(appData.campaign && appData.campaign.enemyAIDoctrine).stackCap})`
@@ -1729,19 +1735,26 @@ function operationalAIProcessBtrTransports() {
             (s.fighters || []).some(f => f && f.hp > 0)).length);
     const passengers = u => (u.squads || []).filter(s => s && !s.isDestroyed && (s.fighters || []).some(f => f && f.hp > 0));
     carriers.forEach(carrier => {
+        // ⚡ v13.256 (итерация 13): одна попытка подбора на машину за фазу, радиус по ОД.
+        //    С фиксированным радиусом 3 первый ближайший взвод забирал все шаги машины,
+        //    и до остальных десантников она не доезжала никогда.
+        //    Без ОД машина ещё может брать своих на своём гексе — поэтому ОД проверяются
+        //    только в ветке подъезда.
         if (carrier.embarkedUnit || carrier.embarkedUnitId != null) return;
+        const reach = Math.max(1, Math.floor(Number(carrier.ap) || 0)) * 3;
         const candidates = units.filter(u => living(u) && u !== carrier && !handled.has(u.name) &&
             /infantry|btr_infantry|engineer|rifle/i.test(String(u.type || '')) &&
             !/БТР|BTR/i.test(u.name || '') && passengers(u).length > 0 && (typeof tacticalPackBtrPassengers === 'function' && tacticalPackBtrPassengers(passengers(u), seats(carrier))) &&
             passengers(u).every(s => !s.armor && !s.isVehicle && (s.fighters || []).length <= 10 && !(s.crewInstances || []).some(ci => ci && ci.active !== false && (getFactionCrewWeapons(s.faction || u.faction) || []).some(w => w.name === ci.weaponName && ['at_gun','tank_gun','mortar'].includes(w.type)))))
             .map(u => ({u,dist:getOpHexDistance(carrier.col,carrier.row,u.col,u.row)}))
-            .filter(x => x.dist <= 3).sort((a,b) => a.dist-b.dist);
+            .filter(x => x.dist <= reach).sort((a,b) => a.dist-b.dist);
         const candidate = candidates[0]; if (!candidate) return;
         const passenger = candidate.u;
         if (candidate.dist > 0) {
             const route = getRouteToTarget(carrier.col,carrier.row,passenger.col,passenger.row,carrier);
             if (!route || !route.length || Number(carrier.ap) <= 0) return;
-            operationalAIMove(carrier,route);
+            // Заезд за десантом — это погрузка, а не марш.
+            operationalAIMove(carrier,route,{ loading:true });
             handled.add(carrier.name); handled.add(passenger.name);
             if (operationalUnitInTacticalBattle(carrier)) return;
         }
