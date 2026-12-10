@@ -473,6 +473,167 @@
       (battle && battle.placement && battle.placement.battleMode) || 'normal');
     return mode === 'cautious' || mode === 'decisive' ? mode : 'normal';
   }
+  // ⚡ v13.256 (п.7): СРАВНЕНИЕ ДОКТРИН ПО СЧЁТУ.
+  //    До сих пор доктрина выбиралась цепочкой «первое совпавшее условие»:
+  //    порядок веток и был скрытой иерархией ценностей. Отсюда баги вида
+  //    «пулемётчик ушёл в общий отход» и «проба перехватила прочёсывание»: стоило
+  //    поставить новую ветку не там — и поведение менялось молча.
+  //    Теперь у каждого варианта есть цена по четырём осям (продвижение, живучесть,
+  //    огонь, удержание гекса) и набор поправок по обстановке. Выбирается
+  //    наибольшая сумма, а не первая совпавшая ветка. При равенстве выигрывает
+  //    тот, кто раньше в списке: порядок задан явно и не зависит от порядка
+  //    проверок в функции.
+  const TACTICAL_DOCTRINE_PROFILE = {
+    // ось 0..1: advance — идёт к цели; survive — бережёт отряд;
+    //            fire — реализует огонь;         hold — удерживает гекс
+    assault: { advance: 1.0, survive: 0.15, fire: 0.35, hold: 0.0 },
+    encircle: { advance: 0.9, survive: 0.25, fire: 0.45, hold: 0.05 },
+    probe: { advance: 1.05, survive: 0.5, fire: 0.2, hold: 0.0 },
+    sweep: { advance: 1.1, survive: 0.4, fire: 0.25, hold: 0.0 },
+    counterattack: { advance: 0.55, survive: 0.35, fire: 0.8, hold: 0.15 },
+    harass: { advance: 0.2, survive: 0.5, fire: 0.6, hold: 0.2 },
+    support: { advance: 0.0, survive: 0.65, fire: 0.9, hold: 0.7 },
+    hold: { advance: 0.0, survive: 0.6, fire: 0.45, hold: 0.85 },
+    delay: { advance: 0.3, survive: 0.95, fire: 0.35, hold: 0.2 },
+    fallback: { advance: 0.05, survive: 1.0, fire: 0.1, hold: 0.0 }
+  };
+  // Ролевые поправки: пулемётчик держит огнём, а не уходит; расчёты
+  // поддержки работают из глубины. Отрицательная поправка — запрет по сути.
+  const TACTICAL_DOCTRINE_ROLE_BONUS = {
+    machineGun: { harass: 0.45, fallback: -0.5, delay: -0.2 },
+    mortar: { support: 0.5, assault: -0.6, encircle: -0.6 },
+    antiArmor: { support: 0.5, assault: -0.5, encircle: -0.5 },
+    sniper: { support: 0.45, assault: -0.6, encircle: -0.6 },
+    headquarters: { support: 0.6, assault: -1.0, encircle: -1.0 },
+    fortification: { support: 0.6, assault: -1.0, encircle: -1.0, fallback: -0.8 },
+    rifle: { counterattack: 0.2, assault: 0.1 },
+    recon: { probe: 0.2, sweep: 0.35 },
+    vehicle: { assault: 0.15, encircle: 0.15 },
+    sapper: { assault: 0.35 }
+  };
+  // Веса осей: оборона дорожит гексом и живучестью, наступление —
+  // продвижением. Режим оперативной доктрины сдвигает эти веса,
+  // а не переключает ветки вручную (итерация 9).
+  function tacticalDoctrineWeights() {
+    const attacking = battleIsAttacker();
+    const mode = typeof tacticalBattleMode === 'function' ? tacticalBattleMode() : 'normal';
+    const w = attacking
+      ? { advance: 1.2, survive: 0.8, fire: 1.0, hold: 0.15 }
+      : { advance: 0.45, survive: 1.2, fire: 1.0, hold: 1.0 };
+    if (mode === 'decisive') { w.advance *= 1.35; w.survive *= 0.8; }
+    if (mode === 'cautious') { w.survive *= 1.35; w.advance *= 0.75; }
+    return w;
+  }
+  function tacticalDoctrineScore(squad, doctrine, ctx) {
+    const profile = TACTICAL_DOCTRINE_PROFILE[doctrine];
+    if (!profile) return null;
+    const weights = tacticalDoctrineWeights();
+    let score = profile.advance * weights.advance + profile.survive * weights.survive +
+      profile.fire * weights.fire + profile.hold * weights.hold;
+    const role = ctx && ctx.role || squadRole(squad);
+    const bonus = TACTICAL_DOCTRINE_ROLE_BONUS[role] || {};
+    score += Number(bonus[doctrine]) || 0;
+    const strength = ctx && Number.isFinite(ctx.strength) ? ctx.strength : squadStrength(squad);
+    const morale = ctx && Number.isFinite(ctx.morale) ? ctx.morale : squadMoraleRatio(squad);
+    const threatened = !!(ctx && ctx.threatened);
+    const outnumbered = !!(ctx && ctx.outnumbered);
+    const superiority = !!(ctx && ctx.superiority);
+    const dry = !!(ctx && ctx.dry);
+    // Обстановка меняет цену варианта, но не отменяет его: даже слабый
+    // отряд может выбрать атаку, если она остаётся лучшим шансом.
+    if (threatened) {
+      if (doctrine === 'harass') score *= 1.2;
+      else if (doctrine === 'counterattack') score *= 1.25;
+      else if (doctrine === 'fallback') score *= 1.1;
+      else if (doctrine === 'hold') score *= 0.75;
+      else if (doctrine === 'assault' || doctrine === 'encircle') score *= 0.75;
+      else if (doctrine === 'support') score *= 0.9;
+    } else {
+      if (doctrine === 'fallback') score *= 0.6;
+      if (doctrine === 'delay') score *= 0.85;
+      if (doctrine === 'assault') score *= 1.1;
+      if (doctrine === 'encircle') score *= 1.05;
+    }
+    if (outnumbered) {
+      // Превосходство противника не делает стойку привлекательной: в таком
+      // бою отряд либо сдерживает с отходом (delay), либо выходит (fallback).
+      if (doctrine === 'delay') score *= 1.5;
+      else if (doctrine === 'fallback') score *= 1.2;
+      else if (doctrine === 'hold') score *= 0.7;
+      else if (doctrine === 'assault' || doctrine === 'encircle') score *= 0.7;
+      else if (doctrine === 'counterattack') score *= 0.85;
+    }
+    if (superiority) {
+      if (doctrine === 'assault' || doctrine === 'encircle') score *= 1.3;
+      else if (doctrine === 'counterattack') score *= 1.2;
+      else if (doctrine === 'delay') score *= 0.7;
+      else if (doctrine === 'fallback') score *= 0.85;
+    }
+    if (strength < 0.55) {
+      if (doctrine === 'fallback') score *= 1.3;
+      else if (doctrine === 'delay') score *= 1.1;
+      else if (doctrine === 'counterattack') score *= 0.6;
+      else if (doctrine === 'assault' || doctrine === 'encircle') score *= 0.65;
+      else if (doctrine === 'hold') score *= 0.9;
+    } else if (strength > 0.8) {
+      if (doctrine === 'hold') score *= 1.1;
+      if (doctrine === 'assault' || doctrine === 'encircle') score *= 1.1;
+      if (doctrine === 'fallback') score *= 0.85;
+    }
+    if (morale < 0.45) {
+      // Сломленный отряд не удерживает гекс и не идёт в ближний бой: дух важнее
+      // геометрии. Иначе stronghold-стойка перевешивала бы всё.
+      if (doctrine === 'fallback') score *= 1.5;
+      else if (doctrine === 'delay') score *= 1.25;
+      else if (doctrine === 'hold') score *= 0.65;
+      else if (doctrine === 'counterattack') score *= 0.7;
+      else if (doctrine === 'assault' || doctrine === 'encircle') score *= 0.8;
+    }
+    if (dry) {
+      // Нечем стрелять — огневые доктрины теряют смысл, но не становятся невозможными.
+      if (doctrine === 'harass' || doctrine === 'support') score *= 0.6;
+      if (doctrine === 'assault' || doctrine === 'encircle') score *= 0.85;
+    }
+    return Math.round(score * 1000) / 1000;
+  }
+  // Возвращает все варианты с ценами — это журнал решения, по нему же
+  // строятся тесты: видно, ПОЧЕМУ выбрана доктрина, а не только что.
+  function tacticalDoctrineOptions(squad, ctx) {
+    const role = ctx.role;
+    const candidates = [];
+    const add = id => { if (!candidates.includes(id)) candidates.push(id); };
+    if (battleIsAttacker()) {
+      add('assault');
+      if (ctx.attackersNear) add('encircle');
+      // ⚡ v13.256 (п.7): контратака — доктрина ОБОРОНЫ (вернуть гекс), а не наступления.
+      //    Наступающий под огнём сближается (атака/обход), иначе он замирает
+      //    в двух гексах и никогда не доходит до штыкового боя.
+      if (ctx.dry) add('hold');
+      if (ctx.sweep) add('sweep');
+      // Проба ведёт только тот, кто способен на разведку; для остальных
+      // это не варианты, иначе стрелки без контакта шли бы в штурм слепо.
+      if (ctx.probe && ['recon', 'sniper'].includes(role)) add('probe');
+      if (['headquarters', 'fortification', 'mortar', 'antiArmor', 'sniper', 'machineGun'].includes(role)) add('support');
+    } else {
+      add('hold');
+      if (ctx.threatened) { add('fallback'); add('harass'); }
+      if (ctx.threatened && role === 'rifle') add('counterattack');
+      if (ctx.outnumbered && !ctx.pinned) add('delay');
+      if (ctx.sweep) add('sweep');
+      // В обороне штаб, ДОТ и расчёты удерживают гекс (hold), а не «поддерживают»:
+      // support — роль наступающего замысла (второй эшелон за штурмовыми).
+    }
+    return candidates.map(id => ({ id, score: tacticalDoctrineScore(squad, id, ctx) || 0 }));
+  }
+  // Выбор по максимуму счёта. Сортировка стабильная: при равенстве
+  // остаётся тот, кто раньше в списке вариантов.
+  function tacticalPickDoctrine(squad, ctx) {
+    const options = tacticalDoctrineOptions(squad, ctx);
+    if (!options.length) return { doctrine: battleIsAttacker() ? 'assault' : 'hold', options };
+    let best = options[0];
+    for (let i = 1; i < options.length; i++) if (options[i].score > best.score) best = options[i];
+    return { doctrine: best.id, options };
+  }
   function chooseDoctrineNow(squad) {
     const role = squadRole(squad);
     const enemy = (appData && appData.squads || []).filter(alive).map(target => ({ target, pos: position(target, 'player') }))
@@ -509,51 +670,54 @@
         (squadStrength(squad) <= 0.25 || moraleAllowsWithdrawal) && threatened) return 'breakthrough';
     if (role === 'sapper' && (appData.squads || []).some(t => targetVisible(t) && tacticalFortifiedTarget(t))) return 'assault';
     if (role === 'transport') return 'assault';
-    // ⚡ v13.256 (итерация 9): режим оперативной доктрины.
-    //    • Решительное наступление: манёвренные роли без угрозы
-    //      идут вперёд сразу (assault), без паузы маскировки и без разведки боем
-    //      с отходом: замысел — давление, а не пошаговая разведка.
-    //    • Осторожное наступление: стрелки под угрозой не контратакуют,
-    //      а отходят: беречь позицию выгоднее, чем ближний бой.
-    //      Штаб, ДОТ, пулемёты, миномёты, ПТО и снайперы остаются на своих ветках.
-    const battleMode = tacticalBattleMode();
+    // ⚡ v13.256 (п.7): ВЫБОР ДОКТРИНЫ ПО СЧЁТУ, А НЕ ПЕРВЫМ СОВПАВШИМ УСЛОВИЕМ.
+    //    Что было: цепочка if-ов, где порядок веток и был скрытой
+    //    иерархией, а режим оперативной доктрины переключал ветки вручную.
+    //    Что стало: обстановка считается ОДИН раз (сила, дух, угроза,
+    //    превосходство, наличие боеприпасов), а варианты сравниваются
+    //    по счёту. Жёсткие охранники выше (окружение, выход из боя, разведка с отходом)
+    //    остаются охранниками: это выживание, а не замысел.
+    const attackersNear = ((appData && appData.map && appData.map.enemySquads) || []).filter(other => other !== squad && alive(other))
+      .some(other => { const pos = position(other, 'enemy'); return pos && enemy.some(x => hexGridDistance(pos.col, pos.row, x.pos.col, x.pos.row) <= 2); });
+    const visibleTargets = (appData.squads || []).some(targetVisible);
+    const round = typeof tacticalRoundNumber === 'function' ? Number(tacticalRoundNumber())
+      : (typeof currentTurn !== 'undefined' ? Number(currentTurn) || 1 : 1);
+    // Маскировка — короткая пауза перед манёвром (до 2-го раунда), а не
+    // бессрочное ожидание (⚡ v13.227). Подготовка манёвра — не выбор стойки,
+    // поэтому остаётся перед счётом.
+    if (squad.camouflaged && !visibleTargets && round <= 2) return 'stealth';
+    if (stealthPreparationAvailable(squad)) return 'stealth';
+    // Наличие боеприпасов: нечем стрелять — огневые доктрины теряют смысл.
+    let dry = false;
+    try { dry = typeof actionOptions === 'function' && actionOptions(squad).length === 0; } catch (e) { dry = false; }
+    const ours = Number(balance && balance.ours) || 0;
+    const theirs = Number(balance && balance.theirs) || 0;
+    const ctx = {
+      role, threatened, outnumbered, dry, attackersNear,
+      pinned: pinnedByStubbornness,
+      strength: squadStrength(squad),
+      morale: squadMoraleRatio(squad),
+      superiority: theirs > 0 && ours >= theirs * 1.25
+    };
+    // Разведка боем и прочёсывание добавляются как ВАРІАНТЫ, а не как ранние
+    // выходы: иначе они перехватывали бы штурм там, где он выгоднее.
+    if (!threatened && ['recon', 'rifle', 'vehicle'].includes(role) && tacticalSweepCandidate(squad)) ctx.sweep = true;
+    if (battleIsAttacker() && !threatened && ['recon', 'sniper'].includes(role) && aiReconProbeAvailable(squad)) ctx.probe = true;
+    // ⚡ v13.256 (итерация 9, сохранено): режим оперативной доктрины —
+    //    приказ на бой, а не один из вариантов выбора: он определяет смелость всех
+    //    решений сразу (см. tacticalDoctrineWeights). Две жёсткие ветки остаются: решительное
+    //    наступление без угрозы идёт вперёд, осторожное под угрозой — отходит.
+    const battleMode = typeof tacticalBattleMode === 'function' ? tacticalBattleMode() : 'normal';
     if (battleMode !== 'normal' && battleIsAttacker() && ['rifle', 'sapper', 'vehicle', 'recon'].includes(role)) {
       if (battleMode === 'decisive' && !threatened) return 'assault';
       if (battleMode === 'cautious' && threatened) return 'fallback';
     }
-    // ⚡ v13.256: разведка боем. Пока цели не вскрыты, атака вслепую — плохая
-    //    идея: разведчик/снайпер выдвигается вперёд «пробным» заходом и
-    //    отходит, как только его раскрыли. Это не бессмертие: он под огнём.
-    // ⚡ v13.256 (итерация 10): нет целей, но есть свежий потерянный контакт —
-    //    идём проверить последнее известное место («sweep»), а не мечемся по карте.
-    //    Роли те же, что у оперативного журнала: разведка, пехота, машины; оборона
-    //    тоже проверяет — иначе затаившийся противник так и не будет найден.
-    //    Проверка стоит ДО слепого «пробного захода» (probe): известное место
-    //    осмысленнее, чем шаг вперёд наугад.
-    if (!threatened && ['recon', 'rifle', 'vehicle'].includes(role) && tacticalSweepCandidate(squad)) return 'sweep';
-    if (battleIsAttacker() && !threatened && ['recon', 'sniper'].includes(role) &&
-        aiReconProbeAvailable(squad)) return 'probe';
-    if (!battleIsAttacker()) {
-      if (outnumbered && !pinnedByStubbornness) return 'delay';
-      // ⚡ v13.256: пулемётчик не отходит, а придерживает наступающих огнём —
-      //    проверка стоит ДО общего отхода, иначе роль уходила в fallback.
-      if (role === 'machineGun') return threatened ? 'harass' : 'hold';
-      if (threatened && (role !== 'rifle' || squadStrength(squad) < 0.55 || squadMoraleRatio(squad) < 0.45)) return 'fallback';
-      if (role === 'headquarters' || role === 'fortification' || role === 'mortar' || role === 'antiArmor' || role === 'sniper') return 'hold';
-      return threatened ? 'counterattack' : 'hold';
-    }
-    if (role === 'sapper') return 'assault';
-    const visibleTargets = (appData.squads || []).some(targetVisible);
-    // ⚡ v13.227: маскировка — короткая пауза перед манёвром (до 2-го раунда), а не
-    //    бессрочное ожидание: иначе атакующие стрелки весь бой стояли у края карты.
-    const round = typeof tacticalRoundNumber === 'function' ? Number(tacticalRoundNumber())
-      : (typeof currentTurn !== 'undefined' ? Number(currentTurn) || 1 : 1);
-    if (squad.camouflaged && !visibleTargets && round <= 2) return 'stealth';
-    if (stealthPreparationAvailable(squad)) return 'stealth';
-    if (role === 'headquarters' || role === 'fortification' || role === 'machineGun' || role === 'mortar' || role === 'antiArmor' || role === 'sniper') return 'support';
-    const attackersNear = ((appData && appData.map && appData.map.enemySquads) || []).filter(other => other !== squad && alive(other))
-      .some(other => { const pos = position(other, 'enemy'); return pos && enemy.some(x => hexGridDistance(pos.col, pos.row, x.pos.col, x.pos.row) <= 2); });
-    return attackersNear ? 'encircle' : 'assault';
+    const picked = tacticalPickDoctrine(squad, ctx);
+    // Журнал решения: почему выбрана эта доктрина и с каким отрывом.
+    // Храним на отряде для диагностики и тестов: разница между вариантами
+    // показывает, насколько решение было близким.
+    squad.tacticalDoctrineDebug = { chosen: picked.doctrine, options: picked.options.map(o => ({ id: o.id, score: o.score })) };
+    return picked.doctrine;
   }
   function actionOptions(squad) {
     const out = [];

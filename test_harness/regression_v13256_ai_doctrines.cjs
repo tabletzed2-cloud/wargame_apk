@@ -132,6 +132,17 @@ function tacticalContext() {
     currentTurn: 3,
     log: () => {},
     getTacticalSideAP: squad => Number(squad.tacticalAP) || 0,
+    // Модуль берёт позицию через движок карты — стаб нужен и для поведенческих проверок.
+    getBattleSquadHex: (grid, index, enemy) => {
+      const squad = (enemy ? ctx.appData.map.enemySquads : ctx.appData.squads)[index];
+      return squad && Array.isArray(squad.hexPos)
+        ? { key: squad.hexPos.join(','), col: squad.hexPos[0], row: squad.hexPos[1] } : null;
+    },
+    getHexNeighbors: key => {
+      const [c, r] = String(key).split(',').map(Number);
+      return [[c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1], [c + 1, r - 1], [c - 1, r + 1]]
+        .map(([x, y]) => `${x},${y}`);
+    },
     tacticalActionAllowed: () => true,
     tacticalIsMeleeEngaged: () => false,
     tacticalIsDotSquad: () => false,
@@ -155,22 +166,58 @@ function tacticalContext() {
   // Внутренние функции модуля живут в замыкании: подтягиваем выборочно.
   const expose = ['squadRole', 'squadStrength', 'squadMoraleRatio', 'aiLocalBalance', 'chooseDoctrine',
     'threatenedEnoughForHarassHold', 'deployAssaultSmoke', 'position', 'alive', 'targetVisible'];
-  // chooseDoctrine зависит от внутренних помощников — загружаем весь модуль и
-  // берём функции через отладочный экспорт, которого нет; поэтому копируем
-  // только чистую логику стойки из исходника.
-  return { ctx, src, expose };
+  // ⚡ v13.256 (п.7): стойка теперь выбирается счётом, а не порядком if-ов.
+  // Поэтому правила проверяются ПОВЕДЕНИЕМ: грузим настоящий модуль
+  // целиком и спрашиваем доктрину у него. Регэкспы по тексту кода не годятся:
+  // они падают при любой законной перестановке и не говорят, что ИИ делает.
+  try { vm.runInContext(src, ctx); } catch (e) { console.error('load tactical_ai', e.message); }
+  return { ctx, src, run: code => vm.runInContext(code, ctx) };
+}
+function tacticalUnit(name, coords, extra = {}) {
+  return { name, hexPos: coords, detected: true, tacticalAP: 4, ammoSmall: 20,
+    fighters: [{ hp: 2 }, { hp: 2 }], ...extra };
+}
+function tacticalScenario({ own, players, attackerSide = 'enemy', grid = {} }) {
+  const { ctx, run } = tacticalContext();
+  ctx.appData.map.attackerSide = attackerSide;
+  // Сторону атаки модуль читает из записи боя — задаём её там же,
+  // иначе сценарий обороны считался бы наступлением.
+  ctx.getTacticalBattleRecord = () => ({ battleMode: 'normal', placement: { attackerSide } });
+  ctx.appData.map.grid = grid;
+  ctx.appData.map.enemySquads = [own];
+  ctx.appData.squads = players;
+  ctx.appData.map.mapSize = 20;
+  return { ctx, run };
 }
 
 {
   const { src } = tacticalContext();
-  ok(/if \(outnumbered && !pinnedByStubbornness\) return 'delay';/.test(src),
-    'обороняющийся при превосходстве противника сдерживает и отходит (delay)');
+  {
+    // Оборона, три отделения против одного нашего: превосходство видно,
+    // и отряд выбирает сдерживание с отходом, а не героическую стойку.
+    const own = tacticalUnit('Стрелковое отделение', [8, 8]);
+    const { run } = tacticalScenario({ own, attackerSide: 'player', grid: { '8,8': { enemySquadIds: [0] } },
+      players: [
+        tacticalUnit('Пехота 1', [5, 5]), tacticalUnit('Пехота 2', [6, 6]),
+        tacticalUnit('Пехота 3', [7, 7]), tacticalUnit('Танк 4', [7, 8])
+      ] });
+    ok(run('tacticalEnemyAI.chooseDoctrineNow(appData.map.enemySquads[0])') === 'delay',
+      'обороняющийся при превосходстве противника сдерживает и отходит (delay)');
+  }
   ok(/if \(squad\.tacticalEncircled && !pinnedByStubbornness/.test(src),
     'окружённый не прячется: прорыв или бой');
   ok(/return 'breakthrough';\n      return 'assault';/.test(src),
     'окружённый с потерями прорывается к краю карты');
-  ok(/if \(role === 'machineGun'\) return threatened \? 'harass' : 'hold';/.test(src),
-    'пулемёт придерживает наступающих огнём (harass) и не уходит в общий отход');
+  {
+    // Пулемётчик под угрозой не уходит в общий отход (это был баг до итерации 2),
+    // а держит наступающих огнём с места.
+    const mg = tacticalUnit('Пулемётный расчёт', [5, 5]);
+    const { run } = tacticalScenario({ own: mg, attackerSide: 'player', grid: { '5,5': { enemySquadIds: [0] }, '6,5': { squadIds: [0] } },
+      players: [tacticalUnit('Пехота игрока', [6, 5])] });
+    ok(run('tacticalEnemyAI.squadRole(appData.map.enemySquads[0])') === 'machineGun', 'роль расчёта определена как пулемётная');
+    ok(run('tacticalEnemyAI.chooseDoctrineNow(appData.map.enemySquads[0])') === 'harass',
+      'пулемёт придерживает наступающих огнём (harass) и не уходит в общий отход');
+  }
   ok(/const harassBonus = action\.id === 'suppressiveFire' && localDoctrineForHarass\(squad\) \? 2\.4 : 0;/.test(src),
     'сдерживание предпочитает заградительный огонь');
   ok(/const finisherBonus = \['grenades', 'melee', 'satchel'\]\.includes\(action\.id\)/.test(src),
@@ -186,8 +233,15 @@ function tacticalContext() {
     'блокада выводит отряды на краевые гексы своих зон');
   ok(/if \(typeof tacticalAICallArtillery === 'function' &&\n        tacticalAICallArtillery\(squad, index/.test(src),
     'тактический ИИ вызывает артиллерию через радиста');
-  ok(/aiReconProbeAvailable\(squad\)\) return 'probe';/.test(src),
-    'разведка боем: пока цели не вскрыты, разведчик идёт пробным заходом (probe)');
+  {
+    // Цели не вскрыты — разведчик идёт пробным заходом, а не в штурм вслепую.
+    const recon = tacticalUnit('Разведвзвод', [2, 2]);
+    const { run } = tacticalScenario({ own: recon, grid: { '2,2': { enemySquadIds: [0] }, '9,9': { squadIds: [0] } },
+      players: [tacticalUnit('Пехота игрока', [9, 9], { detected: false, hidden: true })] });
+    ok(run('tacticalEnemyAI.squadRole(appData.map.enemySquads[0])') === 'recon', 'роль разведчика определена');
+    ok(run('tacticalEnemyAI.chooseDoctrineNow(appData.map.enemySquads[0])') === 'probe',
+      'разведка боем: пока цели не вскрыты, разведчик идёт пробным заходом (probe)');
+  }
   ok(/if \(nearestThreat < 3\) return;\n        const before = allThreats.length/.test(src),
     'разведка боем не подходит к противнику ближе 3 гексов');
   ok(/squad\.tacticalAIProbeRevealed = true;/.test(src) && /if \(squad\.tacticalAIProbeRevealed && !pinnedByStubbornness/.test(src),
