@@ -1592,6 +1592,9 @@ function processOfflineCampaignAI() {
     const campaign = appData.campaign;
     if (typeof operationalAIProcessSupply==='function' && typeof supplyAssetCounts==='function') operationalAIProcessSupply();
     try { operationalAIEnsureEnemyCards(); } catch (e) { console.warn('Enemy AI card setup:', e && e.message); }
+    // ⚡ v13.256 (итерация 18, оп.п.4): сначала разведка — её доклады дают цели
+    //    для артиллерии и штурма в этом же ходу, а не следующим.
+    try { operationalAIReconStep(campaign); } catch (e) { console.warn('Enemy AI recon:', e && e.message); }
     const transportHandled = operationalAIProcessBtrTransports();
     const targets = operationalAITargets();
     // ⚡ v13.256 (п.3): журнал контактов обновляется каждый оперативный ход:
@@ -1896,6 +1899,150 @@ function operationalAIDisembarkPassenger(carrier, passenger) {
     delete carrier.embarkedUnit;
     delete carrier.embarkedUnitId;
     return true;
+}
+
+// ⚡ v13.256 (итерация 18, оп.п.4): РАЗВЕДКА ПРОТИВНИКА.
+//    У игрока есть панель «Разведка» с миссиями, у ИИ её не было: разведвзвод
+//    шёл как линейный и никого не вскрывал. Теперь разведактив ИИ уходит с карты
+//    (hidden) и идёт по маршруту через точки, где игрок был виден или откуда
+//    шёл его огонь: 3 гекса наблюдения в ходу, 5 в точке, проверка d10 + модификатор
+//    дистанции. Найденные отряды получают detected = true — и становятся
+//    целями артиллерии. После маршрута актив возвращается своим гексом.
+const OPERATIONAL_AI_RECON_AP = 4;
+const OPERATIONAL_AI_RECON_STEPS_MAX = 10;
+function operationalAIReconSquadLive(squad) {
+    return !!(squad && !squad.isDestroyed && (squad.fighters || []).some(f => f && Number(f.hp) > 0));
+}
+function operationalAIReconAsset(unit) {
+    if (!unit || typeof reconStandaloneKeyForUnit !== 'function') return null;
+    let key = null;
+    try { key = reconStandaloneKeyForUnit(unit); } catch (e) { key = null; }
+    if (key && typeof RECON_ASSET_TYPES !== 'undefined' && RECON_ASSET_TYPES[key] && RECON_ASSET_TYPES[key].canRecon)
+        return { assetKey: key, kind: RECON_ASSET_TYPES[key].kind, squadName: null };
+    const squad = (unit.squads || []).find(sq => operationalAIReconSquadLive(sq) &&
+        (typeof reconAssetKeyForSquad === 'function' ? !!reconAssetKeyForSquad(sq) : false));
+    if (!squad) return null;
+    const squadKey = reconAssetKeyForSquad(squad);
+    const def = (typeof RECON_ASSET_TYPES !== 'undefined') ? RECON_ASSET_TYPES[squadKey] : null;
+    if (!def || !def.canRecon) return null;
+    return { assetKey: squadKey, kind: def.kind, squadName: squad.name };
+}
+function operationalAIReconPoints(campaign, hq) {
+    const points = [];
+    const add = (col, row) => {
+        const c = Number(col), r = Number(row);
+        if (!Number.isFinite(c) || !Number.isFinite(r)) return;
+        if (points.some(p => p.col === c && p.row === r)) return;
+        points.push({ col: c, row: r });
+    };
+    (campaign.opUnits || []).forEach(u => { if (u && !u.isDestroyed && u.col != null && u.row != null) add(u.col, u.row); });
+    (campaign.opNoiseMarkers || []).forEach(marker => { if (marker && marker.col != null) add(marker.col, marker.row); });
+    (campaign.opKnownContacts || []).forEach(record => { if (record) add(record.col, record.row); });
+    if (hq) points.sort((a, b) => getOpHexDistance(hq.col, hq.row, a.col, a.row) - getOpHexDistance(hq.col, hq.row, b.col, b.row));
+    return points;
+}
+function operationalAIReconObserve(mission, campaign) {
+    const range = mission.observing ? 5 : 3;
+    const found = [];
+    (campaign.opUnits || []).forEach(unit => {
+        if (!unit || unit.isDestroyed || unit.isSurrendered || unit.col == null || unit.row == null) return;
+        if (unit.detected === true) return;
+        const distance = getOpHexDistance(mission.col, mission.row, Number(unit.col), Number(unit.row));
+        if (distance > range) return;
+        if (typeof opLineOfSightBlocked === 'function' && opLineOfSightBlocked(mission.col, mission.row, Number(unit.col), Number(unit.row))) return;
+        // Перекрытие показано отдельно, чтобы разведка не была «немой».
+        if (mission.lastBlocked !== `${unit.col},${unit.row}`) {
+            mission.lastBlocked = `${unit.col},${unit.row}`;
+            try { log(`🛡 Противник с гекса (${mission.col},${mission.row}) не видит цель на (${unit.col},${unit.row}) — линия наблюдения закрыта.`); } catch (e) {}
+            return;
+        }
+        const modifier = distance <= 1 ? 3 : distance === 2 ? 2 : distance === 3 ? 1 : 0;
+        // Скрытное движение и неподвижность цели усложняют наблюдение.
+        const quiet = !unit.movedThisTurn && !unit.firedThisTurn ? -2 : 0;
+        const roll = (typeof rollD10 === 'function') ? rollD10() : (Math.floor(Math.random() * 10) + 1);
+        if (roll + modifier + quiet >= 8) {
+            unit.detected = true;
+            unit.noiseMarker = false;
+            found.push(unit);
+        }
+    });
+    if (found.length) {
+        try { log(`👁 Противник разведкой вскрыл ${found.length} отр. (${mission.col},${mission.row}): ${found.map(u => u.name).join(', ')}.`); } catch (e) {}
+    }
+    return found;
+}
+function operationalAIReconStep(campaign) {
+    if (!Array.isArray(campaign.enemyReconMissions)) campaign.enemyReconMissions = [];
+    const enemy = campaign.enemyOpUnits || [];
+    const hq = enemy.find(u => u && !u.isDestroyed && operationalAIRole(u) === 'battalion_hq') ||
+        enemy.find(u => u && !u.isDestroyed && /штаб/i.test(String(u.name || '')));
+    const points = operationalAIReconPoints(campaign, hq);
+    // Ведём уже начатые миссии.
+    let observed = 0;
+    campaign.enemyReconMissions = campaign.enemyReconMissions.filter(mission => {
+        if (!mission || mission.status !== 'active') return false;
+        const unit = enemy[Number(mission.unitIndex)];
+        if (!unit || unit.isDestroyed || unit.isSurrendered) return false;
+        let ap = OPERATIONAL_AI_RECON_AP;
+        let advancedThisTurn = false;
+        while (ap > 0 && mission.index < mission.route.length) {
+            advancedThisTurn = true;
+            const step = mission.route[mission.index];
+            mission.col = Number(step.col); mission.row = Number(step.row); ap -= 1;
+            mission.observing = false;
+            observed += operationalAIReconObserve(mission, campaign).length;
+            mission.index += 1;
+            if (step.observe) { observed += operationalAIReconObserve(mission, campaign).length; }
+        }
+        mission.advancedThisTurn = advancedThisTurn;
+        if (mission.index >= mission.route.length) {
+            // Миссия выполнена: актив возвращается своим гексом.
+            unit.col = mission.homeCol; unit.row = mission.homeRow;
+            delete unit.reconHidden;
+            delete unit.reconMissionId;
+            delete unit.enemyAIReconStartedTurn;
+            // После возврата — пауза: разведка не должна кружить бесконечно по одному кругу.
+            unit.enemyAIReconCooldownUntil = (Number(campaign.currentTurn) || 1) + 2;
+            try { log(`🔍 Противник: «${mission.assetName}» вернулся из разведки на (${unit.col},${unit.row}).`); } catch (e) {}
+            return false;
+        }
+        return true;
+    });
+    // Начинаем новые миссии, если есть что проверить.
+    if (points.length) {
+        enemy.forEach((unit, unitIndex) => {
+            if (!unit || unit.isDestroyed || unit.isSurrendered || unit.col == null || unit.row == null) return;
+            if (unit.reconMissionId || unit.embarkedInBtr || unit.hidden || operationalUnitInTacticalBattle(unit)) return;
+            if (campaign.enemyReconMissions.some(m => m && m.unitIndex === unitIndex)) return;
+            if (Number(unit.enemyAIReconCooldownUntil) > (Number(campaign.currentTurn) || 1)) return;
+            const asset = operationalAIReconAsset(unit);
+            if (!asset) return;
+            // Штабам и артиллерии нельзя уходить в разведку: штаб — узел связи.
+            const role = operationalAIRole(unit);
+            if (role === 'command' || role === 'artillery' || role === 'fortification' || role === 'logistics') return;
+            // Готовим маршрут по гексам (а не точками): разведка идёт
+            //    к ближайшему следу противника и смотрит на каждом шагу.
+            const target = points.find(point => getOpHexDistance(unit.col, unit.row, point.col, point.row) >= 2) || points[0];
+            const route = [];
+            let col = Number(unit.col), row = Number(unit.row), guard = 0;
+            while ((col !== target.col || row !== target.row) && guard++ < OPERATIONAL_AI_RECON_STEPS_MAX) {
+                if (col !== target.col) col += col < target.col ? 1 : -1;
+                else if (row !== target.row) row += row < target.row ? 1 : -1;
+                route.push({ col, row, observe: true });
+            }
+            if (!route.length) return;
+            unit.reconHidden = true;
+            unit.reconMissionId = `ai-recon-${unitIndex}`;
+            unit.ap = 0;
+            campaign.enemyReconMissions.push({
+                unitIndex, assetName: unit.name, assetKey: asset.assetKey, route, index: 0,
+                col: Number(unit.col), row: Number(unit.row), homeCol: Number(unit.col), homeRow: Number(unit.row),
+                observing: false, startedTurn: Number(campaign.currentTurn) || 1, status: 'active'
+            });
+            try { log(`🔍 Противник: «${unit.name}» ушёл в разведку — маршрут ${route.map(p => `(${p.col},${p.row})`).join('→')}.`); } catch (e) {}
+        });
+    }
+    return observed;
 }
 
 function operationalAIProcessBtrTransports() {
