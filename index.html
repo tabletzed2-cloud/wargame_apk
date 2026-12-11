@@ -33906,6 +33906,17 @@ function handleHexAction(key, point) {
     const squadSelect = document.getElementById('squadToPlace');
     const selectedSquadIdx = Number.isInteger(appData.map.placementSquadIdx)
       ? appData.map.placementSquadIdx : parseInt(squadSelect && squadSelect.value);
+    // ⚡ v13.256 (итерация 18, оп.п.7): тап по гексу, где уже стоят свои, ВЫБИРАЕТ
+    //    этот отряд (а не кладёт сверху следующий). Укладка нескольких
+    //    отрядов в гекс остаётся: отряд берут значком в лотке (взведённая укладка).
+    const ownHere = (Array.isArray(hex.squadIds) ? hex.squadIds : []).filter(i => appData.squads[i]);
+    if (appData.map.placementForcePlace) appData.map.placementForcePlace = false;
+    else if (ownHere.length && !appData.map.placementArmed && typeof placementSelectPlacedSquad === 'function') {
+      const tapped = (typeof tacticalPickSquadIdAt === 'function') ? tacticalPickSquadIdAt(key, point, ownHere) : ownHere[0];
+      const pickIdx = Number.isInteger(tapped) && ownHere.includes(tapped) ? tapped : ownHere[0];
+      placementSelectPlacedSquad(pickIdx, key);
+      return;
+    }
     if (isNaN(selectedSquadIdx) || selectedSquadIdx < 0 || !appData.squads[selectedSquadIdx]) {
       infoBox.innerHTML = '⚠️ Сначала выберите отряд из списка!';
       return;
@@ -33933,6 +33944,7 @@ function handleHexAction(key, point) {
     hex.squadIds.push(selectedSquadIdx);
     appData.squads[selectedSquadIdx].hexPos = key.split(',').map(Number);
     appData.map.placementSquadIdx = null;
+    appData.map.placementArmed = false;
     const placementBattle = typeof getTacticalBattleRecord === 'function' ? getTacticalBattleRecord() : null;
     if (typeof tacticalMarkTacticalHexOccupied === 'function' && (!placementBattle || !placementBattle.placement || placementBattle.placement.phase === 'done')) {
       tacticalMarkTacticalHexOccupied(key, 'player', appData.map);
@@ -34237,6 +34249,9 @@ if (mode === 'move') {
     if (typeof inStandaloneBattle !== 'undefined' && inStandaloneBattle && (hex.enemySquadIds || []).includes(idx)) {
       enemy.hexPos = key.split(',').map(Number);
       // следующий неразмещённый отряд противника выбирается сам
+      appData.map.placementEnemyArmed = false;
+      // ⚡ v13.256 (оп.п.7): враг поставлен — снимаем «взятие» и выбираем следующего.
+      appData.map.placementEnemyArmed = false;
       const next = (appData.map.enemySquads || []).findIndex((e, i) => e && i !== idx && typeof standaloneEnemyHexKey === 'function' && !standaloneEnemyHexKey(i));
       appData.map.placementEnemyIdx = next >= 0 ? next : null;
       if (next >= 0) infoBox.textContent += ` · далее: «${appData.map.enemySquads[next].name}» — нажмите гекс.`;
@@ -46532,6 +46547,8 @@ function standaloneSelectEnemyToPlace(index) {
     if (!enemy || !standaloneRosterEditable()) return false;
     setMapMode('placeEnemy');
     appData.map.placementEnemyIdx = index;
+    // ⚡ v13.256 (оп.п.7): противник «взят» кнопкой — тап по гексу ставит именно его, даже если гекс занят.
+    appData.map.placementEnemyArmed = true;
     const select = document.getElementById('enemySquadToPlace');
     if (select && [...select.options].some(o => o.value === String(index))) select.value = String(index);
     const info = document.getElementById('mapInfo');

@@ -38,16 +38,22 @@ ok('манёвр: кнопка в основной сетке, причина н
   assert.match(ACTIONS, /'маневрирование'\n\];/, 'копия из вкладки «Бой» в свёрнутый блок не попадает');
 });
 
-ok('расстановка: нажатие по занятому гексу ставит выбранный отряд (свои и противник), перетаскивание — как раньше', () => {
+ok('расстановка: укладка в занятый гекс — только из лотка (итерация 18, оп.п.7)', () => {
+  // Простой тап по занятому гексу больше не кладёт отряд: он выбирает стоящего,
+  // а стопка кладётся только после выбора значка в лотке (placementArmed).
   const ctx = {appData: {squads: [{}, {}, {}], map: {mode: 'place', placementSquadIdx: 1, enemySquads: [{}, {}]}}};
   run(ctx, ['placementPendingSelection'], PLACEMENT);
   const pend = (idx, enemy) => JSON.parse(JSON.stringify(vm.runInContext(`placementPendingSelection(${idx}, ${enemy})`, ctx)));
+  assert.equal(pend(0, false), null, 'без взведённой укладки тап не кладёт отряд');
+  ctx.appData.map.placementArmed = true;
   assert.deepEqual(pend(0, false), {side: 'player', idx: 1}, 'в гексе стоит другой свой отряд');
   assert.deepEqual(pend(0, true), {side: 'player', idx: 1}, 'в гексе стоит отряд противника');
   assert.equal(pend(1, false), null, 'нажали на сам выбранный отряд — это перетаскивание');
   ctx.appData.map.mode = 'placeEnemy'; ctx.appData.map.placementEnemyIdx = 1;
   assert.deepEqual(pend(0, true), {side: 'enemy', idx: 1});
   assert.equal(pend(1, true), null);
+  ctx.appData.map.placementArmed = false;
+  assert.equal(pend(0, true), null, 'укладка снята — снова только выбор');
   ctx.appData.map.mode = 'view';
   assert.equal(pend(0, false), null, 'вне расстановки — прежнее поведение');
   assert.match(PLACEMENT, /if \(!d\.moved && d\.pendingPlace && d\.key\) \{\n\s+\/\/ Отложенный click[^\n]*\n\s+window\.__battlePlacementSuppressUntil = Date\.now\(\) \+ 450;\n\s+placementApplyPendingTap\(d\.pendingPlace, d\.key\);/,

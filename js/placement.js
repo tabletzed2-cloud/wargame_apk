@@ -633,10 +633,47 @@ function standalonePlacementDropEnemy(idx, key) {
     return !!(enemy && (hex.enemySquadIds || []).includes(idx) && (enemy.hexPos = key.split(',').map(Number)));
 }
 
+// ⚡ v13.256 (итерация 18, оп.п.7): НА ЭТАПЕ РАССТАНОВКИ ОТРЯД МОЖНО
+//    ПРОСТО ВЫБРАТЬ нажатием: тап по гексу со своими теперь выбирает
+//    стоящий там отряд (раньше всегда клал туда следующий). Укладывать
+//    несколько отрядов в один гекс по-прежнему можно — отряд берут
+//    в лотке (это взводит «режим укладки») и жмут гекс.
+function placementArmSquad(idx) {
+    const map = typeof appData !== 'undefined' && appData && appData.map;
+    if (!map || !Number.isInteger(idx)) return false;
+    map.placementArmed = true;
+    map.placementSquadIdx = idx;
+    const select = document.getElementById('squadToPlace');
+    if (select && [...select.options].some(o => o.value === String(idx))) select.value = String(idx);
+    return true;
+}
+function placementDisarm() {
+    if (typeof appData !== 'undefined' && appData && appData.map) appData.map.placementArmed = false;
+}
+// Выбор уже стоящего отряда тапом: отряд остаётся на месте и
+// становится выбранным — следующий тап по другому гексу его переставит.
+function placementSelectPlacedSquad(idx, key) {
+    const map = typeof appData !== 'undefined' && appData && appData.map;
+    const squad = (typeof appData !== 'undefined' && appData && (appData.squads || [])[idx]) || null;
+    if (!map || !squad) return false;
+    map.placementSelectedIdx = idx;
+    placementDisarm();
+    try { if (typeof setMapMode === 'function') setMapMode('place'); } catch (e) {}
+    map.placementSquadIdx = idx;
+    const select = document.getElementById('squadToPlace');
+    if (select && [...select.options].some(o => o.value === String(idx))) select.value = String(idx);
+    const fighters = (squad.fighters || []).filter(f => f && Number(f.hp) > 0).length;
+    placementInfo(`✋ Выбран «${placementEscape(squad.name || '')}» (гекс ${key}, бойцов ${fighters}). Нажмите другой гекс или перетащите значок, чтобы переставить.`, '#f1c40f');
+    try { if (typeof renderPlacementPanel === 'function') renderPlacementPanel(); } catch (e) {}
+    try { if (typeof redrawMap === 'function') redrawMap(); } catch (e) {}
+    return true;
+}
+
 // ⚡ v13.240: какой отряд ждёт гекса для расстановки (и это не тот, что стоит под пальцем).
 function placementPendingSelection(pickedIdx, pickedEnemy) {
     const map = typeof appData !== 'undefined' && appData && appData.map;
     if (!map) return null;
+    if (!map.placementArmed) return null;
     if (map.mode === 'place' && Number.isInteger(map.placementSquadIdx) && (appData.squads || [])[map.placementSquadIdx] &&
         (pickedEnemy || pickedIdx !== map.placementSquadIdx)) return { side: 'player', idx: map.placementSquadIdx };
     if (map.mode === 'placeEnemy' && Number.isInteger(map.placementEnemyIdx) && (map.enemySquads || [])[map.placementEnemyIdx] &&
@@ -655,7 +692,11 @@ function placementApplyPendingTap(pending, key) {
         const select = document.getElementById('squadToPlace');
         if (select && [...select.options].some(o => o.value === String(pending.idx))) select.value = String(pending.idx);
     }
-    try { handleHexAction(key, null); } catch (e) { console.warn('placement tap on occupied hex:', e && e.message); }
+    // Укладка выполнена — режим укладки снимаем, чтобы следующий тап
+    // снова выбирал отряд, а не клал их стопкой.
+    map.placementArmed = false;
+    map.placementForcePlace = true;
+    try { handleHexAction(key, null); } catch (e) { console.warn('placement tap on occupied hex:', e && e.message); } finally { map.placementForcePlace = false; }
     try { if (typeof renderPlacementPanel === 'function') renderPlacementPanel(); } catch (e) {}
     return true;
 }
@@ -682,6 +723,9 @@ function installBattlePlacementTray() {
         let idx, ambush=false, enemy=false, fromButton=false;
         // ⚡ v13.242: выбор оси сектора ДОТа — нажатие по карте уходит в handleHexAction, не в перетаскивание.
         if (event.target.id === 'gameMap' && typeof standaloneDotSectorPickActive === 'function' && standaloneDotSectorPickActive()) return;
+        // ⚡ v13.256 (оп.п.7): противник взят кнопкой «Разместить» — тап по гексу
+        //    ставит именно его: не перетаскиваем и не переключаем выбор на стоящего в гексе.
+        if (event.target.id === 'gameMap' && appData.map && appData.map.placementEnemyArmed && appData.map.mode === 'placeEnemy') return;
         // ⚡ v13.227: кнопку «📍» отряда противника из панели подготовки можно перетащить на карту
         const enemyBtn = !btn && event.target.closest ? event.target.closest('[data-battle-place-enemy]') : null;
         if (enemyBtn) {
@@ -712,13 +756,16 @@ function installBattlePlacementTray() {
             } else return;
         }
         if (!Number.isInteger(idx)) return;
+        // ⚡ v13.256 (оп.п.7): короткий тап по значку в лотке — взять отряд в руку;
+        //    тап по иконке на карте — выбрать стоящий там отряд.
+        const fromChip = !!btn;
         // ⚡ v13.240: уже выбран другой отряд для расстановки — короткое нажатие по занятому
         //    гексу ставит ВЫБРАННЫЙ отряд туда же (несколько отрядов в одном гексе), а не
         //    перехватывает стоящий там отряд. Перетаскивание стоящего отряда работает как раньше.
         const pendingPlace = !btn && !ambush && event.target.id === 'gameMap' ? placementPendingSelection(idx, enemy) : null;
         window.__battlePlacementDragging = true;
         event.stopPropagation();
-        drag = { idx, ambush, enemy, x: event.clientX, y: event.clientY, moved: false, pendingPlace,
+        drag = { idx, ambush, enemy, fromChip, x: event.clientX, y: event.clientY, moved: false, pendingPlace,
             key: pendingPlace ? tacticalCanvasHexAt(event.clientX, event.clientY, event.target) : null };
         try { event.preventDefault(); } catch (e) {}
     }, { passive: false, capture:true });
@@ -782,15 +829,29 @@ function installBattlePlacementTray() {
         }
         appData.map.placementSquadIdx = d.idx;
         const select = document.getElementById('squadToPlace');
+        // ⚡ v13.256 (оп.п.7): короткий тап по своей иконке на карте выбирает этот
+        //    отряд (раньше тап по карте ничего не делал с иконкой и можно было только тащить).
+        if (!d.moved && !d.fromChip) {
+            const tapCanvas = document.getElementById('gameMap');
+            const tapKey = tapCanvas && typeof tacticalCanvasHexAt === 'function'
+                ? tacticalCanvasHexAt(event.clientX, event.clientY, tapCanvas) : null;
+            if (tapKey && typeof placementSelectPlacedSquad === 'function') {
+                placementDisarm();
+                placementSelectPlacedSquad(d.idx, tapKey);
+                return;
+            }
+        }
         if (!d.moved) {
-            // короткий тап — просто выбираем отряд в списке «Отряд» (резервный способ)
+            // короткий тап по значку в лотке — берём отряд «в руку»: следующий тап по гексу положит его
+            // (в т.ч. в гекс, где уже стоят свои — несколько отрядов в одном гексе).
             if (select) select.value = String(d.idx);
             try { if (typeof setMapMode === 'function') setMapMode('place'); } catch (e) {}
             appData.map.placementSquadIdx = d.idx;
             if (select) select.value = String(d.idx);
             if (standalonePlacementDragActive()) {
+                placementArmSquad(d.idx);
                 const own = (appData.squads || [])[d.idx];
-                placementInfo(`✋ Выбран «${placementEscape(own && own.name || '')}». Нажмите гекс, чтобы переставить, или перетащите иконку.`, '#f1c40f');
+                placementInfo(`✋ Взят «${placementEscape(own && own.name || '')}»: нажмите гекс, чтобы поставить, или перетащите значок.`, '#f1c40f');
             }
             return;
         }
