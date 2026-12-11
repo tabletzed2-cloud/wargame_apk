@@ -1269,6 +1269,15 @@
     if (Number(cell && cell.level) > 0 || /hill/.test(layers[0] || '')) score += 1;
     return score;
   }
+  // ⚡ v13.256 (итерация 16): СКУЧЕННОСТЬ СВОИХ — НЕ ЗАПРЕТ ПРОХОДА.
+  //    Друг на друга отряды не блокируют: если нужно пройти через гекс со своими,
+  //    обходить их по кругу — глупо. Число своих на гексе учитывается ценой
+  //    (артобстрел бьёт плотно), а не запретом войти. Противник по-прежнему
+  //    блокирует гекс: туда входят только через атаку вблизи.
+  function aiAllyCountOnCell(key, selfIndex) {
+    const cell = appData.map.grid[key] || {};
+    return (cell.enemySquadIds || []).filter(i => i !== selfIndex && alive((appData.map.enemySquads || [])[i])).length;
+  }
   function aiCellOccupied(key, selfIndex) {
     const cell = appData.map.grid[key] || {};
     return (cell.squadIds || []).some(i => alive((appData.squads || [])[i])) ||
@@ -1434,16 +1443,18 @@
     const exits = (typeof tacticalMapEdgeHexKeys === 'function' ? tacticalMapEdgeHexKeys(map) : []);
     let exitKey = null;
     if (doctrine === 'breakthrough' && exits.length) {
+      // ⚡ v13.256 (итерация 16): выход, занятый своими, больше не отбрасывается:
+      //    весь батальон прорывается одним гексом, и второй, третий отряд шли в обход
+      //    через весь бой. Теперь такой выход получает штраф за толпу (залп бьёт плотно),
+      //    но остаётся в списке. Противник по-прежнему делает гекс непригодным.
       const exitScores = exits.filter(key => {
         const cell = map.grid[key] || {};
-        const blockedByPlayer = (cell.squadIds || []).some(i => alive((appData.squads || [])[i]));
-        const blockedByAlly = (cell.enemySquadIds || []).some(i => i !== shooterIndex && alive((map.enemySquads || [])[i]));
-        return !blockedByPlayer && !blockedByAlly;
+        return !(cell.squadIds || []).some(i => alive((appData.squads || [])[i]));
       }).map(key => {
         const [col, row] = key.split(',').map(Number);
         const clearance = allThreats.length ? Math.min(...allThreats.map(x => hexGridDistance(col, row, x.pos.col, x.pos.row))) : 99;
         const distance = hexGridDistance(start.col, start.row, col, row);
-        return { key, score: clearance * 1.5 - distance * 0.2 };
+        return { key, score: clearance * 1.5 - distance * 0.2 - aiAllyCountOnCell(key, shooterIndex) * 4 };
       }).sort((a, b) => b.score - a.score);
       exitKey = squad.tacticalAIBreakthroughExit && exitScores.some(x => x.key === squad.tacticalAIBreakthroughExit)
         ? squad.tacticalAIBreakthroughExit : (exitScores[0] && exitScores[0].key);
@@ -1502,8 +1513,12 @@
       for (const next of getHexNeighbors(current.key)) {
         if (!map.grid[next] || enemyIds.has(next) || (playerIds.has(next) && !canEnterMeleeHex(next))) continue;
         const remaining = Math.max(0, ap - current.cost);
-        const cost = getMovementCost(squad, current.key, next, false, remaining);
-        if (!Number.isFinite(cost)) continue;
+        const stepCost = getMovementCost(squad, current.key, next, false, remaining);
+        if (!Number.isFinite(stepCost)) continue;
+        // ⚡ v13.256 (итерация 16): проход через гекс со своими — это лишние шаги,
+        //    но не стена: штраф 0.45 меньше цены любого обхода (по кругу — 2–4 гекса).
+        //    Остаться на таком гексе дороже: там ещё штраф за толпу в оценке гекса.
+        const cost = stepCost + aiAllyCountOnCell(next, shooterIndex) * 0.45;
         const total = current.cost + cost;
         if (total > ap || total >= (best.get(next) ?? Infinity)) continue;
         best.set(next, total);
@@ -1602,6 +1617,11 @@
         score += overrun;
       }
       if (!overrun && doctrine !== 'standoff') score -= assaultDist === 2 ? 2.5 : assaultDist === 3 ? 1 : 0;
+      // ⚡ v13.256 (итерация 16): скученность — рекомендация, а не запрет.
+      //    Залп бьёт по гексу тем сильнее, чем больше там отрядов, поэтому
+      //    стоять вторым-третьим на гексе невыгодно, но когда позиция того стоит
+      //    (окоп, высота, рядом ПТО) — встаём. Проход через такой гекс не запрещён вовсе.
+      if (key !== start.key) score -= aiAllyCountOnCell(key, shooterIndex) * 1.1;
       if (!chosen || score > chosen.score) chosen = { key, score, cost: spent };
     });
     if (!chosen || !previous.has(chosen.key)) return null;
