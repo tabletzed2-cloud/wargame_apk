@@ -444,7 +444,8 @@ function battleEntryContext(strategy) {
   vm.createContext(ctx);
   // Константы штабеля нужны самой стойке — без них она бросает ReferenceError,
   // и боевой режим молча остался бы обычным.
-  ['OPERATIONAL_AI_STACK_CAP_CAUTIOUS', 'OPERATIONAL_AI_STACK_CAP_DECISIVE'].forEach(name => {
+  // ⚡ v13.256 (итерация 15): жёсткие пределы стека заменены комфортным числом.
+  ['OPERATIONAL_AI_CROWD_SOFT', 'OPERATIONAL_AI_CROWD_HEAVY'].forEach(name => {
     vm.runInContext(sliceConst(OPERATIONAL_AI, name), ctx);
   });
   vm.runInContext(sliceFunction(OPERATIONAL_AI, 'operationalAIDoctrineStance'), ctx);

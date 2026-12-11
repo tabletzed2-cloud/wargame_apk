@@ -264,17 +264,19 @@ function operationalAITargets() {
 }
 
 // ⚡ v13.256: ОПЕРАТИВНАЯ ДОКТРИНА ИИ.
-//    Осторожное наступление = скрытность и раздельные маршруты: не более двух
-//    взводов на гекс, обход обнаруженных опорных точек, танки не входят в
-//    зону, накрытую огнём артиллерии/ПТО игрока. Решительное наступление =
-//    параллельные маршруты, 1–3 взвода на гекс, соседние гексы, одновременный
-//    подход. Правила одинаковы для обеих сторон: это тактика, а не поблажка.
-const OPERATIONAL_AI_STACK_CAP_CAUTIOUS = 2;
-const OPERATIONAL_AI_STACK_CAP_DECISIVE = 3;
-// ⚡ v13.256 (итерация 14): ФИЗИЧЕСКИЙ предел стека (правила: до 2 отрядов, при нехватке
-//    места — до 4). Доктринальные 2–3 — сколько ставить НА цели, а не сколько
-//    можно пройти насквозь.
-const OPERATIONAL_AI_STACK_CAP_HARD = 4;
+//    Осторожное наступление = скрытность и раздельные маршруты: обход обнаруженных
+//    опорных точек, танки не входят в зону, накрытую огнём артиллерии/ПТО игрока.
+//    Решительное наступление = параллельные маршруты, соседние гексы, одновременный подход.
+//    Правила одинаковы для обеих сторон: это тактика, а не поблажка.
+// ⚡ v13.256 (итерация 15): ЖЁСТКИХ ЛИМИТОВ СТЕКА НЕТ.
+//    На оборонительном гексе вполне могут стоять 1 ПТО, 1 ДОТ и 2 взвода пехоты —
+//    состав гекса важнее его числа. Запреты были искусственными и ломали игру:
+//    взвод не мог встать к своему ПТО, а БТР — к пункту сбора десанта.
+//    Вместо лимита — ОЦЕНКА РИСКА АРТОБСТРЕЛА: урон залпа растёт +25% за каждый
+//    отряд сверх первого (до +60% по числу снарядов) — толпа стоит только там,
+//    где она оправдана позицией, а не по умолчанию.
+const OPERATIONAL_AI_CROWD_SOFT = 2;      // сверх этого числа стоит добавлять только с основанием
+const OPERATIONAL_AI_CROWD_HEAVY = 4;     // гекс уже плотный — выгодная цель для залпа
 const OPERATIONAL_AI_ARMOR_STANDOFF = 3;      // танк не подходит ближе к ПТО/танкам игрока
 
 function operationalAIDoctrineStance(doctrine) {
@@ -283,11 +285,13 @@ function operationalAIDoctrineStance(doctrine) {
     const decisive = mode === 'main_breakthrough' || mode === 'heights_assault' || mode === 'flexible_raid' || mode === 'aggressive';
     return {
         mode, cautious, decisive,
-        stackCap: cautious ? OPERATIONAL_AI_STACK_CAP_CAUTIOUS : decisive ? OPERATIONAL_AI_STACK_CAP_DECISIVE : OPERATIONAL_AI_STACK_CAP_CAUTIOUS,
+        // Сколько своих ИИ считает нормой на гексе, прежде чем добавлять ещё.
+        //    Это НЕ запрет: на позиции могут стоять ПТО, ДОТ и два взвода пехоты.
+        stackComfort: decisive ? OPERATIONAL_AI_CROWD_HEAVY : OPERATIONAL_AI_CROWD_SOFT,
         // Осторожный режим идёт скрытно и не перекрывает себе пути отхода.
         stealth: cautious,
-        // Решительный режим допускает потери, но всё равно не ставит больше
-        // трёх взводов на гекс: плотная цель получает +25% урона за каждого.
+        // Решительный режим допускает больше на гексе, но помнит, что плотная
+        // цель получает +25% урона за каждого отряда сверх первого.
         avoidConcentration: true
     };
 }
@@ -365,17 +369,14 @@ function operationalAIHexUnderPlayerGuns(col, row, opts) {
 }
 
 // Гекс пригоден для въезда с точки зрения доктрины.
-// ⚡ v13.256 (итерация 14): ПРАВИЛО СКУЧЕННОСТИ НЕ СТРОГОЕ ДЛЯ ТРАНЗИТА.
-//    «Не больше 2–3 взводов на гексе» — правило ЗАНЯТИЯ цели, а не прохода. Если взвод
-//    идёт МИМО (гекс не конечная точка маршрута), он проходит через занятый гекс
-//    до физического предела: обходить своих по кругу — глупо и теряет ход.
-//    На самой цели лимит доктрины действует строго.
-function operationalAIHexAcceptable(unit, col, row, options) {
-    const opts = options || {};
+// ⚡ v13.256 (итерация 15): СКУЧЕННОСТЬ БОЛЬШЕ НЕ ЗАПРЕТ.
+//    Проверка отвечает только на вопрос «убьёт ли здесь»: под залпом, в зоне ПТО или
+//    в свежем следе огня. Сколько своих уже стоит — это цена (риск залпа учтён
+//    в выборе цели), а не проходимость: запрет ломал оборону — нельзя встать
+//    к своему ПТО или подойти к пункту сбора десанта, а скопление карает
+//    сам артобстрел (+25% урона за каждый отряд сверх первого).
+function operationalAIHexAcceptable(unit, col, row) {
     const key = `${Number(col)},${Number(row)}`;
-    const stance = operationalAIDoctrineStance(appData.campaign && appData.campaign.enemyAIDoctrine);
-    const cap = opts.through === true ? OPERATIONAL_AI_STACK_CAP_HARD : stance.stackCap;
-    if (operationalAIHexFriendlyCount(key, unit) >= cap) return { ok: false, reason: 'stack' };
     if (operationalAIHexUnderPlayerFire(key)) return { ok: false, reason: 'shelled' };
     const armor = typeof isArmoredUnit === 'function' && isArmoredUnit(unit);
     // Броня не входит в зону ПТО/танков игрока, пехота в лесу/окопах — может.
@@ -691,7 +692,10 @@ function operationalAIPlanAssignments(targets) {
             const key = `${Number(objective.col)},${Number(objective.row)}`;
             const sameHex = operationalAIHexFriendlyCount(key, unit);
             const stance = operationalAIDoctrineStance(doctrine);
-            const stackedPenalty = sameHex >= stance.stackCap ? 40 : sameHex * 8;
+            // ⚡ v13.256 (итерация 15): цена скученности мягкая и не отменяет задачу.
+            //    Позиция (ПТО, ДОТ, два взвода) — нормально; штраф растёт только
+            //    за плотные гексы (выше комфортного числа), и тогда идём соседним гексом.
+            const stackedPenalty = sameHex <= stance.stackComfort ? sameHex * 2 : 6 + (sameHex - stance.stackComfort) * 10;
             const neighbours = operationalAIAdjacentFriendlyCount(Number(objective.col), Number(objective.row), unit);
             const neighbourPenalty = stance.cautious ? neighbours * 2 : neighbours * 0.5;
             // Осторожный режим обходит гексы под залпом и не лезет под орудия.
@@ -1191,7 +1195,7 @@ function operationalAIRepositionArmor(unit, grid) {
             operationalAIKnownContactHexes(1).some(contact => contact.state === 'lost' &&
                 (contact.armored || contact.role === 'anti_armor') &&
                 getOpHexDistance(contact.col, contact.row, col, row) <= 2)) return null;
-        if (operationalAIHexFriendlyCount(key, unit) >= OPERATIONAL_AI_STACK_CAP_DECISIVE) return null;
+        // ⚡ v13.256 (итерация 15): скученность — не запрет, а цена (см. ниже crowd).
         let route = [];
         try { route = getRouteToTarget(Number(unit.col), Number(unit.row), col, row, unit) || []; } catch (e) { return null; }
         if (!route.length) return null;
@@ -1207,7 +1211,12 @@ function operationalAIRepositionArmor(unit, grid) {
         const cover = (map[key] && map[key].markers || []).some(marker => /forest|bushes|rocks|trenches|fortification/.test(String(marker))) ? 1 : 0;
         // Ближе к своим и в укрытие — лучше; длиннее марш — хуже.
         const friendly = operationalAIAdjacentFriendlyCount(col, row, unit);
-        return { col, row, route, cost, score: cover * 4 + friendly * 2 - cost };
+        // Риск залпа: урон артиллерии растёт +25% за каждый отряд сверх первого,
+        //    поэтому плотный гекс дешевле не становится: укрытие и свои рядом
+        //    могут перевесить штраф, но штраф растёт линейно с числом отрядов.
+        const crowd = operationalAIHexFriendlyCount(key, unit);
+        const crowdPenalty = crowd <= 1 ? 0 : crowd >= OPERATIONAL_AI_CROWD_HEAVY ? (crowd - 1) * 6 : (crowd - 1) * 3;
+        return { col, row, route, cost, score: cover * 4 + friendly * 2 - cost - crowdPenalty };
     }).filter(Boolean).sort((a, b) => b.score - a.score || a.cost - b.cost);
     const destination = candidates[0];
     if (!destination) return false;
@@ -1241,26 +1250,16 @@ function operationalAIMove(unit, route, options) {
     //    броня не подставляется под ПТО/танки игрока. Отступление (retreat)
     //    идёт без ограничения на скученность: уходить можно и к своим.
     const enforceDoctrine = opts.ignoreDoctrine !== true;
-    // ⚡ v13.256 (итерация 13): ПОДБОР ДЕСАНТА — НЕ МАРШ.
-    //    Пункт сбора пехоты переполнен по определению (там стоит весь взвод), поэтому
-    //    правило скученности ни разу не пускало БТР к точке погрузки.
-    //    При loading игнорится только 'скученность': огонь артиллерии, запомненные
-    //    огневые точки и ПТО остаются запретом и для погрузки.
-    const loading = opts.loading === true;
     let moved = 0;
-    for (let step = 0; step < route.length; step++) {
-        const hex = route[step];
+    for (const hex of route) {
         if (enforceDoctrine) {
-            // Проход через гекс — не занятие гекса: скученность мягче везде,
-            //    кроме последнего гекса маршрута (там отряд остаётся).
-            const through = step < route.length - 1;
-            const verdict = operationalAIHexAcceptable(unit, Number(hex.col), Number(hex.row), { through });
-            if (!verdict.ok && !(loading && verdict.reason === 'stack')) {
+            const verdict = operationalAIHexAcceptable(unit, Number(hex.col), Number(hex.row));
+            if (!verdict.ok) {
                 if (!opts.silent) {
-                    const reason = verdict.reason === 'stack'
-                        ? `гекс ${hex.col},${hex.row} уже занят своими (предел ${through ? OPERATIONAL_AI_STACK_CAP_HARD : operationalAIDoctrineStance(appData.campaign && appData.campaign.enemyAIDoctrine).stackCap})`
-                        : verdict.reason === 'shelled' ? `гекс ${hex.col},${hex.row} накрыт огнём артиллерии`
+                    const reason = verdict.reason === 'shelled'
+                        ? `гекс ${hex.col},${hex.row} накрыт огнём артиллерии`
                         : verdict.reason === 'remembered-fire' ? `с гекса ${hex.col},${hex.row} недавно стреляли — там вероятна огневая точка`
+                        : verdict.reason === 'recent-contact' ? `гекс ${hex.col},${hex.row} в свежем следе ПТО/танков`
                         : `гекс ${hex.col},${hex.row} простреливается ПТО/танками`;
                     try { log(`🧠 ${unit.name}: марш остановлен — ${reason}.`); } catch (e) {}
                 }
@@ -1768,8 +1767,7 @@ function operationalAIProcessBtrTransports() {
         if (candidate.dist > 0) {
             const route = getRouteToTarget(carrier.col,carrier.row,passenger.col,passenger.row,carrier);
             if (!route || !route.length || Number(carrier.ap) <= 0) return;
-            // Заезд за десантом — это погрузка, а не марш.
-            operationalAIMove(carrier,route,{ loading:true });
+            operationalAIMove(carrier,route);
             handled.add(carrier.name); handled.add(passenger.name);
             if (operationalUnitInTacticalBattle(carrier)) return;
         }

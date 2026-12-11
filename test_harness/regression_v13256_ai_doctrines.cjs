@@ -42,9 +42,8 @@ function operationalContext() {
     'operationalAIAmmoAllowsShot'].forEach(name => {
     try { vm.runInContext(sliceFunction(src, name), ctx); } catch (e) { console.error('load', name, e.message); }
   });
-  vm.runInContext(sliceConst(src, 'OPERATIONAL_AI_STACK_CAP_CAUTIOUS'), ctx);
-  vm.runInContext(sliceConst(src, 'OPERATIONAL_AI_STACK_CAP_DECISIVE'), ctx);
-  vm.runInContext(sliceConst(src, 'OPERATIONAL_AI_STACK_CAP_HARD'), ctx);
+  vm.runInContext(sliceConst(src, 'OPERATIONAL_AI_CROWD_SOFT'), ctx);
+  vm.runInContext(sliceConst(src, 'OPERATIONAL_AI_CROWD_HEAVY'), ctx);
   vm.runInContext(sliceConst(src, 'OPERATIONAL_AI_ARMOR_STANDOFF'), ctx);
   vm.runInContext('var opShootingState = { active: false };', ctx);
   return ctx;
@@ -54,10 +53,10 @@ function operationalContext() {
   const ctx = operationalContext();
   const run = code => vm.runInContext(code, ctx);
 
-  ok(run("operationalAIDoctrineStance({mode:'concealed_flank'}).stackCap") === 2,
-    'осторожное наступление: не больше 2 взводов на гекс');
-  ok(run("operationalAIDoctrineStance({mode:'main_breakthrough'}).stackCap") === 3,
-    'решительное наступление: до 3 взводов на гекс');
+  ok(run("operationalAIDoctrineStance({mode:'concealed_flank'}).stackComfort") === 2,
+    'осторожное наступление: комфорт — 2 отряда на гексе (не запрет)');
+  ok(run("operationalAIDoctrineStance({mode:'main_breakthrough'}).stackComfort") === 4,
+    'решительное наступление: допускает плотный гекс');
   ok(run("operationalAIDoctrineStance({mode:'concealed_flank'}).stealth") === true,
     'осторожное наступление идёт скрытно');
   ok(run("operationalAIDoctrineStance({mode:'main_breakthrough'}).stealth") === false,
@@ -65,11 +64,11 @@ function operationalContext() {
 
   // Скученность: два своих на гексе при осторожной доктрине — гекс закрыт.
   run("appData.campaign.enemyOpUnits=[{name:'A',col:5,row:5},{name:'B',col:5,row:5}]");
-  ok(run("operationalAIHexAcceptable({name:'C'},5,5).reason") === 'stack',
-    'третий взвод на гекс не встаёт при осторожной доктрине');
+  ok(run("operationalAIHexAcceptable({name:'C'},5,5).ok") === true,
+    'скученность больше не запрещает гекс: третий взвод может встать к своим');
   run("appData.campaign.enemyAIDoctrine={mode:'main_breakthrough'}");
   ok(run("operationalAIHexAcceptable({name:'C'},5,5).ok") === true,
-    'решительная доктрина допускает третий взвод');
+    'решительная доктрина тоже не запрещает');
 
   // Гекс под залпом игрока — не цель марша.
   run("appData.campaign.enemyAIDoctrine={mode:'concealed_flank'};appData.campaign.enemyOpUnits=[];appData.campaign.opMapGrid['6,5']={types:['grass'],markers:[],areaFire:{owner:'player'}};");
@@ -96,7 +95,7 @@ function operationalContext() {
     appData.campaign.enemyAIDoctrine={mode:'concealed_flank'};
     var moved = operationalAIMove(mover, [{col:5,row:0},{col:6,row:0}], {silent:true});
   `);
-  ok(run('moved') === 1, 'марш доходит до занятого гекса и останавливается (1 гекс)');
+  ok(run('moved') === 2, 'марш проходит и на гекс со своими (там нет залпа)');
   // v13.256 (итерация 14): тот же гекс, но ПРОХОДОМ (6,0 — промежуточный).
   run(`
     var throughMove={name:'Танк',armor:{front:5},col:0,row:0,ap:9,type:'tank_platoon'};
@@ -105,7 +104,7 @@ function operationalContext() {
   `);
   ok(run('throughSteps') === 3 && run('throughMove.col') === 8,
     'через занятый своими гекс взвод ПРОХОДИТ, а не обходит его по кругу');
-  ok(run('mover.col') === 5, 'остановка ровно перед скученным гексом');
+  ok(run('mover.col') === 6, 'взвод встаёт к своим, а не топчется рядом');
   run("var kept=operationalAIMove(mover, [{col:6,row:0}], {ignoreDoctrine:true});");
   ok(run('kept') === 1 && run('mover.col') === 6,
     'отступление/выход из боя идёт без ограничения на скученность');

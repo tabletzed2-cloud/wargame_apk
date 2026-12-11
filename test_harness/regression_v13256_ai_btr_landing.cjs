@@ -50,11 +50,17 @@ function operationalContext({ units, enemies }) {
     },
     operationalAIMove: (unit, route) => {
       moved.push({ unit: unit.name, route: route.map(h => `${h.col},${h.row}`) });
-      const step = route[route.length - 1];
-      unit.col = step.col; unit.row = step.row;
+      // ⚡ v13.256 (итерация 15): скученность больше не запрет — заезд к пункту сбора
+      //    блокирует только реальная угроза (гекс под залпом).
+      for (const hex of route) {
+        // В песочнице функция живёт на глобальном объекте, а не в замыкании заглушки.
+        const verdict = ctx.operationalAIHexAcceptable(unit, hex.col, hex.row);
+        if (!verdict.ok) { moved[moved.length - 1].blocked = verdict.reason; return 0; }
+        unit.col = hex.col; unit.row = hex.row;
+      }
       return route.length;
     },
-    operationalAIHexAcceptable: () => ({ ok: false, reason: 'stack' }),
+    operationalAIHexAcceptable: () => ({ ok: true, reason: '' }),
     operationalUnitInTacticalBattle: () => false,
     isOpUnitWipedOut: () => false,
     getFactionCrewWeapons: () => [],
@@ -92,16 +98,15 @@ test('погрузка: переполненный гекс сбора не бл
   assert.ok(btr.embarkedUnit, 'после заезда десант садится в машину');
 });
 
-test('марш (не погрузка) по-прежнему уважает скученность', () => {
-  // В штатном марше правило действует: гекс занят — стоим.
+test('погрузка не игнорирует артобстрел: под залпом БТР не едет', () => {
+  // Пункт сбора накрыт огнём игрока — это не скученность, а смерть.
   const units = [carrier(1, 11), passenger('1-й взвод', 3, 12)];
-  const { ctx, campaign, moved } = operationalContext({ units });
-  // Подменяем обработчик: без флага loading движение должно остановиться.
-  ctx.operationalAIMove = (unit, route) => { moved.push({ unit: unit.name, blocked: true }); return 0; };
+  const { ctx, campaign } = operationalContext({ units });
+  ctx.operationalAIHexAcceptable = () => ({ ok: false, reason: 'shelled' });
   ctx.operationalAIProcessBtrTransports();
   const btr = campaign.enemyOpUnits[0];
-  assert.equal(`${btr.col},${btr.row}`, '1,11', 'без погрузки машина остаётся на месте');
-  assert.equal(btr.embarkedUnit, undefined, 'и никого не сажает');
+  assert.equal(`${btr.col},${btr.row}`, '1,11', 'машина остаётся вне накрытого гекса');
+  assert.equal(btr.embarkedUnit, undefined, 'и никого не сажает под огнём');
 });
 
 test('десант садится только когда машина на том же гексе', () => {
@@ -119,11 +124,11 @@ test('десант садится только когда машина на то
 // Правило скученности не должно быть строгим для ТРАНЗИТА: взвод идёт мимо
 // занятого своего гекса, а не обходит его по кругу. На конечной точке маршрута
 // (там отряд остаётся) лимит доктрины действует как раньше.
-function marchContext({ stackAt, stackCol = 1, mode = 'defense' }) {
+function marchContext({ stackAt, stackCol = 1, mode = 'defense', stackNames = null }) {
   const unit = { name: '1-й взвод', type: 'infantry_platoon', faction: 'A.I.R.F.', col: 0, row: 5, ap: 20,
     squads: [{ name: 'отделение', faction: 'A.I.R.F.', fighters: [{ hp: 3 }] }] };
   const crowd = Array.from({ length: stackAt }, (_, i) => ({
-    name: `свои ${i}`, type: 'infantry_platoon', faction: 'A.I.R.F.', col: stackCol, row: 5, ap: 4,
+    name: (stackNames && stackNames[i]) || `свои ${i}`, type: 'infantry_platoon', faction: 'A.I.R.F.', col: stackCol, row: 5, ap: 4,
     squads: [{ name: 'отделение', faction: 'A.I.R.F.', fighters: [{ hp: 3 }] }] }));
   const campaign = {
     active: true, online: false, currentTurn: 3, opMapGrid: {}, opUnits: [],
@@ -149,8 +154,8 @@ function marchContext({ stackAt, stackCol = 1, mode = 'defense' }) {
   vm.createContext(ctx);
   const src = fs.readFileSync(path.join(ROOT, 'js', 'operational_ai.js'), 'utf8');
   // берём реальные функции модуля: доктрину, подсчёт своих, проверку гекса и марш
-  vm.runInContext('var OPERATIONAL_AI_STACK_CAP_CAUTIOUS=2,OPERATIONAL_AI_STACK_CAP_DECISIVE=3;' +
-    'var OPERATIONAL_AI_STACK_CAP_HARD=4,OPERATIONAL_AI_ARMOR_STANDOFF=3;' +
+  vm.runInContext('var OPERATIONAL_AI_CROWD_SOFT=2,OPERATIONAL_AI_CROWD_HEAVY=4;' +
+    'var OPERATIONAL_AI_ARMOR_STANDOFF=3;' +
     'var OPERATIONAL_AI_CONTACT_MEMORY_TURNS=4,OPERATIONAL_AI_CONTACT_RECON_PRIORITY=8,' +
     'OPERATIONAL_AI_CONTACT_LINE_PRIORITY=4;', ctx);
   const slice = name => {
@@ -178,22 +183,23 @@ test('транзит: взвод проходит мимо скопления с
   assert.equal(`${unit.col},${unit.row}`, '3,5', 'взвод дошёл до конца маршрута');
 });
 
-test('транзит: физический предел стека всё ещё держит', () => {
-  // Пять своих на гексе — физический предел правил (до 4) превышен.
-  const { ctx, campaign, unit } = marchContext({ stackAt: 5 });
+test('транзит: никаких лимитов — проход всегда разрешён', () => {
+  // Шесть своих на гексе — ни доктринального, ни «физического» предела нет:
+  //    скученность — риск артобстрела, а не запрет прохода.
+  const { ctx, campaign, unit } = marchContext({ stackAt: 6 });
   const moved = ctx.operationalAIMove(unit, [{ col: 1, row: 5 }, { col: 2, row: 5 }]);
-  assert.equal(moved, 0, 'в переполненный сверх физического предела гекс не входят');
-  assert.equal(`${unit.col},${unit.row}`, '0,5');
+  assert.equal(moved, 2, 'марш проходит через любое число своих');
+  assert.equal(`${unit.col},${unit.row}`, '2,5');
 });
 
-test('остановка на цели по-прежнему уважает лимит доктрины', () => {
-  // Конечная точка маршрута — гекс 2,5, где уже стоят двое своих (предел доктрины 2).
-  const { ctx, campaign, unit, logs } = marchContext({ stackAt: 2, stackCol: 2 });
-  const moved = ctx.operationalAIMove(unit, [{ col: 1, row: 5 }, { col: 2, row: 5 }]);
-  // До соседнего гекса дошёл, на переполненную цель не встал.
-  assert.equal(moved, 1, 'на переполненной цели отряд не остаётся');
+test('оборонительный гекс составом ПТО + ДОТ + 2 взвода доступен целиком', () => {
+  // Ресурс игрока: на одном гексе 1 ПТО, 1 ДОТ и 2 взвода пехоты.
+  //    Третий взвод должен иметь возможность встать туд же — это нормальная позиция,
+  //    а не нарушение правил.
+  const { ctx, unit } = marchContext({ stackAt: 5, stackNames: ['ПТО', 'ДОТ', 'пехота 1', 'пехота 2', 'пехота 3'] });
+  const moved = ctx.operationalAIMove(unit, [{ col: 1, row: 5 }]);
+  assert.equal(moved, 1, 'взвод входит на оборонительный гекс');
   assert.equal(`${unit.col},${unit.row}`, '1,5');
-  assert.ok(logs.some(line => /\u0437\u0430\u043d\u044f\u0442 \u0441\u0432\u043e\u0438/.test(line)), 'в журнале есть причина остановки');
 });
 
 // ── песочница тактического уровня: высадка ──
