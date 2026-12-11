@@ -38,6 +38,7 @@ function operationalContext() {
   // Только доктринные функции: остальная часть модуля зависит от UI.
   ['operationalAIDoctrineStance', 'operationalAIHexFriendlyCount', 'operationalAIAdjacentFriendlyCount',
     'operationalAIHexUnderPlayerFire', 'operationalAIHexUnderPlayerGuns', 'operationalAIHexAcceptable',
+    'operationalAIMarchSideStep', 'operationalAIEnsureStrategy',
     'operationalAIMove', 'operationalAIArtilleryFire', 'operationalAIUnitDistance',
     'operationalAIAmmoAllowsShot'].forEach(name => {
     try { vm.runInContext(sliceFunction(src, name), ctx); } catch (e) { console.error('load', name, e.message); }

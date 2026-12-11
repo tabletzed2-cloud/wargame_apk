@@ -781,6 +781,32 @@ function operationalAIPlanAssignments(targets) {
             strategyId: doctrine ? doctrine.strategyId : null };
         assignments.push(unit.enemyAI);
     });
+    // ⚡ v13.256 (итерация 18, оп.п.3): БТР везёт десант к ЦЕЛИ ДЕСАНТА.
+    //    Севший в машину взвод скрыт и в планировании не участвует, поэтому машина
+    //    берёт его задачу на себя (цель известна из последнего плана взвода) — иначе десант
+    //    едет туда, куда ехала бы машина без него.
+    (assignments || []).forEach(assignment => {
+        const carrier = (campaign.enemyOpUnits || []).find(u => u && u.name === assignment.unitName);
+        if (!carrier || carrier.embarkedInBtr) return;
+        const passenger = carrier.embarkedUnit
+            ? (campaign.enemyOpUnits || []).find(u => u && u.name === carrier.embarkedUnit)
+            : (carrier.embarkedUnitId != null ? (campaign.enemyOpUnits || [])[Number(carrier.embarkedUnitId)] : null);
+        if (!passenger) return;
+        const carried = passenger.enemyAI || {};
+        const target = carried.planTarget || carried.targetHex || null;
+        if (!target || target.col == null || target.row == null) return;
+        carrier.enemyAI = { ...assignment,
+            carriedUnit: passenger.name,
+            objectiveId: carried.objectiveId || assignment.objectiveId,
+            planTarget: { col: Number(target.col), row: Number(target.row),
+                id: (carried.planTarget && carried.planTarget.id) || carried.objectiveId || null,
+                taskKind: (carried.planTarget && carried.planTarget.taskKind) || '',
+                carried: true },
+            orderType: 'move'
+        };
+        const index = assignments.indexOf(assignment);
+        if (index >= 0) assignments[index] = carrier.enemyAI;
+    });
     const radioAssignments = operationalAIAllocateRadios(assignments, previousByUnit, doctrine);
     campaign.enemyAIState = {
         version: 1,
@@ -1285,6 +1311,43 @@ function operationalAIRepositionArmor(unit, grid) {
     return false;
 }
 
+// ⚡ v13.256 (итерация 18, оп.п.2): ПОЛОСЫ НА МАРШЕ.
+//    Рассредоточенные гексы цели не помогают, если все взводы идут одним
+//    коридором: на марше они снова сбиваются в один гекс (8–9 взводов в одной точке).
+//    Если очередной гекс уже плотный, взвод шагает боком — на соседний гекс,
+//    который не дальше от цели и где меньше своих. Цель марша при этом не меняется.
+function operationalAIMarchSideStep(unit, step, destination) {
+    if (!unit || !step || !destination || destination.col == null || destination.row == null) return null;
+    let comfort = 2;
+    try { comfort = Math.max(1, Number(operationalAIDoctrineStance(operationalAIEnsureStrategy()).stackComfort) || 2); } catch (e) { comfort = 2; }
+    const stepKey = `${Number(step.col)},${Number(step.row)}`;
+    if (operationalAIHexFriendlyCount(stepKey, unit) < comfort) return null;
+    if (typeof getOpHexNeighbors !== 'function') return null;
+    const fromCol = Number(unit.col), fromRow = Number(unit.row);
+    const currentDistance = getOpHexDistance(fromCol, fromRow, Number(destination.col), Number(destination.row));
+    const options = [];
+    (getOpHexNeighbors(fromCol, fromRow) || []).forEach(nb => {
+        const col = Number(nb && (nb.col !== undefined ? nb.col : nb[0]));
+        const row = Number(nb && (nb.row !== undefined ? nb.row : nb[1]));
+        if (!Number.isFinite(col) || !Number.isFinite(row)) return;
+        const key = `${col},${row}`;
+        if (key === stepKey) return;
+        const crowd = operationalAIHexFriendlyCount(key, unit);
+        if (crowd >= comfort) return;
+        const distance = getOpHexDistance(col, row, Number(destination.col), Number(destination.row));
+        // Боком — только без отката назад: гекс не дальше текущего положения от цели.
+        if (distance > currentDistance) return;
+        const verdict = operationalAIHexAcceptable(unit, col, row);
+        if (!verdict.ok) return;
+        const cost = getOpPlannedMoveCost(unit, fromCol, fromRow, col, row);
+        if (!Number.isFinite(cost) || cost <= 0) return;
+        options.push({ col, row, crowd, distance, cost });
+    });
+    if (!options.length) return null;
+    options.sort((a, b) => a.crowd - b.crowd || a.distance - b.distance || a.cost - b.cost);
+    return options[0];
+}
+
 function operationalAIMove(unit, route, options) {
     if (!route || !route.length || Number(unit.ap) <= 0 || isStaticOpUnit(unit)) return 0;
     const opts = options || {};
@@ -1293,8 +1356,21 @@ function operationalAIMove(unit, route, options) {
     //    броня не подставляется под ПТО/танки игрока. Отступление (retreat)
     //    идёт без ограничения на скученность: уходить можно и к своим.
     const enforceDoctrine = opts.ignoreDoctrine !== true;
+    // Цель марша для разведения по полосам: последний гекс маршрута.
+    const marchDestination = route[route.length - 1] || null;
     let moved = 0;
-    for (const hex of route) {
+    for (let index = 0; index < route.length; index++) {
+        let hex = route[index];
+        // ⚡ v13.256 (итерация 18, оп.п.2): если гекс уже плотный — шаг в сторону,
+        //    чтобы колонна не сбивалась в один гекс (и чтобы после бокового шага
+        //    взвод вернулся на свой маршрут, а не пошёл по устаревшему).
+        if (enforceDoctrine && index + 1 < route.length && marchDestination) {
+            const sideStep = operationalAIMarchSideStep(unit, hex, marchDestination);
+            if (sideStep) {
+                hex = { col: sideStep.col, row: sideStep.row };
+                if (!opts.silent) { try { log(`🧭 ${unit.name}: гекс ${route[index].col},${route[index].row} занят своими — обход сбоку через ${hex.col},${hex.row}.`); } catch (e) {} }
+            }
+        }
         if (enforceDoctrine) {
             const verdict = operationalAIHexAcceptable(unit, Number(hex.col), Number(hex.row));
             if (!verdict.ok) {
@@ -1795,6 +1871,33 @@ function operationalAIPlaceJoinedEnemySquads(battle, squads) {
 
 // Rendezvous and boarding use the same saved links as player-operated BTRs.
 // Passengers leave the operational grid; no copy of their soldiers is created.
+// ⚡ v13.256 (итерация 18, оп.п.3): ВЫСАДКА ДЕСАНТА.
+//    БТР сажал взвод и никогда его не высаживал: десант оставался скрытым (hidden) до конца
+//    кампании, не участвовал в боях и не занимал целей. Теперь машина
+//    довозит десант до ударной дистанции от гекса, куда взвод шёл сам, и высаживает его:
+//    пехота продолжает марш своими ногами и вступает в бой, а БТР остаётся позади.
+function operationalAIDisembarkPassenger(carrier, passenger) {
+    if (!carrier || !passenger) return false;
+    const col = Number(carrier.col), row = Number(carrier.row);
+    if (!Number.isFinite(col) || !Number.isFinite(row)) return false;
+    passenger.embarkedInBtr = false;
+    passenger.hidden = false;
+    passenger.btrIds = [];
+    passenger.col = col;
+    passenger.row = row;
+    passenger.prevCol = col;
+    passenger.prevRow = row;
+    if (passenger.mobilityBeforeBtr) { passenger.mobility = passenger.mobilityBeforeBtr; delete passenger.mobilityBeforeBtr; }
+    // Высаженный взвод не садится обратно сразу: машина не должна катать его
+    //    туда-сюда. Свободная машина берёт следующих, кто ещё идёт пешком.
+    passenger.operationalBtrDeliveredTurn = Number(appData.campaign && appData.campaign.currentTurn) || 1;
+    // Высадка стоит тех же ОД, что и посадка: взвод не может бежать в тот же ход.
+    passenger.ap = Math.min(Number(passenger.ap) || 0, 2);
+    delete carrier.embarkedUnit;
+    delete carrier.embarkedUnitId;
+    return true;
+}
+
 function operationalAIProcessBtrTransports() {
     const handled = new Set();
     if (!isOfflineCampaignAIEnabled()) return handled;
@@ -1812,9 +1915,35 @@ function operationalAIProcessBtrTransports() {
         //    и до остальных десантников она не доезжала никогда.
         //    Без ОД машина ещё может брать своих на своём гексе — поэтому ОД проверяются
         //    только в ветке подъезда.
-        if (carrier.embarkedUnit || carrier.embarkedUnitId != null) return;
+        // ⚡ v13.256 (итерация 18, оп.п.3): машина с десантом высаживает взвод у цели.
+        if (carrier.embarkedUnit || carrier.embarkedUnitId != null) {
+            const passenger = carrier.embarkedUnit
+                ? units.find(u => u && u.name === carrier.embarkedUnit)
+                : (carrier.embarkedUnitId != null ? units[Number(carrier.embarkedUnitId)] : null);
+            if (!passenger) { delete carrier.embarkedUnit; delete carrier.embarkedUnitId; return; }
+            const visibleContact = (c.opUnits || []).filter(player => player && !player.isDestroyed && !player.isSurrendered &&
+                player.detected === true && !player.hidden && !player.embarkedInBtr && player.col != null && player.row != null &&
+                !operationalUnitInTacticalBattle(player));
+            const nearContact = visibleContact.some(player => getOpHexDistance(carrier.col, carrier.row, player.col, player.row) <= 3);
+            // Или машина уже довезла десант до точки своего задания / цели плана.
+            const target = (carrier.enemyAI && (carrier.enemyAI.planTarget || carrier.enemyAI.targetHex)) || null;
+            const arrived = !!target && target.col != null && target.row != null &&
+                getOpHexDistance(carrier.col, carrier.row, Number(target.col), Number(target.row)) <= 1;
+            if (!nearContact && !arrived) return;
+            if (operationalAIDisembarkPassenger(carrier, passenger)) {
+                handled.add(passenger.name);
+                if (typeof log === 'function') {
+                    try { log(`🚌 Противник: «${passenger.name}» высажен с «${carrier.name}» на гексе ${carrier.col},${carrier.row}` +
+                        `${nearContact ? ' — пехота вступает в бой' : ' — десант доставлен к цели'}.`); } catch (e) {}
+                }
+            }
+            return;
+        }
         const reach = Math.max(1, Math.floor(Number(carrier.ap) || 0)) * 3;
+        const currentTurn = Number(c.currentTurn) || 1;
         const candidates = units.filter(u => living(u) && u !== carrier && !handled.has(u.name) &&
+            // ⚡ v13.256 (итерация 18, оп.п.3): только что высаженный взвод не сажается обратно.
+            !(Number(u.operationalBtrDeliveredTurn) > 0 && currentTurn - Number(u.operationalBtrDeliveredTurn) < 2) &&
             /infantry|btr_infantry|engineer|rifle/i.test(String(u.type || '')) &&
             !/БТР|BTR/i.test(u.name || '') && passengers(u).length > 0 && (typeof tacticalPackBtrPassengers === 'function' && tacticalPackBtrPassengers(passengers(u), seats(carrier))) &&
             passengers(u).every(s => !s.armor && !s.isVehicle && (s.fighters || []).length <= 10 && !(s.crewInstances || []).some(ci => ci && ci.active !== false && (getFactionCrewWeapons(s.faction || u.faction) || []).some(w => w.name === ci.weaponName && ['at_gun','tank_gun','mortar'].includes(w.type)))))
