@@ -109,7 +109,10 @@ for (const online of [false, true]) {
     }
   };
   vm.createContext(context);
-  extractFunction(HTML, 'refreshOfflineEnemyDetectionAfterAI', context);
+  // ⚡ v13.256 (п.1 обзора): перепроверка обнаружения вынесена
+  // в js/operational_memory.js.
+  extractFunction(fs.readFileSync(path.join(ROOT, 'js/operational_memory.js'), 'utf8'),
+    'refreshOfflineEnemyDetectionAfterAI', context);
   assert.equal(vm.runInContext('refreshOfflineEnemyDetectionAfterAI()', context), 1);
   assert.equal(context.rechecked, true);
   assert.equal(enemy.detected, false);

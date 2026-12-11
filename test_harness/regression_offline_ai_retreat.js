@@ -13,12 +13,16 @@ const context = {
   isArmoredUnit: () => false,
   isStaticOpUnit: () => false,
   hasAtGunWeapons: () => false,
+  tacticalIsEngineer: () => false,
   operationalUnitInTacticalBattle: () => false,
   getOpHexDistance: (a, b, x, y) => Math.max(Math.abs(a - x), Math.abs(b - y)),
   getRouteToTarget: (a, b, x, y) => a === x && b === y ? [] : [{ col: x, row: y }],
   log: () => {}
 };
 vm.createContext(context);
+// ⚡ v13.256 (п.1 обзора): гарнизоны вынесены в js/operational_garrison.js.
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'operational_engine.js'), 'utf8'), context);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'operational_garrison.js'), 'utf8'), context);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'operational_ai.js'), 'utf8'), context);
 
 function makeUnit(name, alive, initial, morale) {

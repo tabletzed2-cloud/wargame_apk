@@ -8,7 +8,8 @@ let sandboxPrelude = ''; // explicit, test-local sandbox setup (no shared tempor
 //  31. у бронеавтомобилей BeVe нет кнопки «Орудия / Миномёты» (их орудие
 //      стреляет через «Атака ПТО»).
 const fs = require('fs');
-const { sliceFunction, HTML } = require('./extract');
+const path = require('path');
+const { sliceFunction, HTML, ROOT } = require('./extract');
 const { createSandbox, freshAppData } = require('./sandbox');
 try { (sandboxPrelude = ''); } catch (e) {}
 
@@ -34,7 +35,9 @@ function ok(condition, label, detail) {
     ok(/noiseIsOwn/.test(art), 'навесной огонь определяет, чей это шум');
     ok(/addOperationalArtilleryNoise\(unit, undefined, noiseIsOwn \? 'enemy' : 'player'\)/.test(art),
         'свой залп адресуется противнику, вражеский — игроку');
-    ok(/addOperationalArtilleryNoise\(art, undefined, 'player'\)/.test(HTML),
+    // ⚡ v13.256 (п.1 обзора): планировщик залпа вынесен в js/operational_artillery.js.
+    const artillerySrc = fs.readFileSync(path.join(ROOT, 'js', 'operational_artillery.js'), 'utf8');
+    ok(/addOperationalArtilleryNoise\(art, undefined, 'player'\)/.test(artillerySrc),
         'шум вражеской артиллерии видит игрок');
 
     const panelStatus = /currentSquad\.noiseMarker \? '<span style="color:#f39c12;">❗ Шум<\/span>'/.test(HTML);

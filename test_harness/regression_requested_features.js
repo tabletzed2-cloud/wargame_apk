@@ -1712,8 +1712,10 @@ test('подсветка сектора и приказ «Обстрелять �
   equal(s.evalCtx('order.status'), 'completed', 'приказ завершён после залпа');
 });
 
-// 25. Дальность огня по готовности динамическая, а 82-мм миномёт имеет дальность 4.
-test('огонь по готовности ограничен 3 гексами, артиллерия — максимальной дальностью, миномёт 82 мм — четырьмя', () => {
+// 25. ⚡ v13.256: огонь по готовности — ТОЛЬКО зона видимости (3 гекса) у всех,
+//     включая 82-мм миномёты и САУ. Их штатная дальность работает исключительно
+//     через приказ «Обстрелять гекс» с длительностью.
+test('огонь по готовности ограничен тремя гексами для всех, включая миномёты и САУ', () => {
   const s = createSandbox(freshAppData());
   loadHtml(s, ['operationalFireAtWillRange', 'operationalMediumArtilleryRange', 'getTacticalCrewWeaponRange', 'unitAutoFire']);
   loadModuleFunctions(s, 'js/operational_ui.js', ['operationalWeaponRange', 'parseDraftOptions']);
@@ -1745,14 +1747,17 @@ test('огонь по готовности ограничен 3 гексами, 
     var autoFireAtFive = unitAutoFire(autoMortar, 10);
     appData.campaign.enemyOpUnits = [{ name: 'Цель на четвёртом гексе', col: 4, row: 0, detected: true }];
     var autoFireAtFour = unitAutoFire(autoMortar, 10);
+    appData.campaign.enemyOpUnits = [{ name: 'Цель на третьем гексе', col: 3, row: 0, detected: true }];
+    var autoFireAtThree = unitAutoFire(autoMortar, 10);
     var rejectedRange = '';
     try { parseDraftOptions({ category: 'fire_at_will', targetDistance: 4 }, { name: 'Взвод', col: 0, row: 0 }); }
     catch (e) { rejectedRange = e.message; }
   `);
-  equal(s.evalCtx('JSON.stringify(rangeValues)'), '[3,10,4]', 'пределы обычного огня, САУ и миномёта верны');
+  equal(s.evalCtx('JSON.stringify(rangeValues)'), '[3,3,3]', 'огонь по готовности: пехота, САУ и миномёт — 3 гекса');
   equal(s.evalCtx('JSON.stringify(tacticalRangeValues)'), '[4,10]', 'тактические 82-мм миномёты тоже ограничены четырьмя гексами');
-  equal(s.evalCtx('autoFireAtFive'), false, '82-мм батарея не ведёт огонь за пределами четырёх гексов');
-  equal(s.evalCtx('autoFireAtFour'), true, '82-мм батарея успешно открывает огонь в пределах четырёх гексов');
+  equal(s.evalCtx('autoFireAtFive'), false, '82-мм батарея не ведёт огонь по готовности за пределами трёх гексов');
+  equal(s.evalCtx('autoFireAtFour'), false, 'навесной огонь на 4 гекса — только отдельным приказом «Обстрелять гекс»');
+  equal(s.evalCtx('autoFireAtThree'), true, '82-мм батарея открывает огонь по готовности в зоне видимости');
   equal(s.evalCtx('mortarShots.length'), 1, 'операционный огонь по готовности дошёл до залпа');
   includes(s.evalCtx('rejectedRange'), 'не более 3 гексов', 'обычный взвод не может запросить четыре гекса');
   const weapons = fs.readFileSync(path.join(ROOT, 'js/weapons.js'), 'utf8');
