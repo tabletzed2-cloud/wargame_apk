@@ -1654,15 +1654,34 @@ function reconClearRoute() {
 function reconPauseRoutePicking() {
     if (!reconDraft || !reconDraft.pickingRoute) return false;
     reconDraft.pickingRoute = false;
+    if (typeof reconSyncCompactPicker === 'function') reconSyncCompactPicker();
     renderReconPanel();
     if (typeof redrawOperationalMap === 'function') { try { redrawOperationalMap(); } catch (e) {} }
     return true;
 }
+// ⚡ v13.256 (итерация 18, оп.п.1): КОМПАКТНЫЙ РЕЖИМ НАБОРА МАРШРУТА.
+//    Пока игрок ставит точки кликами, полная панель с формой и списком миссий
+//    занимает экран и мешает видеть карту. Остаётся узкая плашка с текущим
+//    маршрутом и кнопками «Закончить набор» / «Отмена».
+function reconSyncCompactPicker() {
+    if (typeof document === 'undefined') return false;
+    const panel = document.getElementById('reconPanel');
+    if (!panel) return false;
+    const compact = !!(reconDraft && reconDraft.pickingRoute);
+    // Панель в тестах/старых сборках может быть без classList — плашка не должна ломать набор.
+    if (panel.classList && typeof panel.classList.toggle === 'function') panel.classList.toggle('recon-picking-compact', compact);
+    if (typeof panel.setAttribute === 'function') panel.setAttribute('data-recon-compact', compact ? '1' : '0');
+    return true;
+}
+
 function reconResumeRoutePicking() {
     if (!reconDraft) showReconPanel();
     if (!reconDraft) return false;
     reconDraft.pickingRoute = true;
     renderReconPanel();
+    // ⚡ v13.256 (итерация 18, оп.п.1): на телефоне полная панель закрывает
+    //    половину карты — набор точек идёт с компактной плашкой внизу.
+    reconSyncCompactPicker();
     return true;
 }
 // ⚡ v13.216 (п.2): раздельный набор — «🗺️ Маршрут» (только движение, без глаз)
@@ -1826,6 +1845,8 @@ function reconMissionsPanelHtml() {
 function renderReconPanel() {
     const panel = (typeof document !== 'undefined') ? document.getElementById('reconPanel') : null;
     if (!panel) return false;
+    // ⚡ v13.256 (оп.п.1): плашка набора точек всегда в согласии с reconDraft.
+    try { if (typeof reconSyncCompactPicker === 'function') reconSyncCompactPicker(); } catch (e) {}
     const c = reconCampaign();
     if (!c) return false;
     // ⚡ v13.168: панель — ещё одна точка самовосстановления (сейвы со старыми
