@@ -199,7 +199,7 @@ if (require.main !== module) return;
           return {phases, startA, startB, endA: end(appData.squads), endB: end(appData.map.enemySquads), stats, logs: allLogs};
         }, {sc, rounds: ROUNDS});
         result.errors = errors;
-        result.outcome = duelOutcome(startA, startB, result.endA, result.endB);
+        result.outcome = duelOutcome(result.startA, result.startB, result.endA, result.endB);
         if (process.env.AI_DUEL_LOG) fs.writeFileSync(path.join(root, 'node_modules', `ai-duel-${sc.id}-${run}.log`), result.logs.join('\n'));
         delete result.logs;
         runs.push(result);

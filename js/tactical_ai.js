@@ -946,7 +946,25 @@
   }
   function shotKey(action) { return `${action.id}|${JSON.stringify(action.extra ?? null)}`; }
   function selectShot(squad, shooterIndex, exclude) {
-    const options = actionOptions(squad).filter(action => !(exclude && exclude.has(shotKey(action))));
+    // ⚡ v13.256 (итерация 18, тактика п.6): ОРУДИЕ СТРЕЛЯЕТ, А НЕ ПОДАВЛЯЕТ.
+    //    У расчёта ПТО/орудия/миномёта с боекомплектом выстрел из орудия был всегда
+    //    не лучше заградительного огня из винтовок: по оценке цели подавление выигрывало
+    //    (10,6 против 9,6 у танка), и орудие молчало весь бой. Теперь при наличии
+    //    снарядов и живого расчёта оставляем только огонь из орудия, а винтовки/подавление —
+    //    когда ствол уже отстрелялся в этой фазе или снарядов нет.
+    const mainGuns = weaponCrewEntries(squad, ['at_gun', 'mortar', 'tank_gun']);
+    const gunReady = mainGuns.some(x => {
+      const used = typeof getWeaponShotCount === 'function' ? getWeaponShotCount(squad, x.ci.uniqueKey) : 0;
+      const max = typeof getWeaponMaxShots === 'function' ? getWeaponMaxShots(x.weapon) : 1;
+      const shared = !!squad.armor && typeof tacticalTurretShareBlock === 'function' && tacticalTurretShareBlock(squad, x.ci, x.weapon);
+      return used < max && !shared && Number(squad.ammoOrdnance) > 0;
+    });
+    const gunOnly = gunReady && !(squad.armor || squad.isVehicle);
+    const options = actionOptions(squad).filter(action => {
+      if (exclude && exclude.has(shotKey(action))) return false;
+      if (gunOnly && ['suppressiveFire', 'smallArms'].includes(action.id)) return false;
+      return true;
+    });
     const candidates = [];
     options.forEach(action => {
       let available = [];
@@ -969,8 +987,11 @@
         const finisherBonus = ['grenades', 'melee', 'satchel'].includes(action.id) &&
           (item.squad.suppressed || item.squad.tacticalEncircled || squadStrength(item.squad) <= 0.4) ? 2.2 : 0;
         const finisher = finisherBonus;
+        // ⚡ v13.256 (тактика п.6): основной ствол с боекомплектом — приоритет,
+        //    чтобы расчёт ПТО не берег снаряды до конца боя.
+        const gunBonus = gunReady && ['ordnance', 'vehicle'].includes(action.id) ? 1.6 : 0;
         const score = targetPriority(squad, item.squad, distance, action.id) +
-          (action.id === 'smallArms' ? 0.35 : 0) + focusBonus + harassBonus + finisher;
+          (action.id === 'smallArms' ? 0.35 : 0) + focusBonus + harassBonus + finisher + gunBonus;
         let extra = action.extra;
         // ⚡ v13.238: по ДОТу связка фиксирована (10 гранат, 60 %) — часть выберет satchelCharge.
         if (action.id === 'satchel' && typeof mapActionEnemyIsDot === 'function' && mapActionEnemyIsDot(item.squad)) {
@@ -984,6 +1005,9 @@
       });
     });
     candidates.sort((a, b) => b.score - a.score);
+    // Отладка/тесты: последние рассмотренные варианты с оценками.
+    selectShot.lastCandidates = candidates.slice(0, 8)
+      .map(c => ({ id: c.id, score: Math.round(c.score * 100) / 100, target: c.targetIndex, distance: c.distance }));
     return candidates[0] || null;
   }
   function phasePlanApproachCells(target, radius, side) {
