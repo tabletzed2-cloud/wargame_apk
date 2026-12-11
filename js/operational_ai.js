@@ -802,6 +802,28 @@ function operationalAIPlanAssignments(targets) {
     return assignments;
 }
 
+// ⚡ v13.256 (итерация 18, оп.п.2): РАССРЕДОТОЧЕННЫЙ ПОДХОД К ЦЕЛИ.
+//    Раньше все взводы брали один и тот же гекс цели и шли к нему одним
+//    маршрутом — в итоге до 9 взводов в одном гексе и атака с одной стороны. Теперь:
+//    • гекс цели берут, пока там есть место (не больше комфортного числа своих);
+//    • остальные занимают СОСЕДНИЕ гексы с разных сторон (выбираются по наименьшей
+//      скученности и короткому маршруту) — подход получается с разных направлений;
+//    • накрытый залпом гекс не занимают, если есть свободный соседний.
+function operationalAISpreadDestinations(col, row) {
+    const out = [{ col: Number(col), row: Number(row), ring: 0 }];
+    if (typeof getOpHexNeighbors !== 'function') return out;
+    let neighbors = [];
+    try { neighbors = getOpHexNeighbors(Number(col), Number(row)) || []; } catch (e) { neighbors = []; }
+    neighbors.forEach(nb => {
+        if (!nb) return;
+        const c = Number(nb.col !== undefined ? nb.col : (Array.isArray(nb) ? nb[0] : NaN));
+        const r = Number(nb.row !== undefined ? nb.row : (Array.isArray(nb) ? nb[1] : NaN));
+        if (!Number.isFinite(c) || !Number.isFinite(r)) return;
+        out.push({ col: c, row: r, ring: 1 });
+    });
+    return out;
+}
+
 function operationalAIChooseTarget(unit, targets, assignment) {
     const role = assignment && assignment.role || operationalAIRole(unit);
     const candidates = targets.visible.map(target => ({ target, kind: 'contact', priority: -2 }))
@@ -814,15 +836,36 @@ function operationalAIChooseTarget(unit, targets, assignment) {
     if (!operationalAIRoleCanAdvance(role) && role !== 'anti_armor') return null;
     if (role === 'anti_armor' && !targets.visible.some(target => isArmoredUnit(target))) return null;
     let best = null;
+    let stance = { stackComfort: 2 };
+    try { stance = operationalAIDoctrineStance(operationalAIEnsureStrategy()); } catch (e) { stance = { stackComfort: 2 }; }
+    const comfort = Math.max(1, Number(stance.stackComfort) || 2);
     candidates.forEach(candidate => {
         if (role === 'anti_armor' && candidate.kind === 'contact' && !isArmoredUnit(candidate.target)) return;
         const distance = operationalAIUnitDistance(unit, candidate.target);
-        let route = [];
-        try { route = getRouteToTarget(Number(unit.col), Number(unit.row), candidate.target.col, candidate.target.row, unit) || []; }
-        catch (e) { return; }
-        if (distance > 0 && !route.length) return;
-        const score = candidate.priority + distance + route.length * 0.05;
-        if (!best || score < best.score) best = { ...candidate, score, route };
+        const destinations = operationalAISpreadDestinations(candidate.target.col, candidate.target.row);
+        destinations.forEach(destination => {
+            const key = `${destination.col},${destination.row}`;
+            const crowd = operationalAIHexFriendlyCount(key, unit);
+            // Гекс цели берут, пока там есть место; соседние — только как подход.
+            //    Исключение — гекс с противником: там начинается бой, и взвод уходит
+            //    в тактическую сцену, не оставаясь стоять стопкой на карте.
+            const isContact = candidate.kind === 'contact';
+            if (destination.ring > 0 && crowd >= comfort) return;
+            if (destination.ring === 0 && !isContact && crowd >= comfort + 1) return;
+            const verdict = operationalAIHexAcceptable(unit, destination.col, destination.row);
+            const ownKey = `${Number(unit.col)},${Number(unit.row)}`;
+            if (!verdict.ok && ownKey !== key) return;
+            let route = [];
+            try { route = getRouteToTarget(Number(unit.col), Number(unit.row), destination.col, destination.row, unit) || []; }
+            catch (e) { return; }
+            const toTarget = destination.ring === 0 ? distance : getOpHexDistance(Number(unit.col), Number(unit.row), destination.col, destination.row);
+            if (toTarget > 0 && !route.length) return;
+            // Найти гекс цели выгоднее (там бой), но толпа и обход стоят дорого.
+            const score = candidate.priority + toTarget + route.length * 0.05 + crowd * 3.5 + destination.ring * 0.6 +
+                (verdict.ok ? 0 : 6);
+            if (!best || score < best.score) best = { ...candidate, score, route,
+                destCol: destination.col, destRow: destination.row, destKey: key, destRing: destination.ring };
+        });
     });
     return best;
 }
@@ -1555,7 +1598,22 @@ function processOfflineCampaignAI() {
             if (operationalAIImproveDefensivePosition(unit, doctrine, targets.visible)) improved++;
             return;
         }
-        moved += operationalAIMove(unit, choice.route);
+        // ⚡ v13.256 (итерация 18, оп.п.2): взвод идёт не в тот же гекс цели, а на
+        //    своё место в окружении — подход с разных сторон, без стопки из девяти взводов.
+        //    Выбранный гекс занимаем заранее, чтобы следующие взводы видели его занятым.
+        const plannedKey = choice.destKey || `${Number(choice.target && choice.target.col)},${Number(choice.target && choice.target.row)}`;
+        let destCol = Number(choice.destCol !== undefined ? choice.destCol : (choice.target && choice.target.col));
+        let destRow = Number(choice.destRow !== undefined ? choice.destRow : (choice.target && choice.target.row));
+        if (!Number.isFinite(destCol) || !Number.isFinite(destRow)) { destCol = Number(unit.col); destRow = Number(unit.row); }
+        let steps = operationalAIMove(unit, choice.route);
+        moved += steps;
+        // Дошёл ли взвод до своего места в окружении — если нет, занимаем остаток марша.
+        if (steps && (Number(unit.col) !== destCol || Number(unit.row) !== destRow)) {
+            let tail = [];
+            try { tail = getRouteToTarget(Number(unit.col), Number(unit.row), destCol, destRow, unit) || []; } catch (e) { tail = []; }
+            if (tail.length) moved += operationalAIMove(unit, tail);
+        }
+        if (!operationalUnitInTacticalBattle(unit)) unit.enemyAIPlannedHex = { col: destCol, row: destRow, turn: Number(campaign.currentTurn) || 1, mission: plannedKey };
         // If a visible contact enters range after advancing, the unit may fire
         // this turn unless it has just joined a tactical battle.
         if (!operationalUnitInTacticalBattle(unit) && operationalAIEngage(unit, targets.visible)) fired++;

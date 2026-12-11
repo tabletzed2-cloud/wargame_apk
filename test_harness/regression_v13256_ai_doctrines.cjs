@@ -322,5 +322,46 @@ function tacticalScenario({ own, players, attackerSide = 'enemy', grid = {} }) {
   ok(run('OP_FIRE_MEMORY_TURNS') === 4, 'срок памяти — 4 оперативных хода');
 }
 
+// ── операционка п.2 (итерация 18): рассредоточенный подход к цели ──
+{
+  const ctx = operationalContext();
+  ctx.getOpHexNeighbors = (col, row) => [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]
+    .map(([dc, dr]) => ({ col: Number(col) + dc, row: Number(row) + dr }));
+  ctx.operationalAIEnsureStrategy = () => ({ mode: 'concealed_flank' });
+  ctx.getRouteToTarget = (a, b, c, d) => (a === c && b === d ? [] : [{ col: c, row: d }]);
+  const run = code => vm.runInContext(code, ctx);
+  ctx.operationalAIRoleCanAdvance = () => true;
+  ctx.isArmoredUnit = () => false;
+  vm.runInContext(sliceFunction(read('js/operational_ai.js'), 'operationalAISpreadDestinations'), ctx);
+  vm.runInContext(sliceFunction(read('js/operational_ai.js'), 'operationalAIChooseTarget'), ctx);
+  // Взводы планируются ПО ОЧЕРЕДИ и занимают выбранный гекс, как в бою:
+  //    следующий видит, что место занято, и берёт соседнее.
+  const plan = units => {
+    run(`appData.campaign.enemyOpUnits = ${JSON.stringify(units)};`);
+    return units.map((unit, i) => {
+      const choice = JSON.parse(vm.runInContext(
+        `JSON.stringify(operationalAIChooseTarget(appData.campaign.enemyOpUnits[${i}], {visible:[{name:'Цель',col:8,row:5,detected:true,isDestroyed:false}],objectives:[],remembered:[]}, {role:'infantry',objectiveId:'main-0'}))`,
+        ctx));
+      if (!choice) return null;
+      run(`appData.campaign.enemyOpUnits[${i}].col = ${Number(choice.destCol)}; appData.campaign.enemyOpUnits[${i}].row = ${Number(choice.destRow)};`);
+      return { unit: unit.name, dest: `${choice.destCol},${choice.destRow}`, ring: choice.destRing };
+    });
+  };
+  // Шесть взводов на одном гексе получают РАЗНЫЕ гексы: цель и её окружение.
+  const units = Array.from({ length: 6 }, (_, i) => ({ name: 'Взвод ' + i, col: 2, row: 5, type: 'infantry_platoon', ap: 9 }));
+  const placed = plan(units);
+  const spots = new Set(placed.map(p => p && p.dest));
+  ok(placed.every(Boolean), 'у каждого взвода есть куда идти');
+  ok(spots.size >= 3, `подход рассредоточен: ${spots.size} разных гекса вместо одной точки (${[...spots].join(' | ')})`);
+  ok(placed.filter(p => p.dest === '8,5').length <= 1, 'на гекс цели приходит один взвод, остальные — на соседние');
+  ok(placed.some(p => p.ring === 1), 'соседние гексы цели используются как места подхода');
+  // Скученность на самом гексе цели: второй взвод идёт в окружение.
+  const one = plan([{ name: 'Взвод A', col: 7, row: 5, type: 'infantry_platoon', ap: 9 },
+    { name: 'Взвод B', col: 7, row: 4, type: 'infantry_platoon', ap: 9 },
+    { name: 'Взвод C', col: 7, row: 6, type: 'infantry_platoon', ap: 9 },
+    { name: 'Свой на цели', col: 8, row: 5, type: 'infantry_platoon', ap: 0 }]);
+  ok(one[0].dest !== '8,5', 'занятый своим гекс цели больше не выбирается всеми подряд');
+}
+
 console.log(`\nv13.256 AI doctrines: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
