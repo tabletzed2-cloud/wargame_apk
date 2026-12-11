@@ -44,12 +44,34 @@ function runAutomaticSupply() {
     }
     return sent;
 }
+// ⚡ v13.256 (итерация 18, оп.п.8): кнопка автоснабжения отвечает
+// МГНОВЕННО. Расчёт караванов и перерисовка панели — дорогие и шли
+// до полусекунды; теперь они выполняются в следующем кадре, а текст, фон и
+// aria-pressed кнопки меняются сразу по нажатию (игрок видит, что кнопка сработала).
+function syncAutomaticSupplyButton() {
+    const btn = typeof document !== 'undefined' ? document.getElementById('automaticSupplyToggle') : null;
+    if (!btn) return false;
+    const state = ensureSupplyState();
+    const on = !!(state && state.automatic);
+    btn.setAttribute('aria-pressed', String(on));
+    btn.textContent = on ? '✅ Автоматическое снабжение: включено' : '⚙️ Включить автоматическое снабжение';
+    btn.style.background = on ? '#277b4b' : '#555';
+    return true;
+}
 function toggleAutomaticSupply() {
     if (appData.campaign.online && typeof onlineMyTurnActive==='function' && !onlineMyTurnActive()) return;
     const state=ensureSupplyState();if (!state) return;
     state.automatic=!state.automatic;
-    if (state.automatic) runAutomaticSupply();
-    saveData();renderSupplyPanel();
+    syncAutomaticSupplyButton();
+    // Тяжёлая часть — в следующем кадре: сначала кнопка успевает перерисоваться.
+    const finish = () => {
+        try {
+            if (state.automatic) runAutomaticSupply();
+            saveData();renderSupplyPanel();
+        } catch (e) { console.warn('automatic supply:', e && e.message); }
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(finish, 0));
+    else setTimeout(finish, 0);
 }
 
 function platoonMergeReason(receiver, donor) {

@@ -30,7 +30,7 @@ const root = path.resolve(process.env.WARGAME_ROOT || path.join(__dirname, '..')
     await page.goto(`http://127.0.0.1:${server.address().port}/`, {waitUntil:'load'});
     await page.waitForFunction(() => typeof openHexEditorForBattle === 'function');
     await page.route('**/*', route => route.request().url().startsWith('http://127.0.0.1:') ? route.continue() : route.abort());
-    const checks = await page.evaluate(() => {
+    const checks = await page.evaluate(async () => {
       let n=0;const check=(ok,text)=>{if(!ok)throw new Error(text);n++;};
       setCampaignTutorialEnabled(false);
       ONLINE.started=false;ONLINE.docRef=null;ONLINE.match=null;
@@ -56,6 +56,19 @@ const root = path.resolve(process.env.WARGAME_ROOT || path.join(__dirname, '..')
       check(runAutomaticSupply()===0,'disabled automation never sends');
       check(sendSupplyDelivery(1,[{id:'cart',count:1}],'unit'),'manual caravan remains available with automation disabled');
       renderSupplyPanel();check(!!document.getElementById('automaticSupplyToggle'),'panel exposes persistent automation button');
+      // итерация 18 (оп.п.8): кнопка меняет состояние синхронно, до расчёта караванов
+      st.deliveries=[];st.stock={...st.max};st.automatic=false;recipient.squads[0].ammoSmall=119;renderSupplyPanel();
+      const autoBtn=document.getElementById('automaticSupplyToggle');
+      autoBtn.click();
+      check(st.automatic===true && autoBtn.getAttribute('aria-pressed')==='true' && /включено/.test(autoBtn.textContent),'toggle reacts instantly, before caravans are calculated');
+      check(autoBtn.style.background==='rgb(39, 123, 75)' || autoBtn.style.background==='#277b4b','enabled state colours the button immediately');
+      await new Promise(r=>setTimeout(r,150));
+      check(st.deliveries.length===1,'deferred part of the toggle still dispatches the caravan');
+      check(JSON.parse(JSON.stringify(c)).supply.automatic===true,'enabled automation is written to the campaign on the deferred pass');
+      const offBtn=document.getElementById('automaticSupplyToggle');
+      offBtn.click();
+      await new Promise(r=>setTimeout(r,150));
+      check(st.automatic===false && offBtn.getAttribute('aria-pressed')==='false' && /Включить/.test(offBtn.textContent),'second click switches it off synchronously');
       check(JSON.parse(JSON.stringify(c)).supply.automatic===false,'automation switch is campaign-save state');
       st.deliveries=[];st.stock={...st.max};st.automatic=true;recipient.squads[0].ammoSmall=119;
       advanceSupplyDeliveries();check(st.stock.ammoSmall<st.max.ammoSmall,'idle delivery phase starts automatic supply without existing caravans');
