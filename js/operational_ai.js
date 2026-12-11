@@ -271,6 +271,10 @@ function operationalAITargets() {
 //    подход. Правила одинаковы для обеих сторон: это тактика, а не поблажка.
 const OPERATIONAL_AI_STACK_CAP_CAUTIOUS = 2;
 const OPERATIONAL_AI_STACK_CAP_DECISIVE = 3;
+// ⚡ v13.256 (итерация 14): ФИЗИЧЕСКИЙ предел стека (правила: до 2 отрядов, при нехватке
+//    места — до 4). Доктринальные 2–3 — сколько ставить НА цели, а не сколько
+//    можно пройти насквозь.
+const OPERATIONAL_AI_STACK_CAP_HARD = 4;
 const OPERATIONAL_AI_ARMOR_STANDOFF = 3;      // танк не подходит ближе к ПТО/танкам игрока
 
 function operationalAIDoctrineStance(doctrine) {
@@ -361,10 +365,17 @@ function operationalAIHexUnderPlayerGuns(col, row, opts) {
 }
 
 // Гекс пригоден для въезда с точки зрения доктрины.
-function operationalAIHexAcceptable(unit, col, row) {
+// ⚡ v13.256 (итерация 14): ПРАВИЛО СКУЧЕННОСТИ НЕ СТРОГОЕ ДЛЯ ТРАНЗИТА.
+//    «Не больше 2–3 взводов на гексе» — правило ЗАНЯТИЯ цели, а не прохода. Если взвод
+//    идёт МИМО (гекс не конечная точка маршрута), он проходит через занятый гекс
+//    до физического предела: обходить своих по кругу — глупо и теряет ход.
+//    На самой цели лимит доктрины действует строго.
+function operationalAIHexAcceptable(unit, col, row, options) {
+    const opts = options || {};
     const key = `${Number(col)},${Number(row)}`;
     const stance = operationalAIDoctrineStance(appData.campaign && appData.campaign.enemyAIDoctrine);
-    if (operationalAIHexFriendlyCount(key, unit) >= stance.stackCap) return { ok: false, reason: 'stack' };
+    const cap = opts.through === true ? OPERATIONAL_AI_STACK_CAP_HARD : stance.stackCap;
+    if (operationalAIHexFriendlyCount(key, unit) >= cap) return { ok: false, reason: 'stack' };
     if (operationalAIHexUnderPlayerFire(key)) return { ok: false, reason: 'shelled' };
     const armor = typeof isArmoredUnit === 'function' && isArmoredUnit(unit);
     // Броня не входит в зону ПТО/танков игрока, пехота в лесу/окопах — может.
@@ -1237,13 +1248,17 @@ function operationalAIMove(unit, route, options) {
     //    огневые точки и ПТО остаются запретом и для погрузки.
     const loading = opts.loading === true;
     let moved = 0;
-    for (const hex of route) {
+    for (let step = 0; step < route.length; step++) {
+        const hex = route[step];
         if (enforceDoctrine) {
-            const verdict = operationalAIHexAcceptable(unit, Number(hex.col), Number(hex.row));
+            // Проход через гекс — не занятие гекса: скученность мягче везде,
+            //    кроме последнего гекса маршрута (там отряд остаётся).
+            const through = step < route.length - 1;
+            const verdict = operationalAIHexAcceptable(unit, Number(hex.col), Number(hex.row), { through });
             if (!verdict.ok && !(loading && verdict.reason === 'stack')) {
                 if (!opts.silent) {
                     const reason = verdict.reason === 'stack'
-                        ? `гекс ${hex.col},${hex.row} уже занят своими (предел ${operationalAIDoctrineStance(appData.campaign && appData.campaign.enemyAIDoctrine).stackCap})`
+                        ? `гекс ${hex.col},${hex.row} уже занят своими (предел ${through ? OPERATIONAL_AI_STACK_CAP_HARD : operationalAIDoctrineStance(appData.campaign && appData.campaign.enemyAIDoctrine).stackCap})`
                         : verdict.reason === 'shelled' ? `гекс ${hex.col},${hex.row} накрыт огнём артиллерии`
                         : verdict.reason === 'remembered-fire' ? `с гекса ${hex.col},${hex.row} недавно стреляли — там вероятна огневая точка`
                         : `гекс ${hex.col},${hex.row} простреливается ПТО/танками`;

@@ -44,6 +44,7 @@ function operationalContext() {
   });
   vm.runInContext(sliceConst(src, 'OPERATIONAL_AI_STACK_CAP_CAUTIOUS'), ctx);
   vm.runInContext(sliceConst(src, 'OPERATIONAL_AI_STACK_CAP_DECISIVE'), ctx);
+  vm.runInContext(sliceConst(src, 'OPERATIONAL_AI_STACK_CAP_HARD'), ctx);
   vm.runInContext(sliceConst(src, 'OPERATIONAL_AI_ARMOR_STANDOFF'), ctx);
   vm.runInContext('var opShootingState = { active: false };', ctx);
   return ctx;
@@ -96,6 +97,14 @@ function operationalContext() {
     var moved = operationalAIMove(mover, [{col:5,row:0},{col:6,row:0}], {silent:true});
   `);
   ok(run('moved') === 1, 'марш доходит до занятого гекса и останавливается (1 гекс)');
+  // v13.256 (итерация 14): тот же гекс, но ПРОХОДОМ (6,0 — промежуточный).
+  run(`
+    var throughMove={name:'Танк',armor:{front:5},col:0,row:0,ap:9,type:'tank_platoon'};
+    appData.campaign.enemyOpUnits=[throughMove,{name:'Свой',col:6,row:0},{name:'Свой2',col:6,row:0}];
+    var throughSteps=operationalAIMove(throughMove, [{col:6,row:0},{col:7,row:0},{col:8,row:0}], {silent:true});
+  `);
+  ok(run('throughSteps') === 3 && run('throughMove.col') === 8,
+    'через занятый своими гекс взвод ПРОХОДИТ, а не обходит его по кругу');
   ok(run('mover.col') === 5, 'остановка ровно перед скученным гексом');
   run("var kept=operationalAIMove(mover, [{col:6,row:0}], {ignoreDoctrine:true});");
   ok(run('kept') === 1 && run('mover.col') === 6,
