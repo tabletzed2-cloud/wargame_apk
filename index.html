@@ -25005,9 +25005,18 @@ function tacticalResolvePtoCrewLosses(squad) {
   if (!squad || squad.tacticalPtoAbandoned || !tacticalIsPtoCrewSquad(squad)) return false;
   tacticalEnsurePtoCrewOrigins(squad);
   const state = tacticalPtoCrewState(squad);
-  if (state.originalAlive > 0) return false;
+  // ⚡ v13.256 (итерация 18, такт.п.6): один боец у орудия — орудие не ведёт огонь и не
+  //    снимается с позиции: расчёт считается уничтоженным (так же, как при
+  //    гибели всех штатных номеров). Выживший отделяется пехотинцем, как и раньше.
+  if (state.originalAlive > 0 && state.crewCount > 1) return false;
   squad.tacticalPtoAbandoned = true;
   state.entries.forEach(entry => { entry.crew.status = 'destroyed'; entry.crew.active = false; });
+  // ⚡ v13.256 (итерация 18, такт.п.6): последний живой номер расчёта больше не номер
+  //    орудия: он уходит в отделение выживших пехотинцем, а ПТО считается уничтоженным.
+  [...state.assigned].forEach(index => {
+    const fighter = squad.fighters && squad.fighters[index];
+    if (fighter && Number(fighter.hp) > 0) fighter.tacticalPtoOriginalCrew = false;
+  });
   const attachedSurvivors = (squad.fighters || []).map((fighter, index) => ({ fighter, index }))
     .filter(item => item.fighter && Number(item.fighter.hp) > 0 && !item.fighter.tacticalPtoOriginalCrew);
   if (attachedSurvivors.length) {
@@ -25035,7 +25044,7 @@ function tacticalResolvePtoCrewLosses(squad) {
     if (side === 'player' && typeof actionPoints !== 'undefined') {
       actionPoints[newIndex] = { ap: 0, maxAp: typeof getMaxAP === 'function' ? getMaxAP(detached) : 4 };
     } else if (side === 'enemy') detached.tacticalAP = 0;
-    try { log(`🧍 Расчёт ПТО «${squad.name}» полностью выбит: орудие брошено, ${attachedSurvivors.length} выживших пехотинец(ев) оставлены отдельным отрядом на том же гексе.`); } catch (e) {}
+    try { log(`🧍 Расчёт ПТО «${squad.name}» выбит: орудие брошено — один боец у орудия не расчёт. ${attachedSurvivors.length} выживших оставлены отдельным отрядом на том же гексе.`); } catch (e) {}
   } else {
     try { log(`💀 Расчёт ПТО «${squad.name}» полностью уничтожен — орудие брошено.`); } catch (e) {}
   }
