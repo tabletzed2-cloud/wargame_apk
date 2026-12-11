@@ -849,6 +849,30 @@
   // Пригодность осколочного выстрела по цели без брони. Танк, САУ и миномёт бьют
   // осколочными охотно (2,5 — чуть выше пулемёта); расчёт ПТО и ДОТ берегут орудие
   // для техники и по обычной пехоте стреляют из винтовок (1,5), но по расчётам — да.
+  // ⚡ v13.256 (тактика п.3): ДОТ с целой дверью нельзя расстрелять:
+  //    бетон держит, а расчёт не теряет бойцов. Его вскрывают связкой гранат
+  //    (амбразура/дверь) или термитным зарядом, поэтому пехота с гранатами
+  //    идёт на сближение, а в оценке цели подрыв стоит выше всего.
+  function aiDotNeedsSabotage(target) {
+    if (typeof tacticalIsDotSquad !== 'function' || !tacticalIsDotSquad(target)) return false;
+    if (target.dotDoorDestroyed) return false;
+    const parts = typeof thermiteDotParts === 'function' ? thermiteDotParts(target) : [];
+    return !parts.length || parts.some(part => !part.disabled);
+  }
+  function aiSquadCanSabotageDot(squad) {
+    if (!squad || squad.armor) return false;
+    const need = typeof DOT_SABOTAGE_GRENADES !== 'undefined' ? DOT_SABOTAGE_GRENADES : 10;
+    return Number(squad.thermiteCharges) > 0 || Number(squad.grenades) >= need ||
+      Number(squad.ammoOrdnance) > 0 && weaponCrewEntries(squad, ['at_gun', 'tank_gun']).length > 0;
+  }
+  function aiDotSabotageBonus(shooter, target, actionId) {
+    if (!aiDotNeedsSabotage(target)) return 0;
+    if (actionId === 'thermite') return 12;
+    if (actionId === 'satchel') return 8;
+    // САУ единственная из орудий может вывести амбразуру.
+    if (actionId === 'ordnance' && typeof mapOrdnanceCanStrikeDot === 'function' && mapOrdnanceCanStrikeDot(shooter)) return 3;
+    return 0;
+  }
   function heTargetBonus(shooter, target) {
     if (typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(target)) return 2;
     const shooterGuns = weaponCrewEntries(shooter, ['at_gun', 'tank_gun', 'mortar']);
@@ -894,7 +918,9 @@
     // ⚡ v13.234: открытая рубка (БТР Llanero, САУ Brugge) — бутылки, бутылкомёт,
     //    ампуломёт, связка и огнемёт ранят экипаж и десант: такие машины — цель первой очереди.
     const openTopBonus = openTopTargetBonus(target, actionId);
-    return 5 + sapperBonus + specialBonus + motionBonus + openTopBonus + Math.min(remaining, 10) * 0.25 + attrition * 2 +
+    // ⚡ v13.256 (тактика п.3): подрыв ДОТа — главная задача пехоты с гранатами.
+    const dotBonus = aiDotSabotageBonus(shooter, target, actionId);
+    return 5 + sapperBonus + specialBonus + motionBonus + openTopBonus + dotBonus + Math.min(remaining, 10) * 0.25 + attrition * 2 +
       (headquarters ? 1.5 : 0) + roleFit -
       dist * 0.18 - threatened * 0.04 - Math.max(0, Number(actionId === 'smallArms' || actionId === 'sniper' ? shooter.ammoSmall : shooter.ammoOrdnance) < 4 ? 1 : 0);
   }
@@ -1426,8 +1452,15 @@
     //    гранатами сближается с видимой техникой (до 4 гексов) на дистанцию броска.
     const closeAntiArmor = !squad.armor && ['rifle', 'sapper', 'recon', 'headquarters'].includes(role) &&
       (Number(squad.grenades) > 0 || Number(squad.atRifleGrenades) > 0);
-    const prey = closeAntiArmor ? allVisibleTargets.filter(x => (x.target.armor || x.target.isVehicle) &&
-      hexGridDistance(start.col, start.row, x.pos.col, x.pos.row) <= 4) : [];
+    // ⚡ v13.256 (тактика п.3): видимый ДОТ с целой дверью — такая же цель сближения:
+    //    его не расстрелять нужно, а подрывать. Без средств подрыва отряд
+    //    по-прежнему ищет другие цели: гибнуть под амбразурами без гранат — не тактика.
+    const dotPrey = (closeAntiArmor || aiSquadCanSabotageDot(squad)) && !squad.armor
+      ? allVisibleTargets.filter(x => aiDotNeedsSabotage(x.target) && aiSquadCanSabotageDot(squad) &&
+          hexGridDistance(start.col, start.row, x.pos.col, x.pos.row) <= 5) : [];
+    const prey = closeAntiArmor ? allVisibleTargets.filter(x => ((x.target.armor || x.target.isVehicle) &&
+      hexGridDistance(start.col, start.row, x.pos.col, x.pos.row) <= 4) ||
+      dotPrey.some(item => item.idx === x.idx)) : dotPrey;
     const hunting = prey.length > 0 && role !== 'headquarters' && !['fallback', 'breakthrough'].includes(localDoctrine);
     if (hunting) {
       const preyDist = Math.min(...prey.map(x => hexGridDistance(start.col, start.row, x.pos.col, x.pos.row)));

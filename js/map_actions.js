@@ -443,6 +443,16 @@ function mapActionEvalTarget(def, shooterIdx, enemyIdx, extra, shooterSide) {
     if ((def.id === 'suppressiveFire' || def.id === 'coordinatedSuppressiveFollowup') && mapActionEnemyIsDot(enemy)) {
         out.reason = 'подавление ДОТа недоступно'; return out;
     }
+    // ⚡ v13.256 (тактика п.3): ПО ДОТУ С ЦЕЛОЙ ДВЕРЬЮ НЕ СТРЕЛЯЮТ ВПУСТУЮ.
+    //    Расчёт за бетоном не теряет бойцов (см. applyDamagePointsToEnemy), поэтому огонь
+    //    по нему — только трата БК и ОД. Вскрывают ДОТ связкой гранат,
+    //    термитным зарядом или огнем САУ; после подрыва двери расчёт уязвим и
+    //    обычный огонь снова имеет смысл.
+    if (mapActionEnemyIsDot(enemy) && !enemy.dotDoorDestroyed &&
+        ['smallArms', 'dotmg', 'sniper', 'sniperDriver', 'suppressiveFire', 'grenades', 'melee',
+         'atGrenade', 'molotovThrow', 'molotovCrew', 'ampulomet', 'panzerblinde'].includes(def.id)) {
+        out.reason = 'бетон: расчёт ДОТа не уязвим до подрыва двери — нужна связка/термит'; return out;
+    }
     // ⚡ v13.243: обычные орудия и миномёты (осколочно-фугасный огонь «Орудия / миномёты»)
     //    не повреждают ни ДОТ, ни его расчёт — снаряды на него не тратятся (и у ИИ).
     //    Исключение — САУ: её попадание на d10 = 10 выводит амбразуру (не расчёт).
