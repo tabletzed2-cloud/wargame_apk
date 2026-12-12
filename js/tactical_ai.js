@@ -986,12 +986,20 @@
       return used < max && !shared && Number(squad.ammoOrdnance) > 0;
     });
     const gunOnly = gunReady && !(squad.armor || squad.isVehicle);
+    // ⚡ v13.256 (тактика п.5): пока идёт перебор действий этого отряда, наборы
+    //    законных целей кешируются — иначе каждое действие заново перебирало
+    //    всю карту и всех противников (40 отрядов — 7.7 тыс. проверок за фазу).
+    const beginShooterCache = (typeof mapActionBeginShooterCache === 'function')
+      ? mapActionBeginShooterCache : null;
     const options = actionOptions(squad).filter(action => {
       if (exclude && exclude.has(shotKey(action))) return false;
       if (gunOnly && ['suppressiveFire', 'smallArms'].includes(action.id)) return false;
       return true;
     });
     const candidates = [];
+    // ⚡ v13.256 (тактика п.5): кеш набора целей действует только на время обхода.
+    const restoreShooterCache = beginShooterCache ? beginShooterCache(shooterIndex, 'enemy') : null;
+    try {
     options.forEach(action => {
       let available = [];
       try { available = mapActionAvailableTargetsForSide(shooterIndex, action.id, action.extra, 'enemy'); } catch (e) {}
@@ -1030,6 +1038,9 @@
         candidates.push({ ...action, extra, key: shotKey(action), target: item.squad, targetIndex: item.idx, distance, score });
       });
     });
+    } finally {
+      if (restoreShooterCache) restoreShooterCache();
+    }
     candidates.sort((a, b) => b.score - a.score);
     // Отладка/тесты: последние рассмотренные варианты с оценками.
     selectShot.lastCandidates = candidates.slice(0, 8)

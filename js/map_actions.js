@@ -518,11 +518,75 @@ function mapActionDefById(id) {
 
 // Единый набор законных целей для UI и ИИ; расчёт дальности, укрытия,
 // обнаружения, дыма, леса, секторов и запрета огня по своим остаётся общим.
+// ⚡ v13.256 (тактика п.5): НАБОР ЗАКОННЫХ ЦЕЛЕЙ СЧИТАЕТСЯ ОДИН РАЗ НА ОТРЯД.
+//    Поиск выстрела (selectShot) перебирает до восьми действий, и каждое просило
+//    полный список целей заново: 40 отрядов × 8 действий × 40 целей — 7712
+//    проверок за фазу, каждая перебирала карту. Теперь на один ход отряда
+//    (индекс стрелка + индекс отряда) действует кеш: он публикуется из
+//    selectShot (mapActionBeginShooterCache) и сбрасывается автоматически,
+//    как только меняется сам отряд или действия тратят ОД.
+const mapActionTargetCache = new Map();
+const MAP_ACTION_TARGET_CACHE_LIMIT = 512;
+function mapActionShooterCacheKey(shooterIdx, shooterSide) {
+    const side = shooterSide === 'enemy' ? 'enemy' : 'player';
+    const list = side === 'enemy' ? ((appData && appData.map && appData.map.enemySquads) || []) : ((appData && appData.squads) || []);
+    const squad = list[shooterIdx];
+    if (!squad) return null;
+    const grid = appData && appData.map && appData.map.grid;
+    const index = grid ? battleSquadHexIndex(grid) : null;
+    return side + '|' + shooterIdx + '|' + (Number(squad.tacticalAP) || 0) + '|' +
+        (index ? index.key : '') + '|' + (Array.isArray(squad.crewInstances) ? squad.crewInstances.length : 0) +
+        '|' + (Number(squad.grenades) || 0) + '|' + (Number(squad.panzerblindeCharges) || 0);
+}
+// Публикует «текущий стрелок» на время выбора действия. Возвращает функцию
+// восстановления прежнего значения — вызывающий обязан её вызвать.
+let mapActionShooterScope = null;
+function mapActionBeginShooterCache(shooterIdx, shooterSide) {
+    const previous = mapActionShooterScope;
+    const side = shooterSide === 'enemy' ? 'enemy' : 'player';
+    mapActionShooterScope = { side, idx: Number(shooterIdx) };
+    return function restoreShooterCache() { mapActionShooterScope = previous; };
+}
+function mapActionClearTargetCache() {
+    mapActionTargetCache.clear();
+}
+// ⚡ v13.256: кеш целей живёт только на время перебора одного отряда. Выстрел,
+//    трата ОД и любое действие меняют состояние (сектора, снаряды, отметки
+//    выстрелов), поэтому после действия и по команде из интерфейса кеш
+//    сбрасывается — цель не может «залипнуть» законной после выстрела.
+if (typeof window !== 'undefined') {
+    try {
+        window.mapActionClearTargetCache = mapActionClearTargetCache;
+        window.mapActionBeginShooterCache = mapActionBeginShooterCache;
+    } catch (e) {}
+}
 function mapActionAvailableTargetsForSide(shooterIdx, actionId, extra, shooterSide) {
     const side = shooterSide === 'enemy' ? 'enemy' : 'player';
     const def = mapActionDefById(actionId);
     if (!def || !appData || !appData.map || !appData.map.grid) return [];
     const targets = side === 'enemy' ? (appData.squads || []) : (appData.map.enemySquads || []);
+    // Кеш действует ТОЛЬКО внутри области «текущий стрелок» (перебор действий
+    // ИИ): для интерфейса игрока extra (выбранное оружие машины) меняет ответ,
+    // и такой запрос всегда считается заново.
+    const cacheable = !!mapActionShooterScope && mapActionShooterScope.side === side &&
+        mapActionShooterScope.idx === Number(shooterIdx);
+    const key = cacheable ? mapActionShooterCacheKey(shooterIdx, side) : null;
+    if (key) {
+        const cached = mapActionTargetCache.get(key);
+        if (cached && cached[actionId]) return cached[actionId];
+        const result = targets.map((squad, idx) => ({ squad, idx, evaluation: mapActionEvalTarget(def, shooterIdx, idx, extra, side) }))
+            .filter(item => item.squad && item.evaluation.ok);
+        const bucket = cached || {};
+        bucket[actionId] = result;
+        if (!cached) {
+            mapActionTargetCache.set(key, bucket);
+            if (mapActionTargetCache.size > MAP_ACTION_TARGET_CACHE_LIMIT) {
+                const oldest = mapActionTargetCache.keys().next().value;
+                mapActionTargetCache.delete(oldest);
+            }
+        }
+        return result;
+    }
     return targets.map((squad, idx) => ({ squad, idx, evaluation: mapActionEvalTarget(def, shooterIdx, idx, extra, side) }))
         .filter(item => item.squad && item.evaluation.ok);
 }

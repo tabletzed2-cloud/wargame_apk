@@ -222,8 +222,14 @@ const ok = (cond, label) => { assert.ok(cond, label); passed++; console.log(`✓
     };
     vm.createContext(ctx);
     vm.runInContext(MA.slice(MA.indexOf('var MAP_ACTION_DEFS = ['), MA.indexOf('function mapUndoButtonMarkup')), ctx);
-    ['mapActionDefById', 'mapActionEvalTarget', 'mapActionAvailableTargetsForSide']
+    ['mapActionDefById', 'mapActionEvalTarget', 'mapActionAvailableTargetsForSide',
+      'mapActionShooterCacheKey', 'mapActionBeginShooterCache', 'mapActionClearTargetCache']
       .forEach(name => vm.runInContext(sliceFunction(MA, name), ctx));
+    // ⚡ кеш набора целей (тактика п.5) требует индекс гексов боя.
+    const HEXSRC = fs.readFileSync(ROOT + '/js/hexmaps.js', 'utf8');
+    vm.runInContext('var battleSquadHexIndexCache = new WeakMap();', ctx);
+    ['battleSquadHexGridSignature', 'battleSquadHexIndex', 'getBattleSquadHex']
+      .forEach(name => vm.runInContext(sliceFunction(HEXSRC, name), ctx));
     vm.runInContext(fs.readFileSync(ROOT + '/js/tactical_ai.js', 'utf8'), ctx);
     return ctx;
   };
