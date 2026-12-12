@@ -1104,27 +1104,64 @@
       }).sort((a, b) => b.score - a.score)[0];
       const mobile = units.filter(x => !supportRoles.has(x.role) && x.role !== 'fortification')
         .sort((a, b) => hexGridDistance(a.pos.col, a.pos.row, focus.pos.col, focus.pos.row) - hexGridDistance(b.pos.col, b.pos.row, focus.pos.col, focus.pos.row));
+      // ⚡ v13.256 (тактика п.1): АТАКА НЕ ОДНОЙ ТОЛПОЙ.
+      //    Раньше все подвижные отряды получали одну и ту же главную цель, а
+      //    «занятый» гекс подхода стоил всего −2.5 к оценке — укрытие и близость
+      //    перевешивали, и весь батальон шёл в один-два гекса с одной стороны.
+      //    Теперь: (1) гекс подхода не назначается дважды — соседние гексы
+      //    своей оси берут по очереди, а не все разом; (2) половина отрядов
+      //    нацелена на ВТОРУЮ цель из списка (если рядом есть ещё отряд игрока),
+      //    чтобы бой шёл на нескольких направлениях; (3) при недостатке гексов
+      //    подхода расширяется радиус, а не уплотняется толпа.
       const usedGoals = new Set();
+      const usedTargets = new Map();
+      const targetPool = targets
+        .map(item => ({ ...item, score: targetPriority(representative, item.squad,
+          Math.min(...units.map(x => hexGridDistance(x.pos.col, x.pos.row, item.pos.col, item.pos.row))), 'smallArms') }))
+        .sort((a, b) => b.score - a.score);
+      // Цели берём только те, до которых вся группа может дойти без «прыжка»
+      // через полкарты: сначала главная, затем соседние с ней (та же схватка).
+      const secondary = targetPool.filter(item => item.index !== focus.index &&
+        hexGridDistance(item.pos.col, item.pos.row, focus.pos.col, focus.pos.row) <= 4);
       mobile.forEach((unit, index) => {
-        const flank = mobile.length > 1 && index >= Math.ceil(mobile.length / 2);
-        const doctrine = flank ? 'encircle' : 'assault';
         const unitDistance = hexGridDistance(unit.pos.col, unit.pos.row, focus.pos.col, focus.pos.row);
-        const radius = flank && unitDistance > 2 ? 2 : 1;
-        let candidates = phasePlanApproachCells(focus.squad, radius, 'player');
-        if (!candidates.length && radius > 1) candidates = phasePlanApproachCells(focus.squad, 1, 'player');
-        const ranked = candidates.map(candidate => {
+        // Первая половина бьёт по главной цели впрямую, вторая обходит (второй эшелон —
+        // шире). Если рядом есть второй отряд игрока и он ещё не «перегружен»,
+        // часть обходящих берёт его: бой идёт на двух направлениях.
+        const flankGroup = mobile.length > 1 && index >= Math.ceil(mobile.length / 2);
+        let target = focus;
+        if (flankGroup && secondary.length) {
+          const candidate = secondary.find(item => (usedTargets.get(item.index) || 0) <
+            Math.ceil(mobile.length / 2) - 1);
+          if (candidate) target = candidate;
+        }
+        const doctrine = flankGroup ? 'encircle' : 'assault';
+        usedTargets.set(target.index, (usedTargets.get(target.index) || 0) + 1);
+        const radius = flankGroup && unitDistance > 2 ? 2 : 1;
+        const approach = (r) => {
+          const cells = phasePlanApproachCells(target.squad, r, 'player');
+          return cells.length ? cells : (r > 1 ? approach(r - 1) : []);
+        };
+        let candidates = approach(radius);
+        let free = candidates.filter(candidate => !usedGoals.has(candidate.key));
+        if (!free.length && radius < 3) {
+          const wider = approach(3).filter(candidate => !usedGoals.has(candidate.key));
+          if (wider.length) free = wider;
+        }
+        const pool = free.length ? free : candidates;
+        const ranked = pool.map(candidate => {
           const distance = hexGridDistance(unit.pos.col, unit.pos.row, candidate.col, candidate.row);
-          const separation = usedGoals.has(candidate.key) ? 2.5 : 0;
           const laneSeparation = usedGoals.size
             ? Math.min(...Array.from(usedGoals, key => hexGridDistance(candidate.col, candidate.row, ...key.split(',').map(Number)))) : 0;
-          const score = flank
-            ? candidate.terrainScore * 1.1 - distance * 0.25 + laneSeparation * 0.45 - separation
-            : candidate.terrainScore * 0.35 - distance - separation;
+          const score = flankGroup
+            ? candidate.terrainScore * 1.1 - distance * 0.25 + laneSeparation * 0.45
+            : candidate.terrainScore * 0.35 - distance + laneSeparation * 0.25;
           return { ...candidate, score };
         }).sort((a, b) => b.score - a.score);
         const goal = ranked[0] || null;
         if (goal) usedGoals.add(goal.key);
-        assignments[unit.index] = { doctrine, targetIndex: focus.index, goalKey: goal && goal.key || null };
+        assignments[unit.index] = { doctrine, targetIndex: target.index, goalKey: goal && goal.key || null,
+          assaultAxis: flankGroup ? 'flank' : 'frontal' };
       });
       units.filter(x => supportRoles.has(x.role)).forEach(unit => {
         // ⚡ v13.256 (итерация 13): только что высаженный расчёт или штаб
@@ -1446,6 +1483,10 @@
       .filter(x => targetVisible(x.target) && x.pos);
     const assignedTarget = assignment && Number.isInteger(assignment.targetIndex)
       ? allVisibleTargets.find(x => x.idx === assignment.targetIndex) : null;
+    // ⚡ v13.256 (тактика п.1): у атакующего есть назначенный рубеж — идём к нему,
+    //    даже если цель плана скрылась. Иначе отряд бросает рубеж и бежит к
+    //    случайной видимой цели, и общий замысел рассыпается на толпу.
+    const planGoal = assignment && assignment.goalKey && map.grid[assignment.goalKey] ? assignment.goalKey : null;
     const fortified = ['sapper','transport'].includes(role) ? allVisibleTargets.filter(x => tacticalFortifiedTarget(x.target)) : [];
     let targetList = fortified.length ? fortified : assignedTarget ? [assignedTarget] : allVisibleTargets;
     // ⚡ v13.227: «охота на танки» — пехота со связкой/бутылками/кумулятивными
@@ -1466,6 +1507,10 @@
       const preyDist = Math.min(...prey.map(x => hexGridDistance(start.col, start.row, x.pos.col, x.pos.row)));
       if (preyDist <= 1) return null; // уже на дистанции связки — атакует, а не ходит
       targetList = prey;
+      // ⚡ v13.256 (тактика п.1): охота за техникой не отменяет общий рубеж фазы:
+      //    отряд, которому назначен гекс подхода, выходит на него (там его место
+      //    в строю), а связку бросает уже с рубежа.
+      if (!planGoal) return null;
     }
     const allThreats = (appData.squads || []).map(target => ({ target, pos: position(target, 'player') }))
       .filter(x => alive(x.target) && x.pos);
@@ -1644,9 +1689,11 @@
         const exitDistance = hexGridDistance(col, row, exitCol, exitRow);
         const clearance = allThreats.length ? Math.min(...allThreats.map(x => hexGridDistance(col, row, x.pos.col, x.pos.row))) : 99;
         score = -exitDistance * 2 + clearance * 0.25 + cover * 0.1 - spent * 0.04;
-      } else if (!hunting && !fortified.length && assignment && assignment.goalKey &&
+      } else if (!hunting && !fortified.length && planGoal &&
                  ['assault', 'encircle', 'counterattack', 'guard', 'siege'].includes(doctrine)) {
-        const [goalCol, goalRow] = assignment.goalKey.split(',').map(Number);
+        // ⚡ v13.256 (тактика п.1): рубеж из плана фазы — общий для отряда, даже
+        //    если назначенная цель скрылась: отряд не бросает ось атаки.
+        const [goalCol, goalRow] = planGoal.split(',').map(Number);
         const startDistance = hexGridDistance(start.col, start.row, goalCol, goalRow);
         const goalDistance = hexGridDistance(col, row, goalCol, goalRow);
         if (goalDistance >= startDistance) return;
@@ -1950,10 +1997,20 @@
       if (freeFire && squad.armor && !squad.movedThisTurn && chooseDoctrine(squad) === 'hold') aiVehicleHalt(squad, index, shot);
       // An attacking maneuver unit must not spend its last movement AP on
       // repeated distant volleys. Keep one legal approach step, then fire again.
-      if (battleIsAttacker() && shot.distance > 3 && ['rifle','sapper','vehicle','transport'].includes(squadRole(squad))) {
+      // ⚡ v13.256 (тактика п.1): ИИ НЕ РАССТРЕЛИВАЕТ ОД С ДИСТАНЦИИ.
+      //    Раньше резерв на шаг сближения держался только при выстреле дальше
+      //    3 гексов. Винтовочный залп с 7–8 гексов стоит 2 ОД и почти не попадает,
+      //    но ИИ тратил на такие залпы все 6 ОД и весь бой стоял на месте —
+      //    «толпа» была не в гексе, а в застывшем строю. Теперь резерв на шаг
+      //    к своему рубежу держится всегда, пока отряд не дошёл до назначенного
+      //    гекса подхода: сначала сближение, потом огонь с дистанции боя.
+      if (battleIsAttacker() && ['rifle','sapper','recon','vehicle','transport'].includes(squadRole(squad))) {
         const plan = movementPlan(squad,index);
         const from = position(squad,'enemy');
-        if (plan && plan.path.length && from) {
+        const goalKey = activePhasePlan && activePhasePlan.assignments &&
+          activePhasePlan.assignments[index] && activePhasePlan.assignments[index].goalKey;
+        const notAtGoal = !goalKey || from && from.key !== goalKey;
+        if (plan && plan.path.length && from && notAtGoal) {
           const step = getMovementCost(squad,from.key,plan.path[0],false,getTacticalSideAP(squad,'enemy'));
           const shotCost = typeof attackPreviewCost === 'function' ? (attackPreviewCost(squad,shot.id) ?? 2) : 2;
           if (getTacticalSideAP(squad,'enemy') - shotCost < step) break;

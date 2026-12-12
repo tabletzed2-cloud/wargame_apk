@@ -9,6 +9,7 @@ const known = new Set(require('../test_harness/known-failures.json').failures.ma
 const selected = [
   'regression_v13256_ai_modules.cjs','regression_v13256_ai_contacts.cjs','regression_v13256_ai_contacts_tactical.cjs','regression_v13256_ai_duel_outcome.cjs','regression_v13256_ai_doctrine_score.cjs','regression_v13256_ai_btr_landing.cjs','regression_v13256_ai_scenario_data.cjs','regression_v13256_ai_artillery.cjs','regression_v13256_ai_rules.cjs','regression_v13256_ai_doctrines.cjs',
   'regression_v13256_arty_animation.cjs',
+  'regression_v13256_ai_crowd_axes.cjs',
   'regression_v13243_deselect_dot.cjs','regression_v13242_dot_sectors.cjs','regression_v13241_camouflage.cjs','regression_v13240_playtest_fixes.cjs','regression_v13239_standalone_wizard.cjs','regression_v13238_aim_satchel_sniper.cjs',
   'regression_v13235_mg_tips.cjs',
   'regression_v13234_opentop.cjs',
