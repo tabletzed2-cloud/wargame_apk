@@ -3158,6 +3158,14 @@ function supplyPointOriginStateKey(side) {
 // Метка закрепляется в гексе, где штаб впервые появился в этом бою, а не следует
 // за штабом при его последующем перемещении. Автоматические и ручные метки
 // хранятся раздельно, чтобы пересчёт не удалял пользовательскую 📦.
+// ⚡ v13.256 (тактика п.2): у взвода, вступившего в ИДУЩИЙ бой, должен быть свой
+//    пункт боепитания в гексе своего штаба, а не чужой, стоящий на карте с начала
+//    боя. Ключ привязки — взвод (opUnitName) и индекс штаба; раньше оно
+//    запоминалось по порядковому номеру штаба, и подкрепление получало якорь
+//    другого взвода.
+function supplyPointOriginKeyForSide(side) {
+    return side === 'enemy' ? 'supplyPointOriginsByUnitEnemy' : 'supplyPointOriginsByUnitPlayer';
+}
 function syncSupplyPointsOnGrid(mapLike, squads, field, side) {
     if (!mapLike || !mapLike.grid || !Array.isArray(squads)) return [];
     const pos = {};
@@ -3171,6 +3179,8 @@ function syncSupplyPointsOnGrid(mapLike, squads, field, side) {
     const prev = Array.isArray(mapLike[stateKey]) ? mapLike[stateKey] : [];
     const origins = (mapLike[originKey] && typeof mapLike[originKey] === 'object')
         ? mapLike[originKey] : {};
+    const byUnitKey = supplyPointOriginKeyForSide(side);
+    const byUnit = (mapLike[byUnitKey] && typeof mapLike[byUnitKey] === 'object') ? mapLike[byUnitKey] : {};
     let changed = false;
     const wanted = [];
     let hqOrdinal = 0;
@@ -3210,10 +3220,19 @@ function syncSupplyPointsOnGrid(mapLike, squads, field, side) {
         const currentKey = pos[i];
         // Для старых сохранений используем предыдущую автоматически отмеченную
         // клетку как исходную, иначе привязываем пункт при первом размещении.
+        // ⚡ v13.256 (тактика п.2): якорь пункта боепитания — по взводу, а не по
+        //    порядковому номеру штаба. Взвод, вошедший в идущий бой, получает
+        //    пункт в гексе СВОЕГО штаба, а не там, где стоял чужой.
+        const unitName = String(s.opUnitName || '').trim();
         if (!origins[i] && currentKey) {
-            origins[i] = prev[hqOrdinal] || currentKey;
+            // Взвод уже был в этом бою — держим его прежний пункт; взвод, вошедший
+            // в идущий бой, получает пункт в гексе своего штаба СЕЙЧАС.
+            const remembered = unitName ? byUnit[unitName] : prev[hqOrdinal];
+            origins[i] = remembered || currentKey;
             changed = true;
         }
+        if (unitName) byUnit[unitName] = origins[i];
+        else if (origins[i]) byUnit['#' + i] = origins[i];
         hqOrdinal++;
         if (s.hidden || s.isRetreated || s.status === 'retreated') return;
         const anchor = origins[i] || currentKey;
@@ -3244,6 +3263,7 @@ function syncSupplyPointsOnGrid(mapLike, squads, field, side) {
         if (cell.markers.indexOf(SUPPLY_POINT_MARKER) < 0) { cell.markers.push(SUPPLY_POINT_MARKER); changed = true; }
     });
     mapLike[originKey] = origins;
+    mapLike[byUnitKey] = byUnit;
     if (JSON.stringify(mapLike[stateKey] || []) !== JSON.stringify(wanted)) changed = true;
     mapLike[stateKey] = wanted.slice();
     if (changed && typeof log === 'function') {
