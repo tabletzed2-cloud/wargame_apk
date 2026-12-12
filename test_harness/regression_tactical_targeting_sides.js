@@ -13,6 +13,18 @@ const context = {
   mapActionEnemyAlive: undefined,
   mapActionEnemyIsVehicle: () => false,
   mapActionEnemyIsDot: () => false,
+  // ⚡ кеш набора целей (тактика п.5) обращается к индексу гексов боя.
+  battleSquadHexIndex: grid => {
+    const own = new Map(), foes = new Map();
+    Object.keys(grid || {}).forEach(key => {
+      const cell = grid[key] || {};
+      const [col, row] = key.split(',').map(Number);
+      const entry = { col, row, key };
+      (cell.squadIds || []).forEach(id => own.set(id, entry));
+      (cell.enemySquadIds || []).forEach(id => foes.set(id, entry));
+    });
+    return { signature: 'test', version: 1, own, foes, key: '1|test' };
+  },
   getBattleSquadHex: (_grid, idx, isEnemy) => {
     const squad = (isEnemy ? context.appData.map.enemySquads : context.appData.squads)[idx];
     return squad ? { key: squad.hexPos.join(','), col: squad.hexPos[0], row: squad.hexPos[1] } : null;

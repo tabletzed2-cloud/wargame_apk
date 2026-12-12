@@ -1,5 +1,5 @@
 'use strict';
-// ⚡ v13.256: доктрины ИИ. Тест фиксирует правила, которые поставлены в код:
+// ⚡ v13.257: доктрины ИИ. Тест фиксирует правила, которые поставлены в код:
 //   оперативный уровень — скученность, накрытые залпом гексы, зона ПТО,
 //   огонь по готовности у артиллерии ИИ; тактический — сдерживание/отход,
 //   блокада выходов, вызов артиллерии через радиста.
@@ -38,6 +38,7 @@ function operationalContext() {
   // Только доктринные функции: остальная часть модуля зависит от UI.
   ['operationalAIDoctrineStance', 'operationalAIHexFriendlyCount', 'operationalAIAdjacentFriendlyCount',
     'operationalAIHexUnderPlayerFire', 'operationalAIHexUnderPlayerGuns', 'operationalAIHexAcceptable',
+    'operationalAIMarchSideStep', 'operationalAIEnsureStrategy',
     'operationalAIMove', 'operationalAIArtilleryFire', 'operationalAIUnitDistance',
     'operationalAIAmmoAllowsShot'].forEach(name => {
     try { vm.runInContext(sliceFunction(src, name), ctx); } catch (e) { console.error('load', name, e.message); }
@@ -96,7 +97,7 @@ function operationalContext() {
     var moved = operationalAIMove(mover, [{col:5,row:0},{col:6,row:0}], {silent:true});
   `);
   ok(run('moved') === 2, 'марш проходит и на гекс со своими (там нет залпа)');
-  // v13.256 (итерация 14): тот же гекс, но ПРОХОДОМ (6,0 — промежуточный).
+  // v13.257 (итерация 14): тот же гекс, но ПРОХОДОМ (6,0 — промежуточный).
   run(`
     var throughMove={name:'Танк',armor:{front:5},col:0,row:0,ap:9,type:'tank_platoon'};
     appData.campaign.enemyOpUnits=[throughMove,{name:'Свой',col:6,row:0},{name:'Свой2',col:6,row:0}];
@@ -174,7 +175,7 @@ function tacticalContext() {
   // Внутренние функции модуля живут в замыкании: подтягиваем выборочно.
   const expose = ['squadRole', 'squadStrength', 'squadMoraleRatio', 'aiLocalBalance', 'chooseDoctrine',
     'threatenedEnoughForHarassHold', 'deployAssaultSmoke', 'position', 'alive', 'targetVisible'];
-  // ⚡ v13.256 (п.7): стойка теперь выбирается счётом, а не порядком if-ов.
+  // ⚡ v13.257 (п.7): стойка теперь выбирается счётом, а не порядком if-ов.
   // Поэтому правила проверяются ПОВЕДЕНИЕМ: грузим настоящий модуль
   // целиком и спрашиваем доктрину у него. Регэкспы по тексту кода не годятся:
   // они падают при любой законной перестановке и не говорят, что ИИ делает.
@@ -301,7 +302,7 @@ function tacticalScenario({ own, players, attackerSide = 'enemy', grid = {} }) {
     log: () => {}, getOpHexDistance: (a, b, c, d) => Math.max(Math.abs(a - c), Math.abs(b - d)) };
   vmCtx.window = vmCtx;
   vm.createContext(vmCtx);
-  // ⚡ v13.256 (п.1 обзора): память об огне вынесена в js/operational_memory.js.
+  // ⚡ v13.257 (п.1 обзора): память об огне вынесена в js/operational_memory.js.
   const MEMORY = fs.readFileSync(path.join(ROOT, 'js/operational_memory.js'), 'utf8');
   vm.runInContext(sliceConst(MEMORY, 'OP_FIRE_MEMORY_TURNS'), vmCtx);
   ['noteEnemyAIFireMemory', 'enemyAIFireMemoryHexes', 'operationalAIHexNearRememberedFire']
@@ -322,5 +323,46 @@ function tacticalScenario({ own, players, attackerSide = 'enemy', grid = {} }) {
   ok(run('OP_FIRE_MEMORY_TURNS') === 4, 'срок памяти — 4 оперативных хода');
 }
 
-console.log(`\nv13.256 AI doctrines: ${pass} passed, ${fail} failed`);
+// ── операционка п.2 (итерация 18): рассредоточенный подход к цели ──
+{
+  const ctx = operationalContext();
+  ctx.getOpHexNeighbors = (col, row) => [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]
+    .map(([dc, dr]) => ({ col: Number(col) + dc, row: Number(row) + dr }));
+  ctx.operationalAIEnsureStrategy = () => ({ mode: 'concealed_flank' });
+  ctx.getRouteToTarget = (a, b, c, d) => (a === c && b === d ? [] : [{ col: c, row: d }]);
+  const run = code => vm.runInContext(code, ctx);
+  ctx.operationalAIRoleCanAdvance = () => true;
+  ctx.isArmoredUnit = () => false;
+  vm.runInContext(sliceFunction(read('js/operational_ai.js'), 'operationalAISpreadDestinations'), ctx);
+  vm.runInContext(sliceFunction(read('js/operational_ai.js'), 'operationalAIChooseTarget'), ctx);
+  // Взводы планируются ПО ОЧЕРЕДИ и занимают выбранный гекс, как в бою:
+  //    следующий видит, что место занято, и берёт соседнее.
+  const plan = units => {
+    run(`appData.campaign.enemyOpUnits = ${JSON.stringify(units)};`);
+    return units.map((unit, i) => {
+      const choice = JSON.parse(vm.runInContext(
+        `JSON.stringify(operationalAIChooseTarget(appData.campaign.enemyOpUnits[${i}], {visible:[{name:'Цель',col:8,row:5,detected:true,isDestroyed:false}],objectives:[],remembered:[]}, {role:'infantry',objectiveId:'main-0'}))`,
+        ctx));
+      if (!choice) return null;
+      run(`appData.campaign.enemyOpUnits[${i}].col = ${Number(choice.destCol)}; appData.campaign.enemyOpUnits[${i}].row = ${Number(choice.destRow)};`);
+      return { unit: unit.name, dest: `${choice.destCol},${choice.destRow}`, ring: choice.destRing };
+    });
+  };
+  // Шесть взводов на одном гексе получают РАЗНЫЕ гексы: цель и её окружение.
+  const units = Array.from({ length: 6 }, (_, i) => ({ name: 'Взвод ' + i, col: 2, row: 5, type: 'infantry_platoon', ap: 9 }));
+  const placed = plan(units);
+  const spots = new Set(placed.map(p => p && p.dest));
+  ok(placed.every(Boolean), 'у каждого взвода есть куда идти');
+  ok(spots.size >= 3, `подход рассредоточен: ${spots.size} разных гекса вместо одной точки (${[...spots].join(' | ')})`);
+  ok(placed.filter(p => p.dest === '8,5').length <= 1, 'на гекс цели приходит один взвод, остальные — на соседние');
+  ok(placed.some(p => p.ring === 1), 'соседние гексы цели используются как места подхода');
+  // Скученность на самом гексе цели: второй взвод идёт в окружение.
+  const one = plan([{ name: 'Взвод A', col: 7, row: 5, type: 'infantry_platoon', ap: 9 },
+    { name: 'Взвод B', col: 7, row: 4, type: 'infantry_platoon', ap: 9 },
+    { name: 'Взвод C', col: 7, row: 6, type: 'infantry_platoon', ap: 9 },
+    { name: 'Свой на цели', col: 8, row: 5, type: 'infantry_platoon', ap: 0 }]);
+  ok(one[0].dest !== '8,5', 'занятый своим гекс цели больше не выбирается всеми подряд');
+}
+
+console.log(`\nv13.257 AI doctrines: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

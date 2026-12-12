@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.256 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.257 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ⚡ v13.066: start fortifications are DOT-only (trenches are standard on the
 //    maps), DOTs are placed as real units with their own icons, and every
 //    platoon HQ hex gets an ammo point marker.
@@ -939,16 +939,54 @@ function hexGridDistance(c1, r1, c2, r2) {
 }
 
 // Гекс, на котором стоит отряд боя (свой — squadIds, враг — enemySquadIds)
-function getBattleSquadHex(grid, idx, isEnemy) {
-    for (const k in grid) {
-        const cell = grid[k];
-        const arr = isEnemy ? cell.enemySquadIds : cell.squadIds;
-        if (arr && arr.includes(idx)) {
-            const p = k.split(',').map(Number);
-            return { col: p[0], row: p[1], key: k };
-        }
+// ⚡ v13.257 (тактика п.5): ПОЗИЦИЯ ОТРЯДА — ИЗ ИНДЕКСА, А НЕ ПОИСКОМ ПО КАРТЕ.
+//    Раньше каждая проверка «где стоит отряд» перебирала все гексы карты
+//    (20×20 = 400 ключей с разбором строки). В бою на 40+ отрядов это давало
+//    сотни тысяч переборов за фазу ИИ, и фаза длилась 6 секунд — телефон
+//    «зависал» на ходу противника. Теперь индекс гексов строится один раз и
+//    сбрасывается ключом состава: любое перемещение отряда меняет содержимое
+//    гекса (и порядок ключей), после чего индекс пересобирается.
+//    Наружу функция отдаёт те же {col,row,key} и по-прежнему null, если отряд
+//    не выставлен на карту.
+const battleSquadHexIndexCache = new WeakMap();
+function battleSquadHexGridSignature(grid) {
+    const keys = Object.keys(grid);
+    let signature = keys.length + '|';
+    for (let i = 0; i < keys.length; i++) {
+        const cell = grid[keys[i]];
+        const own = cell && Array.isArray(cell.squadIds) ? cell.squadIds.length : 0;
+        const foes = cell && Array.isArray(cell.enemySquadIds) ? cell.enemySquadIds.length : 0;
+        if (own || foes) signature += keys[i] + ':' + own + ':' + foes + ';';
     }
-    return null;
+    return signature;
+}
+function battleSquadHexIndex(grid) {
+    const signature = battleSquadHexGridSignature(grid);
+    const cached = battleSquadHexIndexCache.get(grid);
+    if (cached && cached.signature === signature) return cached;
+    const own = new Map(), foes = new Map();
+    const keys = Object.keys(grid);
+    // Обход с конца: при дублирующей записи побеждает первый найденный ключ,
+    // как и в прежнем переборе for..in.
+    for (let i = keys.length - 1; i >= 0; i--) {
+        const key = keys[i];
+        const cell = grid[key];
+        if (!cell) continue;
+        const [col, row] = String(key).split(',').map(Number);
+        const entry = { col, row, key };
+        (Array.isArray(cell.squadIds) ? cell.squadIds : []).forEach(id => own.set(id, entry));
+        (Array.isArray(cell.enemySquadIds) ? cell.enemySquadIds : []).forEach(id => foes.set(id, entry));
+    }
+    const index = { signature, own, foes };
+    battleSquadHexIndexCache.set(grid, index);
+    return index;
+}
+function getBattleSquadHex(grid, idx, isEnemy) {
+    if (!grid || typeof grid !== 'object') return null;
+    const index = battleSquadHexIndex(grid);
+    const entry = (isEnemy ? index.foes : index.own).get(idx);
+    if (!entry) return null;
+    return { col: entry.col, row: entry.row, key: entry.key };
 }
 function tacticalWeaponFireSector(squad, crewIndex) {
     const pos = squad && squad.fixedTacticalPosition;
@@ -1156,6 +1194,13 @@ function getTacticalCoverInfoForSquad(grid, targetIdx, targetSide) {
     const pos = getBattleSquadHex(grid, targetIdx, targetSide === 'enemy');
     if (!pos) return null;
     const cell = grid[pos.key];
+    // ⚡ v13.257 (тактика п.5): стоящий в поле отряд не требует перебора леса —
+    //    оценка укрытия 0 для травы, дороги и прочих открытых типов.
+    const openNames = { rocks: 'камни', craters: 'воронки', forest: 'лес', shelled_forest: 'обстрелянный лес',
+                        bushes: 'кусты', trenches: 'окопы' };
+    if (cell && !isForestHexType(cell.type) && !(Number(cell.level) > 0) && !getTacticalCoverMod(cell.type)) {
+        return { pos, mod: 0, type: cell.type, label: openNames[cell.type] || cell.type };
+    }
     let mod = getTacticalCoverMod(cell ? cell.type : 'grass');
     // Глубокий лес даёт дополнительное укрытие, оцениваем его со стороны противника.
     try {
@@ -3158,6 +3203,14 @@ function supplyPointOriginStateKey(side) {
 // Метка закрепляется в гексе, где штаб впервые появился в этом бою, а не следует
 // за штабом при его последующем перемещении. Автоматические и ручные метки
 // хранятся раздельно, чтобы пересчёт не удалял пользовательскую 📦.
+// ⚡ v13.257 (тактика п.2): у взвода, вступившего в ИДУЩИЙ бой, должен быть свой
+//    пункт боепитания в гексе своего штаба, а не чужой, стоящий на карте с начала
+//    боя. Ключ привязки — взвод (opUnitName) и индекс штаба; раньше оно
+//    запоминалось по порядковому номеру штаба, и подкрепление получало якорь
+//    другого взвода.
+function supplyPointOriginKeyForSide(side) {
+    return side === 'enemy' ? 'supplyPointOriginsByUnitEnemy' : 'supplyPointOriginsByUnitPlayer';
+}
 function syncSupplyPointsOnGrid(mapLike, squads, field, side) {
     if (!mapLike || !mapLike.grid || !Array.isArray(squads)) return [];
     const pos = {};
@@ -3171,6 +3224,8 @@ function syncSupplyPointsOnGrid(mapLike, squads, field, side) {
     const prev = Array.isArray(mapLike[stateKey]) ? mapLike[stateKey] : [];
     const origins = (mapLike[originKey] && typeof mapLike[originKey] === 'object')
         ? mapLike[originKey] : {};
+    const byUnitKey = supplyPointOriginKeyForSide(side);
+    const byUnit = (mapLike[byUnitKey] && typeof mapLike[byUnitKey] === 'object') ? mapLike[byUnitKey] : {};
     let changed = false;
     const wanted = [];
     let hqOrdinal = 0;
@@ -3210,10 +3265,19 @@ function syncSupplyPointsOnGrid(mapLike, squads, field, side) {
         const currentKey = pos[i];
         // Для старых сохранений используем предыдущую автоматически отмеченную
         // клетку как исходную, иначе привязываем пункт при первом размещении.
+        // ⚡ v13.257 (тактика п.2): якорь пункта боепитания — по взводу, а не по
+        //    порядковому номеру штаба. Взвод, вошедший в идущий бой, получает
+        //    пункт в гексе СВОЕГО штаба, а не там, где стоял чужой.
+        const unitName = String(s.opUnitName || '').trim();
         if (!origins[i] && currentKey) {
-            origins[i] = prev[hqOrdinal] || currentKey;
+            // Взвод уже был в этом бою — держим его прежний пункт; взвод, вошедший
+            // в идущий бой, получает пункт в гексе своего штаба СЕЙЧАС.
+            const remembered = unitName ? byUnit[unitName] : prev[hqOrdinal];
+            origins[i] = remembered || currentKey;
             changed = true;
         }
+        if (unitName) byUnit[unitName] = origins[i];
+        else if (origins[i]) byUnit['#' + i] = origins[i];
         hqOrdinal++;
         if (s.hidden || s.isRetreated || s.status === 'retreated') return;
         const anchor = origins[i] || currentKey;
@@ -3244,6 +3308,7 @@ function syncSupplyPointsOnGrid(mapLike, squads, field, side) {
         if (cell.markers.indexOf(SUPPLY_POINT_MARKER) < 0) { cell.markers.push(SUPPLY_POINT_MARKER); changed = true; }
     });
     mapLike[originKey] = origins;
+    mapLike[byUnitKey] = byUnit;
     if (JSON.stringify(mapLike[stateKey] || []) !== JSON.stringify(wanted)) changed = true;
     mapLike[stateKey] = wanted.slice();
     if (changed && typeof log === 'function') {

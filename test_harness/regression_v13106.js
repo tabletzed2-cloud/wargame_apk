@@ -3,7 +3,7 @@
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 const path = require('path');
 const src = fs.readFileSync(path.resolve(__dirname, '..', 'index.html'), 'utf8');
-// ⚡ v13.256 (п.1 обзора): артиллерийный планировщик живёт в js/operational_artillery.js.
+// ⚡ v13.257 (п.1 обзора): артиллерийный планировщик живёт в js/operational_artillery.js.
 const artillerySrc = fs.readFileSync(path.resolve(__dirname, '..', 'js', 'operational_artillery.js'), 'utf8');
 function grabFn(name) {
   const from = new RegExp('^function ' + name + '\\(', 'm').test(src) ? src : artillerySrc;

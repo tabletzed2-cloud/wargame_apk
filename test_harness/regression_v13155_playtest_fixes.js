@@ -35,7 +35,7 @@ function ok(condition, label, detail) {
     ok(/noiseIsOwn/.test(art), 'навесной огонь определяет, чей это шум');
     ok(/addOperationalArtilleryNoise\(unit, undefined, noiseIsOwn \? 'enemy' : 'player'\)/.test(art),
         'свой залп адресуется противнику, вражеский — игроку');
-    // ⚡ v13.256 (п.1 обзора): планировщик залпа вынесен в js/operational_artillery.js.
+    // ⚡ v13.257 (п.1 обзора): планировщик залпа вынесен в js/operational_artillery.js.
     const artillerySrc = fs.readFileSync(path.join(ROOT, 'js', 'operational_artillery.js'), 'utf8');
     ok(/addOperationalArtilleryNoise\(art, undefined, 'player'\)/.test(artillerySrc),
         'шум вражеской артиллерии видит игрок');

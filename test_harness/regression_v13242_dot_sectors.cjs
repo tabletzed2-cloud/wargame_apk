@@ -16,13 +16,13 @@ const SETUP = read('js/battle_setup.js');
 const PLACEMENT = read('js/placement.js');
 let passed = 0;
 function ok(name, fn) { fn(); passed++; console.log('PASS', name); }
-const HEX_FNS = ['_cubeToPixel2D', '_hexCubeCoords', 'hexGridDistance', 'getBattleSquadHex', 'tacticalWeaponFireSector', 'tacticalDotHasConfiguredSectors',
+const HEX_FNS = ['_cubeToPixel2D', '_hexCubeCoords', 'hexGridDistance', 'battleSquadHexGridSignature', 'battleSquadHexIndex', 'getBattleSquadHex', 'tacticalWeaponFireSector', 'tacticalDotHasConfiguredSectors',
   'dotSectorAxisHexKey', 'dotSectorAxisValid', 'dotSectorAxisVector', 'tacticalHexInFireSector', 'dotSectorWeaponKind', 'dotSectorWidthDeg',
   'tacticalDotWeaponCanTarget', 'tacticalDotCanFireAtTarget', 'operationalDotSectorAllows', 'initialDotSectorCrewEntries'];
 function harness() {
   const ctx = {console, document: {getElementById: () => null}};
   vm.createContext(ctx);
-  vm.runInContext(sliceConst(HEX, 'TACTICAL_FIRE_SECTOR_OPTIONS') + '\n' + sliceConst(HEX, 'DOT_FIRE_RANGE_HEXES'), ctx);
+  vm.runInContext(sliceConst(HEX, 'TACTICAL_FIRE_SECTOR_OPTIONS') + '\n' + sliceConst(HEX, 'DOT_FIRE_RANGE_HEXES') + '\n' + sliceConst(HEX, 'battleSquadHexIndexCache'), ctx);
   HEX_FNS.forEach(n => vm.runInContext(sliceFunction(HEX, n), ctx));
   vm.runInContext(`
     var grid = {}; for (let c = 0; c < 20; c++) for (let r = 0; r < 20; r++) grid[c + ',' + r] = {type: 'grass', squadIds: [], enemySquadIds: []};

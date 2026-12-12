@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.256
+// ⚡ BUILD-МАРКЕР: v13.257
 // v13.185 — automatic logistics, platoon consolidation and read-only order ETA.
 'use strict';
 const AUTO_SUPPLY_KINDS = ['ammoSmall', 'grenades', 'ammoOrdnance'];
@@ -44,14 +44,58 @@ function runAutomaticSupply() {
     }
     return sent;
 }
+// ⚡ v13.257 (итерация 18, оп.п.8): кнопка автоснабжения отвечает
+// МГНОВЕННО. Расчёт караванов и перерисовка панели — дорогие и шли
+// до полусекунды; теперь они выполняются в следующем кадре, а текст, фон и
+// aria-pressed кнопки меняются сразу по нажатию (игрок видит, что кнопка сработала).
+function syncAutomaticSupplyButton() {
+    const btn = typeof document !== 'undefined' ? document.getElementById('automaticSupplyToggle') : null;
+    if (!btn) return false;
+    const state = ensureSupplyState();
+    const on = !!(state && state.automatic);
+    btn.setAttribute('aria-pressed', String(on));
+    btn.textContent = on ? '✅ Автоматическое снабжение: включено' : '⚙️ Включить автоматическое снабжение';
+    btn.style.background = on ? '#277b4b' : '#555';
+    return true;
+}
 function toggleAutomaticSupply() {
     if (appData.campaign.online && typeof onlineMyTurnActive==='function' && !onlineMyTurnActive()) return;
     const state=ensureSupplyState();if (!state) return;
     state.automatic=!state.automatic;
-    if (state.automatic) runAutomaticSupply();
-    saveData();renderSupplyPanel();
+    syncAutomaticSupplyButton();
+    // Тяжёлая часть — в следующем кадре: сначала кнопка успевает перерисоваться.
+    const finish = () => {
+        try {
+            if (state.automatic) runAutomaticSupply();
+            saveData();renderSupplyPanel();
+        } catch (e) { console.warn('automatic supply:', e && e.message); }
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(finish, 0));
+    else setTimeout(finish, 0);
 }
 
+// ⚡ v13.257 (итерация 18, оп.п.5): пополнение — инструмент для потрёпанных взводов.
+//    Два полнокровных взвода не объединяются, и результат не может превысить
+//    штат одного полнокровного взвода — иначе это не пополнение, а создание сверхштатного.
+function platoonLivingFighters(unit) {
+    return (unit && Array.isArray(unit.squads) ? unit.squads : [])
+        .filter(sq => sq && !sq.isSignalSquad && !sq.isDestroyed && sq.status !== 'destroyed' && Array.isArray(sq.fighters))
+        .reduce((sum, sq) => sum + sq.fighters.filter(f => f && Number(f.hp) > 0 && !f.isSignalman).length, 0);
+}
+// Штатная численность взвода по боевым отделениям.
+//    0 — в сохранении нет данных о штате: тогда правило не блокирует старые сохранения.
+function platoonEstablishment(unit) {
+    const squads = (unit && Array.isArray(unit.squads) ? unit.squads : [])
+        .filter(sq => sq && !sq.isSignalSquad && Array.isArray(sq.fighters) && sq.fighters.length);
+    if (!squads.length) return 0;
+    let total = 0, known = false;
+    squads.forEach(sq => {
+        const capacity = Math.max(0, Number(sq.tacticalOriginalRosterSize) || 0);
+        if (capacity > 0) known = true;
+        total += Math.max(capacity, sq.fighters.length);
+    });
+    return known ? total : 0;
+}
 function platoonMergeReason(receiver, donor) {
     const types=['infantry_platoon','bicycle_platoon','motorcycle_platoon','recon_platoon','engineer_platoon'];
     if (!receiver || !donor || receiver===donor) return 'Выберите два разных взвода.';
@@ -65,6 +109,19 @@ function platoonMergeReason(receiver, donor) {
     if ([receiver,donor].some(u=>(u.squads || []).some(s=>s.onReconMission))) return 'Сначала верните отделения из разведки.';
     if (!(receiver.squads || []).some(s=>/штаб/i.test(s.name || '') && (s.fighters || []).some(f=>f.hp>0))) return 'У принимающего взвода должен быть живой штаб.';
     if (!(donor.squads || []).some(s=>(s.fighters || []).some(f=>f.hp>0))) return 'В передаваемом взводе нет живых бойцов.';
+    // ⚡ v13.257 (итерация 18, оп.п.5): только потрёпанные взводы и только в пределах штата.
+    const establishmentOf = unit => (typeof platoonEstablishment === 'function' ? platoonEstablishment(unit) : 0);
+    const livingOf = unit => (typeof platoonLivingFighters === 'function' ? platoonLivingFighters(unit) : 0);
+    const establishment = Math.max(establishmentOf(receiver), establishmentOf(donor));
+    if (establishment > 0) {
+        const livingReceiver = livingOf(receiver), livingDonor = livingOf(donor);
+        const capacityReceiver = Math.max(1, establishmentOf(receiver) || establishment);
+        const capacityDonor = Math.max(1, establishmentOf(donor) || establishment);
+        if (livingReceiver >= capacityReceiver && livingDonor >= capacityDonor)
+            return 'Оба взвода в полном составе — объединять нечего.';
+        if (livingReceiver + livingDonor > establishment)
+            return `После объединения будет ${livingReceiver + livingDonor} бойцов — больше штата одного взвода (${establishment}).`;
+    }
     const id=appData.campaign.opUnits.indexOf(donor);
     const signals=hardMode.signalPlatoon || {};
     if (['radios','phones'].some(kind=>(signals[kind] && signals[kind].assigned || []).some(e=>Number(e.unitId)===id && !e.isDestroyed))) return 'Сначала отзовите рацию/телефон у передаваемого взвода.';

@@ -106,6 +106,35 @@ function logs_join(ctx) { return ctx.logs.join('\n'); }
     ok(ctx.run(`platoonMergeReason(appData.campaign.opUnits[0], appData.campaign.opUnits[1])`) === '',
       'п.2: два разгромленных взвода у штаба объединяются');
   }
+  // ⚡ v13.257 (итерация 18, оп.п.5): объединять можно только потрёпанные взводы
+  //    и только в пределах штата одного взвода.
+  {
+    const mk = (living, capacity) => ({
+      name: 'Взвод', type: 'infantry_platoon', col: 3, row: 3, squads: [
+        { name: 'Штаб роты', fighters: [{ hp: 2 }], tacticalOriginalRosterSize: 1 },
+        { name: 'Отделение', tacticalOriginalRosterSize: capacity,
+          fighters: Array.from({ length: capacity }, (_, i) => ({ hp: i < living ? 3 : 0 })) }
+      ]
+    });
+    const runMerge = (a, b) => {
+      const ctx = makeCtx({
+        appData: { campaign: { opUnits: [a, b], online: false, currentTurn: 1 } },
+        hardMode: { orders: [], pendingOrders: [], messengerQueue: [], signalPlatoon: {} },
+        operationalUnitInTacticalBattle: () => false
+      });
+      ctx.run(sliceFunction(OM, 'platoonLivingFighters'));
+      ctx.run(sliceFunction(OM, 'platoonEstablishment'));
+      ctx.run(sliceFunction(OM, 'platoonMergeReason'));
+      return ctx.run(`platoonMergeReason(appData.campaign.opUnits[0], appData.campaign.opUnits[1])`);
+    };
+    ok(/полном составе/.test(runMerge(mk(10, 10), mk(10, 10))),
+      'оп.5: два полнокровных взвода не объединяются');
+    ok(/больше штата/.test(runMerge(mk(8, 10), mk(8, 10))),
+      'оп.5: объединение сверх штата одного взвода отклоняется');
+    ok(runMerge(mk(2, 10), mk(2, 10)) === '',
+      'оп.5: два потрёпанных взвода объединяются');
+  }
+
   {
     const routedNotAtHQ = { operationalRouted: true, operationalAtHQ: false };
     const { ctx } = mergeCtx(routedNotAtHQ, { operationalRouted: true, operationalAtHQ: true });

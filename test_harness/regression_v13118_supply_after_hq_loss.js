@@ -7,7 +7,7 @@ function extract(name) {
   const next = src.indexOf('\nfunction ', start + 10);
   return src.slice(start, next < 0 ? src.length : next);
 }
-const names = ['isPlatoonHQBattleSquad', 'supplyPointStateKey', 'supplyPointOriginStateKey', 'syncSupplyPointsOnGrid'];
+const names = ['isPlatoonHQBattleSquad', 'supplyPointStateKey', 'supplyPointOriginStateKey', 'supplyPointOriginKeyForSide', 'syncSupplyPointsOnGrid'];
 const code = "const SUPPLY_POINT_MARKER='ammoPoint';\n" + names.map(extract).join('\n');
 const context = { log() {} };
 vm.createContext(context);

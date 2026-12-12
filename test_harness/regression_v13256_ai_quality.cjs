@@ -1,5 +1,5 @@
 'use strict';
-// ⚡ v13.256 (доработка оценки ИИ): три поведенческие правки тактического ИИ.
+// ⚡ v13.257 (доработка оценки ИИ): три поведенческие правки тактического ИИ.
 //   • п.1 — соотношение сил считается по БОЕВОЙ СИЛЕ (танк/ПТО/дух/БК), а не
 //     по числу живых бойцов;
 //   • п.4 — доктрина отряда выбирается ОДИН раз на фазу: одно и то же решение
@@ -444,7 +444,7 @@ function battleEntryContext(strategy) {
   vm.createContext(ctx);
   // Константы штабеля нужны самой стойке — без них она бросает ReferenceError,
   // и боевой режим молча остался бы обычным.
-  // ⚡ v13.256 (итерация 15): жёсткие пределы стека заменены комфортным числом.
+  // ⚡ v13.257 (итерация 15): жёсткие пределы стека заменены комфортным числом.
   ['OPERATIONAL_AI_CROWD_SOFT', 'OPERATIONAL_AI_CROWD_HEAVY'].forEach(name => {
     vm.runInContext(sliceConst(OPERATIONAL_AI, name), ctx);
   });
@@ -472,9 +472,70 @@ test('доктрина без режима (balanced) оставляет обы�
   assert.equal(vm.runInContext("operationalAIBattleEntry({col:5,row:4}).entry.battleMode", ctx), 'normal');
 });
 
+// ── тактика п.6 (итерация 18): орудие стреляет, а не подавляет ──
+//  Расчёт ПТО с боекомплектом выбирал заградительный огонь из винтовок
+//  (оценка цели была выше) и молчал весь бой, хотя видел цель.
+test('тактика п.6: готовое орудие выбирает выстрел, а не подавление', () => {
+  const gun = squad('Расчёт ПТО', [4, 5], {
+    ammoOrdnance: 20,
+    crewInstances: [
+      { uniqueKey: 'gun', weaponName: 'ПТО 45-мм', active: true, deployed: true, status: 'ok', fighterIndices: [0, 1] },
+      { uniqueKey: 'rifles', weaponName: 'Винтовка', active: true, deployed: true, status: 'ok', fighterIndices: [2, 3] }
+    ]
+  });
+  const target = squad('Пехота игрока', [7, 5]);
+  const ctx = makeContext({
+    own: gun, players: [target],
+    extra: {
+      getFactionCrewWeapons: () => [
+        { name: 'ПТО 45-мм', type: 'at_gun', effectiveRange: 10 },
+        { name: 'Винтовка', type: 'rifle', effectiveRange: 8 }
+      ],
+      mapActionAvailableTargetsForSide: () => [{ idx: 0, squad: target, evaluation: { ok: true, dist: 3, cover: {} } }],
+      getWeaponShotCount: () => 0,
+      getWeaponMaxShots: w => (w && w.type === 'mg' ? 2 : 1),
+      targetVisible: () => true
+    }
+  });
+  ctx.__gun = gun;
+  const shot = vm.runInContext('tacticalEnemyAI.selectShot(__gun, 0)', ctx);
+  assert.ok(shot, 'выстрел вообще есть');
+  assert.equal(shot.id, 'ordnance', `ожидался выстрел из орудия, получено ${shot.id}`);
+  assert.equal(shot.target, target);
+});
+
+test('тактика п.6: без снарядов расчёт стреляет из винтовок', () => {
+  const gun = squad('Расчёт ПТО', [4, 5], {
+    ammoOrdnance: 0,
+    crewInstances: [
+      { uniqueKey: 'gun', weaponName: 'ПТО 45-мм', active: true, deployed: true, status: 'ok', fighterIndices: [0, 1] },
+      { uniqueKey: 'rifles', weaponName: 'Винтовка', active: true, deployed: true, status: 'ok', fighterIndices: [2, 3] }
+    ]
+  });
+  const target = squad('Пехота игрока', [7, 5]);
+  const ctx = makeContext({
+    own: gun, players: [target],
+    extra: {
+      getFactionCrewWeapons: () => [
+        { name: 'ПТО 45-мм', type: 'at_gun', effectiveRange: 10 },
+        { name: 'Винтовка', type: 'rifle', effectiveRange: 8 }
+      ],
+      mapActionAvailableTargetsForSide: (idx, actionId) => actionId === 'ordnance'
+        ? [] : [{ idx: 0, squad: target, evaluation: { ok: true, dist: 3, cover: {} } }],
+      getWeaponShotCount: () => 0,
+      getWeaponMaxShots: () => 1,
+      targetVisible: () => true
+    }
+  });
+  ctx.__gun = gun;
+  const shot = vm.runInContext('tacticalEnemyAI.selectShot(__gun, 0)', ctx);
+  assert.ok(shot, 'отряд не молчит');
+  assert.notEqual(shot.id, 'ordnance', 'без боекомплекта стрелят из стрелкового');
+});
+
 if (failed.length) {
   console.error(`\n${failed.length} failed / ${n} passed`);
   failed.forEach(f => console.error(' - ' + f));
   process.exit(1);
 }
-console.log(`\nv13.256 качество ИИ: ${n} проверок PASS`);
+console.log(`\nv13.257 качество ИИ: ${n} проверок PASS`);

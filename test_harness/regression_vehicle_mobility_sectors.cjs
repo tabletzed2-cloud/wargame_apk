@@ -22,6 +22,9 @@ s.run(`
   function getScopedActiveCardsForSquad() { return []; }
   function tacticalFireFieldAt() { return false; }
   function getMovementAPForStep(squad, ap) { return ap; }
+  function tacticalSquadIsPlayerSide() { return true; }
+  function tacticalFindSquadHexKey() { return '2,2'; }
+  function getMaxAP() { return 8; }
   appData.map = {mode:'move', selectedMoveSquadIdx:0, grid:{}, enemySquads:[]};
   for (let row = 0; row < 5; row++) for (let col = 0; col < 5; col++) {
     appData.map.grid[col + ',' + row] = {type:'grass', level:0, squadIds:[], enemySquadIds:[]};
@@ -57,6 +60,14 @@ s.run('appData.map.grid["3,2"].level = 1');
 assert.equal(s.evalCtx('getMovementCost(gun, "2,2", "3,2", false, 8)'), 8);
 s.run('appData.map.grid["3,2"].level = 0; gun.fighters[2].hp = 0');
 assert.equal(s.evalCtx('getMovementCost(gun, "2,2", "3,2", false, 8)'), Infinity);
+// ⚡ v13.257 (итерация 18, такт.п.6): один боец у орудия — ПТО считается уничтоженным:
+//    орудие брошено, выживший выделяется пехотинцем, стрелять из орудия больше некому.
+s.run('gun.fighters[0].hp = 3; gun.fighters[1].hp = 0; gun.fighters[2].hp = 0; gun.tacticalPtoAbandoned = false; appData.squads = [gun];');
+assert.equal(s.evalCtx('tacticalPtoCrewState(gun).crewCount'), 1, 'у орудия остался один боец');
+assert.equal(s.evalCtx('tacticalResolvePtoCrewLosses(gun)'), true, 'расчёт из одного бойца больше не расчёт');
+assert.equal(s.evalCtx('gun.tacticalPtoAbandoned'), true, 'орудие брошено');
+assert.equal(s.evalCtx('appData.squads.length'), 2, 'выживший выделен отдельным отрядом');
+assert.equal(s.evalCtx('getMovementCost(gun, "2,2", "3,2", false, 8)'), Infinity, 'брошенное орудие не двигается');
 
 // Exercise the real redraw entry point. A later hex or relief pass must never
 // paint over the sector; origins must match the actual multi-unit icon layout.

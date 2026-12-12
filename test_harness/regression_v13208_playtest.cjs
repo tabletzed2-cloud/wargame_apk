@@ -126,7 +126,10 @@ function makeGrid(ctx, size = 7, type = 'grass') {
   vm.createContext(ctx);
   runConst(ctx, DATA, ['FOREST_LIKE_TYPES', 'TERRAIN_DATA', 'COVER_LIKE_ROCKS_TYPES']);
   runSlice(ctx, HEXMAPS, ['isForestHexType', '_hexCubeCoords', 'hexGridDistance', 'tacticalForestDepth',
-    'tacticalForestOnPathCount', 'getBattleSquadHex', 'smallArmsBlockedByForest']);
+    'tacticalForestOnPathCount', 'battleSquadHexGridSignature', 'battleSquadHexIndex', 'getBattleSquadHex',
+    'smallArmsBlockedByForest']);
+  // ⚡ кеш индекса гексов (тактика п.5) объявлен константой уровня модуля.
+  vm.runInContext(sliceConst(HEXMAPS, 'battleSquadHexIndexCache'), ctx);
   const grid = ctx.appData.map.grid;
   for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) grid[`${x},${y}`] = { type: 'grass', squadIds: [], enemySquadIds: [], markers: [] };
   [1, 2, 3].forEach(x => { grid[`${x},0`] = { type: 'forest', squadIds: [], enemySquadIds: [], markers: [] }; });

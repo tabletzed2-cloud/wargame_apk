@@ -37,7 +37,7 @@ const SCENARIOS = [
     defender: {faction: 'A.I.R.F.', units: ['infantry_platoon'], molotov: true}}
 ];
 
-// ⚡ v13.256 (итерация 11, измерение баланса п.1): ИСХОД БОЯ.
+// ⚡ v13.257 (итерация 11, измерение баланса п.1): ИСХОД БОЯ.
 //    Раньше отчёт писал только потери, и понять, кто выиграл, было нельзя: два
 //    прогона с одинаковыми потерями могли кончиться по-разному. Без счёта побед
 //    нельзя ни поставить базовую линию, ни утверждать, что правка ИИ не
@@ -199,7 +199,7 @@ if (require.main !== module) return;
           return {phases, startA, startB, endA: end(appData.squads), endB: end(appData.map.enemySquads), stats, logs: allLogs};
         }, {sc, rounds: ROUNDS});
         result.errors = errors;
-        result.outcome = duelOutcome(startA, startB, result.endA, result.endB);
+        result.outcome = duelOutcome(result.startA, result.startB, result.endA, result.endB);
         if (process.env.AI_DUEL_LOG) fs.writeFileSync(path.join(root, 'node_modules', `ai-duel-${sc.id}-${run}.log`), result.logs.join('\n'));
         delete result.logs;
         runs.push(result);

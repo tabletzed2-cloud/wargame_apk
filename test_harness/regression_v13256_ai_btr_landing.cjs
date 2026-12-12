@@ -1,5 +1,5 @@
 'use strict';
-// ⚡ v13.256 (итерация 13): два дефекта, найденные прогоном браузерного набора
+// ⚡ v13.257 (итерация 13): два дефекта, найденные прогоном браузерного набора
 // после переделки выбора доктрины (п.7). Оба воспроизводились на реальном
 // движке и оба ломали поведение ИИ на карте, а не только тест.
 //
@@ -20,6 +20,19 @@ const failed = [];
 function test(name, fn) {
   try { fn(); pass++; console.log('✓', name); }
   catch (e) { failed.push(`${name}: ${e.message}`); console.log('✗', name, '-', e.message); }
+}
+
+
+// Срез функции по имени (файл грузится строкой, а не через extract.js).
+function sliceFunctionText(src, name) {
+  const start = src.indexOf(`function ${name}(`);
+  assert.ok(start > 0, `${name} не найдена`);
+  let depth = 0;
+  for (let i = src.indexOf('{', start); i < src.length; i++) {
+    if (src[i] === '{') depth++;
+    else if (src[i] === '}') { depth--; if (depth === 0) return src.slice(start, i + 1); }
+  }
+  throw new Error(`${name}: нет закрывающей скобки`);
 }
 
 // ── песочница оперативного уровня ──
@@ -50,7 +63,7 @@ function operationalContext({ units, enemies }) {
     },
     operationalAIMove: (unit, route) => {
       moved.push({ unit: unit.name, route: route.map(h => `${h.col},${h.row}`) });
-      // ⚡ v13.256 (итерация 15): скученность больше не запрет — заезд к пункту сбора
+      // ⚡ v13.257 (итерация 15): скученность больше не запрет — заезд к пункту сбора
       //    блокирует только реальная угроза (гекс под залпом).
       for (const hex of route) {
         // В песочнице функция живёт на глобальном объекте, а не в замыкании заглушки.
@@ -71,6 +84,8 @@ function operationalContext({ units, enemies }) {
   vm.createContext(ctx);
   const src = fs.readFileSync(path.join(ROOT, 'js', 'operational_ai.js'), 'utf8');
   // Загружаем только функцию транспорта: остальной модуль требует UI.
+  // ⚡ v13.257 (итерация 18, оп.п.3): высадка десанта — отдельная функция.
+  vm.runInContext(sliceFunctionText(src, 'operationalAIDisembarkPassenger'), ctx);
   const start = src.indexOf('function operationalAIProcessBtrTransports(');
   assert.ok(start > 0, 'operationalAIProcessBtrTransports не найдена');
   let depth = 0, end = start;
@@ -168,9 +183,12 @@ function marchContext({ stackAt, stackCol = 1, mode = 'defense', stackNames = nu
     }
     return src.slice(start, end);
   };
+  ctx.getOpHexNeighbors = (col, row) => [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]
+    .map(([dc, dr]) => ({ col: Number(col) + dc, row: Number(row) + dr }));
+  ctx.operationalAIEnsureStrategy = () => campaign.enemyAIDoctrine;
   ['operationalAIDoctrineStance', 'operationalAIHexFriendlyCount', 'operationalAIHexUnderPlayerFire',
-    'operationalAIHexUnderPlayerGuns', 'operationalAIHexAcceptable', 'operationalAIMove']
-    .forEach(name => vm.runInContext(slice(name), ctx));
+    'operationalAIHexUnderPlayerGuns', 'operationalAIHexAcceptable', 'operationalAIMarchSideStep',
+    'operationalAIMove'].forEach(name => vm.runInContext(slice(name), ctx));
   return { ctx, campaign, unit, crowd, logs };
 }
 
@@ -192,6 +210,15 @@ test('транзит: никаких лимитов — проход всегд�
   assert.equal(`${unit.col},${unit.row}`, '2,5');
 });
 
+test('колонна не сбивается в один гекс: шаг вбок, если впереди плотно', () => {
+  const { ctx, unit, logs } = marchContext({ stackAt: 3 });
+  const moved = ctx.operationalAIMove(unit, [{ col: 1, row: 5 }, { col: 2, row: 5 }, { col: 3, row: 5 }]);
+  assert.equal(moved, 3, 'марш завершён');
+  // Промежуточный гекс 1,5 плотный — взвод обходит его боком, а не встаёт третьим.
+  const visited = logs.filter(line => /обход сбоку/.test(line));
+  assert.ok(visited.length >= 1, 'в журнале виден обход плотного гекса');
+});
+
 test('оборонительный гекс составом ПТО + ДОТ + 2 взвода доступен целиком', () => {
   // Ресурс игрока: на одном гексе 1 ПТО, 1 ДОТ и 2 взвода пехоты.
   //    Третий взвод должен иметь возможность встать туд же — это нормальная позиция,
@@ -200,6 +227,36 @@ test('оборонительный гекс составом ПТО + ДОТ + 2
   const moved = ctx.operationalAIMove(unit, [{ col: 1, row: 5 }]);
   assert.equal(moved, 1, 'взвод входит на оборонительный гекс');
   assert.equal(`${unit.col},${unit.row}`, '1,5');
+});
+
+// ── оп.п.3: БТР высаживает десант у цели ──
+test('десант сходит у цели: пехота выходит на карту, машина остаётся позади', () => {
+  const own = carrier(3, 5);
+  const foot = passenger('1-й взвод', 3, 5);
+  foot.embarkedInBtr = true; foot.hidden = true; foot.col = null; foot.row = null;
+  own.embarkedUnit = foot.name; own.embarkedUnitId = 1;
+  // Цель соседняя — машина довезла десант и остановилась в гексе от неё.
+  foot.enemyAI = { planTarget: { col: 4, row: 5, id: 'obj' }, objectiveId: 'obj' };
+  own.enemyAI = { planTarget: { col: 4, row: 5, id: 'obj', carried: true }, objectiveId: 'obj' };
+  const { ctx, campaign } = operationalContext({ units: [own, foot] });
+  ctx.appData.campaign.opUnits = [{ name: 'Занято', col: 9, row: 9, detected: true }];
+  ctx.operationalAIProcessBtrTransports();
+  assert.equal(campaign.enemyOpUnits[1].embarkedInBtr, false, 'у цели десант сходит с машины');
+  assert.equal(campaign.enemyOpUnits[1].hidden, false, 'высаженный взвод снова на карте');
+  assert.equal(`${campaign.enemyOpUnits[1].col},${campaign.enemyOpUnits[1].row}`, '3,5', 'пехота стоит на гексе высадки');
+  assert.equal(campaign.enemyOpUnits[0].embarkedUnit, undefined, 'машина свободна для следующего десанта');
+});
+
+test('десант не сходит посреди марша, если цели ещё нет и боя не видно', () => {
+  const own = carrier(1, 11);
+  const foot = passenger('1-й взвод', 1, 11);
+  foot.embarkedInBtr = true; foot.hidden = true; foot.col = null; foot.row = null;
+  own.embarkedUnit = foot.name; own.embarkedUnitId = 1;
+  foot.enemyAI = { planTarget: { col: 18, row: 2, id: 'far' }, objectiveId: 'far' };
+  own.enemyAI = { planTarget: { col: 18, row: 2, id: 'far', carried: true }, objectiveId: 'far' };
+  const { ctx, campaign } = operationalContext({ units: [own, foot] });
+  ctx.operationalAIProcessBtrTransports();
+  assert.equal(campaign.enemyOpUnits[1].embarkedInBtr, true, 'десант остаётся в машине до подхода к цели');
 });
 
 // ── песочница тактического уровня: высадка ──
@@ -279,7 +336,7 @@ test('высадка упирается в занятые соседи — вы�
   assert.equal(`${rider.hexPos}`, '4,5', 'без свободного соседа остаётся на гексе машины');
 });
 
-console.log(`\nv13.256 высадка и погрузка десанта: ${pass} passed, ${failed.length} failed`);
+console.log(`\nv13.257 высадка и погрузка десанта: ${pass} passed, ${failed.length} failed`);
 if (failed.length) {
   failed.forEach(line => console.error(' -', line));
   process.exitCode = 1;
