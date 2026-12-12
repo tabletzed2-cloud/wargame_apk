@@ -106,7 +106,7 @@ function logs_join(ctx) { return ctx.logs.join('\n'); }
     ok(ctx.run(`platoonMergeReason(appData.campaign.opUnits[0], appData.campaign.opUnits[1])`) === '',
       'п.2: два разгромленных взвода у штаба объединяются');
   }
-  // ⚡ v13.256 (итерация 18, оп.п.5): объединять можно только потрёпанные взводы
+  // ⚡ v13.257 (итерация 18, оп.п.5): объединять можно только потрёпанные взводы
   //    и только в пределах штата одного взвода.
   {
     const mk = (living, capacity) => ({

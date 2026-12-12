@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.256
+// ⚡ BUILD-МАРКЕР: v13.257
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -443,7 +443,7 @@ function mapActionEvalTarget(def, shooterIdx, enemyIdx, extra, shooterSide) {
     if ((def.id === 'suppressiveFire' || def.id === 'coordinatedSuppressiveFollowup') && mapActionEnemyIsDot(enemy)) {
         out.reason = 'подавление ДОТа недоступно'; return out;
     }
-    // ⚡ v13.256 (тактика п.3): ПО ДОТУ С ЦЕЛОЙ ДВЕРЬЮ НЕ СТРЕЛЯЮТ ВПУСТУЮ.
+    // ⚡ v13.257 (тактика п.3): ПО ДОТУ С ЦЕЛОЙ ДВЕРЬЮ НЕ СТРЕЛЯЮТ ВПУСТУЮ.
     //    Расчёт за бетоном не теряет бойцов (см. applyDamagePointsToEnemy), поэтому огонь
     //    по нему — только трата БК и ОД. Вскрывают ДОТ связкой гранат,
     //    термитным зарядом или огнем САУ; после подрыва двери расчёт уязвим и
@@ -518,7 +518,7 @@ function mapActionDefById(id) {
 
 // Единый набор законных целей для UI и ИИ; расчёт дальности, укрытия,
 // обнаружения, дыма, леса, секторов и запрета огня по своим остаётся общим.
-// ⚡ v13.256 (тактика п.5): НАБОР ЗАКОННЫХ ЦЕЛЕЙ СЧИТАЕТСЯ ОДИН РАЗ НА ОТРЯД.
+// ⚡ v13.257 (тактика п.5): НАБОР ЗАКОННЫХ ЦЕЛЕЙ СЧИТАЕТСЯ ОДИН РАЗ НА ОТРЯД.
 //    Поиск выстрела (selectShot) перебирает до восьми действий, и каждое просило
 //    полный список целей заново: 40 отрядов × 8 действий × 40 целей — 7712
 //    проверок за фазу, каждая перебирала карту. Теперь на один ход отряда
@@ -527,6 +527,14 @@ function mapActionDefById(id) {
 //    как только меняется сам отряд или действия тратят ОД.
 const mapActionTargetCache = new Map();
 const MAP_ACTION_TARGET_CACHE_LIMIT = 512;
+// Карта, для которой собран кеш целей: новый объект карты (другой бой,
+// перезапуск сценария) — другой бой, кеш недействителен целиком.
+let mapActionTargetCacheMap = null;
+function mapActionSyncTargetCacheMap(map) {
+    if (mapActionTargetCacheMap === map) return;
+    mapActionTargetCache.clear();
+    mapActionTargetCacheMap = map || null;
+}
 function mapActionShooterCacheKey(shooterIdx, shooterSide) {
     const side = shooterSide === 'enemy' ? 'enemy' : 'player';
     const list = side === 'enemy' ? ((appData && appData.map && appData.map.enemySquads) || []) : ((appData && appData.squads) || []);
@@ -534,7 +542,14 @@ function mapActionShooterCacheKey(shooterIdx, shooterSide) {
     if (!squad) return null;
     const grid = appData && appData.map && appData.map.grid;
     const index = grid ? battleSquadHexIndex(grid) : null;
-    return side + '|' + shooterIdx + '|' + (Number(squad.tacticalAP) || 0) + '|' +
+    // ⚡ v13.257 (фикс): позиция самого стрелка. Индекс собран по карте, но
+    //    appData.map часто заменяют новым объектом (бой, рестарт сценария в
+    //    тестах), и тогда индекс пуст — в ключ попадало «undefined», и цели
+    //    от предыдущего боя с теми же ОД/БК переиспользовались: в
+    //    browser_v13221_combat огнемёт сапёра терял единственную цель.
+    let own = null;
+    try { own = grid ? getBattleSquadHex(grid, Number(shooterIdx), side === 'enemy') : null; } catch (e) { own = null; }
+    return side + '|' + shooterIdx + '|' + (Number(squad.tacticalAP) || 0) + '|' + (own ? own.key : '') + '|' +
         (index ? index.key : '') + '|' + (Array.isArray(squad.crewInstances) ? squad.crewInstances.length : 0) +
         '|' + (Number(squad.grenades) || 0) + '|' + (Number(squad.panzerblindeCharges) || 0);
 }
@@ -550,7 +565,7 @@ function mapActionBeginShooterCache(shooterIdx, shooterSide) {
 function mapActionClearTargetCache() {
     mapActionTargetCache.clear();
 }
-// ⚡ v13.256: кеш целей живёт только на время перебора одного отряда. Выстрел,
+// ⚡ v13.257: кеш целей живёт только на время перебора одного отряда. Выстрел,
 //    трата ОД и любое действие меняют состояние (сектора, снаряды, отметки
 //    выстрелов), поэтому после действия и по команде из интерфейса кеш
 //    сбрасывается — цель не может «залипнуть» законной после выстрела.
@@ -568,16 +583,23 @@ function mapActionAvailableTargetsForSide(shooterIdx, actionId, extra, shooterSi
     // Кеш действует ТОЛЬКО внутри области «текущий стрелок» (перебор действий
     // ИИ): для интерфейса игрока extra (выбранное оружие машины) меняет ответ,
     // и такой запрос всегда считается заново.
+    mapActionSyncTargetCacheMap(appData.map);
     const cacheable = !!mapActionShooterScope && mapActionShooterScope.side === side &&
         mapActionShooterScope.idx === Number(shooterIdx);
     const key = cacheable ? mapActionShooterCacheKey(shooterIdx, side) : null;
+    // ⚡ v13.257 (фикс): одном и том же действии (например, «Стрелковое оружие»
+    //    машины) у каждого ствола свой extra — ключ ствола/индекс расчёта. Кеш по
+    //    одному id отдавал цели, посчитанные для первого ствола, всем остальным:
+    //    у танка «стрелять» разрешалось через неготовый пулемёт, и огнемёт
+    //    сапёра не попадал в список действий (browser_v13221_combat).
+    const bucketKey = actionId + '|' + JSON.stringify(extra ?? null);
     if (key) {
         const cached = mapActionTargetCache.get(key);
-        if (cached && cached[actionId]) return cached[actionId];
+        if (cached && cached[bucketKey]) return cached[bucketKey];
         const result = targets.map((squad, idx) => ({ squad, idx, evaluation: mapActionEvalTarget(def, shooterIdx, idx, extra, side) }))
             .filter(item => item.squad && item.evaluation.ok);
         const bucket = cached || {};
-        bucket[actionId] = result;
+        bucket[bucketKey] = result;
         if (!cached) {
             mapActionTargetCache.set(key, bucket);
             if (mapActionTargetCache.size > MAP_ACTION_TARGET_CACHE_LIMIT) {

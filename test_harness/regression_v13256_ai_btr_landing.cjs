@@ -1,5 +1,5 @@
 'use strict';
-// ⚡ v13.256 (итерация 13): два дефекта, найденные прогоном браузерного набора
+// ⚡ v13.257 (итерация 13): два дефекта, найденные прогоном браузерного набора
 // после переделки выбора доктрины (п.7). Оба воспроизводились на реальном
 // движке и оба ломали поведение ИИ на карте, а не только тест.
 //
@@ -63,7 +63,7 @@ function operationalContext({ units, enemies }) {
     },
     operationalAIMove: (unit, route) => {
       moved.push({ unit: unit.name, route: route.map(h => `${h.col},${h.row}`) });
-      // ⚡ v13.256 (итерация 15): скученность больше не запрет — заезд к пункту сбора
+      // ⚡ v13.257 (итерация 15): скученность больше не запрет — заезд к пункту сбора
       //    блокирует только реальная угроза (гекс под залпом).
       for (const hex of route) {
         // В песочнице функция живёт на глобальном объекте, а не в замыкании заглушки.
@@ -84,7 +84,7 @@ function operationalContext({ units, enemies }) {
   vm.createContext(ctx);
   const src = fs.readFileSync(path.join(ROOT, 'js', 'operational_ai.js'), 'utf8');
   // Загружаем только функцию транспорта: остальной модуль требует UI.
-  // ⚡ v13.256 (итерация 18, оп.п.3): высадка десанта — отдельная функция.
+  // ⚡ v13.257 (итерация 18, оп.п.3): высадка десанта — отдельная функция.
   vm.runInContext(sliceFunctionText(src, 'operationalAIDisembarkPassenger'), ctx);
   const start = src.indexOf('function operationalAIProcessBtrTransports(');
   assert.ok(start > 0, 'operationalAIProcessBtrTransports не найдена');
@@ -336,7 +336,7 @@ test('высадка упирается в занятые соседи — вы�
   assert.equal(`${rider.hexPos}`, '4,5', 'без свободного соседа остаётся на гексе машины');
 });
 
-console.log(`\nv13.256 высадка и погрузка десанта: ${pass} passed, ${failed.length} failed`);
+console.log(`\nv13.257 высадка и погрузка десанта: ${pass} passed, ${failed.length} failed`);
 if (failed.length) {
   failed.forEach(line => console.error(' -', line));
   process.exitCode = 1;

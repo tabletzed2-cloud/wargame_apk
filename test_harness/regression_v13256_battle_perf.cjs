@@ -1,5 +1,5 @@
 'use strict';
-// ⚡ v13.256 (тактика п.5): «при большом числе отрядов лаги».
+// ⚡ v13.257 (тактика п.5): «при большом числе отрядов лаги».
 //   Замер в браузере показал, что тормозит не отрисовка (10 мс), а фаза ИИ:
 //   6.2 с на 24+24 отряда. Виновник — поиск позиции отряда перебором всех
 //   гексов карты (170 292 вызова за фазу) и полный перебор целей на каждое
@@ -189,6 +189,52 @@ ok(() => {
   const idx = vm.runInContext('mapActionShooterCacheKey(0, "enemy")', ctx);
   assert.match(String(idx), /^enemy\|0\|/, 'ключ кеша включает сторону и индекс стрелка: ' + idx);
 }, 'кеш целей привязан к стрелку и текущему состоянию');
+
+ok(() => {
+  const {ctx} = actionContext();
+  const res = vm.runInContext(`(() => {
+    mapActionEvalTarget = (function (original) {
+      return function (...args) { globalThis.__ev2 = (globalThis.__ev2 || 0) + 1; return original.apply(this, args); };
+    })(mapActionEvalTarget);
+    const restore = mapActionBeginShooterCache(0, 'enemy');
+    mapActionAvailableTargetsForSide(0, 'smallArms', { vehicleWeaponKey: 'a' }, 'enemy');
+    mapActionAvailableTargetsForSide(0, 'smallArms', { vehicleWeaponKey: 'a' }, 'enemy');
+    const oneWeapon = globalThis.__ev2;
+    mapActionAvailableTargetsForSide(0, 'smallArms', { vehicleWeaponKey: 'b' }, 'enemy');
+    const twoWeapons = globalThis.__ev2;
+    restore();
+    return {oneWeapon, twoWeapons};
+  })()`, ctx);
+  // v13.257 (фикс CI): раньше кеш различал действия только по id, поэтому
+  // второй ствол (extra.vehicleWeaponKey) получал цели первого — танк
+  // «стрелял» через неготовый пулемёт, а огнемёт сапёра терял цель.
+  assert.equal(res.oneWeapon, 1, 'повтор того же ствола берётся из кеша: ' + JSON.stringify(res));
+  assert.equal(res.twoWeapons, 2, 'другой ствол (extra) считается отдельно: ' + JSON.stringify(res));
+}, 'кеш целей различает действия с разным extra (ствол машины, расчёт)');
+
+ok(() => {
+  const {ctx} = actionContext();
+  const res = vm.runInContext(`(() => {
+    const restore = mapActionBeginShooterCache(0, 'enemy');
+    const first = mapActionAvailableTargetsForSide(0, 'smallArms', null, 'enemy');
+    restore();
+    // Тот же стрелок, те же ОД/БК и те же гексы, но это ДРУГОЙ бой: новая
+    // карта и новая (скрытая) цель. Кеш прежнего боя не должен отвечать.
+    const oldEnemySquads = appData.map.enemySquads;
+    const hidden = { name: 'Скрытая', hidden: true, detected: false, fighters: [{ hp: 3 }], hexPos: [6, 6] };
+    appData.squads = [hidden];
+    appData.map = { grid: {}, enemySquads: oldEnemySquads };
+    for (let c = 0; c < 12; c++) for (let r = 0; r < 12; r++) appData.map.grid[c + ',' + r] = { type: 'grass', squadIds: [], enemySquadIds: [] };
+    appData.map.grid['6,6'].squadIds = [0];
+    appData.map.grid['4,6'].enemySquadIds = [0];
+    const restore2 = mapActionBeginShooterCache(0, 'enemy');
+    const second = mapActionAvailableTargetsForSide(0, 'smallArms', null, 'enemy');
+    restore2();
+    return {first: first.length, second: second.length};
+  })()`, ctx);
+  assert.equal(res.first, 1, 'в первом бою цель найдена: ' + JSON.stringify(res));
+  assert.equal(res.second, 0, 'скрытая цель нового боя не считается найденной по кешу прежнего: ' + JSON.stringify(res));
+}, 'кеш целей сбрасывается при смене карты боя');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

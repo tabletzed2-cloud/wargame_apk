@@ -1,5 +1,5 @@
 'use strict';
-// ⚡ v13.256 (остаток п.5 обзора): артиллерия ИИ честная в обе стороны.
+// ⚡ v13.257 (остаток п.5 обзора): артиллерия ИИ честная в обе стороны.
 //   • батарея ИИ после залпа проходит ту же проверку обнаружения, что и своя
 //     (opCheckUnitDetection, fireType:'indirect') — её можно вскрыть и накрыть
 //     контрбатарейным огнём;
@@ -56,7 +56,7 @@ function artillerySandbox(campaign, extra = {}) {
   ctx.logs = logs;
   ctx.window = ctx;
   vm.createContext(ctx);
-  // ⚡ v13.256 (п.1 обзора): артиллерийный планировщик вынесен в js/operational_artillery.js.
+  // ⚡ v13.257 (п.1 обзора): артиллерийный планировщик вынесен в js/operational_artillery.js.
   vm.runInContext(sliceFunction(ARTILLERY, 'planEnemyArtilleryFire'), ctx);
   return ctx;
 }

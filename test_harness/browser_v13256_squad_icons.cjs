@@ -1,5 +1,5 @@
 'use strict';
-// v13.256 (тактика п.4 и п.11) в реальном браузере (390 px и 1440 px):
+// v13.257 (тактика п.4 и п.11) в реальном браузере (390 px и 1440 px):
 //  п.4 «одна большая иконка, на неё наслаиваются маленькие» — в гексе не больше
 //      четырёх иконок одного размера, остальные отряды видны счётчиком «+N»;
 //  п.11 «иконки уничтоженных мешаются, но нужна информация, где какой отряд
@@ -118,7 +118,7 @@ const root = path.resolve(__dirname, '..');
       assert.ok(res.lossTexts.includes('☠2'), 'на гексе видно число потерь противника: ' + JSON.stringify(res.lossTexts));
       assert.ok(res.overflowTexts.length && res.overflowTexts.some(t => /^\+\d+$/.test(t)), 'счётчик скрытых отрядов нарисован: ' + JSON.stringify(res.overflowTexts));
       assert.deepEqual(errors, [], errors.join('\n'));
-      console.log(`PASS v13.256 ${viewport.width}: max four icons per hex with "+N" counter, destroyed squads leave a loss mark (✝/☠ with count) instead of an icon.`);
+      console.log(`PASS v13.257 ${viewport.width}: max four icons per hex with "+N" counter, destroyed squads leave a loss mark (✝/☠ with count) instead of an icon.`);
       await browser.close(); browser = null;
     }
   } finally {

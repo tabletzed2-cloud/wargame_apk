@@ -1,5 +1,5 @@
 'use strict';
-// ⚡ v13.256: доктрины ИИ. Тест фиксирует правила, которые поставлены в код:
+// ⚡ v13.257: доктрины ИИ. Тест фиксирует правила, которые поставлены в код:
 //   оперативный уровень — скученность, накрытые залпом гексы, зона ПТО,
 //   огонь по готовности у артиллерии ИИ; тактический — сдерживание/отход,
 //   блокада выходов, вызов артиллерии через радиста.
@@ -97,7 +97,7 @@ function operationalContext() {
     var moved = operationalAIMove(mover, [{col:5,row:0},{col:6,row:0}], {silent:true});
   `);
   ok(run('moved') === 2, 'марш проходит и на гекс со своими (там нет залпа)');
-  // v13.256 (итерация 14): тот же гекс, но ПРОХОДОМ (6,0 — промежуточный).
+  // v13.257 (итерация 14): тот же гекс, но ПРОХОДОМ (6,0 — промежуточный).
   run(`
     var throughMove={name:'Танк',armor:{front:5},col:0,row:0,ap:9,type:'tank_platoon'};
     appData.campaign.enemyOpUnits=[throughMove,{name:'Свой',col:6,row:0},{name:'Свой2',col:6,row:0}];
@@ -175,7 +175,7 @@ function tacticalContext() {
   // Внутренние функции модуля живут в замыкании: подтягиваем выборочно.
   const expose = ['squadRole', 'squadStrength', 'squadMoraleRatio', 'aiLocalBalance', 'chooseDoctrine',
     'threatenedEnoughForHarassHold', 'deployAssaultSmoke', 'position', 'alive', 'targetVisible'];
-  // ⚡ v13.256 (п.7): стойка теперь выбирается счётом, а не порядком if-ов.
+  // ⚡ v13.257 (п.7): стойка теперь выбирается счётом, а не порядком if-ов.
   // Поэтому правила проверяются ПОВЕДЕНИЕМ: грузим настоящий модуль
   // целиком и спрашиваем доктрину у него. Регэкспы по тексту кода не годятся:
   // они падают при любой законной перестановке и не говорят, что ИИ делает.
@@ -302,7 +302,7 @@ function tacticalScenario({ own, players, attackerSide = 'enemy', grid = {} }) {
     log: () => {}, getOpHexDistance: (a, b, c, d) => Math.max(Math.abs(a - c), Math.abs(b - d)) };
   vmCtx.window = vmCtx;
   vm.createContext(vmCtx);
-  // ⚡ v13.256 (п.1 обзора): память об огне вынесена в js/operational_memory.js.
+  // ⚡ v13.257 (п.1 обзора): память об огне вынесена в js/operational_memory.js.
   const MEMORY = fs.readFileSync(path.join(ROOT, 'js/operational_memory.js'), 'utf8');
   vm.runInContext(sliceConst(MEMORY, 'OP_FIRE_MEMORY_TURNS'), vmCtx);
   ['noteEnemyAIFireMemory', 'enemyAIFireMemoryHexes', 'operationalAIHexNearRememberedFire']
@@ -364,5 +364,5 @@ function tacticalScenario({ own, players, attackerSide = 'enemy', grid = {} }) {
   ok(one[0].dest !== '8,5', 'занятый своим гекс цели больше не выбирается всеми подряд');
 }
 
-console.log(`\nv13.256 AI doctrines: ${pass} passed, ${fail} failed`);
+console.log(`\nv13.257 AI doctrines: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

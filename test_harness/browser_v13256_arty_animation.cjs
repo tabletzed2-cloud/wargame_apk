@@ -1,5 +1,5 @@
 'use strict';
-// v13.256 (тактика п.7) в реальном браузере (390 px и 1440 px):
+// v13.257 (тактика п.7) в реальном браузере (390 px и 1440 px):
 //  «Непонятен запрос артналёта… нужна анимация идущего артобстрела гекса —
 //   и на тактической, и на операционной карте».
 //  Проверяем, что обе карты действительно РИСУЮТ: рамку с обратным отсчётом
@@ -113,7 +113,7 @@ const root = path.resolve(__dirname, '..');
       assert.match(op, /📻/, 'заявка из тактического боя видна на оперативной карте: ' + op);
       assert.deepEqual(res.afterTexts, [], 'после разбора заявок рамок не остаётся');
       assert.deepEqual(errors, [], errors.join('\n'));
-      console.log(`PASS v13.256 ${viewport.width}: pending artillery call is drawn with a countdown, resolved salvo flashes on the hex, operational map marks ongoing area fire and battle calls.`);
+      console.log(`PASS v13.257 ${viewport.width}: pending artillery call is drawn with a countdown, resolved salvo flashes on the hex, operational map marks ongoing area fire and battle calls.`);
       await browser.close(); browser = null;
     }
   } finally {

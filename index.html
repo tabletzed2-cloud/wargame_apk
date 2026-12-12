@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.256 — операция</title>
+  <title>Боевой модуль v13.257 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -23,7 +23,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.256</h1>
+    <h1>⚔️ Боевой модуль v13.257</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -42,7 +42,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.256</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.257</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -103,7 +103,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.256 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.257 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -771,7 +771,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.256';
+var APP_VERSION = 'v13.257';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -6927,7 +6927,7 @@ if (pickingTargetHex) {
     // ⚡ v13.147 (п.B): пунктирные стрелки «кто по кому стрелял» — по снимку
     //    обстрелов прошлого хода (свои — красные, по нам — синие).
     try { drawOperationalShotLines(ctx, size); } catch (e) { console.warn('shot lines:', e.message); }
-    // ⚡ v13.256 (тактика п.7): идущий обстрел гекса виден рамкой и счётчиком снарядов.
+    // ⚡ v13.257 (тактика п.7): идущий обстрел гекса виден рамкой и счётчиком снарядов.
     try { drawOperationalArtyPendingHexes(ctx, size); } catch (e) { console.warn('op arty pending:', e.message); }
 
     // ⚡ v13.147: перерезанные пути (✂️) и замкнутые кольца окружения вокруг врага.
@@ -7938,7 +7938,7 @@ function handleOpMapClick(e) {
     const isSau = shooter.name && shooter.name.includes('САУ');
     const hasArmor = targetUnits.some(u => isArmoredUnit(u));
 
-    // ⚡ v13.256: средняя артиллерия (82-мм миномёты, САУ, 75-мм пушка) ведёт
+    // ⚡ v13.257: средняя артиллерия (82-мм миномёты, САУ, 75-мм пушка) ведёт
     //    огонь прямой наводкой только в зоне видимости. Дальше — приказ
     //    «обстрелять гекс» с длительностью, где стреляет навесом.
     if (typeof isMediumArtillery === 'function' && isMediumArtillery(shooter) &&
@@ -15780,7 +15780,7 @@ const TACTICAL_CHAIN_SEARCH_BUDGET = 20000; // bounded DFS, including degenerate
 const TACTICAL_CHAIN_MAX_CYCLES = 120;   // предохранитель от комбинаторного взрыва
 const TACTICAL_ENCIRCLE_MORALE_FIRST = 10;   // первый раз окружён
 const TACTICAL_ENCIRCLE_MORALE_PHASE = 5;    // за каждую свою завершённую фазу
-// ⚡ v13.256: БЛОКАДА ПУТЕЙ ОТХОДА (окружение спрятавшейся стороны).
+// ⚡ v13.257: БЛОКАДА ПУТЕЙ ОТХОДА (окружение спрятавшейся стороны).
 //    Сторона, отряды которой не обнаружены противником (спрятались, не ведут
 //    огня), может быть окружена не кольцом, а перекрытием выходов с карты.
 //    Если противник занимает 3 из 4 выходов, скрытая сторона окружена:
@@ -15811,7 +15811,7 @@ function tacticalLiveEncirclementContext() {
     return { map: appData.map, players: appData.squads || [], enemies: (appData.map.enemySquads || []) };
 }
 
-// ⚡ v13.256: зоны отхода — четыре полосы у краёв карты. Выход — гекс края
+// ⚡ v13.257: зоны отхода — четыре полосы у краёв карты. Выход — гекс края
 //    внутри полосы; полоса считается перекрытой, если противник держит хотя
 //    бы один её краевой гекс.
 function tacticalSiegeSectorOf(col, row, size) {
@@ -16216,7 +16216,7 @@ function updateTacticalEncirclement(options) {
     // её отряды, жертвы — отряды противоположной стороны.
     const playerRings = tacticalChainEncirclementForSide(false);   // кольца игрока
     const enemyRings = tacticalChainEncirclementForSide(true);     // кольца противника
-    // ⚡ v13.256: кольцо и блокада выходов считаются вместе — окружение
+    // ⚡ v13.257: кольцо и блокада выходов считаются вместе — окружение
     //    спрятавшейся стороны идёт через перекрытие 3 из 4 зон отхода.
     const siegeFor = (typeof tacticalSiegeEncirclementForSide === 'function')
         ? tacticalSiegeEncirclementForSide : () => new Set();
@@ -16351,7 +16351,7 @@ function drawTacticalChainRings(ctx, size) {
     });
 }
 
-// ⚡ v13.256: плашка блокировки выходов. Игрок видит, сколько зон отхода он
+// ⚡ v13.257: плашка блокировки выходов. Игрок видит, сколько зон отхода он
 //    уже держит и заперта ли спрятавшаяся сторона; противник видит то же самое
 //    про свои зоны, когда его выходы перекрывает игрок.
 function drawTacticalSiegeStatus(ctx, size) {
@@ -18162,7 +18162,7 @@ function tacticalEffectiveMoraleForSquad(squad) {
     effective += tacticalMoraleDeltaPercent(squad, 1);
   }
   // penalty for destroyed squad mates in same platoon (opUnitName)
-  // ⚡ v13.256 (тактика п.8): гибель соседних отделений взвода давит на дух,
+  // ⚡ v13.257 (тактика п.8): гибель соседних отделений взвода давит на дух,
   //    но не превращает бой в бегство: −4 за отделение, не больше −12.
   try { if (squad && squad.opUnitName) { const platoon = (appData && appData.squads ? appData.squads : []).concat((appData && appData.map && appData.map.enemySquads ? appData.map.enemySquads : [])); const mates = platoon.filter(s=>s && s.opUnitName===squad.opUnitName && s!==squad); const destroyedMates = mates.filter(s=> s.isDestroyed || (s.fighters||[]).every(f=>!f||Number(f.hp)<=0)).length; if (destroyedMates>0) effective -= Math.min(destroyedMates * 4, 12); } } catch(e){}
   // ⚡ v13.148 (п.3): «Geen Duibreed Terug!» больше НЕ даёт пассивный дух — это
@@ -18182,7 +18182,7 @@ function tacticalSquadIsSuppressed(squad) {
   if (!squad || (typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(squad))) return false;
   return !!(squad.suppressed || tacticalMoraleIsSuppressed(squad));
 }
-// ⚡ v13.256 (тактика п.8): ДУХ ПАДАЕТ ПОНЯТНЫМИ ОЧКАМИ, А НЕ ШКАЛОЙ ОТРЯДА.
+// ⚡ v13.257 (тактика п.8): ДУХ ПАДАЕТ ПОНЯТНЫМИ ОЧКАМИ, А НЕ ШКАЛОЙ ОТРЯДА.
 //    Раньше потеря одного бойца снимала 100/число_бойцов очков: у отделения
 //    из 5 человек — 20 очков за бойца, и один залп срывал весь взвод в бегство.
 //    Теперь: −4 за погибшего, −7 за командира, не больше 20 за фазу —
@@ -18312,7 +18312,7 @@ function tacticalMarkTacticalSquadDestroyedHex(squad, side) {
   const cell = map.grid[key];
   if (!cell.tacticalDestroyedUnitSides || typeof cell.tacticalDestroyedUnitSides !== 'object') cell.tacticalDestroyedUnitSides = {};
   cell.tacticalDestroyedUnitSides[side] = true;
-  // ⚡ v13.256 (тактика п.11): «иконки уничтоженных мешаются, но нужна
+  // ⚡ v13.257 (тактика п.11): «иконки уничтоженных мешаются, но нужна
   //    информация, где какой отряд был потерян». Мёртвые отряды остаются в
   //    списках и до сих пор занимали иконку на гексе — теперь их иконок нет,
   //    а на гексе остаётся компактный след потери с названием и ходом боя.
@@ -18385,7 +18385,7 @@ function tacticalRecordNearbyMoraleLoss(source, side) {
         const distance = typeof tacticalSquadsDistance === 'function' ? tacticalSquadsDistance(event.source, squad) : null;
         return Number.isFinite(distance) && distance <= 2;
       });
-      // ⚡ v13.256 (тактика п.8): гибель соседа — −5 очков, а не −шкала.
+      // ⚡ v13.257 (тактика п.8): гибель соседа — −5 очков, а не −шкала.
       affected.forEach(({ squad }) => {
         if (typeof tacticalChangeMoralePoints === 'function') tacticalChangeMoralePoints(squad, -TACTICAL_MORALE_NEARBY_LOSS);
         else tacticalChangeMorale(squad, -1);
@@ -18410,7 +18410,7 @@ function tacticalApplyFighterMoraleLoss(squad, fighter, side) {
   if (side !== 'player' && side !== 'enemy') {
     side = appData && (appData.squads || []).includes(squad) ? 'player' : 'enemy';
   }
-  // ⚡ v13.256 (тактика п.8): фиксированные очки с потолком на фазу.
+  // ⚡ v13.257 (тактика п.8): фиксированные очки с потолком на фазу.
   const lossPoints = fighter.isCommander ? TACTICAL_MORALE_COMMANDER_LOSS : TACTICAL_MORALE_CASUALTY_LOSS;
   try { tacticalApplyCasualtyMoraleLoss(squad, lossPoints); }
   catch (e) { tacticalChangeMorale(squad, fighter.isCommander ? -2 : -1); }
@@ -18579,7 +18579,7 @@ function tacticalCheckRoutExitZones() {
     });
   });
 }
-// ⚡ v13.256 (тактика п.10): БЕГУЩИЙ ОТРЯД СОБИРАЕТСЯ У ШТАБА.
+// ⚡ v13.257 (тактика п.10): БЕГУЩИЙ ОТРЯД СОБИРАЕТСЯ У ШТАБА.
 //    Отряд, выбитый из духа, раньше бежал к краю карты и терялся из боя, даже если
 //    штаб взвода стоял совсем рядом. Теперь в радиусе 3 гексов от своего живого
 //    штаба он перестаёт бежать, подтягивается к штабу и восстанавливает дух до 50.
@@ -18639,7 +18639,7 @@ function processTacticalRouts(side) {
   // Потеря штаба даёт живым отделениям взвода разовый штраф −2 к морали.
   // Проверяем обе стороны, чтобы потеря штаба от огня врага применялась сразу.
   tacticalApplyHeadquartersLossMoralePenalties();
-  // ⚡ v13.256 (тактика п.10): бегущий отряд у своего штаба останавливается и восстанавливает дух.
+  // ⚡ v13.257 (тактика п.10): бегущий отряд у своего штаба останавливается и восстанавливает дух.
   if (typeof tacticalRallyRoutingSquadsNearHQ === 'function') {
     try { tacticalRallyRoutingSquadsNearHQ(side); } catch (e) {}
   }
@@ -19319,7 +19319,7 @@ function tacticalRegroupSquadAtHQ(squadIndex) {
   if (!tacticalActionAllowed(squad, 'regroup')) return false;
   if (tacticalIsHeadquartersSquad(squad)) { log('⛔ Штаб взвода и так при штабе — отдыхать не нужно.'); return false; }
   if (squad.isDestroyed || squad.isSurrendered || squad.isRetreated || squad.status === 'retreated') return false;
-  // ⚡ v13.256 (тактика п.9): бегущий отряд идёт к штабу как приказ, а не как бегство:
+  // ⚡ v13.257 (тактика п.9): бегущий отряд идёт к штабу как приказ, а не как бегство:
   //    снимаем флаг на время маршрута и восстанавливаем, если до штаба не дошёл.
   const wasRouting = !!squad.isRouting;
   const routingMoraleBefore = (typeof tacticalMoraleCurrent === 'function')
@@ -19913,7 +19913,7 @@ function tacticalActionAllowed(squad, action, quiet, options) {
   const liveBattle = appData && appData.campaign && appData.currentBattleId
     ? (appData.campaign.activeBattles || []).find(b => b && b.id === appData.currentBattleId) : null;
   if (liveBattle && liveBattle.pausedForOrders) return deny('Тактический бой приостановлен до завершения оперативного хода приказов.');
-  // ⚡ v13.256 (тактика п.9): бегущий отряд, у которого ещё есть дух выше 5, может
+  // ⚡ v13.257 (тактика п.9): бегущий отряд, у которого ещё есть дух выше 5, может
   //    сам отойти к штабу — это единственное действие, доступное ему в бегстве.
   //    Раньше флаг «бежит» запрещал вообще всё, и отряд мог только покинуть карту.
   const routingMoraleNow = (typeof tacticalMoraleCurrent === 'function')
@@ -23068,14 +23068,16 @@ function renderActiveCardButtons() {
   if (currentSquad && !currentSquad.armor && !currentSquad.isRetreated && currentSquad.status !== 'retreated') {
     if (!tacticalIsHeadquartersSquad(currentSquad)) {
       const lowMorale = (typeof tacticalMoraleIsSuppressed === 'function') && tacticalMoraleIsSuppressed(currentSquad);
-      // ⚡ v13.256 (тактика п.9): у бегущего отряда при духе выше 5 кнопка остаётся
+      // ⚡ v13.257 (тактика п.9): у бегущего отряда при духе выше 5 кнопка остаётся
       //    доступной — «отступить к штабу» вместо ухода с карты.
       const canFallBack = currentSquad.isRouting
         ? (currentSquad.retreatReason !== 'command' && (typeof tacticalMoraleCurrent === 'function' ? tacticalMoraleCurrent(currentSquad) : 0) > 5)
         : true;
-      if (canFallBack) {
-        specialHtml += `<button onclick="tacticalRegroupSquadAtHQ()" style="background:${lowMorale || currentSquad.isRouting ? '#c0392b' : '#7f8c8d'};" title="${currentSquad.isRouting ? 'Отряд в бегстве: приказ остановит бегство, отведёт его к штабу и восстановит дух до половины' : 'Отряд идёт к штабу взвода и восстанавливает дух до половины'}">🏳️ К штабу: ${currentSquad.isRouting ? 'отступить (бегство)' : 'передохнуть (дух до половины)'}${lowMorale ? ' — дух подавлен' : ''}</button> `;
-      }
+      // Кнопка остаётся на месте всегда (в бегстве — неактивной), чтобы игрок
+      // видел и причину отказа, и правило: дух 5 и ниже приказа не слышит.
+      specialHtml += `<button onclick="tacticalRegroupSquadAtHQ()" ${canFallBack ? '' : 'disabled '}style="background:${lowMorale || currentSquad.isRouting ? '#c0392b' : '#7f8c8d'};" title="${canFallBack
+        ? (currentSquad.isRouting ? 'Отряд в бегстве: приказ остановит бегство, отведёт его к штабу и восстановит дух до половины' : 'Отряд идёт к штабу взвода и восстанавливает дух до половины')
+        : (currentSquad.retreatReason === 'command' ? 'Отряд отступает по приказу — к штабу его не вернуть' : 'Дух ниже 6 — отряд не слышит приказа и остаётся в бегстве')}">🏳️ К штабу: ${currentSquad.isRouting ? 'отступить (бегство)' : 'передохнуть (дух до половины)'}${lowMorale ? ' — дух подавлен' : ''}</button> `;
     }
     if (!currentSquad.isRouting) specialHtml += `<button onclick="tacticalSquadLeaveBattle()" style="background:#5d6d7e;">🚪 Выйти из боя (${tacticalIsHeadquartersSquad(currentSquad) ? 'штаб' : 'этот отряд'})</button> `;
   }
@@ -23139,7 +23141,7 @@ function renderActiveCardButtons() {
     const pendingArty = tacticalArtilleryPendingCalls();
     pendingArty.forEach(call => {
       const left = Math.max(0, Number(call.arriveTurn) - (Number.isFinite(Number(currentTurn)) ? Number(currentTurn) : 1));
-      // ⚡ v13.256 (тактика п.7): в панели видно и цель, и обратный отсчёт, и
+      // ⚡ v13.257 (тактика п.7): в панели видно и цель, и обратный отсчёт, и
       //    сколько снарядов придёт — на карте этот гекс обведён рамкой.
       void left;
       specialHtml += `<div style="margin-top:4px; color:#f1c40f; font-size:0.85rem;">⏳ Артналёт «${call.batteryName}» по гексу ${call.targetHex}: ${artilleryCountdownLabel(call, currentTurn)} (${call.shells} снарядов) — гекс обведён рамкой на карте</div>`;
@@ -23278,7 +23280,7 @@ function tacticalArtilleryBatteries(battleHex, batterySide) {
     const dist = (typeof getOpHexDistance === 'function')
       ? getOpHexDistance(unit.col, unit.row, battleHex.col, battleHex.row) : Infinity;
     if (!Number.isFinite(dist) || dist > range) return;
-    // ⚡ v13.256: батарея, занятая другим приказом обстрела, в тактический бой
+    // ⚡ v13.257: батарея, занятая другим приказом обстрела, в тактический бой
     //    не переносит огонь — она уже ведёт его на оперативной карте.
     if (typeof tacticalBatteryBusyReason === 'function' && tacticalBatteryBusyReason(unit)) return;
     const isSau = unit.type === 'sau_battery' || /сау/i.test(String(unit.name || ''));
@@ -23571,7 +23573,7 @@ function tacticalSquadIndexOnMap(squad, side) {
     return ((appData && appData.squads) || []).indexOf(squad);
 }
 
-// ⚡ v13.256: батарея, занятая своим приказом обстрела на оперативной карте,
+// ⚡ v13.257: батарея, занятая своим приказом обстрела на оперативной карте,
 //    не может поддержать тактический бой — один расчёт ведёт один огонь.
 //    «Занята» = в этом оперативном ходу уже стреляла (firedThisTurn), ведёт
 //    навесной обстрел гекса или имеет активный приказ обстрела/серию с обстрелом.
@@ -23599,11 +23601,11 @@ function tacticalBatteryBusyReason(unit) {
     return null;
 }
 
-// ⚡ v13.256: ТАКТИЧЕСКИЙ ВЫЗОВ АРТИЛЛЕРИИ ДЛЯ ИИ.
+// ⚡ v13.257: ТАКТИЧЕСКИЙ ВЫЗОВ АРТИЛЛЕРИИ ДЛЯ ИИ.
 //    Тот же путь, что у игрока: живой радист → рабочая рация → связь со штабом
 //    батальона → свободная батарея в досягаемости. Батарея, занятая своим
 //    приказом обстрела, налёт не поддерживает (общее правило для двух сторон).
-// ⚡ v13.256: проверка наводчика для стороны противника. «Штаб» ИИ — его
+// ⚡ v13.257: проверка наводчика для стороны противника. «Штаб» ИИ — его
 //    собственный батальонный штаб, а рация у отряда противника своя: связь
 //    проверяется по дистанции штаб↔отряд тем же радиусом, что у игрока.
 function tacticalAIArtillerySpotterStatus(squad) {
@@ -23665,7 +23667,7 @@ function tacticalAICallArtillery(squad, index, context) {
         const pos = getBattleSquadHex(appData.map.grid, idx, false);
         if (pos) occupiedKeys.add(pos.key);
     });
-    // ⚡ v13.256 (итерация 8): СВОИ ТОЖЕ ПОД СНАРЯДОМ.
+    // ⚡ v13.257 (итерация 8): СВОИ ТОЖЕ ПОД СНАРЯДОМ.
     //    Прежний комментарий утверждал «свои отделения не задеты», но это не так:
     //    tacticalArtilleryHexOccupants возвращает ОБЕ стороны, а налёт бьёт по всем
     //    damageable — включая свои отделения на гексе боя и на гексах сноса.
@@ -23887,7 +23889,7 @@ function tacticalArtilleryResolveCall(call, battle) {
 //    фаз отступают с карты штатной логикой бегства. Раньше потрёпанный враг
 //    мог «зависнуть» у края карты на несколько оперативных ходов.
 const TACTICAL_STALEMATE_PHASES = 4;
-// ⚡ v13.256 (п.3): бездействие по вине отряда и бездействие по нужде — разные
+// ⚡ v13.257 (п.3): бездействие по вине отряда и бездействие по нужде — разные
 //    вещи. Отряд, который всю фазу ждал бойца у пункта боепитания, или не мог
 //    стрелять из-за пустого БК, пока снабжение уже в пути, — не «безынициативен»:
 //    он ждёт патроны. Раньше такие фазы копились в tacticalIdlePhases, и отряд
@@ -23926,7 +23928,7 @@ function tacticalEnemyStalemateUpdate(stats) {
         if (typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(s)) return;
         const suppressed = (typeof tacticalMoraleIsSuppressed === 'function') ? tacticalMoraleIsSuppressed(s) : !!s.tacticalMoraleIsSuppressed;
         if (suppressed) return;
-        // ⚡ v13.256 (п.3): фаза ожидания БК бездействием не считается.
+        // ⚡ v13.257 (п.3): фаза ожидания БК бездействием не считается.
         if (typeof tacticalAIIdleExcused === 'function' && tacticalAIIdleExcused(s)) return;
         s.tacticalIdlePhases = (Number(s.tacticalIdlePhases) || 0) + 1;
         if (s.tacticalIdlePhases >= TACTICAL_STALEMATE_PHASES) {
@@ -23942,7 +23944,7 @@ function tacticalEnemyStalemateUpdate(stats) {
     return holder.tacticalStalematePhases;
 }
 
-// ⚡ v13.256 (тактика п.7): ЗАПРОС АРТНАЛЁТА БЫЛ НЕПОНЯТЕН — нужна видимая
+// ⚡ v13.257 (тактика п.7): ЗАПРОС АРТНАЛЁТА БЫЛ НЕПОНЯТЕН — нужна видимая
 //    анимация идущего обстрела гекса. Правило одно на две карты: заявка живёт
 //    в pendingArtilleryTactical / pendingArtilleryOperational и несёт гекс,
 //    число снарядов и ход, когда залп придёт.
@@ -24150,7 +24152,7 @@ function resolveTacticalArtilleryCalls() {
     // После передачи заявки налёт выполняется даже если наводчик выбыл
     // или связь с ним прервалась: команда уже принята батареей.
     tacticalArtilleryResolveCall(call, battle);
-    // ⚡ v13.256 (тактика п.7): гекс вспыхивает — видно, куда пришёл залп.
+    // ⚡ v13.257 (тактика п.7): гекс вспыхивает — видно, куда пришёл залп.
     try { tacticalRegisterArtyFlash(call.targetHex, 'player', call.shells); } catch (e) {}
     call.resolved = true;
     resolved++;
@@ -25398,13 +25400,13 @@ function tacticalResolvePtoCrewLosses(squad) {
   if (!squad || squad.tacticalPtoAbandoned || !tacticalIsPtoCrewSquad(squad)) return false;
   tacticalEnsurePtoCrewOrigins(squad);
   const state = tacticalPtoCrewState(squad);
-  // ⚡ v13.256 (итерация 18, такт.п.6): один боец у орудия — орудие не ведёт огонь и не
+  // ⚡ v13.257 (итерация 18, такт.п.6): один боец у орудия — орудие не ведёт огонь и не
   //    снимается с позиции: расчёт считается уничтоженным (так же, как при
   //    гибели всех штатных номеров). Выживший отделяется пехотинцем, как и раньше.
   if (state.originalAlive > 0 && state.crewCount > 1) return false;
   squad.tacticalPtoAbandoned = true;
   state.entries.forEach(entry => { entry.crew.status = 'destroyed'; entry.crew.active = false; });
-  // ⚡ v13.256 (итерация 18, такт.п.6): последний живой номер расчёта больше не номер
+  // ⚡ v13.257 (итерация 18, такт.п.6): последний живой номер расчёта больше не номер
   //    орудия: он уходит в отделение выживших пехотинцем, а ПТО считается уничтоженным.
   [...state.assigned].forEach(index => {
     const fighter = squad.fighters && squad.fighters[index];
@@ -33321,7 +33323,7 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
       //    местности (террейн/бинокль) и зоны окружения врага.
       try { drawTrainingHighlights(ctx, size); } catch (e) { console.warn('training highlights:', e.message); }
       try { if (typeof drawTacticalAmmoRunners === 'function') drawTacticalAmmoRunners(ctx, size); } catch (e) {}
-      // ⚡ v13.256 (тактика п.7): рамка идущего артналёта и вспышки пришедших залпов.
+      // ⚡ v13.257 (тактика п.7): рамка идущего артналёта и вспышки пришедших залпов.
       try { drawTacticalArtyPendingHexes(ctx, size); } catch (e) { console.warn('arty pending:', e && e.message); }
       try { if (typeof renderPlacementPanel === 'function') renderPlacementPanel(); } catch (e) {}
       // v13.096: секторы выбора амбразуры — поверх ВСЕЙ карты, не под иконкой.
@@ -33560,7 +33562,7 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
       const n = Math.max(1, parseInt(count, 10) || 1);
       // ⚡ v13.147 (п.A): иконки отрядов чуть крупнее (0.85 → 0.92 гекса),
       //    минимум для «толпы» в гексе — 0.34 → 0.38.
-      // ⚡ v13.256 (тактика п.4): «одна большая и на неё наслаиваются несколько
+      // ⚡ v13.257 (тактика п.4): «одна большая и на неё наслаиваются несколько
       //    маленьких» — иконки в гексе больше не крупные и не поверх друг друга:
       //    на гексе максимум 4 иконки одного размера, остальные отряды
       //    показываются счётчиком «+N» (см. drawTacticalCellOverflow).
@@ -33577,7 +33579,7 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
       }
       return { iconSize: iconSize, positions: positions, shown: shown, overflow: n - shown, radius: radius };
     }
-    // ⚡ v13.256 (тактика п.4): больше четырёх отрядов в гексе — не наслаивать
+    // ⚡ v13.257 (тактика п.4): больше четырёх отрядов в гексе — не наслаивать
     //    иконки, а показать «+N» рядом с гексом. Иначе на телефоне иконки
     //    сливаются в одну крупную с мелкими поверх.
     const TACTICAL_HEX_ICON_MAX = 4;
@@ -33660,7 +33662,7 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
         return Number(getAP(squadIdx)) <= 0;
       } catch (e) { return false; }
     }
-    // ⚡ v13.256 (тактика п.11): УНИЧТОЖЕННЫЙ ОТРЯД — НЕ ИКОНКА.
+    // ⚡ v13.257 (тактика п.11): УНИЧТОЖЕННЫЙ ОТРЯД — НЕ ИКОНКА.
     //    Погибшие и сдавшиеся отряды остаются в списках (история боя, награды,
     //    оперативная карта), но на тактической карте они больше не занимают
     //    место в раскладке гекса: раньше рядом со живым отделением висела
@@ -33674,7 +33676,7 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
       return fighters.length > 0 && !fighters.some(f => Number(f.hp) > 0);
     }
     function tacticalCellIconLayout(hexData, x, y, size, hexKey) {
-      // ⚡ v13.256 (п.11): в раскладку идут только живые отряды, иначе мёртвые
+      // ⚡ v13.257 (п.11): в раскладку идут только живые отряды, иначе мёртвые
       //    отнимали место (и радиус) у живых.
       const iconHidden = typeof tacticalSquadIconHidden === 'function' ? tacticalSquadIconHidden : () => false;
       const player = (hexData.squadIds || []).filter(id => appData.squads[id] && !iconHidden(appData.squads[id]));
@@ -33689,7 +33691,7 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
         return true;
       });
       const layout = tacticalHexIconLayout(player.length + enemy.length, x, y, size);
-      // ⚡ v13.256 (п.4): число скрытых иконок передаём наружу — по нему рисуется «+N».
+      // ⚡ v13.257 (п.4): число скрытых иконок передаём наружу — по нему рисуется «+N».
       return {player, enemy, iconSize:layout.iconSize, overflow: layout.overflow || 0,
         playerPositions:layout.positions.slice(0, player.length), enemyPositions:layout.positions.slice(player.length)};
     }
@@ -33826,12 +33828,12 @@ if (dotPreview) {
   }
 }
 if (typeof drawTacticalDotSectorLines === 'function') drawTacticalDotSectorLines(ctx, x, y, size, hexKey);
-// ⚡ v13.256 (тактика п.11): где и кто погиб на этом гексе — компактный след потери.
+// ⚡ v13.257 (тактика п.11): где и кто погиб на этом гексе — компактный след потери.
 try { if (typeof drawTacticalLossMark === 'function') drawTacticalLossMark(ctx, x, y, size, hexData); } catch (e) {}
 
 // ====== ОТРИСОВКА СВОИХ ОТРЯДОВ (с подсветкой выбранного) ======
 const cellIcons = tacticalCellIconLayout(hexData, x, y, size, hexKey);
-// ⚡ v13.256 (тактика п.4/п.11): отряды на тактической карте плохо различимы —
+// ⚡ v13.257 (тактика п.4/п.11): отряды на тактической карте плохо различимы —
 //    под иконками рисуется тёмная подложка по числу отрядов, поэтому иконка
 //    читается на любом гексе (трава, лес, дорога), а не сливается с текстурой.
 if ((cellIcons.player.length || cellIcons.enemy.length) && cellIcons.playerPositions && cellIcons.enemyPositions) {
@@ -34376,7 +34378,7 @@ function handleHexAction(key, point) {
     const squadSelect = document.getElementById('squadToPlace');
     const selectedSquadIdx = Number.isInteger(appData.map.placementSquadIdx)
       ? appData.map.placementSquadIdx : parseInt(squadSelect && squadSelect.value);
-    // ⚡ v13.256 (итерация 18, оп.п.7): тап по гексу, где уже стоят свои, ВЫБИРАЕТ
+    // ⚡ v13.257 (итерация 18, оп.п.7): тап по гексу, где уже стоят свои, ВЫБИРАЕТ
     //    этот отряд (а не кладёт сверху следующий). Укладка нескольких
     //    отрядов в гекс остаётся: отряд берут значком в лотке (взведённая укладка).
     const ownHere = (Array.isArray(hex.squadIds) ? hex.squadIds : []).filter(i => appData.squads[i]);
@@ -34720,7 +34722,7 @@ if (mode === 'move') {
       enemy.hexPos = key.split(',').map(Number);
       // следующий неразмещённый отряд противника выбирается сам
       appData.map.placementEnemyArmed = false;
-      // ⚡ v13.256 (оп.п.7): враг поставлен — снимаем «взятие» и выбираем следующего.
+      // ⚡ v13.257 (оп.п.7): враг поставлен — снимаем «взятие» и выбираем следующего.
       appData.map.placementEnemyArmed = false;
       const next = (appData.map.enemySquads || []).findIndex((e, i) => e && i !== idx && typeof standaloneEnemyHexKey === 'function' && !standaloneEnemyHexKey(i));
       appData.map.placementEnemyIdx = next >= 0 ? next : null;
@@ -37866,7 +37868,7 @@ function unitAutoFire(unit, maxDist) {
     if (unit.isInBattle) return false; // в бою — никаких обстрелов по оп. карте
     if (unit.col === null || unit.row === null) return false;
     if (!canUnitShoot(unit)) return false;
-    // ⚡ v13.256: батарея, занятая навесным обстрелом гекса, в этом ходу
+    // ⚡ v13.257: батарея, занятая навесным обстрелом гекса, в этом ходу
     //    по готовности не стреляет.
     if (typeof operationalUnitBusyWithHexFire === 'function' && operationalUnitBusyWithHexFire(unit)) return false;
 
@@ -37876,7 +37878,7 @@ function unitAutoFire(unit, maxDist) {
     const requestedRange = Number(maxDist);
     const range = Math.min(maxRange, requestedRange > 0 ? requestedRange : maxRange);
 
-    // ⚡ v13.256: если цель есть только ВНЕ зоны огня по готовности — честно
+    // ⚡ v13.257: если цель есть только ВНЕ зоны огня по готовности — честно
     //    говорим, что дальний обстрел гекса — отдельный приказ, а не молчим.
     if (requestedRange > maxRange) {
         const farTarget = (appData.campaign.enemyOpUnits || []).some(e => e && !e.isDestroyed && e.detected === true &&
@@ -37924,7 +37926,7 @@ executeMortarSalvo(unit, [nearest.unit], nearest.dist, mortarRoundsForUnit(unit,
             if (armorNear.length > 0) {
                 const nearest = getNearestOpUnit(armorNear, unit.col, unit.row);
                 if (isSau && nearest.dist > 3) {
-                    // ⚡ v13.256: навесной залп готовит расчёт — нужно ОД на подготовку.
+                    // ⚡ v13.257: навесной залп готовит расчёт — нужно ОД на подготовку.
                     if (Number(unit.ap) < OP_HEX_FIRE_AP_COST) return false;
                     unit.ap = Math.max(0, Number(unit.ap) - OP_HEX_FIRE_AP_COST);
                     const vehicles = unit.isGroup && Array.isArray(unit.vehicleList)
@@ -38102,7 +38104,7 @@ function executeShootOrder(unit, order) {
 
     // ⚡ СОХРАНЯЕМ ОД (артиллерийский обстрел не тратит ОД)
     const savedAP = unit.ap;
-    // ⚡ v13.256: навесной обстрел гекса средней артиллерией готовит и ведёт
+    // ⚡ v13.257: навесной обстрел гекса средней артиллерией готовит и ведёт
     //    расчёт — это приказ на весь оперативный ход. Орудие больше не стреляет
     //    «всем запасом хода» и не может в том же ходу вести огонь по готовности
     //    или получить второй приказ обстрела.
@@ -38178,14 +38180,14 @@ function executeShootOrder(unit, order) {
         if (!salvoRefused && typeof scheduleExtraOpShellSalvos === 'function') scheduleExtraOpShellSalvos(unit, order, targetCol, targetRow);
 
         // ⚡ ВОССТАНАВЛИВАЕМ ОД
-        // ⚡ v13.256: у средней артиллерии ОД за подготовку обстрела уже списаны —
+        // ⚡ v13.257: у средней артиллерии ОД за подготовку обстрела уже списаны —
         //    возвращаем остаток, а не «полный запас хода». Залп не состоялся —
         //    приказ ждёт, ОД не сгорают.
         unit.ap = salvoRefused ? savedAP : Math.max(savedAP - hexFireAPSpent, 0);
         if (!salvoRefused) unit.movedThisTurn = true;
 
         if (salvoRefused) unit.firedThisTurn = firedThisTurnBefore;
-        // ⚡ v13.256: залп ушёл — батарея занята навесным обстрелом до конца хода.
+        // ⚡ v13.257: залп ушёл — батарея занята навесным обстрелом до конца хода.
         if (!salvoRefused && hexFireAPSpent) {
             try { if (typeof markOperationalUnitBusyWithHexFire === 'function') markOperationalUnitBusyWithHexFire(unit, 'shoot'); } catch (e) {}
         }
@@ -38252,7 +38254,7 @@ function executeShootOrder(unit, order) {
     unit.ap = savedAP;
     unit.movedThisTurn = true;
 
-    // ⚡ v13.256: прямой ПТО-выстрел или стрелковый огонь расчёта обстрела не
+    // ⚡ v13.257: прямой ПТО-выстрел или стрелковый огонь расчёта обстрела не
     //    «съедают», ОД возвращаются; занятость навесным обстрелом снимаем.
     try { if (typeof clearOperationalUnitHexFireBusy === 'function') clearOperationalUnitHexFireBusy(unit); } catch (e) {}
 
@@ -38673,7 +38675,7 @@ function operationalMediumArtilleryRange(unit) {
         typeof artilleryCaliberMm === 'function' && artilleryCaliberMm(unit) === 82) return 4;
     return 10;
 }
-// ⚡ v13.256: «огонь по готовности» — это стрельба по ВИДИМЫМ целям, а не
+// ⚡ v13.257: «огонь по готовности» — это стрельба по ВИДИМЫМ целям, а не
 //    накрытие площади. Средняя артиллерия (82-мм миномёты, САУ, 75-мм пушка)
 //    не может открывать такой огонь по горизонту: по готовности она бьёт
 //    только в зоне видимости — до OPERATIONAL_FIRE_AT_WILL_ARTILLERY_RANGE
@@ -39297,7 +39299,7 @@ function executeMoveOrder(unit, order) {
             ? (() => { const [rc, rr] = String(order.targetHex).split(',').map(Number); return { col: rc, row: rr }; })()
             : null);
 
-    // ⚡ v13.256: батарея, занятая навесным обстрелом гекса в этом ходу, не
+    // ⚡ v13.257: батарея, занятая навесным обстрелом гекса в этом ходу, не
     //    может начать движение — обстрел доводится до конца. Разведка и другие
     //    приказы без движения по-прежнему разрешены.
     if (typeof operationalUnitBusyWithHexFire === 'function' && operationalUnitBusyWithHexFire(unit)) {
@@ -40190,7 +40192,7 @@ function processPhoneLineRepairTasks() {
     return changed;
 }
 
-// ⚡ v13.256: предупреждение в панели приказов, если орудие уже занято
+// ⚡ v13.257: предупреждение в панели приказов, если орудие уже занято
 //    навесным обстрелом гекса в этом оперативном ходу.
 function updateOrderBusyWarning(unit) {
     const el = document.getElementById('orderBusyWarning');
@@ -40204,7 +40206,7 @@ function executeFireAtWillOrder(unit, order) {
     if (operationalUnitInTacticalBattle(unit)) return false;
     // ⚡ Юнит в тактическом бою НЕ ведёт автоматический обстрел
     if (unit.isInBattle) return;
-    // ⚡ v13.256: батарея, которая в этом ходу выполняет навесной обстрел гекса,
+    // ⚡ v13.257: батарея, которая в этом ходу выполняет навесной обстрел гекса,
     //    по готовности не стреляет — одно орудие не ведёт два огня.
     if (operationalUnitBusyWithHexFire(unit)) {
         if (order.busyLoggedTurn !== (Number(appData.campaign.currentTurn) || 1)) {
@@ -40225,7 +40227,7 @@ function executeFireAtWillOrder(unit, order) {
         return;
     }
 
-    // ⚡ v13.256: по готовности средняя артиллерия бьёт ТОЛЬКО в зоне видимости
+    // ⚡ v13.257: по готовности средняя артиллерия бьёт ТОЛЬКО в зоне видимости
     //    (оперативная дальность орудия осталась для приказа «обстрелять гекс»).
     const fireAtWillCap = operationalFireAtWillRange(unit);
     if (isMediumArtillery(unit) && Number(targetDistance) > fireAtWillCap &&
@@ -47017,7 +47019,7 @@ function standaloneSelectEnemyToPlace(index) {
     if (!enemy || !standaloneRosterEditable()) return false;
     setMapMode('placeEnemy');
     appData.map.placementEnemyIdx = index;
-    // ⚡ v13.256 (оп.п.7): противник «взят» кнопкой — тап по гексу ставит именно его, даже если гекс занят.
+    // ⚡ v13.257 (оп.п.7): противник «взят» кнопкой — тап по гексу ставит именно его, даже если гекс занят.
     appData.map.placementEnemyArmed = true;
     const select = document.getElementById('enemySquadToPlace');
     if (select && [...select.options].some(o => o.value === String(index))) select.value = String(index);
@@ -50339,7 +50341,7 @@ function onOrderTargetUnitChange() {
         try { updateOrderActionButtons(); } catch (e) {}
         return;
     }
-    // ⚡ v13.256: батарея, занятая навесным обстрелом гекса, до конца хода не
+    // ⚡ v13.257: батарея, занятая навесным обстрелом гекса, до конца хода не
     //    может ни двигаться, ни вести огонь по готовности.
     try { if (typeof updateOrderBusyWarning === 'function') updateOrderBusyWarning(unit); } catch (e) {}
     // ⚡ v13.136 (п.2): «Спешиться»/«Сесть на велосипеды» — только спешиваемым
@@ -54851,7 +54853,7 @@ function onlineOnSnapshotSync() {
     <label style="color:#aaa;">Дистанция открытия огня: </label>
     <input type="number" id="orderFireDistance" value="3" min="1" max="3" style="width:50px; background:#444; color:#fff;">
     <span style="color:#aaa;">гексов</span>
-    <!-- ⚡ v13.256: навесной огонь по площади — отдельный приказ с длительностью -->
+    <!-- ⚡ v13.257: навесной огонь по площади — отдельный приказ с длительностью -->
     <div id="fireAtWillHint" style="color:#f1c40f; font-size:.82rem; margin-top:4px; display:none;"></div>
   </div>
   <div id="orderBusyWarning" style="display:none; margin-top:4px; color:#f1c40f; font-size:.82rem;"></div>

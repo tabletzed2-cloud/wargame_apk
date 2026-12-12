@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const AI_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'js', 'operational_ai.js'), 'utf8');
-// ⚡ v13.256 (п.1 обзора): фасад движка и модуль гарнизонов грузятся до
+// ⚡ v13.257 (п.1 обзора): фасад движка и модуль гарнизонов грузятся до
 // оперативного ИИ.
 const ENGINE_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'js', 'operational_engine.js'), 'utf8');
 const GARRISON_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'js', 'operational_garrison.js'), 'utf8');
@@ -134,7 +134,7 @@ function makeDoctrine(faction, strategyId, mode, routePoints) {
     enemyAIDoctrine: { version: 1, faction: 'BeVe', strategyId: 'beve_defense', mode: 'defense', label: 'Оборона',
       plan: { objectives: [[4, 7]], retreatHexes: [[3, 5], [4, 5], [5, 6], [4, 7]] } } };
   const context = makeContext(campaign);
-  // ⚡ v13.256: гарнизон строится из данных сценария, а не из констант BeVe.
+  // ⚡ v13.257: гарнизон строится из данных сценария, а не из констант BeVe.
   context.CAMPAIGN_OBJECTIVE_DEFINITIONS = { 'ai-test': { 'BeVe': { primary: [
     { id: 'ai-test-hold-4-7', kind: 'hold_at_deadline', col: 4, row: 7, label: 'Держать (4,7).' }], additional: [] } } };
   context.SCENARIO_PLACEMENT_ZONE_EXTRA_HEXES = { 'ai-test': { 'BeVe': [[2, 7], [3, 7], [4, 7]] } };

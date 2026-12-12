@@ -22,7 +22,44 @@ if (process.platform==='linux') {
   if(unpack.status!==0)process.exit(1);
 }
 const FILES=['browser_v13256_squad_icons.cjs','browser_v13256_arty_animation.cjs','browser_v13251_training_remarks.cjs','browser_v13250_training_remarks.cjs','browser_v13248_training_map_hq.cjs','browser_v13247_training_rework.cjs','browser_v13244_arty_dot_embrasure.cjs','browser_v13243_deselect_dot.cjs','browser_v13242_dot_sectors.cjs','browser_v13241_camouflage.cjs','browser_v13240_playtest.cjs','browser_v13239_wizard.cjs','browser_v13238_aim.cjs','browser_v13235_mg_tips.cjs','browser_v13234_opentop.cjs','browser_v13233_armor.cjs','browser_v13232_he.cjs','browser_v13231_dot.cjs','browser_v13230_maneuver.cjs','browser_v13229_armor.cjs','browser_v13228_playtest.cjs','browser_v13227_playtest.cjs','browser_v13226_menu_session.cjs','browser_v13225_status_markers.cjs','browser_v13223_standalone.cjs','browser_v13222_cards_ballistics.cjs','browser_v13222_lifecycle.cjs','browser_v13221_combat.cjs','browser_vehicle_mobility_sectors.cjs','browser_persistence_security.cjs','browser_offline_update.cjs','browser_v13201_mechanics.cjs','browser_v13202_playtest.cjs','browser_v13203_playtest.cjs','browser_v13204_detection_ai.cjs','browser_v13205_finite_ammo.cjs','browser_v13206_audit_fixes.cjs','browser_v13207_rout_exit.cjs','browser_v13217_player_ui.cjs','browser_v13218_action_preview.cjs','browser_v13219_playtest.cjs','browser_v13220_playtest.cjs'];
-const TIMEOUT_MS=Number(process.env.BROWSER_TEST_TIMEOUT_MS)||120000;
+// ⚡ v13.257 (фикс): таймаут на файл. 120 с хватало одному файлу на свободной
+//    машине, но под пулом из 4 браузеров те же сценарии (DOT-сектора,
+//    деселект, playtest) на слабом раннере упирались ровно в 120 с — и прогон
+//    краснел не из-за ошибки в игре, а из-за нехватки процессорного времени.
+//    Теперь бюджет 240 с на файл; тест, который действительно завис, всё равно
+//    упадёт, но медленный раннер больше не выдаёт себя за баг.
+const TIMEOUT_MS=Number(process.env.BROWSER_TEST_TIMEOUT_MS)||240000;
+// ⚡ v13.257 (фикс): БРАУЗЕР РАСПАКОВЫВАЕТСЯ ОДИН РАЗ ДО ЗАПУСКА ПОТОКА.
+//    portable.executablePath() распаковывает бинарь в os.tmpdir()/chromium и
+//    проверяет только existsSync. В пуле из 4 воркеров все процессы вызывали его
+//    одновременно: первый писал файл, остальные уже видели «файл есть» и
+//    запускали недописанный бинарь — chromium.launch падал с spawn ETXTBSY
+//    за доли секунды (14 файлов из 42 в CI, все — в самом начале прогона).
+//    Теперь родитель дожидается полной распаковки, а дети получают готовый путь.
+async function ensureChromiumExecutable(){
+  const pkg=require('@sparticuz/chromium');const portable=pkg.default||pkg;
+  const bin=await portable.executablePath();
+  // Ждём, пока размер файла перестанет меняться: распаковка идёт потоком.
+  let last=-1;
+  for(let i=0;i<100;i++){
+    let size=0;try{size=fs.statSync(bin).size;}catch(e){size=0;}
+    if(size>0&&size===last)break;
+    last=size;
+    await new Promise(r=>setTimeout(r,150));
+  }
+  // Бинарь должен ещё и запускаться: пока файл дописывался, exec даёт ETXTBSY.
+  for(let i=0;i<20;i++){
+    const probe=spawnSync(bin,['--version'],{stdio:'ignore',timeout:20000});
+    if(probe.status===0)return bin;
+    await new Promise(r=>setTimeout(r,250));
+  }
+  console.error('Chromium не запускается после распаковки: '+bin);
+  process.exit(1);
+}
+// Инфраструктурный сбой распаковки (ETXTBSY/ENOEXEC у /tmp/chromium) — не
+// «чувствительность к нагрузке»: файл перезапускается, и это не скрывает
+// ошибку теста, а даёт бинарю дозаписаться.
+const INFRA_ERROR=/ETXTBSY|ENOEXEC|Text file busy/;
 const env={...process.env,LD_LIBRARY_PATH:path.join(libs,'lib')+(process.env.LD_LIBRARY_PATH?':'+process.env.LD_LIBRARY_PATH:'')};
 const requested=Number(process.env.BROWSER_JOBS);
 const jobs=Math.max(1,Math.min(FILES.length,Number.isFinite(requested)&&requested>0?Math.floor(requested):Math.min(4,(os.cpus()||[]).length||1)));
@@ -56,12 +93,17 @@ function printResult(result,label){
 (async()=>{
   const started=Date.now();
   console.log(`Browser tests: ${files.length} file(s), ${jobs} parallel job(s).`);
+  const chromiumPath=await ensureChromiumExecutable();
+  console.log(`Chromium ready: ${chromiumPath}`);
   // Longest files first so the pool does not end with one worker running a 30 s file alone.
   const SLOW_FIRST=['browser_v13226_menu_session.cjs','browser_v13228_playtest.cjs','browser_v13217_player_ui.cjs','browser_v13220_playtest.cjs','browser_v13219_playtest.cjs','browser_v13218_action_preview.cjs'];
   const queue=files.slice().sort((a,b)=>{const ia=SLOW_FIRST.indexOf(a),ib=SLOW_FIRST.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib);});
   const failed=[];
   const results=[];
   async function worker(){
+    // Небольшой разбег: четыре Chromium, стартующие в один момент, делят
+    // процессор и распаковку — первый же шаг каждого файла идёт втрое медленнее.
+    await new Promise(r=>setTimeout(r,400*Math.floor(Math.random()*jobs)));
     while(queue.length){
       const file=queue.shift();
       const result=await runFile(file);
@@ -74,6 +116,15 @@ function printResult(result,label){
   const loadSensitive=[];
   const hardFailures=[];
   for(const file of failed){
+    const first=results.find(r=>r.file===file);
+    if(first&&INFRA_ERROR.test(first.output||'')&&first.ms<5000){
+      console.log(`\n⟳ ${file}: браузер не запустился (ETXTBSY на распаковке) — повтор без пересчёта нагрузки…`);
+      await new Promise(r=>setTimeout(r,1500));
+      const retry=await runFile(file);
+      printResult(retry,retry.code===0?'PASS (infra retry)':'FAIL (infra retry)');
+      if(retry.code!==0)hardFailures.push(file);
+      continue;
+    }
     if(jobs===1){hardFailures.push(file);continue;}
     console.log(`\n↻ Re-running ${file} on its own (failed under parallel load)…`);
     const retry=await runFile(file);

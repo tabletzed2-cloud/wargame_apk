@@ -1,5 +1,5 @@
 'use strict';
-// ⚡ v13.256: правила, на которых строятся доктрины ИИ.
+// ⚡ v13.257: правила, на которых строятся доктрины ИИ.
 //   1. Огонь по готовности у средней артиллерии (82-мм миномёты, САУ, 75-мм
 //      пушка) — только в зоне видимости 3 гекса; дальний обстрел гекса идёт
 //      отдельным приказом и занимает батарею до конца хода.
@@ -167,5 +167,5 @@ test('полное окружение даёт −10 духа, далее −5 �
   assert.equal(vm.runInContext('TACTICAL_ENCIRCLE_MORALE_PHASE', ctx), 5);
 });
 
-console.log(`\nv13.256 AI rules: ${n} passed, ${f.length} failed`);
+console.log(`\nv13.257 AI rules: ${n} passed, ${f.length} failed`);
 if (f.length) { console.error(f.join('\n')); process.exit(1); }

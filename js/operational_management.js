@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.256
+// ⚡ BUILD-МАРКЕР: v13.257
 // v13.185 — automatic logistics, platoon consolidation and read-only order ETA.
 'use strict';
 const AUTO_SUPPLY_KINDS = ['ammoSmall', 'grenades', 'ammoOrdnance'];
@@ -44,7 +44,7 @@ function runAutomaticSupply() {
     }
     return sent;
 }
-// ⚡ v13.256 (итерация 18, оп.п.8): кнопка автоснабжения отвечает
+// ⚡ v13.257 (итерация 18, оп.п.8): кнопка автоснабжения отвечает
 // МГНОВЕННО. Расчёт караванов и перерисовка панели — дорогие и шли
 // до полусекунды; теперь они выполняются в следующем кадре, а текст, фон и
 // aria-pressed кнопки меняются сразу по нажатию (игрок видит, что кнопка сработала).
@@ -74,7 +74,7 @@ function toggleAutomaticSupply() {
     else setTimeout(finish, 0);
 }
 
-// ⚡ v13.256 (итерация 18, оп.п.5): пополнение — инструмент для потрёпанных взводов.
+// ⚡ v13.257 (итерация 18, оп.п.5): пополнение — инструмент для потрёпанных взводов.
 //    Два полнокровных взвода не объединяются, и результат не может превысить
 //    штат одного полнокровного взвода — иначе это не пополнение, а создание сверхштатного.
 function platoonLivingFighters(unit) {
@@ -109,7 +109,7 @@ function platoonMergeReason(receiver, donor) {
     if ([receiver,donor].some(u=>(u.squads || []).some(s=>s.onReconMission))) return 'Сначала верните отделения из разведки.';
     if (!(receiver.squads || []).some(s=>/штаб/i.test(s.name || '') && (s.fighters || []).some(f=>f.hp>0))) return 'У принимающего взвода должен быть живой штаб.';
     if (!(donor.squads || []).some(s=>(s.fighters || []).some(f=>f.hp>0))) return 'В передаваемом взводе нет живых бойцов.';
-    // ⚡ v13.256 (итерация 18, оп.п.5): только потрёпанные взводы и только в пределах штата.
+    // ⚡ v13.257 (итерация 18, оп.п.5): только потрёпанные взводы и только в пределах штата.
     const establishmentOf = unit => (typeof platoonEstablishment === 'function' ? platoonEstablishment(unit) : 0);
     const livingOf = unit => (typeof platoonLivingFighters === 'function' ? platoonLivingFighters(unit) : 0);
     const establishment = Math.max(establishmentOf(receiver), establishmentOf(donor));

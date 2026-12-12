@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.256 — разведывательные миссии и приказ «Наблюдение»
+// ⚡ BUILD-МАРКЕР: v13.257 — разведывательные миссии и приказ «Наблюдение»
 // ═══════════════════════════════════════════════════════════════════════
 // ⚡ v13.157: НОВАЯ РАЗВЕДКА (заменяет подсветку радиуса v13.018…v13.099)
 //
@@ -1659,7 +1659,7 @@ function reconPauseRoutePicking() {
     if (typeof redrawOperationalMap === 'function') { try { redrawOperationalMap(); } catch (e) {} }
     return true;
 }
-// ⚡ v13.256 (итерация 18, оп.п.1): КОМПАКТНЫЙ РЕЖИМ НАБОРА МАРШРУТА.
+// ⚡ v13.257 (итерация 18, оп.п.1): КОМПАКТНЫЙ РЕЖИМ НАБОРА МАРШРУТА.
 //    Пока игрок ставит точки кликами, полная панель с формой и списком миссий
 //    занимает экран и мешает видеть карту. Остаётся узкая плашка с текущим
 //    маршрутом и кнопками «Закончить набор» / «Отмена».
@@ -1679,7 +1679,7 @@ function reconResumeRoutePicking() {
     if (!reconDraft) return false;
     reconDraft.pickingRoute = true;
     renderReconPanel();
-    // ⚡ v13.256 (итерация 18, оп.п.1): на телефоне полная панель закрывает
+    // ⚡ v13.257 (итерация 18, оп.п.1): на телефоне полная панель закрывает
     //    половину карты — набор точек идёт с компактной плашкой внизу.
     reconSyncCompactPicker();
     return true;
@@ -1845,7 +1845,7 @@ function reconMissionsPanelHtml() {
 function renderReconPanel() {
     const panel = (typeof document !== 'undefined') ? document.getElementById('reconPanel') : null;
     if (!panel) return false;
-    // ⚡ v13.256 (оп.п.1): плашка набора точек всегда в согласии с reconDraft.
+    // ⚡ v13.257 (оп.п.1): плашка набора точек всегда в согласии с reconDraft.
     try { if (typeof reconSyncCompactPicker === 'function') reconSyncCompactPicker(); } catch (e) {}
     const c = reconCampaign();
     if (!c) return false;

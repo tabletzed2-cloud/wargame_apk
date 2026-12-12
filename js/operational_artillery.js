@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.256
+// ⚡ BUILD-МАРКЕР: v13.257
 // Оперативная артиллерия ИИ: смена позиции после залпа и планирование
 // навесного огня по гексам (видимые цели, память об огне, реестр
 // контактов). Вынесено из index.html (п.1 обзора: монолит): правила залпа,
@@ -8,7 +8,7 @@
 // глобальные имена с проверкой typeof — файл грузится после движка, но не
 // зависит от порядка объявлений внутри него.
 
-// ⚡ v13.256 (п.1 обзора, монолит): номер хода читается из кампании, а не из
+// ⚡ v13.257 (п.1 обзора, монолит): номер хода читается из кампании, а не из
 // глобальной переменной движка: файл должен работать без неё.
 function operationalArtilleryTurn() {
     const camp = (typeof appData !== 'undefined' && appData && appData.campaign) || null;
@@ -22,7 +22,7 @@ function operationalAIRepositionEnemyArtillery(art, targets, grid) {
     const range = (typeof operationalHexFireRange === 'function') ? operationalHexFireRange(art) : 10;
     const currentTurn = Number(appData.campaign.currentTurn) || 1;
     const streak = Number(art.enemyAIFireStreak) || 0;
-    // ⚡ v13.256 (п.3): батарея меняет позицию не только по счётчику залпов.
+    // ⚡ v13.257 (п.3): батарея меняет позицию не только по счётчику залпов.
     //    Достаточно того, что её РАСКРЫЛИ и она под обстрелом/под наблюдением:
     //    «поработал несколько ходов — сменил гекс» против контрбатарейной борьбы.
     const ownKey = `${Number(art.col)},${Number(art.row)}`;
@@ -96,7 +96,7 @@ function planEnemyArtilleryFire() {
     (plan.route || []).concat(plan.objectives || [], plan.followUpTargets || []).forEach(point => {
         if (Array.isArray(point) && point.length >= 2) strategicHexes.push({ col: Number(point[0]), row: Number(point[1]) });
     });
-    // ⚡ v13.256: приоритетные гексы обстрела берутся из целей сценария для
+    // ⚡ v13.257: приоритетные гексы обстрела берутся из целей сценария для
     //    фракции ИИ, а не из констант карты «Валенсия».
     if (typeof operationalAIScenarioObjectiveHexes === 'function') {
         try {
@@ -110,7 +110,7 @@ function planEnemyArtilleryFire() {
         hexGroups.get(key).push(unit);
     });
     const fireHexes = new Set();
-    // ⚡ v13.256: контрбатарейные цели из памяти об огне игрока.
+    // ⚡ v13.257: контрбатарейные цели из памяти об огне игрока.
     const remembered = (typeof enemyAIFireMemoryHexes === 'function') ? enemyAIFireMemoryHexes(OP_FIRE_MEMORY_TURNS) : [];
     let planned = 0;
     (campaign.enemyOpUnits || []).forEach(art => {
@@ -131,11 +131,11 @@ function planEnemyArtilleryFire() {
             const score = clusterValue + strategicValue + unitValue - distance * 0.2;
             return { key, col, row, group, distance, score };
         }).filter(Boolean).sort((a, b) => b.score - a.score || a.distance - b.distance);
-        // ⚡ v13.256: контрбатарейные цели из памяти об огне игрока. Гекс, с
+        // ⚡ v13.257: контрбатарейные цели из памяти об огне игрока. Гекс, с
         //    которого недавно стреляли, остаётся подозрительной огневой
         //    точкой даже после того, как отряд ушёл в тень.
         const bestVisible = candidates[0] ? candidates[0].score : -Infinity;
-        // ⚡ v13.256 (п.3): контакты, потерянные из виду, тоже остаются целями для
+        // ⚡ v13.257 (п.3): контакты, потерянные из виду, тоже остаются целями для
         //    навесного огня: это не стрельба «по невидимому отряду», а обстрел
         //    места, где противника видели недавно. Урон по-прежнему получают
         //    только обнаруженные отряды (resolveOperationalAreaFire фильтрует detected === true).
@@ -169,7 +169,7 @@ function planEnemyArtilleryFire() {
         const cell = grid[chosen.key];
         fireHexes.add(chosen.key);
         if (typeof addOperationalArtilleryNoise === 'function') addOperationalArtilleryNoise(art, undefined, 'player');
-        // ⚡ v13.256: батарея больше не «пропадает» после залпа принудительно.
+        // ⚡ v13.257: батарея больше не «пропадает» после залпа принудительно.
         //    Непрямой огонь даёт анонимные маркеры шума, а точное раскрытие
         //    считает обычная проверка обнаружения (наблюдатель, БПЛА, разведка).
         //    Игрок, который засёк батарею, получает право на контрбатарейный удар —
@@ -181,7 +181,7 @@ function planEnemyArtilleryFire() {
         art.enemyAIFireStreak = Number(art.enemyAILastFireTurn) === Number(turn) - 1
             ? (Number(art.enemyAIFireStreak) || 0) + 1 : 1;
         art.enemyAILastFireTurn = Number(turn);
-        // ⚡ v13.256 (п.2): паритет с игроком. Батарея ИИ после залпа проходит
+        // ⚡ v13.257 (п.2): паритет с игроком. Батарея ИИ после залпа проходит
         //    ТУ ЖЕ проверку обнаружения, что и своя артиллерия
         //    (opCheckUnitDetection, fireType:'indirect'): обезличенные маркеры
         //    «Шум» достаются другой стороне, а точное раскрытие считает обычная

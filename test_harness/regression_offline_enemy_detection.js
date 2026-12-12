@@ -109,7 +109,7 @@ for (const online of [false, true]) {
     }
   };
   vm.createContext(context);
-  // ⚡ v13.256 (п.1 обзора): перепроверка обнаружения вынесена
+  // ⚡ v13.257 (п.1 обзора): перепроверка обнаружения вынесена
   // в js/operational_memory.js.
   extractFunction(fs.readFileSync(path.join(ROOT, 'js/operational_memory.js'), 'utf8'),
     'refreshOfflineEnemyDetectionAfterAI', context);

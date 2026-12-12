@@ -31,7 +31,7 @@ function loadFunction(source, name, context) {
   vm.createContext(ctx);
   loadFunction(opAI, 'operationalAIBattleEntry', ctx);
   const out = vm.runInContext("operationalAIBattleEntry({col:5,row:4,prevCol:6,prevRow:4,movedThisTurn:true})", ctx);
-  // ⚡ v13.256 (итерация 9): в варианты входа добавлен battleMode
+  // ⚡ v13.257 (итерация 9): в варианты входа добавлен battleMode
   //    (оперативная доктрина). Без доктрины — обычный бой.
   assert.deepEqual(JSON.parse(JSON.stringify(out)), { entry: { attackerSide: 'enemy', entryDir: 'E', source: 'offline-ai', battleMode: 'normal' } });
 }

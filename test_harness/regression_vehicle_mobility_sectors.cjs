@@ -60,7 +60,7 @@ s.run('appData.map.grid["3,2"].level = 1');
 assert.equal(s.evalCtx('getMovementCost(gun, "2,2", "3,2", false, 8)'), 8);
 s.run('appData.map.grid["3,2"].level = 0; gun.fighters[2].hp = 0');
 assert.equal(s.evalCtx('getMovementCost(gun, "2,2", "3,2", false, 8)'), Infinity);
-// ⚡ v13.256 (итерация 18, такт.п.6): один боец у орудия — ПТО считается уничтоженным:
+// ⚡ v13.257 (итерация 18, такт.п.6): один боец у орудия — ПТО считается уничтоженным:
 //    орудие брошено, выживший выделяется пехотинцем, стрелять из орудия больше некому.
 s.run('gun.fighters[0].hp = 3; gun.fighters[1].hp = 0; gun.fighters[2].hp = 0; gun.tacticalPtoAbandoned = false; appData.squads = [gun];');
 assert.equal(s.evalCtx('tacticalPtoCrewState(gun).crewCount'), 1, 'у орудия остался один боец');

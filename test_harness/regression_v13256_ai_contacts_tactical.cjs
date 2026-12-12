@@ -1,5 +1,5 @@
 'use strict';
-// ⚡ v13.256 (итерация 10, улучшение ИИ №5): тактическая память контактов.
+// ⚡ v13.257 (итерация 10, улучшение ИИ №5): тактическая память контактов.
 // Поведенческий тест: песочница грузит настоящий js/tactical_ai.js и настоящие
 // правила, проверяются решения функций, а не регулярки по тексту.
 //
@@ -299,7 +299,7 @@ test('сброс памяти очищает журнал (новый бой)', 
   assert.equal(registryOf(ctx).records['n:Пехота игрока'], undefined);
 });
 
-console.log(`\nv13.256 тактическая память контактов: ${pass} passed, ${failed.length} failed`);
+console.log(`\nv13.257 тактическая память контактов: ${pass} passed, ${failed.length} failed`);
 if (failed.length) {
   failed.forEach(line => console.error(' -', line));
   process.exitCode = 1;

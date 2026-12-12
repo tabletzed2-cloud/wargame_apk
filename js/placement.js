@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.256
+// ⚡ BUILD-МАРКЕР: v13.257
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
@@ -633,7 +633,7 @@ function standalonePlacementDropEnemy(idx, key) {
     return !!(enemy && (hex.enemySquadIds || []).includes(idx) && (enemy.hexPos = key.split(',').map(Number)));
 }
 
-// ⚡ v13.256 (итерация 18, оп.п.7): НА ЭТАПЕ РАССТАНОВКИ ОТРЯД МОЖНО
+// ⚡ v13.257 (итерация 18, оп.п.7): НА ЭТАПЕ РАССТАНОВКИ ОТРЯД МОЖНО
 //    ПРОСТО ВЫБРАТЬ нажатием: тап по гексу со своими теперь выбирает
 //    стоящий там отряд (раньше всегда клал туда следующий). Укладывать
 //    несколько отрядов в один гекс по-прежнему можно — отряд берут
@@ -723,7 +723,7 @@ function installBattlePlacementTray() {
         let idx, ambush=false, enemy=false, fromButton=false;
         // ⚡ v13.242: выбор оси сектора ДОТа — нажатие по карте уходит в handleHexAction, не в перетаскивание.
         if (event.target.id === 'gameMap' && typeof standaloneDotSectorPickActive === 'function' && standaloneDotSectorPickActive()) return;
-        // ⚡ v13.256 (оп.п.7): противник взят кнопкой «Разместить» — тап по гексу
+        // ⚡ v13.257 (оп.п.7): противник взят кнопкой «Разместить» — тап по гексу
         //    ставит именно его: не перетаскиваем и не переключаем выбор на стоящего в гексе.
         if (event.target.id === 'gameMap' && appData.map && appData.map.placementEnemyArmed && appData.map.mode === 'placeEnemy') return;
         // ⚡ v13.227: кнопку «📍» отряда противника из панели подготовки можно перетащить на карту
@@ -756,7 +756,7 @@ function installBattlePlacementTray() {
             } else return;
         }
         if (!Number.isInteger(idx)) return;
-        // ⚡ v13.256 (оп.п.7): короткий тап по значку в лотке — взять отряд в руку;
+        // ⚡ v13.257 (оп.п.7): короткий тап по значку в лотке — взять отряд в руку;
         //    тап по иконке на карте — выбрать стоящий там отряд.
         const fromChip = !!btn;
         // ⚡ v13.240: уже выбран другой отряд для расстановки — короткое нажатие по занятому
@@ -829,7 +829,7 @@ function installBattlePlacementTray() {
         }
         appData.map.placementSquadIdx = d.idx;
         const select = document.getElementById('squadToPlace');
-        // ⚡ v13.256 (оп.п.7): короткий тап по своей иконке на карте выбирает этот
+        // ⚡ v13.257 (оп.п.7): короткий тап по своей иконке на карте выбирает этот
         //    отряд (раньше тап по карте ничего не делал с иконкой и можно было только тащить).
         if (!d.moved && !d.fromChip) {
             const tapCanvas = document.getElementById('gameMap');

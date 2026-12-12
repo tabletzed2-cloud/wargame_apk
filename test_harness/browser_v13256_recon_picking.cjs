@@ -1,5 +1,5 @@
 'use strict';
-// ⚡ v13.256 (итерация 18, операционка п.1): меню разведки перекрывало экран, и клики
+// ⚡ v13.257 (итерация 18, операционка п.1): меню разведки перекрывало экран, и клики
 //   по карте не ставили точку маршрута. Проверяем поведением в реальном Chromium:
 //   • открытая панель «Разведка» на телефоне не сжимает карту до нуля (клик по центру
 //     карты ставит точку маршрута и в 390px, и за 760px);
@@ -76,11 +76,11 @@ const root = path.resolve(__dirname, '..');
       const kept = await page.evaluate(() => (reconDraft.route || []).length);
       if (!kept) throw new Error(`${viewport.width}px: маршрут потерялся при паузе набора`);
       await browser.close();
-      console.log(`PASS v13.256 ${viewport.width}px: панель разведки не сжимает карту, клик ставит точку, набор идёт в компактной плашке`);
+      console.log(`PASS v13.257 ${viewport.width}px: панель разведки не сжимает карту, клик ставит точку, набор идёт в компактной плашке`);
     }
     if (errors.length) throw new Error('ошибки страницы: ' + errors.join('; '));
   } catch (e) {
-    console.error('FAIL v13.256 recon picking:', e.message);
+    console.error('FAIL v13.257 recon picking:', e.message);
     process.exit(1);
   } finally {
     server.close();

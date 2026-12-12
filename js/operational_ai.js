@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.256
+// ⚡ BUILD-МАРКЕР: v13.257
 /* Single-player campaign AI. This script intentionally does nothing in online games. */
 function isOfflineCampaignAIEnabled() {
     const campaign = (typeof appData !== 'undefined' && appData) ? appData.campaign : null;
@@ -119,7 +119,7 @@ function operationalAIEnsureStrategy() {
     return campaign.enemyAIDoctrine;
 }
 
-// ⚡ v13.256 (п.3 обзора): РЕЕСТР КОНТАКТОВ ИИ.
+// ⚡ v13.257 (п.3 обзора): РЕЕСТР КОНТАКТОВ ИИ.
 //    Раньше противник «забывал» отряд игрока в тот же ход, как тот уходил в
 //    тень: оставалась только память об огне (гекс, откуда стреляли) и больше
 //    ничего. Теперь ИИ ведёт журнал известных контактов, как живой штаб:
@@ -251,7 +251,7 @@ function operationalAITargets() {
         (!obj.id || !campaign.objectiveProgress || !campaign.objectiveProgress.status || campaign.objectiveProgress.status[obj.id] !== 'completed'))
         .map(obj => ({ col: Number(obj.col), row: Number(obj.row), label: obj.label || 'цель кампании',
             objectiveId: obj.id, kind: obj.objectivePriority, objectiveType: obj.kind })) : [];
-    // ⚡ v13.256 (п.3): потерянные контакты — не цели для огня, а точки, куда
+    // ⚡ v13.257 (п.3): потерянные контакты — не цели для огня, а точки, куда
     //    имеет смысл сходить на проверку. Гексы, где противник виден сейчас,
     //    в список не попадают.
     const remembered = operationalAIKnownContactHexes()
@@ -263,12 +263,12 @@ function operationalAITargets() {
     return { enemies, visible, objectives, remembered };
 }
 
-// ⚡ v13.256: ОПЕРАТИВНАЯ ДОКТРИНА ИИ.
+// ⚡ v13.257: ОПЕРАТИВНАЯ ДОКТРИНА ИИ.
 //    Осторожное наступление = скрытность и раздельные маршруты: обход обнаруженных
 //    опорных точек, танки не входят в зону, накрытую огнём артиллерии/ПТО игрока.
 //    Решительное наступление = параллельные маршруты, соседние гексы, одновременный подход.
 //    Правила одинаковы для обеих сторон: это тактика, а не поблажка.
-// ⚡ v13.256 (итерация 15): ЖЁСТКИХ ЛИМИТОВ СТЕКА НЕТ.
+// ⚡ v13.257 (итерация 15): ЖЁСТКИХ ЛИМИТОВ СТЕКА НЕТ.
 //    На оборонительном гексе вполне могут стоять 1 ПТО, 1 ДОТ и 2 взвода пехоты —
 //    состав гекса важнее его числа. Запреты были искусственными и ломали игру:
 //    взвод не мог встать к своему ПТО, а БТР — к пункту сбора десанта.
@@ -296,7 +296,7 @@ function operationalAIDoctrineStance(doctrine) {
     };
 }
 
-// ⚡ v13.256 (п.2): БРОНЯ ИДЁТ ЗА ПЕХОТОЙ, ЕСЛИ ВПЕРЕДИ ПТО.
+// ⚡ v13.257 (п.2): БРОНЯ ИДЁТ ЗА ПЕХОТОЙ, ЕСЛИ ВПЕРЕДИ ПТО.
 //    Обнаруженные ПТО/танки игрока у цели — повод не гнать броню первой:
 //    она сопровождает ближайший пехотный взвод, идя на соседний гекс за ним.
 //    Если пехоты рядом нет, танк остаётся на месте до подавления (артиллерия
@@ -369,7 +369,7 @@ function operationalAIHexUnderPlayerGuns(col, row, opts) {
 }
 
 // Гекс пригоден для въезда с точки зрения доктрины.
-// ⚡ v13.256 (итерация 15): СКУЧЕННОСТЬ БОЛЬШЕ НЕ ЗАПРЕТ.
+// ⚡ v13.257 (итерация 15): СКУЧЕННОСТЬ БОЛЬШЕ НЕ ЗАПРЕТ.
 //    Проверка отвечает только на вопрос «убьёт ли здесь»: под залпом, в зоне ПТО или
 //    в свежем следе огня. Сколько своих уже стоит — это цена (риск залпа учтён
 //    в выборе цели), а не проходимость: запрет ломал оборону — нельзя встать
@@ -381,7 +381,7 @@ function operationalAIHexAcceptable(unit, col, row) {
     const armor = typeof isArmoredUnit === 'function' && isArmoredUnit(unit);
     // Броня не входит в зону ПТО/танков игрока, пехота в лесу/окопах — может.
     if (armor && operationalAIHexUnderPlayerGuns(col, row)) return { ok: false, reason: 'guns' };
-    // ⚡ v13.256: память об огне. Там, откуда игрок недавно стрелял (2 хода,
+    // ⚡ v13.257: память об огне. Там, откуда игрок недавно стрелял (2 хода,
     //    3 гекса), вероятна огневая точка — броня туда не суётся, если это не
     //    её собственный рубеж (позицию обороны она не оставляет).
     if (armor && typeof operationalAIHexNearRememberedFire === 'function' &&
@@ -389,7 +389,7 @@ function operationalAIHexAcceptable(unit, col, row) {
         const ownHex = `${Number(unit.col)},${Number(unit.row)}`;
         if (ownHex !== key) return { ok: false, reason: 'remembered-fire' };
     }
-    // ⚡ v13.256 (п.3): свежий потерянный контакт. Броня не въезжает на гекс,
+    // ⚡ v13.257 (п.3): свежий потерянный контакт. Броня не въезжает на гекс,
     //    где ход назад видели ПТО/танки: отряд мог залечь рядом. Это не чтение
     //    тумана: место запомнено, стоит ли там кто-то сейчас — неизвестно.
     if (armor && typeof operationalAIKnownContactHexes === 'function') {
@@ -558,7 +558,7 @@ function operationalAIPlanRouteTask(unit, doctrine) {
         label: `${doctrine.label}: этап ${step + 1}`, kind: 'plan', strategyTask: true } };
 }
 
-// ⚡ v13.256: ГАРНИЗОНЫ ОБОРОНЫ ИЗ ДАННЫХ СЦЕНАРИЯ.
+// ⚡ v13.257: ГАРНИЗОНЫ ОБОРОНЫ ИЗ ДАННЫХ СЦЕНАРИЯ.
 //    Раньше operationalAIStrategyTasks возвращал десять констант карты
 //    «Валенсия» (2,7 / 4,7 / 8,10 / 3,5 / 5,6 / 7,8 / 8,8 / 10,7). Теперь задачи
 //    строятся из CAMPAIGN_OBJECTIVE_DEFINITIONS своей фракции, из фактических
@@ -686,13 +686,13 @@ function operationalAIPlanAssignments(targets) {
             const importance = objective.kind === 'primary' ? 3 : 0;
             const garrisonAdjustment = alreadyHeld ? 2 : 0;
             const contactAdjustment = contestedByPlayer ? -4 : 0;
-            // ⚡ v13.256: не скучиваться. Свои на целевом гексе — сильный минус,
+            // ⚡ v13.257: не скучиваться. Свои на целевом гексе — сильный минус,
             //    на соседних — слабый: подход идёт соседними гексами, а не
             //    колонной в одну точку.
             const key = `${Number(objective.col)},${Number(objective.row)}`;
             const sameHex = operationalAIHexFriendlyCount(key, unit);
             const stance = operationalAIDoctrineStance(doctrine);
-            // ⚡ v13.256 (итерация 15): цена скученности мягкая и не отменяет задачу.
+            // ⚡ v13.257 (итерация 15): цена скученности мягкая и не отменяет задачу.
             //    Позиция (ПТО, ДОТ, два взвода) — нормально; штраф растёт только
             //    за плотные гексы (выше комфортного числа), и тогда идём соседним гексом.
             const stackedPenalty = sameHex <= stance.stackComfort ? sameHex * 2 : 6 + (sameHex - stance.stackComfort) * 10;
@@ -707,7 +707,7 @@ function operationalAIPlanAssignments(targets) {
             if (!best || score < best.score) best = { objective, route, score, planStep };
         };
         targets.objectives.forEach(objective => consider(objective, 0, null));
-        // ⚡ v13.256 (п.3): потерянный контакт — задача разведки. Штаб не
+        // ⚡ v13.257 (п.3): потерянный контакт — задача разведки. Штаб не
         //    стреляет по пустому гексу, а посылает туда разведку: если противник
         //    ушёл — точка закрыта, если стоит — он будет обнаружен и станет целью.
         //    Линейным взводам это низкий приоритет: они идут туда, только если своих задач нет.
@@ -742,7 +742,7 @@ function operationalAIPlanAssignments(targets) {
         const selectedIsRoute = !!(selected && routeTask && selected.objectiveId === routeTask.objective.objectiveId);
         const selectedIsGarrison = !!(selected && selected.strategyTask && String(selected.objectiveId).startsWith('garrison:'));
         const selectedIsReserve = !!(selected && selected.strategyTask && String(selected.objectiveId).startsWith('garrison:reserve_'));
-        // ⚡ v13.256: тип задачи берём из данных (taskKind), а не из имени гекса.
+        // ⚡ v13.257: тип задачи берём из данных (taskKind), а не из имени гекса.
         const selectedTaskKind = (selected && selected.taskKind) || '';
         const selectedIsScreen = selectedTaskKind === 'screen' || selectedTaskKind === 'reserve';
         let orderType = 'hold';
@@ -751,12 +751,12 @@ function operationalAIPlanAssignments(targets) {
             (Number(unit.col) === Number(selected.col) && Number(unit.row) === Number(selected.row) ? 'dig_in' : 'defend');
         else if (selected) orderType = targets.visible.some(enemy => enemy && !enemy.isDestroyed &&
             Number(enemy.col) === Number(selected.col) && Number(enemy.row) === Number(selected.row)) ? 'attack' : 'move';
-        // ⚡ v13.256 (п.2): разведка впереди наступления. Пока опорные точки
+        // ⚡ v13.257 (п.2): разведка впереди наступления. Пока опорные точки
         //    игрока не вскрыты, разведвзвод выдвигается первым (флаг
         //    reconAhead в задании): он вскрывает ПТО и ДОТы, а линейные взводы
         //    подтягиваются за ним. Тип приказа остаётся 'move' — исполнение
         //    идёт тем же маршем, меняется только порядок и приоритет.
-        //    v13.256 (п.3): если видимых целей нет, но есть потерянный контакт,
+        //    v13.257 (п.3): если видимых целей нет, но есть потерянный контакт,
     //    разведка идёт проверять именно его последнее известное место.
     const reconAhead = unitRole === 'recon' && !targets.visible.length && !!selected;
         const assignment = {
@@ -781,7 +781,7 @@ function operationalAIPlanAssignments(targets) {
             strategyId: doctrine ? doctrine.strategyId : null };
         assignments.push(unit.enemyAI);
     });
-    // ⚡ v13.256 (итерация 18, оп.п.3): БТР везёт десант к ЦЕЛИ ДЕСАНТА.
+    // ⚡ v13.257 (итерация 18, оп.п.3): БТР везёт десант к ЦЕЛИ ДЕСАНТА.
     //    Севший в машину взвод скрыт и в планировании не участвует, поэтому машина
     //    берёт его задачу на себя (цель известна из последнего плана взвода) — иначе десант
     //    едет туда, куда ехала бы машина без него.
@@ -828,7 +828,7 @@ function operationalAIPlanAssignments(targets) {
     return assignments;
 }
 
-// ⚡ v13.256 (итерация 18, оп.п.2): РАССРЕДОТОЧЕННЫЙ ПОДХОД К ЦЕЛИ.
+// ⚡ v13.257 (итерация 18, оп.п.2): РАССРЕДОТОЧЕННЫЙ ПОДХОД К ЦЕЛИ.
 //    Раньше все взводы брали один и тот же гекс цели и шли к нему одним
 //    маршрутом — в итоге до 9 взводов в одном гексе и атака с одной стороны. Теперь:
 //    • гекс цели берут, пока там есть место (не больше комфортного числа своих);
@@ -923,7 +923,7 @@ function operationalAIUnitCasualtyRatio(unit) {
     return initial > 0 ? Math.max(0, Math.min(1, 1 - living / initial)) : 0;
 }
 
-// ⚡ v13.256: ОБЩИЙ ОТХОД ДЛЯ ОБЕИХ ФРАКЦИЙ.
+// ⚡ v13.257: ОБЩИЙ ОТХОД ДЛЯ ОБЕИХ ФРАКЦИЙ.
 //    Раньше отход был привязан к фракции BeVe, доктрине beve_defense и
 //    жёстко заданному гексу 2,7, а маршрут брался из констант
 //    [[3,5],[4,5],[5,6],[4,7]]. Теперь:
@@ -1053,7 +1053,7 @@ function operationalAIAmmoAllowsShot(unit, target, distance) {
 }
 
 function operationalAIImproveDefensivePosition(unit, doctrine, visibleTargets) {
-    // ⚡ v13.256: окапывание доступно любой оборонительной доктрине любой
+    // ⚡ v13.257: окапывание доступно любой оборонительной доктрине любой
     //    фракции. Гекс заслона отличаем по типу задачи из данных (taskKind),
     //    а не по имени цели screen_2_7.
     const taskKind = String((unit.enemyAI && unit.enemyAI.planTarget && unit.enemyAI.planTarget.taskKind) || '');
@@ -1073,7 +1073,7 @@ function operationalAIImproveDefensivePosition(unit, doctrine, visibleTargets) {
     const cell = grid[key] || (grid[key] = { types: ['grass'], markers: [] });
     if (Array.isArray(cell)) grid[key] = { types: cell, markers: [] };
     if (!Array.isArray(grid[key].markers)) grid[key].markers = [];
-    // ⚡ v13.256 (п.3): не копать там, где только что видели противника. Если
+    // ⚡ v13.257 (п.3): не копать там, где только что видели противника. Если
     //    отряд ушёл только что или виден с гекса, работа под огнём погубит взвод.
     if ((visibleTargets || []).some(enemy => operationalAIUnitDistance(unit, enemy) <= 3)) return false;
     if (typeof operationalAIKnownContactHexes === 'function') {
@@ -1117,7 +1117,7 @@ function operationalAIIsValidEnemy(unit) {
         Number.isFinite(Number(unit.col)) && Number.isFinite(Number(unit.row)) && Number(unit.ap) > 0);
 }
 
-// ⚡ v13.256: огонь по готовности артиллерии ИИ — ровно те же ограничения, что
+// ⚡ v13.257: огонь по готовности артиллерии ИИ — ровно те же ограничения, что
 //    у игрока: только обнаруженные цели, только зона видимости (3 гекса),
 //    только прямая видимость, только при наличии снарядов. Дальний навесной
 //    огонь по гексу — отдельная артиллерийская фаза (planEnemyArtilleryFire).
@@ -1178,7 +1178,7 @@ function operationalAIArtilleryFire(unit, visibleTargets) {
 
 function operationalAIEngage(unit, visibleTargets) {
     if (!unit || unit.firedThisTurn || operationalUnitInTacticalBattle(unit)) return false;
-    // ⚡ v13.256: миномёты, САУ и орудия ИИ ведут огонь по готовности ПО ТЕМ ЖЕ
+    // ⚡ v13.257: миномёты, САУ и орудия ИИ ведут огонь по готовности ПО ТЕМ ЖЕ
     //    правилам, что и игрок: только по обнаруженным целям в зоне видимости
     //    (3 гекса), навесной огонь по гексу — отдельным приказом (см.
     //    planEnemyArtilleryFire). Одна реализация — одно правило для двух сторон.
@@ -1229,7 +1229,7 @@ function operationalAIEngage(unit, visibleTargets) {
     }
 }
 
-// ⚡ v13.256 (п.2): БРОНЯ НЕ ЗАДЕРЖИВАЕТСЯ ПОД ОГНЁМ.
+// ⚡ v13.257 (п.2): БРОНЯ НЕ ЗАДЕРЖИВАЕТСЯ ПОД ОГНЁМ.
 //    Если танк/БТР/бронеавтомобиль стоит на гексе, накрытом залпом игрока,
 //    или в прямой видимости его ПТО/танков, он снимается с гекса: короткий
 //    отход в безопасную точку в пределах ОД. Это не отступление из боя —
@@ -1243,7 +1243,7 @@ function operationalAIRepositionArmor(unit, grid) {
     const ownKey = `${Number(unit.col)},${Number(unit.row)}`;
     const shelled = operationalAIHexUnderPlayerFire(ownKey, grid);
     const underGuns = operationalAIHexUnderPlayerGuns(Number(unit.col), Number(unit.row), { range: OPERATIONAL_AI_ARMOR_STANDOFF + 1 });
-    // ⚡ v13.256: стоять там, откуда/куда недавно били — плохая идея для брони.
+    // ⚡ v13.257: стоять там, откуда/куда недавно били — плохая идея для брони.
     const rememberedFire = typeof operationalAIHexNearRememberedFire === 'function' &&
         operationalAIHexNearRememberedFire(Number(unit.col), Number(unit.row), 1, 2);
     if (!shelled && !underGuns && !rememberedFire) return false;
@@ -1259,12 +1259,12 @@ function operationalAIRepositionArmor(unit, grid) {
         if (operationalAIHexUnderPlayerGuns(col, row, { range: OPERATIONAL_AI_ARMOR_STANDOFF + 1 })) return null;
         if (typeof operationalAIHexNearRememberedFire === 'function' &&
             operationalAIHexNearRememberedFire(col, row, 1, 2)) return null;
-        // ⚡ v13.256 (п.3): и не вставать в свежий след ПТО/танков противника.
+        // ⚡ v13.257 (п.3): и не вставать в свежий след ПТО/танков противника.
         if (typeof operationalAIKnownContactHexes === 'function' &&
             operationalAIKnownContactHexes(1).some(contact => contact.state === 'lost' &&
                 (contact.armored || contact.role === 'anti_armor') &&
                 getOpHexDistance(contact.col, contact.row, col, row) <= 2)) return null;
-        // ⚡ v13.256 (итерация 15): скученность — не запрет, а цена (см. ниже crowd).
+        // ⚡ v13.257 (итерация 15): скученность — не запрет, а цена (см. ниже crowd).
         let route = [];
         try { route = getRouteToTarget(Number(unit.col), Number(unit.row), col, row, unit) || []; } catch (e) { return null; }
         if (!route.length) return null;
@@ -1311,7 +1311,7 @@ function operationalAIRepositionArmor(unit, grid) {
     return false;
 }
 
-// ⚡ v13.256 (итерация 18, оп.п.2): ПОЛОСЫ НА МАРШЕ.
+// ⚡ v13.257 (итерация 18, оп.п.2): ПОЛОСЫ НА МАРШЕ.
 //    Рассредоточенные гексы цели не помогают, если все взводы идут одним
 //    коридором: на марше они снова сбиваются в один гекс (8–9 взводов в одной точке).
 //    Если очередной гекс уже плотный, взвод шагает боком — на соседний гекс,
@@ -1351,7 +1351,7 @@ function operationalAIMarchSideStep(unit, step, destination) {
 function operationalAIMove(unit, route, options) {
     if (!route || !route.length || Number(unit.ap) <= 0 || isStaticOpUnit(unit)) return 0;
     const opts = options || {};
-    // ⚡ v13.256: приказ «движение» ИИ уважает ту же доктрину, что и выбор
+    // ⚡ v13.257: приказ «движение» ИИ уважает ту же доктрину, что и выбор
     //    цели: не более N взводов на гекс, не входить в накрытый залпом гекс,
     //    броня не подставляется под ПТО/танки игрока. Отступление (retreat)
     //    идёт без ограничения на скученность: уходить можно и к своим.
@@ -1361,7 +1361,7 @@ function operationalAIMove(unit, route, options) {
     let moved = 0;
     for (let index = 0; index < route.length; index++) {
         let hex = route[index];
-        // ⚡ v13.256 (итерация 18, оп.п.2): если гекс уже плотный — шаг в сторону,
+        // ⚡ v13.257 (итерация 18, оп.п.2): если гекс уже плотный — шаг в сторону,
         //    чтобы колонна не сбивалась в один гекс (и чтобы после бокового шага
         //    взвод вернулся на свой маршрут, а не пошёл по устаревшему).
         if (enforceDoctrine && index + 1 < route.length && marchDestination) {
@@ -1444,7 +1444,7 @@ function operationalAIBattleEntry(unit) {
             (appData && appData.campaign && appData.campaign.enemyOpUnits) || [],
             (appData && appData.campaign && appData.campaign.opUnits) || []);
     }
-    // ⚡ v13.256 (итерация 9): ОПЕРАТИВНАЯ ДОКТРИНА ЕДЕТ В ТАКТИКУ.
+    // ⚡ v13.257 (итерация 9): ОПЕРАТИВНАЯ ДОКТРИНА ЕДЕТ В ТАКТИКУ.
     //    Досих пор оперативный уровень различал осторожное и решительное
     //    наступление (operationalAIDoctrineStance), а тактика играла одинаково: enemyAIDoctrine
     //    в js/tactical_ai.js не читался вовсе. Теперь режим кладётся в варианты входа боя
@@ -1592,12 +1592,12 @@ function processOfflineCampaignAI() {
     const campaign = appData.campaign;
     if (typeof operationalAIProcessSupply==='function' && typeof supplyAssetCounts==='function') operationalAIProcessSupply();
     try { operationalAIEnsureEnemyCards(); } catch (e) { console.warn('Enemy AI card setup:', e && e.message); }
-    // ⚡ v13.256 (итерация 18, оп.п.4): сначала разведка — её доклады дают цели
+    // ⚡ v13.257 (итерация 18, оп.п.4): сначала разведка — её доклады дают цели
     //    для артиллерии и штурма в этом же ходу, а не следующим.
     try { operationalAIReconStep(campaign); } catch (e) { console.warn('Enemy AI recon:', e && e.message); }
     const transportHandled = operationalAIProcessBtrTransports();
     const targets = operationalAITargets();
-    // ⚡ v13.256 (п.3): журнал контактов обновляется каждый оперативный ход:
+    // ⚡ v13.257 (п.3): журнал контактов обновляется каждый оперативный ход:
     //    видимое записывается, потерянное помечается, старое вычищается.
     //    Планирование уже учитывает журнал в targets.remembered.
     try { operationalAIUpdateKnownContacts(targets); } catch (e) { console.warn('Enemy AI contacts:', e && e.message); }
@@ -1667,7 +1667,7 @@ function processOfflineCampaignAI() {
             }
             return;
         }
-        // ⚡ v13.256 (п.2): броня, стоящая под залпом или под прямым огнём ПТО,
+        // ⚡ v13.257 (п.2): броня, стоящая под залпом или под прямым огнём ПТО,
         //    сначала уходит с гекса, и только потом ведёт огонь/движение.
         if (operationalAIRepositionArmor(unit, campaign.opMapGrid)) { moved++; return; }
         if (operationalAIEngage(unit, targets.visible)) { fired++; return; }
@@ -1677,7 +1677,7 @@ function processOfflineCampaignAI() {
             if (operationalAIImproveDefensivePosition(unit, doctrine, targets.visible)) improved++;
             return;
         }
-        // ⚡ v13.256 (итерация 18, оп.п.2): взвод идёт не в тот же гекс цели, а на
+        // ⚡ v13.257 (итерация 18, оп.п.2): взвод идёт не в тот же гекс цели, а на
         //    своё место в окружении — подход с разных сторон, без стопки из девяти взводов.
         //    Выбранный гекс занимаем заранее, чтобы следующие взводы видели его занятым.
         const plannedKey = choice.destKey || `${Number(choice.target && choice.target.col)},${Number(choice.target && choice.target.row)}`;
@@ -1874,7 +1874,7 @@ function operationalAIPlaceJoinedEnemySquads(battle, squads) {
 
 // Rendezvous and boarding use the same saved links as player-operated BTRs.
 // Passengers leave the operational grid; no copy of their soldiers is created.
-// ⚡ v13.256 (итерация 18, оп.п.3): ВЫСАДКА ДЕСАНТА.
+// ⚡ v13.257 (итерация 18, оп.п.3): ВЫСАДКА ДЕСАНТА.
 //    БТР сажал взвод и никогда его не высаживал: десант оставался скрытым (hidden) до конца
 //    кампании, не участвовал в боях и не занимал целей. Теперь машина
 //    довозит десант до ударной дистанции от гекса, куда взвод шёл сам, и высаживает его:
@@ -1901,7 +1901,7 @@ function operationalAIDisembarkPassenger(carrier, passenger) {
     return true;
 }
 
-// ⚡ v13.256 (итерация 18, оп.п.4): РАЗВЕДКА ПРОТИВНИКА.
+// ⚡ v13.257 (итерация 18, оп.п.4): РАЗВЕДКА ПРОТИВНИКА.
 //    У игрока есть панель «Разведка» с миссиями, у ИИ её не было: разведвзвод
 //    шёл как линейный и никого не вскрывал. Теперь разведактив ИИ уходит с карты
 //    (hidden) и идёт по маршруту через точки, где игрок был виден или откуда
@@ -2057,12 +2057,12 @@ function operationalAIProcessBtrTransports() {
             (s.fighters || []).some(f => f && f.hp > 0)).length);
     const passengers = u => (u.squads || []).filter(s => s && !s.isDestroyed && (s.fighters || []).some(f => f && f.hp > 0));
     carriers.forEach(carrier => {
-        // ⚡ v13.256 (итерация 13): одна попытка подбора на машину за фазу, радиус по ОД.
+        // ⚡ v13.257 (итерация 13): одна попытка подбора на машину за фазу, радиус по ОД.
         //    С фиксированным радиусом 3 первый ближайший взвод забирал все шаги машины,
         //    и до остальных десантников она не доезжала никогда.
         //    Без ОД машина ещё может брать своих на своём гексе — поэтому ОД проверяются
         //    только в ветке подъезда.
-        // ⚡ v13.256 (итерация 18, оп.п.3): машина с десантом высаживает взвод у цели.
+        // ⚡ v13.257 (итерация 18, оп.п.3): машина с десантом высаживает взвод у цели.
         if (carrier.embarkedUnit || carrier.embarkedUnitId != null) {
             const passenger = carrier.embarkedUnit
                 ? units.find(u => u && u.name === carrier.embarkedUnit)
@@ -2089,7 +2089,7 @@ function operationalAIProcessBtrTransports() {
         const reach = Math.max(1, Math.floor(Number(carrier.ap) || 0)) * 3;
         const currentTurn = Number(c.currentTurn) || 1;
         const candidates = units.filter(u => living(u) && u !== carrier && !handled.has(u.name) &&
-            // ⚡ v13.256 (итерация 18, оп.п.3): только что высаженный взвод не сажается обратно.
+            // ⚡ v13.257 (итерация 18, оп.п.3): только что высаженный взвод не сажается обратно.
             !(Number(u.operationalBtrDeliveredTurn) > 0 && currentTurn - Number(u.operationalBtrDeliveredTurn) < 2) &&
             /infantry|btr_infantry|engineer|rifle/i.test(String(u.type || '')) &&
             !/БТР|BTR/i.test(u.name || '') && passengers(u).length > 0 && (typeof tacticalPackBtrPassengers === 'function' && tacticalPackBtrPassengers(passengers(u), seats(carrier))) &&
