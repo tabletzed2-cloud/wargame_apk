@@ -6927,6 +6927,8 @@ if (pickingTargetHex) {
     // ⚡ v13.147 (п.B): пунктирные стрелки «кто по кому стрелял» — по снимку
     //    обстрелов прошлого хода (свои — красные, по нам — синие).
     try { drawOperationalShotLines(ctx, size); } catch (e) { console.warn('shot lines:', e.message); }
+    // ⚡ v13.256 (тактика п.7): идущий обстрел гекса виден рамкой и счётчиком снарядов.
+    try { drawOperationalArtyPendingHexes(ctx, size); } catch (e) { console.warn('op arty pending:', e.message); }
 
     // ⚡ v13.147: перерезанные пути (✂️) и замкнутые кольца окружения вокруг врага.
     try { drawOperationalCutPaths(ctx, size); } catch (e) { console.warn('cut paths:', e.message); }
@@ -23090,7 +23092,10 @@ function renderActiveCardButtons() {
     const pendingArty = tacticalArtilleryPendingCalls();
     pendingArty.forEach(call => {
       const left = Math.max(0, Number(call.arriveTurn) - (Number.isFinite(Number(currentTurn)) ? Number(currentTurn) : 1));
-      specialHtml += `<div style="margin-top:4px; color:#f1c40f; font-size:0.85rem;">⏳ Артналёт «${call.batteryName}» по гексу ${call.targetHex}: ${left > 0 ? `придёт через ${left} ${left === 1 ? 'ход' : 'хода'}` : 'придёт в этом ходу'} (${call.shells} снарядов)</div>`;
+      // ⚡ v13.256 (тактика п.7): в панели видно и цель, и обратный отсчёт, и
+      //    сколько снарядов придёт — на карте этот гекс обведён рамкой.
+      void left;
+      specialHtml += `<div style="margin-top:4px; color:#f1c40f; font-size:0.85rem;">⏳ Артналёт «${call.batteryName}» по гексу ${call.targetHex}: ${artilleryCountdownLabel(call, currentTurn)} (${call.shells} снарядов) — гекс обведён рамкой на карте</div>`;
     });
   }
   // Осветительная ракета противника (если активирована "Ночь")
@@ -23890,6 +23895,203 @@ function tacticalEnemyStalemateUpdate(stats) {
     return holder.tacticalStalematePhases;
 }
 
+// ⚡ v13.256 (тактика п.7): ЗАПРОС АРТНАЛЁТА БЫЛ НЕПОНЯТЕН — нужна видимая
+//    анимация идущего обстрела гекса. Правило одно на две карты: заявка живёт
+//    в pendingArtilleryTactical / pendingArtilleryOperational и несёт гекс,
+//    число снарядов и ход, когда залп придёт.
+//    ▓ на тактической карте заявка рисуется рамкой с обратным отсчётом,
+//    ▓ при разборе гекс вспыхивает по одному снаряду (artyImpactFlashes),
+//    ▓ на оперативной карте метка обстрела areaFire рисуется с рамкой и «💥 N».
+const TACTICAL_ARTY_IMPACT_FLASH_MS = 900;
+function tacticalArtilleryPendingCallList() {
+  const battle = (typeof tacticalArtilleryRecord === 'function') ? tacticalArtilleryRecord() : null;
+  if (!battle || !Array.isArray(battle.pendingArtillery)) return [];
+  return battle.pendingArtillery.filter(call => call && !call.resolved);
+}
+// Подпись «придёт через N» для кнопки/журнала. turnBased = оперативные ходы.
+function artilleryCountdownLabel(call, turnNow) {
+  if (!call) return '';
+  const now = Number.isFinite(Number(turnNow)) ? Number(turnNow) : 1;
+  const left = Math.max(0, Number(call.arriveTurn) - now);
+  return left > 0 ? `через ${left} ${left === 1 ? 'ход' : 'хода'}` : 'в этом ходу';
+}
+function tacticalRegisterArtyFlash(hexKey, side, count) {
+  const map = appData && appData.map;
+  if (!map) return null;
+  if (!Array.isArray(map.artyImpactFlashes)) map.artyImpactFlashes = [];
+  const entry = { hexKey: String(hexKey), side: String(side || 'player'),
+    count: Math.max(1, Math.floor(Number(count) || 1)), until: Date.now() + TACTICAL_ARTY_IMPACT_FLASH_MS };
+  map.artyImpactFlashes.push(entry);
+  if (typeof redrawMap === 'function') { try { redrawMap(); } catch (e) {} }
+  if (typeof setTimeout === 'function') {
+    try {
+      setTimeout(() => {
+        const live = appData && appData.map;
+        if (!live || !Array.isArray(live.artyImpactFlashes)) return;
+        live.artyImpactFlashes = live.artyImpactFlashes.filter(item => item && item.until > Date.now());
+        if (typeof redrawMap === 'function') { try { redrawMap(); } catch (e) {} }
+      }, TACTICAL_ARTY_IMPACT_FLASH_MS + 60);
+    } catch (e) {}
+  }
+  return entry;
+}
+// Рамка идущего налёта: жёлтый пунктир + обратный отсчёт; вспышка — красная заливка.
+function drawTacticalArtyPendingHexes(ctx, size) {
+  const map = appData && appData.map;
+  if (!ctx || !map || !map.grid) return;
+  const centers = map.centers || [];
+  const centerFor = key => centers.find(item => item.key === key);
+  const hexPath = (x, y) => {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const angle = Math.PI / 180 * (60 * i - 30);
+      const xi = x + size * Math.cos(angle), yi = y + size * Math.sin(angle);
+      if (i === 0) ctx.moveTo(xi, yi); else ctx.lineTo(xi, yi);
+    }
+    ctx.closePath();
+  };
+  // Вспышки (уже пришедшие снаряды) — поверх всего, что рисуется ниже.
+  const flashes = Array.isArray(map.artyImpactFlashes) ? map.artyImpactFlashes : [];
+  const now = Date.now();
+  flashes.filter(item => item && item.until > now).forEach(item => {
+    const center = centerFor(String(item.hexKey));
+    if (!center) return;
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    hexPath(center.x, center.y);
+    ctx.fillStyle = '#ff5722';
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = Math.max(2, size * 0.07);
+    // Своя артиллерия — жёлтая рамка вспышки, залп противника — красная.
+    const flashSide = String(item.side || 'player');
+    ctx.strokeStyle = flashSide === 'enemy' ? '#ff5252' : '#ffd54f';
+    ctx.stroke();
+    ctx.font = `bold ${Math.round(size * 0.62)}px Arial`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff';
+    ctx.fillText('💥', center.x, center.y);
+    if (Number(item.count) > 1) {
+      ctx.font = `bold ${Math.round(size * 0.34)}px Arial`;
+      ctx.fillStyle = '#ffd54f';
+      ctx.fillText(`×${Number(item.count)}`, center.x, center.y + size * 0.42);
+    }
+    ctx.restore();
+  });
+  let pending = [];
+  try { pending = tacticalArtilleryPendingCallList(); } catch (e) { pending = []; }
+  if (!pending.length) return;
+  const turnNow = Number.isFinite(Number(currentTurn)) ? Number(currentTurn) : 1;
+  pending.forEach(call => {
+    const center = centerFor(String(call.targetHex));
+    if (!center) return;
+    const left = Math.max(0, Number(call.arriveTurn) - turnNow);
+    const enemyCall = String(call.side || 'player') === 'enemy';
+    ctx.save();
+    ctx.globalAlpha = 0.22;
+    hexPath(center.x, center.y);
+    ctx.fillStyle = '#f1c40f';
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = Math.max(2, size * 0.06);
+    ctx.setLineDash([Math.max(5, size * 0.16), Math.max(4, size * 0.1)]);
+    ctx.strokeStyle = enemyCall ? '#ff5252' : '#f1c40f';
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Плашка над гексом — не перекрывает иконку отряда.
+    const label = `🎯 ${enemyCall ? 'Обстрел' : 'Артналёт'} ${left > 0 ? `через ${left}` : 'сейчас'}`;
+    ctx.font = `bold ${Math.round(size * 0.3)}px Arial`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const w = ctx.measureText(label).width + size * 0.3;
+    const bx = center.x, by = center.y - size * 0.92;
+    ctx.fillStyle = 'rgba(20,20,20,0.85)';
+    ctx.fillRect(bx - w / 2, by - size * 0.19, w, size * 0.38);
+    ctx.strokeStyle = enemyCall ? '#ff5252' : '#f1c40f';
+    ctx.lineWidth = Math.max(1, size * 0.03);
+    ctx.strokeRect(bx - w / 2, by - size * 0.19, w, size * 0.38);
+    ctx.fillStyle = enemyCall ? '#ffab91' : '#ffe082';
+    ctx.fillText(label, bx, by);
+    ctx.restore();
+  });
+}
+// Та же заявка на оперативной карте: рамка метки areaFire вокруг гекса.
+function drawOperationalArtyPendingHexes(ctx, size) {
+  const camp = appData && appData.campaign;
+  const grid = camp && camp.opMapGrid;
+  if (!ctx || !grid) return;
+  const turnNow = Number(camp.currentTurn) || 1;
+  Object.keys(grid).forEach(key => {
+    const mark = grid[key] && grid[key].areaFire;
+    if (!mark) return;
+    const [col, row] = key.split(',').map(Number);
+    if (!Number.isFinite(col) || !Number.isFinite(row)) return;
+    const x = col * Math.sqrt(3) * size + (row % 2) * Math.sqrt(3) * size / 2 + Math.sqrt(3) * size / 2;
+    const y = row * 1.5 * size + size;
+    ctx.save();
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const a = Math.PI / 180 * (60 * k - 30);
+      const px = x + size * Math.cos(a), py = y + size * Math.sin(a);
+      if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.globalAlpha = 0.18;
+    ctx.fillStyle = '#ff7043';
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = Math.max(2, size * 0.05);
+    ctx.setLineDash([Math.max(5, size * 0.14), Math.max(4, size * 0.09)]);
+    ctx.strokeStyle = '#ff7043';
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const left = Math.max(0, (Number(mark.turn) || turnNow) + (Number(mark.turnsLeft) || 1) - turnNow);
+    const label = '💥 ' + (Number(mark.rounds) || 0) + (left > 1 ? ` · ${left} х.` : '');
+    ctx.font = `bold ${Math.round(size * 0.3)}px Arial`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const w = ctx.measureText(label).width + size * 0.24;
+    ctx.fillStyle = 'rgba(20,20,20,0.82)';
+    ctx.fillRect(x - w / 2, y - size * 0.34, w, size * 0.36);
+    ctx.fillStyle = '#ffab91';
+    ctx.fillText(label, x, y - size * 0.16);
+    ctx.restore();
+  });
+  // Заявки, переданные по рации из идущих тактических боёв: их гекс на
+  // тактической карте не совпадает с оперативным, поэтому отмечаем гекс боя.
+  const battles = (camp && Array.isArray(camp.activeBattles)) ? camp.activeBattles : [];
+  battles.forEach(battle => {
+    const pending = (battle && Array.isArray(battle.pendingArtillery))
+      ? battle.pendingArtillery.filter(call => call && !call.resolved) : [];
+    if (!pending.length || !battle.hexKey) return;
+    const [col, row] = String(battle.hexKey).split(',').map(Number);
+    if (!Number.isFinite(col) || !Number.isFinite(row)) return;
+    const x = col * Math.sqrt(3) * size + (row % 2) * Math.sqrt(3) * size / 2 + Math.sqrt(3) * size / 2;
+    const y = row * 1.5 * size + size;
+    const shells = pending.reduce((sum, call) => sum + (Number(call.shells) || 0), 0);
+    const soonest = pending.reduce((min, call) => Math.min(min, Number(call.arriveTurn) || turnNow), Infinity);
+    const left = Math.max(0, soonest - turnNow);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x + size * 0.62, y - size * 0.62, size * 0.34, 0, 2 * Math.PI);
+    ctx.fillStyle = 'rgba(20,20,20,0.85)';
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, size * 0.04);
+    ctx.strokeStyle = '#f1c40f';
+    ctx.stroke();
+    ctx.font = `${Math.round(size * 0.36)}px Arial`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff';
+    ctx.fillText('📻', x + size * 0.62, y - size * 0.62);
+    ctx.font = `bold ${Math.round(size * 0.24)}px Arial`;
+    ctx.fillStyle = '#ffe082';
+    ctx.fillText(`${pending.length}×${shells}${left > 0 ? ` · ${left}х.` : ''}`, x + size * 1.25, y - size * 0.9);
+    ctx.restore();
+  });
+}
+
 // Вызывается в начале хода ИГРОКА: пришедшие налёты разбираются по очереди.
 function resolveTacticalArtilleryCalls() {
   const battle = tacticalArtilleryRecord();
@@ -23901,6 +24103,8 @@ function resolveTacticalArtilleryCalls() {
     // После передачи заявки налёт выполняется даже если наводчик выбыл
     // или связь с ним прервалась: команда уже принята батареей.
     tacticalArtilleryResolveCall(call, battle);
+    // ⚡ v13.256 (тактика п.7): гекс вспыхивает — видно, куда пришёл залп.
+    try { tacticalRegisterArtyFlash(call.targetHex, 'player', call.shells); } catch (e) {}
     call.resolved = true;
     resolved++;
   });
@@ -33070,6 +33274,8 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
       //    местности (террейн/бинокль) и зоны окружения врага.
       try { drawTrainingHighlights(ctx, size); } catch (e) { console.warn('training highlights:', e.message); }
       try { if (typeof drawTacticalAmmoRunners === 'function') drawTacticalAmmoRunners(ctx, size); } catch (e) {}
+      // ⚡ v13.256 (тактика п.7): рамка идущего артналёта и вспышки пришедших залпов.
+      try { drawTacticalArtyPendingHexes(ctx, size); } catch (e) { console.warn('arty pending:', e && e.message); }
       try { if (typeof renderPlacementPanel === 'function') renderPlacementPanel(); } catch (e) {}
       // v13.096: секторы выбора амбразуры — поверх ВСЕЙ карты, не под иконкой.
       if (appData.map.mode === 'hexEdit' && typeof hexEditorState !== 'undefined' && hexEditorState &&

@@ -10,6 +10,7 @@ const supplyCtx = {
   SUPPLY_POINT_MARKER: 'ammoPoint',
   supplyPointStateKey: side => side === 'enemy' ? 'autoSupplyKeysEnemy' : 'autoSupplyKeysPlayer',
   supplyPointOriginStateKey: side => side === 'enemy' ? 'supplyPointOriginsEnemy' : 'supplyPointOriginsPlayer',
+  supplyPointOriginKeyForSide: side => side === 'enemy' ? 'supplyPointOriginsByUnitEnemy' : 'supplyPointOriginsByUnitPlayer',
   isPlatoonHQBattleSquad: s => /Штаб взвода/i.test(s.name || '') && !/снабж/i.test(s.name || ''),
   log: () => {}
 };
