@@ -150,7 +150,42 @@ const root = path.resolve(__dirname, '..');
     assert.equal(statusProbe.newOrders, 0, 'onlineOnTurnStatusChanged не выдаёт приказов');
     assert.equal(statusProbe.newPlans, 0, 'onlineOnTurnStatusChanged не тикает автономию');
 
-    console.log('Online smoke PASS: тик в своём ходе, снапшоты autoCommand, зеркала нетронуты');
+    // 7) M2 онлайн: capture_sector → «Сектор захвачен» → автопереключение в
+    //    defend в своём ходу (тик меняется — О3 обязателен).
+    await page.evaluate(() => {
+      const hq = findParentCompany(appData.campaign.opUnits.find(u => u && Number(u.id) === 2));
+      hq.autoCommand.task = 'capture_sector';
+      hq.autoCommand.roe = 'engage';
+      hq.autoCommand.plan = {}; // конфиг изменился — первый тик отработает
+      window.__capLines = 0;
+      const origLog = window.log;
+      window.log = function (m) {
+        try { if (String(m).indexOf('Сектор захвачен') >= 0) window.__capLines++; } catch (e) {}
+        return origLog.apply(this, arguments);
+      };
+      ONLINE.match.turn = 2;
+      ONLINE.prevTurn = 1;
+      appData.campaign.currentTurn = 2;
+    });
+    const cap = await page.evaluate(() => {
+      let err = null;
+      try { onlineOnTurnChanged(); } catch (e) { err = e && e.message; }
+      const hq = findParentCompany(appData.campaign.opUnits.find(u => u && Number(u.id) === 2));
+      const zone = new Set(hq.autoCommand.hexes);
+      const onZone = [2, 3, 4].filter(id => {
+        const u = appData.campaign.opUnits[id];
+        return zone.has(`${u.col},${u.row}`);
+      }).length;
+      return { err, task: hq.autoCommand.task, capLines: window.__capLines, onZone,
+        enemyTouched: JSON.stringify((appData.campaign.enemyOpUnits || []).map(e => [e.col, e.row])) };
+    });
+    assert.equal(cap.err, null, 'онлайн-тикт захвата без исключений: ' + cap.err);
+    assert.equal(cap.onZone, 3, 'все взводы на гексах сектора до переключения');
+    assert.equal(cap.capLines, 1, '«Сектор захвачен → закрепление» ровно один раз (онлайн)');
+    assert.equal(cap.task, 'defend_zone', 'автопереключение в defend_zone в онлайн-тике');
+    assert.equal(cap.enemyTouched, '[[12,12]]', 'зеркало врага нетронуто');
+
+    console.log('Online smoke PASS: тик в своём ходе, снапшоты autoCommand, зеркала нетронуты, M2-захват онлайн');
   } finally {
     if (browser) await browser.close();
     server.close();

@@ -967,7 +967,14 @@
   // ⚡ v13.259 (P2): карточки-пресеты вместо выпадающего списка — все пять
   //    контрактов видно сразу, с обещанием в одну строку. Скрытый select
   //    остаётся носителем значения (совместимость со старой логикой).
-  function contactField(selected) {
+  function contactField(selected, opts) {
+    // ⚡ v13.261 (M2, §11): те же 5 карточек-контрактов используются для
+    //    РОЕ автономного управления (opts подставляет cmd/attr/field/label).
+    opts = opts || {};
+    const cmd = opts.cmd || 'behavior';
+    const attr = opts.attr || 'data-behavior';
+    const field = opts.field || 'behavior';
+    const label = opts.label || 'При встрече с врагом';
     const cur = selected || 'hold';
     const cards = [
       ['ignore', '🚶', 'Игнорировать', 'пройти без ответа на огонь'],
@@ -979,15 +986,15 @@
     const cardHtml = cards.map(function (c) {
       const v = c[0], ico = c[1], name = c[2], hint = c[3];
       const active = cur === v;
-      return `<button type="button" data-cmd="behavior" data-behavior="${v}" ` +
+      return `<button type="button" data-cmd="${cmd}" ${attr}="${v}" ` +
         `style="text-align:left; width:100%; background:${active ? '#3d3420' : '#2f2f2f'}; ` +
         `border:1px solid ${active ? '#f1c40f' : '#555'}; color:${active ? '#ffe9a8' : '#ddd'}; ` +
         `border-radius:4px; padding:4px 7px; font-size:.8rem; cursor:pointer;">` +
         `${ico} <b>${name}</b> <span style="opacity:.75;">— ${hint}</span></button>`;
     }).join('');
-    return `<div class="op-cmd-field">При встрече с врагом` +
+    return `<div class="op-cmd-field">${label}` +
       `<div style="display:flex; flex-direction:column; gap:3px; margin-top:3px;">${cardHtml}</div>` +
-      `<select data-draft-field="behavior" style="display:none;">${contactOptions(cur)}</select></div>`;
+      `<select data-draft-field="${field}" style="display:none;">${contactOptions(cur)}</select></div>`;
   }
   function timeField(value) {
     const displayedValue = value == null ? '' : value;
@@ -1221,8 +1228,24 @@
       companyWide: false,
       // ⚡ v13.260 (M1): автономное управление — резерв при штабе (0..2, О5)
       autoReserve: 0,
+      // ⚡ v13.261 (M2): задача и РОЕ автономии (ниже — префилл из autoCommand)
+      autoTask: 'defend_zone',
+      autoRoe: 'hold',
       specialAction: firstSpecial
     };
+    // ⚡ v13.261 (M2): повторное открытие панели — текущая конфигурация штаба.
+    if (category === 'autonomy' && picked.unit && picked.unit.autoCommand) {
+      const acPrev = picked.unit.autoCommand;
+      state.draft.autoTask = acPrev.task === 'capture_sector' ? 'capture_sector' : 'defend_zone';
+      state.draft.autoRoe = ['hold', 'engage', 'assault', 'ignore', 'avoid'].includes(acPrev.roe) ? acPrev.roe : 'hold';
+      state.draft.autoReserve = Math.max(0, Math.min(2, Number(acPrev.reserve) || 0));
+      if (Array.isArray(acPrev.hexes) && acPrev.hexes.length) {
+        state.draft.targetHexes = acPrev.hexes.map(k => {
+          const parts = String(k).split(',').map(Number);
+          return Number.isFinite(parts[0]) && Number.isFinite(parts[1]) ? { col: parts[0], row: parts[1] } : null;
+        }).filter(Boolean);
+      }
+    }
     state.menuPage = 'details';
     state.error = '';
     renderCommandMenu();
@@ -1414,15 +1437,47 @@
       const hqId = units().indexOf(unit);
       const status = (hqId >= 0 && typeof autoCommandStatusLine === 'function') ? autoCommandStatusLine(hqId) : null;
       if (status) body += `<div class="op-cmd-note">${esc(status)}</div>`;
-      body += `<div class="op-cmd-note"><b>🎯 Задача: закрепиться в зоне.</b> Штаб отдаёт подчинённым взводам приказ движения к гексам зоны; по прибытию — авто-окопы. Ручные приказы взводам имеют приоритет — менеджер их не трогает.</div>`;
-      body += `<div class="op-cmd-note">Гексы зоны: ${esc(routeLabel(draft.targetHexes))}</div>` +
-        pointPicker('Добавить гекс зоны', 'sector') +
-        `<button type="button" class="op-cmd-wide" data-cmd="clear-route">Очистить зону</button>`;
+      // ⚡ v13.261 (M2, §11): задача — карточки (захват сектора включён; occupy_line — M4).
+      const autoTasks = [
+        ['defend_zone', '🛡️', 'Закрепиться в зоне', 'занять гексы зоны и окопаться'],
+        ['capture_sector', '⚔️', 'Захватить сектор', 'взять назначенные гексы; контакт — по РОЕ']
+      ];
+      body += `<div class="op-cmd-field">Задача` +
+        `<div style="display:flex; flex-direction:column; gap:3px; margin-top:3px;">` +
+        autoTasks.map(t => {
+          const active = (draft.autoTask || 'defend_zone') === t[0];
+          return `<button type="button" data-cmd="autotask" data-autotask="${t[0]}" ` +
+            `style="text-align:left; width:100%; background:${active ? '#3d3420' : '#2f2f2f'}; ` +
+            `border:1px solid ${active ? '#f1c40f' : '#555'}; color:${active ? '#ffe9a8' : '#ddd'}; ` +
+            `border-radius:4px; padding:4px 7px; font-size:.8rem; cursor:pointer;">` +
+            `${t[1]} <b>${t[2]}</b> <span style="opacity:.75;">— ${t[3]}</span></button>`;
+        }).join('') +
+        `</div><select data-draft-field="autoTask" style="display:none;">` +
+        autoTasks.map(t => `<option value="${t[0]}"${(draft.autoTask || 'defend_zone') === t[0] ? ' selected' : ''}>${t[2]}</option>`).join('') +
+        `</select></div>`;
+      const isCapture = (draft.autoTask || 'defend_zone') === 'capture_sector';
+      body += `<div class="op-cmd-note">${isCapture
+        ? '<b>⚔️ Захват сектора:</b> штаб ведёт взводы к гексам сектора по РОЕ; когда все гексы заняты своими — «Сектор захвачен» и автопереключение в закрепление на тех же гексах (окопы бесплатны).'
+        : '<b>🛡️ Закрепиться в зоне:</b> штаб отдаёт подчинённым взводам приказ движения к гексам зоны; по прибытию — авто-окопы.'} Ручные приказы взводам имеют приоритет — менеджер их не трогает.</div>`;
+      // ⚡ v13.261 (M2, §11): РОЕ — те же 5 карточек-контрактов, что «При встрече с врагом».
+      body += contactField(draft.autoRoe, {
+        cmd: 'autoroe', attr: 'data-autoroe', field: 'autoroe',
+        label: isCapture ? 'РОЕ: подход к сектору и контакт' : 'РОЕ: контакт по дороге к зоне'
+      });
+      body += `<div class="op-cmd-note">Гексы ${isCapture ? 'сектора' : 'зоны'}: ${esc(routeLabel(draft.targetHexes))}</div>` +
+        pointPicker(isCapture ? 'Добавить гекс сектора' : 'Добавить гекс зоны', 'sector') +
+        `<button type="button" class="op-cmd-wide" data-cmd="clear-route">Очистить ${isCapture ? 'сектор' : 'зону'}</button>`;
       if (state.mapPick === 'sector') body += mapPickHint();
       body += `<label class="op-cmd-field">Резерв при штабе<select data-draft-field="autoReserve">` +
         [0, 1, 2].map(n => `<option value="${n}"${Number(draft.autoReserve || 0) === n ? ' selected' : ''}>${n} взвод(ов)</option>`).join('') +
         `</select></label>`;
-      body += `<div class="op-cmd-note">Резерв остаётся при штабе без приказа; остальные занимают ближайшие гексы зоны.</div>`;
+      body += `<div class="op-cmd-note">Резерв остаётся при штабе без приказа; остальные занимают ближайшие гексы ${isCapture ? 'сектора' : 'зоны'}.</div>`;
+      // ⚡ v13.261 (M2, §11): кнопка «Снять автономию» — только когда включена.
+      if (unit.autoCommand && unit.autoCommand.enabled) {
+        body += `<button type="button" class="op-cmd-wide" data-cmd="autonomy-disable" ` +
+          `style="background:#4a2f2f; border:1px solid #c0392b; color:#ffb3ab; margin-top:6px;">✋ Снять автономию</button>` +
+          `<div class="op-cmd-note">Все авто-приказы отменятся, взводы переходят под ручное управление.</div>`;
+      }
     }
 
     const arrivalPreview = renderDraftConsequences(unit, draft);
@@ -1630,6 +1685,9 @@
     else if (field === 'companyWide') draft.companyWide = !!value;
     // ⚡ v13.260 (M1): резерв при штабе — 0..2 (О5)
     else if (field === 'autoReserve') draft.autoReserve = Math.max(0, Math.min(2, Number(value) || 0));
+    // ⚡ v13.261 (M2): задача и РОЕ автономии
+    else if (field === 'autoTask') draft.autoTask = value === 'capture_sector' ? 'capture_sector' : 'defend_zone';
+    else if (field === 'autoroe') draft.autoRoe = ['hold', 'engage', 'assault', 'ignore', 'avoid'].includes(value) ? value : 'hold';
     else if (field === 'targetDistance') draft.targetDistance = Math.max(1, Math.min(10, Number(value) || 3));
     else if (field === 'time') draft.time = value;
     else if (field === 'behavior') draft.behavior = value;
@@ -2293,12 +2351,15 @@
       const zoneHexes = (state.draft.targetHexes || []).map(p => p && typeof p === 'object' ? `${p.col},${p.row}` : String(p)).filter(Boolean);
       if (!zoneHexes.length) throw new Error('Отметьте хотя бы один гекс зоны на карте.');
       const reserve = Math.max(0, Math.min(2, Number(state.draft.autoReserve) || 0));
+      // ⚡ v13.261 (M2): задача и РОЕ выбираются игроком (по умолчанию — defend/hold).
+      const acTask = state.draft.autoTask === 'capture_sector' ? 'capture_sector' : 'defend_zone';
+      const acRoe = ['hold', 'engage', 'assault', 'ignore', 'avoid'].includes(state.draft.autoRoe) ? state.draft.autoRoe : 'hold';
       const prev = picked.unit.autoCommand || {};
       picked.unit.autoCommand = {
         enabled: true,
-        task: 'defend_zone',
+        task: acTask,
         hexes: zoneHexes,
-        roe: prev.roe || 'hold',
+        roe: acRoe,
         reserve: reserve,
         reserveUnitId: null,
         attachments: prev.attachments || [],
@@ -2306,9 +2367,10 @@
         plan: prev.plan || {},
         log: []
       };
-      setMapMessage(`🤖 Автономное управление включено: закрепиться в зоне (${zoneHexes.length} гекс(ов)), резерв ${reserve}. Взводы получат приказы в начале следующего хода.`, '#27ae60');
+      const taskWord = acTask === 'capture_sector' ? 'захват сектора' : 'закрепиться в зоне';
+      setMapMessage(`🤖 Автономное управление включено: ${taskWord} (${zoneHexes.length} гекс(ов)), РОЕ «${acRoe}», резерв ${reserve}. Взводы получат приказы в начале следующего хода.`, '#27ae60');
       try {
-        if (typeof log === 'function') log(`🤖 Штаб роты «${picked.unit.name}»: автономия ВКЛ — закрепиться в зоне (${zoneHexes.length} гекс(ов)), резерв ${reserve}.`);
+        if (typeof log === 'function') log(`🤖 Штаб роты «${picked.unit.name}»: автономия ВКЛ — ${taskWord} (${zoneHexes.length} гекс(ов)), РОЕ «${acRoe}», резерв ${reserve}.`);
       } catch (e) {}
       try { if (typeof saveData === 'function') saveData(); } catch (e) {}
       try { if (typeof redrawOperationalMap === 'function') redrawOperationalMap(); } catch (e) {}
@@ -2420,6 +2482,31 @@
     if (action === 'behavior') {
       if (state.draft) state.draft.behavior = button.getAttribute('data-behavior') || 'hold';
       renderCommandMenu();
+      return;
+    }
+    // ⚡ v13.261 (M2): карточки задачи и РОЕ в панели автономии
+    if (action === 'autotask') {
+      if (state.draft) state.draft.autoTask = button.getAttribute('data-autotask') === 'capture_sector' ? 'capture_sector' : 'defend_zone';
+      state.error = '';
+      renderCommandMenu();
+      return;
+    }
+    if (action === 'autoroe') {
+      if (state.draft) state.draft.autoRoe = button.getAttribute('data-autoroe') || 'hold';
+      state.error = '';
+      renderCommandMenu();
+      return;
+    }
+    if (action === 'autonomy-disable') {
+      const pickedDisable = selectedUnit();
+      if (pickedDisable.unit && pickedDisable.unit.type === 'company_hq') {
+        try {
+          if (typeof opAutoCommandDisable === 'function') opAutoCommandDisable(units().indexOf(pickedDisable.unit));
+        } catch (e) { state.error = e.message || 'Не удалось снять автономию.'; }
+      }
+      closeCommandMenu(true);
+      try { if (typeof saveData === 'function') saveData(); } catch (e) {}
+      try { if (typeof redrawOperationalMap === 'function') redrawOperationalMap(); } catch (e) {}
       return;
     }
     if (action === 'fire-kind') { startFireKind(button.getAttribute('data-kind')); return; }

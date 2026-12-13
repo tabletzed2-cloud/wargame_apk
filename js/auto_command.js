@@ -1,6 +1,8 @@
-// ⚡ BUILD-МАРКЕР: v13.259 — autonomous company command manager (M1 defend_zone).
+// ⚡ BUILD-МАРКЕР: v13.259 — autonomous company command manager (M1 defend_zone, M2 capture_sector).
 // ============================================================================
-// ТЗ: docs/AUTO_COMMAND_COMPANY_SPEC.md (v2). M1 — менеджер defend_zone.
+// ТЗ: docs/AUTO_COMMAND_COMPANY_SPEC.md (v2). M1 — менеджер defend_zone;
+// M2 — задача capture_sector, РОЕ (5 контрактов), автопереключение
+// «Сектор захвачен → закрепление» (§6.2) и кнопка «Снять автономию» (§11).
 //
 // Ключевой принцип (§3): бот — «игрок-заместитель» ТОЛЬКО на уровне выдачи
 // приказов. Он выпускает те же приказы через тот же конвейер
@@ -65,10 +67,12 @@ function autoCommandHasManualOrder(unitId) {
 }
 
 // Активный авто-ПРИКАЗ ДВИЖЕНИЯ взвода (для issue-on-change: свой ли это гекс).
+// Учитывает relay-путь: при отсутствии рации приказ едет company_order'ом
+// (orderType 'move', статус pending/active) — его нельзя терять, иначе каждый
+// тик отменял и переиздавал бы приказ, пока ретрансляция в пути (спам).
 function autoCommandActiveAutoMove(unitId) {
   return autoCommandOrdersFor(unitId).auto.find(o =>
-    (o.type === 'move' || o.orderType === 'move') &&
-    String(o.status || '').toLowerCase() === 'active') || null;
+    (o.type === 'move' || o.orderType === 'move')) || null;
 }
 
 function autoCommandOrderTargetHex(order) {
@@ -138,6 +142,7 @@ function evaluateAutoCommand(hq, hqId) {
   const plan = { assignments: {}, reserve: [], skips: {}, stateHash: '' };
   if (!hq || !hq.autoCommand || !hq.autoCommand.enabled) return plan;
   const ac = hq.autoCommand;
+  plan.task = ac.task || 'defend_zone';
   const units = (appData && appData.campaign && appData.campaign.opUnits) || [];
   const zone = (Array.isArray(ac.hexes) ? ac.hexes : []).map(String);
   const zoneSet = new Set(zone);
@@ -153,6 +158,8 @@ function evaluateAutoCommand(hq, hqId) {
 
   const hqKey = (hq.col != null && hq.row != null) ? `${hq.col},${hq.row}` : null;
   const memberIds = autoCommandSubordinates(hqId);
+  // Для окопов под гексом (§6.2.3 «окопы — free»): не копаем под врагом.
+  plan.enemyKeys = enemyKeys;
 
   // 1. Фильтры доступности/override (§9): noAuto, бой, ручной приказ.
   const eligible = [];
@@ -178,21 +185,45 @@ function evaluateAutoCommand(hq, hqId) {
   reserve.forEach(id => { plan.skips[id] = 'reserve'; });
   const movers = withPos.slice(reserveCount);
 
-  // 3. Жадное назначение: ближайший гекс зоны, не занятый обнаруженным врагом.
-  //    Лимита стакинга нет (О2) — «свой» гекс не считается занятым.
-  const freeZone = zone.filter(key => !enemyKeys.has(key));
+  // 3. Назначения (§6.1/§6.2):
+  //    defend/occupy — жадный «ближайший свободный» (гекс с обнаруженным врагом
+  //    исключён, M1-правило); лимита стакинга нет (О2).
+  //    capture_sector — целевые ВСЕ гексы сектора (§6.2.4: занятый врагом гекс
+  //    тоже назначается — контакт решает РОЕ-контракт приказа); гекс, где уже
+  //    стоят СВОИ, из кандидатов исключается — каждый занимает свой гекс,
+  //    иначе сектор никогда не «захвачен». Стоящий на своём гексе взвод
+  //    привязывается к нему (на гексе → окопы, без перевыдачи движения).
+  const isCapture = ac.task === 'capture_sector';
+  const ownOnZone = new Set();
+  memberIds.forEach(id => {
+    const u = units[id];
+    if (!u || u.isDestroyed || u.hidden || u.col == null || u.row == null) return;
+    const key = `${u.col},${u.row}`;
+    if (zoneSet.has(key)) ownOnZone.add(key);
+  });
+  const candidates = (isCapture ? zone.filter(key => !ownOnZone.has(key))
+    : zone.filter(key => !enemyKeys.has(key)));
   movers.forEach(id => {
     const u = units[id];
-    if (!freeZone.length) { plan.skips[id] = zone.length ? 'zoneBlocked' : 'nozone'; return; }
+    const ownKey = `${u.col},${u.row}`;
+    if (isCapture && zoneSet.has(ownKey) && ownOnZone.has(ownKey)) {
+      plan.assignments[id] = ownKey; // занятый своими гекс сектора — закреплён за ним
+      return;
+    }
+    if (!candidates.length) { plan.skips[id] = zone.length ? 'zoneBlocked' : 'nozone'; return; }
     let best = null;
     let bestDist = Infinity;
-    freeZone.forEach(key => {
+    candidates.forEach(key => {
       const [c, r] = key.split(',').map(Number);
       const d = getOpHexDistance(u.col, u.row, c, r);
       if (d < bestDist) { bestDist = d; best = key; }
     });
     plan.assignments[id] = best;
   });
+
+  // §6.2.3: все гексы сектора заняты своими → «Сектор захвачен»
+  // (автопереход в defend_zone делает тик, здесь — чистый признак).
+  plan.captured = isCapture && zone.length > 0 && zone.every(key => ownOnZone.has(key));
 
   // 4. stateHash (§7): зона, враги в зоне, состав + их активные приказы, штаб.
   const memberFlags = memberIds.slice().sort((a, b) => a - b).map(id => {
@@ -210,21 +241,56 @@ function evaluateAutoCommand(hq, hqId) {
     Array.from(enemyKeys).sort(),
     hqKey,
     reserve.slice().sort(),
-    memberFlags
+    memberFlags,
+    ac.task || 'defend_zone',   // смена задачи игроком → новый хеш → тик отрабатывает
+    ac.roe || 'hold'            // смена РОЕ → переиздание с новым контрактом
   ]);
   return plan;
 }
 
 // ── Выдача приказа через СТАНДАРТНЫЙ путь игрока (§3) ───────────────────────
-function autoCommandIssueMove(unitId, hexKey, task) {
+// behavior = РОЕ задачи (5 контрактов §5): подход к цели и реакция на контакт
+// определяются контрактом; при roe 'hold' (по умолчанию) — окопы по прибытию.
+function autoCommandIssueMove(unitId, hexKey, task, roe) {
   if (typeof opIssueOneOrder !== 'function') return null;
   const [col, row] = String(hexKey).split(',').map(Number);
   return opIssueOneOrder(unitId, 'move', {
     waypoints: [{ col, row }],
-    behavior: 'hold',            // прибытие → авто-окопы (end-state hold, §6.1.4)
+    behavior: roe || 'hold',
     autoIssued: true,            // бот: политика стопа §8, override §9
     autoCommandTask: task || 'defend_zone'
   }, null);
+}
+
+// ── Окопы на занятом гексе (§6.2.3 «окопы — free») ──────────────────────────
+// Взвод стоит на назначенном гексе, окопов нет → штатный авто-dig
+// (тот же паттерн, что end-state hold в opApplyMoveOrderEndState).
+// Не копаем: под обнаруженным врагом, под ручным/боевым пропуском (их
+// ветка tick сюда не приходит), если окопы уже есть или dig уже активен.
+function autoCommandEnsureDig(unitId, plan) {
+  try {
+    const units = (appData && appData.campaign && appData.campaign.opUnits) || [];
+    const u = units[unitId];
+    if (!u || u.isDestroyed || u.col == null || u.row == null) return false;
+    const hexKey = `${u.col},${u.row}`;
+    if (plan && plan.enemyKeys && plan.enemyKeys.has(hexKey)) return false; // враг на гексе — сначала бой
+    const hx = (appData.campaign.opMapGrid || {})[hexKey];
+    const dug = !!(hx && Array.isArray(hx.markers) && hx.markers.includes('trenches'));
+    if (dug) return false;
+    if (typeof hardMode === 'undefined' || !hardMode || !Array.isArray(hardMode.orders)) return false;
+    const already = hardMode.orders.some(o => o && AUTO_COMMAND_ACTIVE_STATUSES.includes(String(o.status || '').toLowerCase()) &&
+      Number(o.toUnitId) === unitId && o.type === 'dig_in');
+    if (already) return false;
+    hardMode.orders.push({
+      id: `auto-dig-${unitId}-${Number(appData.campaign.currentTurn) || 1}-${Math.random().toString(36).slice(2, 6)}`,
+      type: 'dig_in', toUnitId: unitId, status: 'active',
+      targetHex: hexKey, originalHex: hexKey,
+      turnIssued: Number(appData.campaign.currentTurn) || 1,
+      autoIssued: true, autoCommandTask: (plan && plan.task) || 'defend_zone', behavior: 'hold'
+    });
+    try { if (typeof log === 'function') log(`🕳️ [${u.name}] Принимается к окопыванию на гексе (${hexKey}) — 3 хода.`); } catch (e) {}
+    return true;
+  } catch (e) { return false; }
 }
 
 // ── Снятие автономии (§12: штаб уничтожен) ──────────────────────────────────
@@ -255,6 +321,30 @@ function releaseAutoCommand(hqId, reason) {
   } catch (e) {}
 }
 
+// ── «Снять автономию» кнопкой игрока (§11) ──────────────────────────────────
+// В отличие от гибели штаба (§12: взводы получают hold): здесь игрок просто
+// выключает флаг — авто-приказы ОТМЕНЯЮТСЯ, взводы переходят под ручное
+// управление (без навязанных приказов).
+function opAutoCommandDisable(hqId) {
+  const units = (appData && appData.campaign && appData.campaign.opUnits) || [];
+  const hq = units[hqId];
+  if (!hq || !hq.autoCommand || !hq.autoCommand.enabled) return 0;
+  hq.autoCommand.enabled = false;
+  hq.autoCommand.plan = { assignments: {}, reserve: [], stateHash: null };
+  const memberIds = autoCommandSubordinates(hqId);
+  let cancelled = 0;
+  memberIds.forEach(id => { cancelled += autoCommandCancelAutoMove(id); });
+  try {
+    if (typeof log === 'function') {
+      log(`🤖 Штаб роты: автономия снята игроком — ${cancelled} авто-приказ(ов) отменено, взводы под ручным управлением.`);
+    }
+  } catch (e) {}
+  try { if (typeof saveData === 'function') saveData(); } catch (e) {}
+  try { if (typeof renderActiveOrders === 'function') renderActiveOrders(); } catch (e) {}
+  try { if (typeof redrawOperationalMap === 'function') redrawOperationalMap(); } catch (e) {}
+  return cancelled;
+}
+
 // ── Тик менеджера (§7): issue-on-change, раз в ход, в начале своего хода ────
 function runAutoCommandTick() {
   try {
@@ -265,7 +355,15 @@ function runAutoCommandTick() {
       if (!hq.autoCommand || !hq.autoCommand.enabled) return;
       if (hq.isDestroyed) { releaseAutoCommand(hqId, 'штаб роты уничтожен'); return; }
 
-      const plan = evaluateAutoCommand(hq, hqId);
+      let plan = evaluateAutoCommand(hq, hqId);
+      // §6.2.3: все гексы сектора заняты своими → лог «Сектор захвачен»
+      // и автопереход задачи в defend_zone на тех же гексах (окопы — free).
+      // Выполняется ДО проверки хеша: смена задачи меняет хеш (task в stateHash).
+      if (plan.captured) {
+        hq.autoCommand.task = 'defend_zone';
+        try { if (typeof log === 'function') log('🤖 Штаб роты: Сектор захвачен → закрепление.'); } catch (e) {}
+        plan = evaluateAutoCommand(hq, hqId);
+      }
       const stored = hq.autoCommand.plan && hq.autoCommand.plan.stateHash;
       if (stored != null && stored === plan.stateHash) return; // не изменилось — no-op
 
@@ -281,14 +379,23 @@ function runAutoCommandTick() {
         const hexKey = plan.assignments[key];
         const u = units[id];
         if (!u || plan.skips[id]) return;
-        if (`${u.col},${u.row}` === hexKey) return; // уже на своём гексе
+        if (`${u.col},${u.row}` === hexKey) {
+          // Уже на назначенном гексе: убираем устаревший авто-приказ с ДРУГИМ
+          // назначением (юнит вернулся «домой») и берёмся за окопы (§6.2.3).
+          const activeHere = autoCommandActiveAutoMove(id);
+          if (activeHere && autoCommandOrderTargetHex(activeHere) !== hexKey && autoCommandCancelOrder(activeHere)) cancelled++;
+          if (autoCommandEnsureDig(id, plan)) issued++;
+          return;
+        }
         const active = autoCommandActiveAutoMove(id);
         if (active) {
-          if (autoCommandOrderTargetHex(active) === hexKey) return; // идёт туда же
-          if (autoCommandCancelOrder(active)) cancelled++;           // назначение изменилось
+          const sameTarget = autoCommandOrderTargetHex(active) === hexKey;
+          const sameRoe = String(active.behavior || 'hold') === String(hq.autoCommand.roe || 'hold');
+          if (sameTarget && sameRoe) return;          // идёт туда же с тем же контрактом
+          if (autoCommandCancelOrder(active)) cancelled++; // сменилось назначение ИЛИ РОЕ
         }
         try {
-          if (autoCommandIssueMove(id, hexKey, hq.autoCommand.task)) issued++;
+          if (autoCommandIssueMove(id, hexKey, hq.autoCommand.task, hq.autoCommand.roe)) issued++;
         } catch (e) {
           try { if (typeof log === 'function') log(`🤖 Штаб роты: не удалось отдать приказ взводу #${id} (${e && e.message}).`); } catch (e2) {}
         }
