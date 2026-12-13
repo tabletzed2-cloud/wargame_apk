@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.257
+// ⚡ BUILD-МАРКЕР: v13.259
 // Shared operational playtest rules. No timers or hidden mission entities.
 function reconRouteCheckpoint(unit, order) {
     if (!unit || !order || !order.reconRoute || unit.isInBattle) return false;
@@ -30,10 +30,27 @@ function extendMovingPhoneLines(unit) {
         const from = units[line.fromUnitId], to = units[line.toUnitId];
         if (!from || !to || !hasActivePhoneAt(line.fromUnitId) || !hasActivePhoneAt(line.toUnitId)) return;
         const built = buildPhoneSignalRouteTo(from,to);
-        if (!built.ok) {line.intact=false;line.laying=false;line.cutReason='range';return;}
+        if (!built.ok) {
+            // ⚡ v13.258 (оп.п.4): ОБРЫВ КАБЕЛЯ — ТОЛЬКО ПО ФИЗИЧЕСКОМУ
+            //    ПЕРЕСЕЧЕНИЮ ЛИНИИ ЮНИТОМ. Если враг стоит на трассе (рядом
+            //    идёт сражение), кабель ЦЕЛ: линия помечается как временно
+            //    недоступная и оживает сама, когда противник уйдёт. Рвём только
+            //    физические причины — кабель не дотягивается или гекс непроходим.
+            line.laying = false;
+            if (typeof phoneRouteEnemyTransientFailure === 'function' && phoneRouteEnemyTransientFailure(from, to)) {
+                line.blockedReason = 'противник на трассе';
+                line.intact = true;
+                if (['range', 'movement'].includes(line.cutReason)) { delete line.cutReason; delete line.cutHex; }
+                return;
+            }
+            line.intact = false;
+            line.cutReason = 'range';
+            return;
+        }
         line.path = built.route.map(p => ({col:p.col,row:p.row}));
         line.fromHex = `${from.col},${from.row}`; line.toHex = `${to.col},${to.row}`;
         line.intact=true;line.laying=false;delete line.relayPending;
+        delete line.blockedReason;
         if (['range','movement'].includes(line.cutReason)) {delete line.cutReason;delete line.cutHex;}
         count++;
     });
@@ -442,17 +459,129 @@ function tacticalAmmoCapacity(squad,field,side) {
     return Math.max(recorded,capacity,Number(squad[field])||0);
 }
 
+// ⚡ v13.258 (тактика п.8): НАЧАЛО БОЯ — ОТРЯД С БОЕКОМПЛЕКТОМ ИЗ РЕЗЕРВА ВЗВОДА.
+//    Отделение с опустошённой выкладкой выходит в бой со штатной нормой, если
+//    у взвода есть общий боезапас (ammoReserve). Резерв конечен: сколько
+//    выдано — столько списано. Без резерва (владелец не найден) боекомплект
+//    НЕ доначисляется — «нет владельца» не является безлимитным складом.
+function tacticalTopUpBattleSquadAmmo(squad, side) {
+    if (!squad || squad.isDestroyed || squad.isSurrendered) return 0;
+    if (typeof tacticalAmmoSourceUnit !== 'function') return 0;
+    const source = tacticalAmmoSourceUnit(squad, side);
+    const reserve = source && source.ammoReserve;
+    if (!reserve) return 0;
+    let given = 0;
+    [['ammoSmall','small'],['ammoOrdnance','ordnance'],['grenades','grenades']].forEach(([field, kind]) => {
+        const cap = (typeof tacticalAmmoCapacity === 'function') ? tacticalAmmoCapacity(squad, field, side) : 0;
+        const have = Math.max(0, Math.floor(Number(squad[field]) || 0));
+        if (!(cap > have)) return;
+        const free = Math.max(0, Math.floor(Number(reserve[kind]) || 0));
+        if (free <= 0) return;
+        const give = Math.min(cap - have, free);
+        reserve[kind] = free - give;
+        squad[field] = have + give;
+        given += give;
+        if (field === 'ammoSmall' && Number(squad.ammoSmallFull) > 0) {
+            squad.ammoSmallFull = Math.max(Number(squad.ammoSmallFull) || 0, squad.ammoSmall);
+        }
+    });
+    return given;
+}
+
+// ⚡ v13.258 (тактика п.11): ПОПОЛНЕНИЕ НА ГЕКСЕ СКЛАДА.
+//    Отделение, стоящее на гексе действующего пункта снабжения, пополняет
+//    выкладку до штатной нормы: сначала из резерва своего взвода, затем — если
+//    своего мало — из резерва того взвода, чей якорь-склад стоит на этом гексе
+//    («склады любого взвода подходят любому отделению»). Резерв конечен.
+function tacticalTopUpSquadAtDepot(squad, side, hexKey) {
+    if (!squad || !hexKey) return 0;
+    let given = (typeof tacticalTopUpBattleSquadAmmo === 'function') ? tacticalTopUpBattleSquadAmmo(squad, side) : 0;
+    const units = side === 'player'
+        ? ((typeof appData !== 'undefined' && appData.campaign && appData.campaign.opUnits) || [])
+        : ((typeof appData !== 'undefined' && appData.campaign && appData.campaign.enemyOpUnits) || []);
+    const depotOwners = units.filter(u => u && !u.isDestroyed && !u.isSurrendered &&
+        u.ammoReserve && String(u.ammoReserveAnchor || '') === String(hexKey));
+    [['ammoSmall', 'small'], ['ammoOrdnance', 'ordnance'], ['grenades', 'grenades']].forEach(([field, kind]) => {
+        depotOwners.forEach(owner => {
+            const cap = (typeof tacticalAmmoCapacity === 'function') ? tacticalAmmoCapacity(squad, field, side) : 0;
+            const have = Math.max(0, Math.floor(Number(squad[field]) || 0));
+            if (!(cap > have)) return;
+            const free = Math.max(0, Math.floor(Number(owner.ammoReserve[kind]) || 0));
+            if (free <= 0) return;
+            const give = Math.min(cap - have, free);
+            owner.ammoReserve[kind] = free - give;
+            squad[field] = have + give;
+            given += give;
+        });
+    });
+    return given;
+}
+
+// ⚡ v13.258 (тактика п.11/12): АВТОПОПОЛНЕНИЕ НА СКЛАДЕ НА ГРАНИЦЕ ФАЗ.
+//    Любой отряд (обеих сторон), стоящий на гексе своего склада, получает
+//    выкладку; носитель осветительных ракет (штаб) на складе восстанавливает
+//    ракеты до 6 — пополняемая механика осветительных снарядов (п.12).
+function tacticalAutoRefillAtDepots(side) {
+    if (typeof tacticalResupplyPointsForUnit !== 'function') return 0;
+    const list = side === 'enemy'
+        ? ((typeof appData !== 'undefined' && appData.map && appData.map.enemySquads) || [])
+        : ((typeof appData !== 'undefined' && appData.squads) || []);
+    let refilled = 0;
+    list.forEach(squad => {
+        if (!squad || squad.isDestroyed || squad.isSurrendered) return;
+        if (!(squad.fighters || []).some(f => f && Number(f.hp) > 0)) return;
+        let points;
+        try { points = tacticalResupplyPointsForUnit(squad, side); } catch (e) { return; }
+        if (!points || !points.size) return;
+        const map = (typeof appData !== 'undefined' && appData.map) || null;
+        if (!map || typeof getBattleSquadHex !== 'function') return;
+        const idx = list.indexOf(squad);
+        const pos = idx >= 0 ? getBattleSquadHex(map.grid, idx, side === 'enemy') : null;
+        if (!pos || !points.has(pos.key)) return;
+        const given = tacticalTopUpSquadAtDepot(squad, side, pos.key);
+        if (given > 0) {
+            refilled++;
+            log(`📦 ${squad.name}: пополнение на складе (${pos.key}) — выкладка восстановлена.`);
+        }
+        // П.12: осветительные ракеты штаба-носителя пополняются на складе.
+        if (typeof tacticalHQFlareOwnerKey === 'function' && tacticalHQFlareOwnerKey(squad)) {
+            const stock = Number(squad.flares);
+            if (Number.isFinite(stock) && stock >= 0 && stock < 6) {
+                squad.flares = 6;
+                refilled++;
+                log(`✨ ${squad.name}: на складе пополнены осветительные ракеты (+${6 - stock}, теперь 6).`);
+            }
+        }
+    });
+    return refilled;
+}
+
 // Reserve cargo now, not when the soldier returns. Concurrent runners cannot
 // promise the same ammunition, and saving/reloading never charges it twice.
 function tacticalReserveRunnerCargo(squad,fighter,side) {
     if (fighter.ammoCargo?.version===1) return fighter.ammoCargo.amount>0;
     const spec={'1':['ammoSmall','small',30],'2':['ammoOrdnance','ordnance',10],'3':['grenades','grenades',5]}[String(fighter.ammoType || '1')];
     if (!spec) return false;
-    const [field,kind,limit]=spec,unit=tacticalAmmoSourceUnit(squad,side);
+    const [field,kind,limit]=spec;
+    let unit=tacticalAmmoSourceUnit(squad,side);
     const incoming=(squad.fighters || []).filter(f=>f && f!==fighter && f.isAway && f.ammoCargo?.field===field)
         .reduce((n,f)=>n+Math.max(0,Number(f.ammoCargo.amount)||0),0);
     const need=Math.max(0,tacticalAmmoCapacity(squad,field,side)-(Number(squad[field])||0)-incoming);
-    const amount=unit?Math.min(limit,Math.max(0,Math.floor(Number(unit.ammoReserve[kind])||0)),need):0;
+    let amount=unit&&unit.ammoReserve?Math.min(limit,Math.max(0,Math.floor(Number(unit.ammoReserve[kind])||0)),need):0;
+    // ⚡ v13.258 (тактика п.11): СКЛАЛЫ ЛЮБОГО ВЗВОДА ПОДХОДЯТ ЛЮБОМУ ОТДЕЛЕНИЮ.
+    //    Если резерв своего взвода пуст (или владелец не найден), груз берётся
+    //    с резерва ЛЮБОГО нашего оперативного юнита — сколько есть, столько и
+    //    списывается; возврат идёт по ownerName (см. tacticalRefundRunnerCargo).
+    if (amount<=0 && need>0) {
+        const units = side==='player'
+            ? ((typeof appData!=='undefined' && appData.campaign && appData.campaign.opUnits) || [])
+            : ((typeof appData!=='undefined' && appData.campaign && appData.campaign.enemyOpUnits) || []);
+        for (const other of units) {
+            if (!other || other===unit || other.isDestroyed || other.isSurrendered || !other.ammoReserve) continue;
+            const free=Math.max(0,Math.floor(Number(other.ammoReserve[kind])||0));
+            if (free>0) { unit=other; amount=Math.min(limit,free,need); break; }
+        }
+    }
     fighter.ammoCargo={version:1,field,kind,amount,ownerName:unit?.name || null,sourceSide:side};
     if (amount<=0) return false;
     unit.ammoReserve[kind]-=amount;
@@ -462,8 +591,16 @@ function tacticalReserveRunnerCargo(squad,fighter,side) {
 function tacticalRefundRunnerCargo(squad,fighter,side) {
     const cargo=fighter.ammoCargo;
     if (!cargo || cargo.amount<=0) return;
-    const unit=tacticalAmmoSourceUnit(squad,side);
-    if (unit && unit.name===cargo.ownerName && side===cargo.sourceSide) {
+    let unit=tacticalAmmoSourceUnit(squad,side);
+    if (!(unit && unit.name===cargo.ownerName && side===cargo.sourceSide)) {
+        // ⚡ v13.258 (тактика п.11): груз мог быть взят со склада ДРУГОГО взвода —
+        //    возврат ищет владельца по имени среди юнитов своей стороны.
+        const units = side==='player'
+            ? ((typeof appData!=='undefined' && appData.campaign && appData.campaign.opUnits) || [])
+            : ((typeof appData!=='undefined' && appData.campaign && appData.campaign.enemyOpUnits) || []);
+        unit = units.find(u => u && u.name===cargo.ownerName && u.ammoReserve) || null;
+    }
+    if (unit && unit.ammoReserve && side===cargo.sourceSide) {
         unit.ammoReserve[cargo.kind]=(Number(unit.ammoReserve[cargo.kind])||0)+cargo.amount;
     }
     cargo.amount=0;
@@ -472,6 +609,9 @@ function tacticalRefundRunnerCargo(squad,fighter,side) {
 function tacticalDispatchAmmoRunner(squad,fighter,side,pos,supply,type) {
     if (!squad || !fighter || fighter.isAway || fighter.hp<=0 || !supply || !pos) return false;
     const present = (squad.fighters || []).filter(f => f && Number(f.hp) > 0 && !f.isAway);
+    // ⚡ v13.206: последний живой боец НЕ уходит посыльным — отделение без
+    //    бойцов не может себя оставить. Пополнение при ≤1 бойце решается
+    //    БЕЗ посыльного: авто-пополнение на гексе склада (v13.258 п.11).
     if (!present.includes(fighter) || present.length < 2) return false;
     if (typeof mapActionEligibleAmmoRunners === 'function' &&
         !mapActionEligibleAmmoRunners(squad).some(entry => entry.fighter === fighter)) return false;

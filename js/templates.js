@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.257 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.259 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // v13.062: AIRF reconnaissance platoon HQ icon.
 // ⚡ v13.059: current release squad templates.
 // ==================== ШАБЛОНЫ ОТРЯДОВ ====================
@@ -226,7 +226,7 @@ const SQUAD_TEMPLATES = [
           ],
            "armor": { "front": 20, "side": 20, "rear": 40, "turret": 40 }},
           
-            {"name":"Бронеавтомобиль Landsverk 183 №1","faction":"BeVe","canRecon":true,"isScout":true,"baseMorale":8,"currentMorale":8,"icon":"images/BeVe/БА Landsverk 183 №1.jpg","ammoSmall":50,"ammoOrdnance":20,"grenades":0,"fighters":[
+            {"name":"Бронеавтомобиль Landsverk 183 №1","faction":"BeVe","canRecon":true,"isScout":true,"baseMorale":8,"currentMorale":8,"icon":"images/BeVe/БА Landsverk 183 №1.jpg","ammoSmall":50,"ammoOrdnance":35,"grenades":0,"fighters":[
             {"name":"Механик-водитель","weapon":"Пистолет Browning Hi-Power","hp":3,"maxHp":3},
             {"name":"Стрелок-радист","weapon":"Пистолет Browning Hi-Power","hp":3,"maxHp":3},
             {"name":"Заряжающий","weapon":"Пистолет Browning Hi-Power","hp":3,"maxHp":3},
@@ -241,7 +241,7 @@ const SQUAD_TEMPLATES = [
           ],
           "armor": { "front": 20, "side": 16, "rear": 16, "turret": 20 }},
 
-           {"name":"Бронеавтомобиль Landsverk 183 №2","faction":"BeVe","canRecon":true,"isScout":true,"baseMorale":8,"currentMorale":8,"icon":"images/BeVe/БА Landsverk 183 №2.jpg","ammoSmall":50,"ammoOrdnance":20,"grenades":0,"fighters":[
+           {"name":"Бронеавтомобиль Landsverk 183 №2","faction":"BeVe","canRecon":true,"isScout":true,"baseMorale":8,"currentMorale":8,"icon":"images/BeVe/БА Landsverk 183 №2.jpg","ammoSmall":50,"ammoOrdnance":35,"grenades":0,"fighters":[
             {"name":"Механик-водитель","weapon":"Пистолет Browning Hi-Power","hp":3,"maxHp":3},
             {"name":"Стрелок-радист","weapon":"Пистолет Browning Hi-Power","hp":3,"maxHp":3},
             {"name":"Заряжающий","weapon":"Пистолет Browning Hi-Power","hp":3,"maxHp":3},
@@ -256,7 +256,7 @@ const SQUAD_TEMPLATES = [
           ],
           "armor": { "front": 20, "side": 16, "rear": 16, "turret": 20 }},
 
-           {"name":"Бронеавтомобиль Landsverk 183 №3","faction":"BeVe","canRecon":true,"isScout":true,"baseMorale":8,"currentMorale":8,"icon":"images/BeVe/БА Landsverk 183 №3.jpg","ammoSmall":50,"ammoOrdnance":20,"grenades":0,"fighters":[
+           {"name":"Бронеавтомобиль Landsverk 183 №3","faction":"BeVe","canRecon":true,"isScout":true,"baseMorale":8,"currentMorale":8,"icon":"images/BeVe/БА Landsverk 183 №3.jpg","ammoSmall":50,"ammoOrdnance":35,"grenades":0,"fighters":[
             {"name":"Механик-водитель","weapon":"Пистолет Browning Hi-Power","hp":3,"maxHp":3},
             {"name":"Стрелок-радист","weapon":"Пистолет Browning Hi-Power","hp":3,"maxHp":3},
             {"name":"Заряжающий","weapon":"Пистолет Browning Hi-Power","hp":3,"maxHp":3},

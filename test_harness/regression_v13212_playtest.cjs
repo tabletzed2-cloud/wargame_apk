@@ -11,9 +11,9 @@ const ok = (cond, label) => { assert.ok(cond, label); passed++; console.log(`✓
 
 // ───────────── статические проверки ─────────────
 {
-  ok(/const behaviorTypes = \['move', 'retreat', 'escort'\];/.test(HTML) &&
+  ok(/const behaviorTypes = \['move'\];/.test(HTML) &&
      !/const behaviorTypes = \['move', 'attack', 'recon', 'observe', 'retreat', 'moving_fire'\];/.test(HTML),
-    'упрощение: меню подприказа показывается только движению, отступлению и сопровождению');
+    'v13.259: меню подприказа показывается только приказу движения');
   ok(/<details id="orderAdvancedBlock"[\s\S]{0,120}⚙️ Дополнительно \(огонь по готовности, штурм бронетехники\)<\/summary>/.test(HTML) &&
      HTML.indexOf('id="assaultArmorOption"') > HTML.indexOf('id="orderAdvancedBlock"') &&
      HTML.indexOf('id="fireDistanceContainer"') > HTML.indexOf('id="orderAdvancedBlock"'),
@@ -21,12 +21,17 @@ const ok = (cond, label) => { assert.ok(cond, label); passed++; console.log(`✓
   ok(/<div id="orderBehaviorHint"[\s\S]{0,80}min-height:1em;"><\/div>/.test(HTML),
     'упрощение: под меню подприказа есть строка-подсказка');
   ok(/const ORDER_BEHAVIOR_HINTS = \{/.test(HTML) &&
-     /avoid: 'Обойдёт противника стороной; если втянуть в бой — отойдёт к своему маршруту\.'/.test(HTML) &&
-     /assault: 'Дойдёт и атакует врага у целевого гекса \(зона штурма\)\.'/.test(HTML) &&
+     /avoid: 'Обойдёт противника с дистанции 2 гексов, не вступая в бой; у цели устроит засада\./.test(HTML) &&
+     /assault: 'Штурм: идёт к цели, дерётся по пути, входит в гекс и захватывает его\./.test(HTML) &&
+     /engage: 'Наступление: идёт к цели, обстреливая встреченных врагов/.test(HTML) &&
      /retreat: 'Старый подприказ/.test(HTML) && /skirmish: 'Старый подприказ/.test(HTML),
-    'упрощение: подсказки описывают все 5 подприказов и старые значения');
+    'v13.259: подсказки описывают 5 контрактов и старые значения');
   ok(/<select id="orderBehavior" style="background:#444; color:#fff;" onchange="onOrderBehaviorChange\(\)">/.test(HTML),
     'упрощение: смена подприказа обновляет подсказку (onchange подключён)');
+  ok(/id="orderBehaviorCards"/.test(HTML), 'P2: карточки-пресетов вместо одного выпадающего списка');
+  ok((HTML.match(/data-behavior="/g) || []).length >= 5, 'P2: все пять контрактов оформлены карточками');
+  ok(/function selectBehaviorPreset/.test(HTML) && /function resolveStallOrder/.test(HTML),
+    'P1/P2: карточки и кнопки решения по остановке подключены');
   ok(/if \(!behaviorTypes\.includes\(type\) && behaviorSelect\) behaviorSelect\.value = 'hold';/.test(HTML),
     'упрощение: скрытое меню подприказа сбрасывается на нейтральное «Ждать»');
   ok(/if \(advancedBlock\) advancedBlock\.open = \(type === 'fire_at_will'\);/.test(HTML) &&
@@ -63,18 +68,18 @@ const ok = (cond, label) => { assert.ok(cond, label); passed++; console.log(`✓
     'упрощение: приказ «атака» по-прежнему требует целевой гекс');
 
   run(`updateOrderFieldVisibility('move')`);
-  ok(mkEl0('orderBehaviorBlock').style.display === 'block' && elements.orderBehaviorHint.textContent.includes('Дойдёт до точки и закрепится'),
+  ok(mkEl0('orderBehaviorBlock').style.display === 'block' && elements.orderBehaviorHint.textContent.includes('и окопается'),
     'упрощение: движение показывает подприказ и подсказку выбранной опции');
 
   run(`updateOrderFieldVisibility('escort')`);
-  ok(mkEl0('orderBehaviorBlock').style.display === 'block',
-    'упрощение: сопровождение показывает подприказ');
+  ok(mkEl0('orderBehaviorBlock').style.display === 'none',
+    'v13.259: сопровождение — подприказ скрыт (только у движения)');
   ok(mkEl0('orderEscortBlock').style.display === 'block',
     'упрощение: сопровождение по-прежнему показывает выбор пехоты');
 
   elements.orderBehavior.value = 'assault';
   run(`onOrderBehaviorChange()`);
-  ok(elements.orderBehaviorHint.textContent.includes('Дойдёт и атакует врага у целевого гекса') &&
+  ok(elements.orderBehaviorHint.textContent.includes('входит в гекс и захватывает его') &&
      elements.orderAdvancedBlock.open === true,
     'упрощение: подсказка штурма + «Дополнительно» раскрывается автоматически');
 

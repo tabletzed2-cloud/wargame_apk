@@ -728,3 +728,29 @@ body.op-show-place-select #opPlaceSelectWrap { display: block !important; }
 
 /* Side-tab captions must remain vertical in WebView and global button layouts. */
 #opPanelTabs button[data-op-side-tab] { writing-mode:vertical-rl !important; text-orientation:upright !important; white-space:nowrap; min-height:120px; height:auto; line-height:1.05; }
+
+/* ⚡ v13.258 (оп.п.3): КНОПКА «📋 Лог событий» ВСЕГДА ВИДНА И ЧИТАЕМА.
+   1) Подпись: та же вертикальная вёрстка, что у левых вкладок (upright +
+      высота по содержимому) — раньше фиксированные 100px обрезали «Лог
+      событий» и кнопка была «почти не видна».
+   2) Док вкладок поднят (z-index 1930) над карточкой юнита (.op-unit-drawer,
+      1890) и меню приказов (#opCommandMenu, 1910) — правый край экрана больше
+      не перекрывает кнопку лога.
+   3) На широких экранах карточка юнита сдвинута левее (right: 54px), чтобы
+      не ложиться на кнопку. */
+#opPanelTabs .op-log-tab,
+.op-panel-tabs .op-log-tab {
+  writing-mode: vertical-rl !important;
+  text-orientation: upright !important;
+  white-space: nowrap;
+  height: auto;
+  min-height: 130px;
+  line-height: 1.05;
+  border-color: #cfd8e3;
+  color: #fff;
+  background: #4a5966;
+}
+.op-panel-tabs { z-index: 1930; }
+@media (min-width: 760px) {
+  .op-unit-drawer { right: 54px; }
+}

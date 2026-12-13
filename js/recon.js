@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.257 — разведывательные миссии и приказ «Наблюдение»
+// ⚡ BUILD-МАРКЕР: v13.259 — разведывательные миссии и приказ «Наблюдение»
 // ═══════════════════════════════════════════════════════════════════════
 // ⚡ v13.157: НОВАЯ РАЗВЕДКА (заменяет подсветку радиуса v13.018…v13.099)
 //
@@ -1583,6 +1583,12 @@ function showReconPanel(force) {
         if (alreadyOpen && !force) {
             window.closeOperationalSidePanels();
             if (panel) panel.style.display = 'none';
+            // ⚡ v13.258 (оп.п.1): закрытие дока ставит набор точек на паузу —
+            //    иначе клики по карте продолжали бы молча добавлять пункты при
+            //    закрытой панели; при следующем открытии набор возобновится.
+            if (reconDraft && reconDraft.pickingRoute) {
+                try { reconPauseRoutePicking(); } catch (e) {}
+            }
             reconDraft = reconDraft || null;
             if (typeof redrawOperationalMap === 'function') { try { redrawOperationalMap(); } catch (e) {} }
             return true;
@@ -1596,6 +1602,14 @@ function showReconPanel(force) {
             observeMode: 'stationary', reportMethod: 'radio', missionId: null, pickingRoute: false,
             pickMode: 'route'
         };
+    } else if (!reconDraft.pickingRoute && reconDraft.assetKey) {
+        // ⚡ v13.258 (оп.п.1): ПОВТОРНОЕ ОТКРЫТИЕ панели возобновляет набор
+        //    точек. Раньше черновик переживал закрытие дока (тумблер вкладки)
+        //    в состоянии «набор приостановлен», и после отмены приказа клики по
+        //    карте молча не ставили пункты разведки — «нельзя заново расставить».
+        //    Пауза сохраняется только ВНУТРИ открытой панели (клик по своему
+        //    отряду / «✋ Закончить набор»); при закрытии и открытии — снова набор.
+        reconDraft.pickingRoute = true;
     }
     renderReconPanel();
     return true;

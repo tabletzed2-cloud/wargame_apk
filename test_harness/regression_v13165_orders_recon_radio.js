@@ -190,7 +190,10 @@ var order = { toUnitId: 0, type: 'move', behavior: 'engage', status: 'active',
         'первый «стоячий» ход приказ ещё жив и ждёт');
     stuck.run('unit.ap = unit.maxAp;');
     stuck.run('executeMoveOrder(unit, order);');
-    ok(stuck.evalCtx('order.status') === 'completed', 'второй «стоячий» ход завершает приказ на рубеже');
+    ok(stuck.evalCtx('order.status') === 'active' && stuck.evalCtx('order.stallDecision') === true,
+        'v13.259 (P1): второй «стоячий» ход приостанавливает приказ и ставит «ждёт решения» (не завершает молча)');
+    stuck.run('executeMoveOrder(unit, order);');
+    ok(stuck.evalCtx('order.stallTurns') === 2, 'пока решение не принято, счётчик остановки не растёт');
     ok(/не может продвинуться/.test(fn('executeMoveOrder')), 'в журнал пишется понятная причина');
     ok(/недостижима — идём к ближайшему подходу/.test(fn('executeMoveOrder')),
         'недостижимая конечная точка объясняется словами');

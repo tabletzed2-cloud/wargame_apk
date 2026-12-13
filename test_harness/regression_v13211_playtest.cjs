@@ -20,10 +20,10 @@ const makeCtx = (extra = {}) => {
 // ───────────── статические проверки ─────────────
 {
   const sel = HTML.slice(HTML.indexOf('<select id="orderBehavior"'), HTML.indexOf('</select>', HTML.indexOf('<select id="orderBehavior"')));
-  ok(/<option value="avoid">🛡️ Не вступать в бой \(обходить\)<\/option>/.test(sel),
-    'п.8: в панели приказов есть опция «Не вступать в бой (обходить)»');
-  ok(/const cautious = order\.behavior && order\.behavior !== 'assault' && order\.behavior !== 'ignore' &&\s*order\.behavior !== 'skirmish' && order\.behavior !== 'avoid';/.test(HTML),
-    'п.8: «не вступать в бой» не останавливает марш по общему правилу осторожности');
+  ok(/<option value="avoid">🌀 Обход — мимо врага, у цели засада<\/option>/.test(sel),
+    'v13.259: в панели приказов есть опция «Обход»');
+  ok(/const cautious = order\.behavior && order\.behavior !== 'assault' && order\.behavior !== 'ignore' &&\s*order\.behavior !== 'skirmish' && order\.behavior !== 'avoid' && order\.behavior !== 'engage';/.test(HTML),
+    'v13.259: «обход» и «наступление» не останавливают марш по общему правилу осторожности');
   ok(/order\.behavior !== 'assault' && order\.behavior !== 'avoid' && unit\.ap > 0/.test(HTML),
     'п.8: предмаршевая проверка контакта не срабатывает для обхода');
   ok(/if \(!order\.avoidCaughtInBattle\) order\.routeSnapshot = fullRoute\.slice\(0, 30\)/.test(HTML),
