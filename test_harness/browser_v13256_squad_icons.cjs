@@ -75,6 +75,12 @@ const root = path.resolve(__dirname, '..');
           __put('enemy', i, key);
         }
         out.packed = ids.length;
+        // ⚡ PR #128: фильтр «вне зоны видимости» (v13.258) законно прячет иконки
+        //    и следы потерь за туманом войны. Тест проверяет РАСКЛАДКУ иКОНОК,
+        //    а не туман — для чистоты проверки рядом стоит свой боец, и гекс
+        //    '8,8' реально виден (redrawMap пересчитывает tacticalVisibleHexes).
+        __put('player', 0, '7,8');
+        redrawMap();
         const layout = tacticalHexIconLayout(ids.length, 100, 100, 30);
         out.layout = {shown: layout.shown, overflow: layout.overflow, iconSize: Math.round(layout.iconSize * 100) / 100,
           positions: layout.positions.length};
