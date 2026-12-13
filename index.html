@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.257 — операция</title>
+  <title>Боевой модуль v13.259 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -23,7 +23,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.257</h1>
+    <h1>⚔️ Боевой модуль v13.259</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -42,7 +42,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.257</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.259</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -103,7 +103,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.257 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.259 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -18367,7 +18367,7 @@ function tacticalSquadIsSuppressed(squad) {
 //    поджимается до потолка 40 (см. tacticalApplyFighterMoraleLoss).
 const TACTICAL_MORALE_CASUALTY_LOSS = 4;
 const TACTICAL_MORALE_COMMANDER_LOSS = 7;
-const TACTICAL_MORALE_CASUALTY_CAP = 60;
+const TACTICAL_MORALE_CASUALTY_CAP = 20;
 // Отряд, сохранивший не больше четверти штатного состава, держится на духе
 // не выше 40/100 — иначе «остался один боец, а дух как у полного взвода».
 const TACTICAL_MORALE_DEPLETED_CAP = 40;
@@ -39414,17 +39414,18 @@ function executeRemountOrder(unit, order) {
 // ⚡ v13.211 (п.8): «не вступать в бой» — известный (видимый) враг на шаге или
 //    в 1 гексе от него.
 function opAvoidEnemyNearNext(unit, col, row) {
-    // ⚡ v13.259: «Обход» держит дистанцию 2 гекса от обнаруженных врагов
-    //    (было 1) — контракт обещает не вступать в бой.
+    // ⚡ v13.259: «Обход» не подходит ближе 2 гексов к обнаруженным врагам:
+    //    блокируются гекс врага и соседние (1) — отряд держится ровно на
+    //    дистанции 2 и проходит мимо, не вступая в бой.
     return (appData.campaign.enemyOpUnits || []).some(e => e && !e.isDestroyed &&
         e.col !== null && e.row !== null &&
-        getOpHexDistance(e.col, e.row, col, row) <= 2 &&
+        getOpHexDistance(e.col, e.row, col, row) <= 1 &&
         (typeof opEnemyVisibleToPlayer === 'function'
             ? opEnemyVisibleToPlayer(e)
             : (!appData.campaign.online || typeof onlineEnemyVisible !== 'function' || onlineEnemyVisible(e))));
 }
-// Обходной маршрут (Дейкстра): не подходит ближе 2 гексов к известным врагам
-// (⚡ v13.259: кольцо блокировки расширено с 1 до 2 — контракт «Обхода»);
+// Обходной маршрут (Дейкстра): не входит на гекс врага и его соседей — путь
+// проходит с дистанции 2 гексов (⚡ v13.259: контракт «Обхода» — минимум 2);
 // стартовый гекс разрешён (отряд уже стоит там). Шаги БЕЗ текущей позиции.
 function findAvoidBypassRoute(unit, targetCol, targetRow) {
     const startKey = `${unit.col},${unit.row}`;
@@ -39432,10 +39433,7 @@ function findAvoidBypassRoute(unit, targetCol, targetRow) {
     (appData.campaign.enemyOpUnits || []).forEach(e => {
         if (!e || e.isDestroyed || e.col === null || e.row === null) return;
         blocked.add(`${e.col},${e.row}`);
-        getOpHexNeighbors(e.col, e.row).forEach(([nc, nr]) => {
-            blocked.add(`${nc},${nr}`);
-            getOpHexNeighbors(nc, nr).forEach(([c2, r2]) => blocked.add(`${c2},${r2}`));
-        });
+        getOpHexNeighbors(e.col, e.row).forEach(([nc, nr]) => blocked.add(`${nc},${nr}`));
     });
     blocked.delete(startKey);
     blocked.delete(`${targetCol},${targetRow}`);
@@ -53822,7 +53820,7 @@ function selectBehaviorPreset(value) {
         const sel = document.getElementById('orderBehavior');
         if (sel) sel.value = value;
         if (typeof onOrderBehaviorChange === 'function') onOrderBehaviorChange();
-        updateBehaviorCardsHighlight();
+        if (typeof updateBehaviorCardsHighlight === 'function') updateBehaviorCardsHighlight();
     } catch (e) { console.warn('selectBehaviorPreset:', e && e.message); }
 }
 // Подсветка выбранной карточки (золотая рамка у активного контракта).
@@ -53849,8 +53847,9 @@ function onOrderBehaviorChange() {
     // ⚡ v13.018: галочка «не штурмовать бронетехнику» видна ВСЕГДА
     assaultArmorOption.style.display = 'block';
     updateOrderBehaviorHint();
-    // ⚡ v13.259 (P2): карточки-пресеты следуют за выбором
-    updateBehaviorCardsHighlight();
+    // ⚡ v13.259 (P2): карточки-пресеты следуют за выбором (гард — тесты
+    //    выполняют onOrderBehaviorChange в срезе без этой функции)
+    if (typeof updateBehaviorCardsHighlight === 'function') updateBehaviorCardsHighlight();
     // ⚡ v13.212: при штурме раскрываем «Дополнительно» — галочка бронетехники рядом
     const advanced = document.getElementById('orderAdvancedBlock');
     if (advanced) advanced.open = behaviorSelect.value === 'assault';

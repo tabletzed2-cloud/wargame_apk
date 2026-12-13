@@ -21,7 +21,7 @@ const ok = (cond, label) => { assert.ok(cond, label); passed++; console.log(`✓
   ok(/<div id="orderBehaviorHint"[\s\S]{0,80}min-height:1em;"><\/div>/.test(HTML),
     'упрощение: под меню подприказа есть строка-подсказка');
   ok(/const ORDER_BEHAVIOR_HINTS = \{/.test(HTML) &&
-     /avoid: 'Обойдёт противника с дистанции 2 гексов, не вступая в бой; у цели устроит засада\./.test(HTML) &&
+     /avoid: 'Обойдёт противника с дистанции 2 гексов, не вступая в бой; у цели устроит засаду\./.test(HTML) &&
      /assault: 'Штурм: идёт к цели, дерётся по пути, входит в гекс и захватывает его\./.test(HTML) &&
      /engage: 'Наступление: идёт к цели, обстреливая встреченных врагов/.test(HTML) &&
      /retreat: 'Старый подприказ/.test(HTML) && /skirmish: 'Старый подприказ/.test(HTML),

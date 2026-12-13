@@ -145,9 +145,10 @@ var order = { toUnitId: 0, type: 'move', behavior: 'ignore', status: 'active',
         sandbox.evalCtx('unit.col + "," + unit.row + " / " + order.status'));
     ok(sandbox.evalCtx("unit.col + ',' + unit.row") === '10,2', 'отряд стоит на конечной точке приказа');
 
-    // застрявший приказ больше не висит «активным» вечно
-    const stuck = createSandbox(freshAppData());
-    stuck.run(`
+    // ⚡ v13.259: враг НА МАРШРУТЕ при «Наступлении» — бой на подходе, и отряд
+    //    всё равно доводит приказ до конца (контракт: встретил — атаковал и продолжил).
+    const mid = createSandbox(freshAppData());
+    mid.run(`
 var OP_MAP_COLS = 20, OP_MAP_ROWS = 15;
 var hardMode = { orders: [], phoneLines: [] };
 var appData = globalThis.appData;
@@ -158,7 +159,8 @@ function renderActiveOrders() {}
 function isStaticOpUnit() { return false; }
 function isVehicleMobilityUnit() { return false; }
 function checkEnemyEncounter() { return false; }
-function startTacticalBattle() {}
+var battles = 0;
+function startTacticalBattle() { battles++; }
 function reconnectPhoneLinesAfterUnitMove() {}
 function checkMovingFire() {}
 function opRecordPrevPos() {}
@@ -177,23 +179,87 @@ function getRouteToTarget(c1, r1, c2, r2) {
 }
 var unit = { name: 'Взвод', type: 'infantry_platoon', col: 2, row: 2, ap: 4, maxAp: 4 };
 appData.campaign.opUnits = [unit];
+
 var enemy = { name: 'Враг', col: 3, row: 2, isDestroyed: false };
+appData.campaign.enemyOpUnits = [enemy];
+var order = { toUnitId: 0, type: 'move', behavior: 'engage', status: 'active',
+  waypoints: [{ col: 8, row: 2 }], startHex: '2,2', contactRadius: 2 };
+`);
+    mid.run(extractFn(HTML, 'buildOrderRoute'));
+    mid.run(extractFn(HTML, 'executeMoveOrder'));
+    for (let turn = 1; turn <= 3; turn++) {
+        mid.run('unit.ap = unit.maxAp;');
+        mid.run('executeMoveOrder(unit, order);');
+    }
+    ok(mid.evalCtx('battles') >= 1, 'враг на маршруте: бой на подходе действительно начат',
+        String(mid.evalCtx('battles')));
+    ok(mid.evalCtx('order.status') === 'completed' && mid.evalCtx("unit.col + ',' + unit.row") === '8,2',
+        'после боя на марше приказ доведён до конечной точки',
+        mid.evalCtx('order.status + " @" + unit.col + "," + unit.row'));
+
+    // ⚡ v13.259 (P1): враг на КОНЕЧНОЙ точке — дважды упёрся без продвижения →
+    //    приостановлен «ждёт решения» (не завершается молча), решение «Штурм»
+    //    доводит приказ до цели.
+    const stuck = createSandbox(freshAppData());
+    stuck.run(`
+var OP_MAP_COLS = 20, OP_MAP_ROWS = 15;
+var hardMode = { orders: [], phoneLines: [] };
+var appData = globalThis.appData;
+function log() {}
+function saveData() {}
+function redrawOperationalMap() {}
+function renderActiveOrders() {}
+function isStaticOpUnit() { return false; }
+function isVehicleMobilityUnit() { return false; }
+function checkEnemyEncounter() { return false; }
+var battles = 0;
+function startTacticalBattle() { battles++; }
+function reconnectPhoneLinesAfterUnitMove() {}
+function checkMovingFire() {}
+function opRecordPrevPos() {}
+function autoDismountOperational() {}
+function getOpHexDistance(a, b, c, d) { return Math.max(Math.abs(a - c), Math.abs(b - d)); }
+function getOpHexNeighbors(c, r) { return [{ col: c + 1, row: r }, { col: c - 1, row: r }, { col: c, row: r + 1 }, { col: c, row: r - 1 }]; }
+function getOpPlannedMoveCost() { return 1; }
+function getOpMoveCost() { return 1; }
+function getRouteToTarget(c1, r1, c2, r2) {
+  const out = []; let c = c1, r = r1, guard = 0;
+  while ((c !== c2 || r !== r2) && guard++ < 40) {
+    if (c !== c2) c += (c2 > c ? 1 : -1); else r += (r2 > r ? 1 : -1);
+    out.push({ col: c, row: r });
+  }
+  return out;
+}
+var unit = { name: 'Взвод', type: 'infantry_platoon', col: 2, row: 2, ap: 4, maxAp: 4 };
+appData.campaign.opUnits = [unit];
+
+var enemy = { name: 'Враг', col: 8, row: 2, isDestroyed: false };
 appData.campaign.enemyOpUnits = [enemy];
 var order = { toUnitId: 0, type: 'move', behavior: 'engage', status: 'active',
   waypoints: [{ col: 8, row: 2 }], startHex: '2,2', contactRadius: 2 };
 `);
     stuck.run(extractFn(HTML, 'buildOrderRoute'));
     stuck.run(extractFn(HTML, 'executeMoveOrder'));
-    stuck.run('unit.ap = unit.maxAp;');
-    stuck.run('executeMoveOrder(unit, order);');
-    ok(stuck.evalCtx('order.status') === 'active' && stuck.evalCtx('order.stallTurns') === 1,
-        'первый «стоячий» ход приказ ещё жив и ждёт');
-    stuck.run('unit.ap = unit.maxAp;');
-    stuck.run('executeMoveOrder(unit, order);');
-    ok(stuck.evalCtx('order.status') === 'active' && stuck.evalCtx('order.stallDecision') === true,
-        'v13.259 (P1): второй «стоячий» ход приостанавливает приказ и ставит «ждёт решения» (не завершает молча)');
+    stuck.run(extractFn(HTML, 'resolveStallOrder'));
+    for (let turn = 0; turn < 4; turn++) {
+        stuck.run('unit.ap = unit.maxAp;');
+        stuck.run('executeMoveOrder(unit, order);');
+    }
+    ok(stuck.evalCtx('order.status') === 'active' && stuck.evalCtx('order.stallTurns') === 2 &&
+        stuck.evalCtx('order.stallDecision') === true,
+        'второй «стоячий» ход приостанавливает приказ и ставит «ждёт решения» (не завершает молча)');
     stuck.run('executeMoveOrder(unit, order);');
     ok(stuck.evalCtx('order.stallTurns') === 2, 'пока решение не принято, счётчик остановки не растёт');
+    stuck.run('order.id = 77; hardMode.orders.push(order);');
+    stuck.run("resolveStallOrder(77, 'assault');");
+    ok(stuck.evalCtx('order.behavior') === 'assault' && !stuck.evalCtx('order.stallDecision') &&
+        stuck.evalCtx('order.stallTurns') === 0,
+        'решение «Штурм» снимает стопу и переключает контракт');
+    stuck.run('unit.ap = unit.maxAp;');
+    stuck.run('executeMoveOrder(unit, order);');
+    ok(stuck.evalCtx('order.status') === 'completed' && stuck.evalCtx("unit.col + ',' + unit.row") === '8,2',
+        'после «Штурма» упёртый приказ доводится до цели',
+        stuck.evalCtx('order.status + " @" + unit.col + "," + unit.row'));
     ok(/не может продвинуться/.test(fn('executeMoveOrder')), 'в журнал пишется понятная причина');
     ok(/недостижима — идём к ближайшему подходу/.test(fn('executeMoveOrder')),
         'недостижимая конечная точка объясняется словами');
