@@ -1190,6 +1190,21 @@
     state.error = '';
     renderCommandMenu();
   }
+  // ⚡ v13.259 (M0): подчинённые взводы штаба в радиусе рации — общий список
+  //    для массового приказа (та же логика фильтра, что у классической панели
+  //    subUnitsPanel: типы пехотных взводов в радиусе рации штаба).
+  function companyMassIssueTargets(hqUnit) {
+    if (!hqUnit || hqUnit.col === null || hqUnit.row === null) return [];
+    if (!['company_hq', 'battalion_hq', 'hq'].includes(hqUnit.type)) return [];
+    const radioRange = (typeof radioRangeForUnit === 'function') ? radioRangeForUnit(hqUnit) : 10;
+    const PLATOON_TYPES = ['infantry_platoon', 'bicycle_platoon', 'motorcycle_platoon',
+      'engineer_platoon', 'recon_platoon'];
+    return units().map((u, id) => ({ u, id })).filter(({ u }) =>
+      u && !u.isDestroyed && !u.hidden && u.col !== null && u.row !== null &&
+      PLATOON_TYPES.includes(u.type) &&
+      getOpHexDistance(hqUnit.col, hqUnit.row, u.col, u.row) <= radioRange
+    ).map(({ id }) => id);
+  }
   function beginDraft(category, mode) {
     const picked = selectedUnit();
     if (!picked.unit || picked.id < 0) return;
@@ -1202,6 +1217,8 @@
       targetEnemyId: '', targetDistance: category === 'fire_at_will' ? operationalWeaponRange(picked.unit) : 3, escortInfantryId: '', btrUnitId: '',
       shellMinutes: 10,
       fireOnMove: category === 'moving_fire',
+      // ⚡ v13.259 (M0): приказ движения — всем взводам роты (галка в форме)
+      companyWide: false,
       specialAction: firstSpecial
     };
     state.menuPage = 'details';
@@ -1255,6 +1272,15 @@
         `<option value="simple"${draft.mode === 'simple' ? ' selected' : ''}>Простое</option>` +
         `<option value="stealth"${draft.mode === 'stealth' ? ' selected' : ''}>Скрытное</option>` +
         `<option value="escort"${draft.mode === 'escort' ? ' selected' : ''}>Сопровождение</option></select></label>`;
+      // ⚡ v13.259 (M0): штаб может отдать приказ движения ВСЕМ подчинённым
+      //    взводам сразу (через существующий company_order, по 3 взвода на
+      //    посыльного) — вместо N отдельных приказов. Штаб при этом не двигается.
+      if (draft.mode !== 'escort' && ['company_hq', 'battalion_hq', 'hq'].includes(unit.type)) {
+        const massIds = companyMassIssueTargets(unit);
+        body += `<label class="op-cmd-field" style="cursor:pointer;"><input type="checkbox" data-draft-field="companyWide"${draft.companyWide && massIds.length ? ' checked' : ''}> 📋 Всем взводам роты — ${massIds.length} в радиусе рации</label>`;
+        if (!massIds.length) body += `<div class="op-cmd-note">Подчинённых взводов рядом нет — приказ получит только штаб.</div>`;
+        else if (draft.companyWide) body += `<div class="op-cmd-note">Приказ получат ${massIds.length} взвод(ов); штаб останется на месте.</div>`;
+      }
       if (draft.mode === 'escort') {
         body += `<label class="op-cmd-field">Кого сопровождать<select data-draft-field="escortInfantryId"><option value="">Выберите отряд</option>${escortTargetOptions(draft.escortInfantryId, units().indexOf(unit))}</select></label>` +
           `<div class="op-cmd-note">Отряд идёт вместе с выбранным и повторяет все его приказы (движение, обстрел, специальные действия).</div>`;
@@ -1575,6 +1601,7 @@
     const draft = state.draft;
     if (!draft) return;
     if (field === 'moveMode') draft.mode = value;
+    else if (field === 'companyWide') draft.companyWide = !!value;
     else if (field === 'targetDistance') draft.targetDistance = Math.max(1, Math.min(10, Number(value) || 3));
     else if (field === 'time') draft.time = value;
     else if (field === 'behavior') draft.behavior = value;
@@ -2231,6 +2258,35 @@
     if (!isOnlineTurn()) throw new Error('Сейчас ход оппонента.');
     if (!ensureHardMode()) throw new Error('Не удалось включить режим приказов.');
     const result = parseDraftOptions(state.draft, picked.unit);
+    // ⚡ v13.259 (M0): приказ движения — ВСЕМ подчинённым взводам штаба.
+    //    Тот же конвейер, что у классической панели: company_order адресован
+    //    штабу роты, взводы — в subUnitIds, по 3 взвода на посыльного (v13.018).
+    //    Исполнение (ретрансляция по каналам связи штаба) — существующее.
+    if (state.draft && state.draft.companyWide && result.type === 'move') {
+      const massIds = companyMassIssueTargets(picked.unit);
+      if (!massIds.length) throw new Error('Нет подчинённых взводов в радиусе рации штаба.');
+      const massHqId = findBattalionHq();
+      if (massHqId < 0) throw new Error('Штаб батальона не найден.');
+      const groups = [];
+      for (let i = 0; i < massIds.length; i += 3) groups.push(massIds.slice(i, i + 3));
+      let created = 0;
+      groups.forEach(group => {
+        const order = createOrder(massHqId, picked.id, 'company_order', {
+          ...result.options, subUnitIds: group, orderType: result.type
+        });
+        if (order) created++;
+      });
+      if (!created) throw new Error('Не удалось создать приказы для взводов роты.');
+      const massLabel = (typeof getOrderTypeLabel === 'function') ? getOrderTypeLabel(result.type) : result.type;
+      setMapMessage(`📋 Приказ «${massLabel}» передан ${massIds.length} взводам роты (${created} прик. штабу, по 3 взвода на посыльного).`, '#27ae60');
+      try { if (typeof log === 'function') log(`📋 Приказ «${massLabel}» от «${picked.unit.name}» передан ${massIds.length} взводам через штаб роты (${created} прик.).`); } catch (e) {}
+      markChecklist('orders');
+      try { if (typeof renderActiveOrders === 'function') renderActiveOrders(); } catch (e) {}
+      try { if (typeof saveData === 'function') saveData(); } catch (e) {}
+      try { if (typeof redrawOperationalMap === 'function') redrawOperationalMap(); } catch (e) {}
+      closeCommandMenu(true);
+      return;
+    }
     // v13.097: обычный приказ НЕ высаживает десант автоматически.
     // executeOrder сохраняет его активным до отдельной высадки БТР.
     // ⚡ v13.089 (пункт 3): «Высадить десант» — приказ МАШИНЕ: БТР доезжает до
@@ -2352,7 +2408,8 @@
     if (!el || !el.getAttribute) return;
     const field = el.getAttribute('data-draft-field');
     if (!field || !state.draft) return;
-    applyDraftField(field, el.value);
+    // ⚡ v13.259 (M0): чекбокс передаём как checked, а не как value
+    applyDraftField(field, field === 'companyWide' ? !!el.checked : el.value);
     if (field === 'moveMode' || field === 'specialAction') renderCommandMenu();
   }
   function onPinnedClick(event) {
