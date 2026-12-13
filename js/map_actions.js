@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.257
+// ⚡ BUILD-МАРКЕР: v13.259
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -144,8 +144,9 @@ function mapActionCanUseCoordinatedBarrage(squad) {
         ? tacticalSquadHasCard(squad, 'Скоординированный заградительный огонь')
         : (squad.appliedCards || []).includes('Скоординированный заградительный огонь');
     if (!hasCard) return false;
-    return /отделение поддержки|пулем[её]т|мином[её]т|support/i.test(String(squad.name || '')) ||
-        mapActionHasCrewType(squad, ['mg', 'mortar']);
+    // ⚡ v13.258 (тактика п.9): бонус даёт вторую цель подавления ЛЮБОМУ
+    //    пехотному отделению — ограничение на «поддержку/пулемёт/миномёт» снято.
+    return true;
 }
 // ⚡ v13.225: есть ли видимая вражеская техника/ДОТ в пределах maxDist от гекса pos.
 function mapActionArmorTargetNearby(pos, maxDist) {
@@ -185,6 +186,10 @@ function mapActionHasSniper(squad) {
 
 // Боец, который может сходить за боеприпасами: не командир и не наводчик пулемёта.
 function mapActionEligibleAmmoRunners(squad) {
+    // ⚡ v13.206 (сохранено в v13.258): последний живой боец не уходит посыльным —
+    //    отделение не может себя оставить без бойцов. Пополнение одиночного
+    //    отделения решается БЕЗ посыльного: авто-пополнение на гексе склада
+    //    (тактика п.11, tacticalTopUpSquadAtDepots) и кросс-взводный резерв.
     if (!squad || squad.hidden || squad.isDestroyed || (squad.fighters || []).filter(f => f && f.hp > 0 && !f.isAway).length < 2) return [];
     const excluded = new Set();
     const crewWeapons = mapActionCrewWeapons(squad);

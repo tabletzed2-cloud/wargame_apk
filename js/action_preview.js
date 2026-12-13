@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.257
+// ⚡ BUILD-МАРКЕР: v13.259
 // Read-only presentation of known consequences. Never roll dice or simulate combat.
 function attackPreviewCost(squad, type) {
     // ⚡ v13.229: оружие машины и амбразуры ДОТа стреляют без ОД — у каждого свой расчёт.
@@ -46,23 +46,33 @@ function buildMapAttackPreview(shooterIdx, enemyIdx, type, extra) {
     if (['ordnance', 'vehicle', 'dotmg'].includes(type) || (type === 'smallArms' && (squad.crewInstances || []).length)) {
         const cws = mapActionCrewWeapons(squad);
         const types = ['smallArms', 'dotmg'].includes(type) ? ['mg'] : type === 'vehicle' ? ['at_gun', 'tank_gun'] : ['at_gun', 'tank_gun', 'mortar'];
+        // ⚡ v13.258 (тактика п.6/7): ДАЛЬНОСТЬ НЕ БЛОКИРУЕТ ОГОНЬ — только штраф
+        //    (как у стрелкового оружия). Причина отказа теперь называется точно,
+        //    а не одной строкой «проверьте расчёт, развёртывание, дальность…».
+        const blockers = [];
         const usable = (squad.crewInstances || []).some((ci, ciIndex) => {
-            if (!ci || ci.active === false || ['destroyed', 'blinded'].includes(ci.status)) return false;
+            if (!ci || ci.active === false || ['destroyed', 'blinded'].includes(ci.status)) { blockers.push('расчёт выведен из строя'); return false; }
             if (type === 'dotmg' && ciIndex !== Number(extra)) return false;
             if (squad.armor && map.selectedVehicleFireWeaponKey && ci.uniqueKey !== map.selectedVehicleFireWeaponKey) return false;
             const cw = cws.find(w => w.name === ci.weaponName);
-            if (!cw || !types.includes(cw.type)) return false;
-            if (type === 'ordnance' && (ci.deployed === false || ev.dist > getTacticalCrewWeaponRange(cw, squad))) return false;
+            if (!cw || !types.includes(cw.type)) { blockers.push('нет оружия нужного типа'); return false; }
+            if (type === 'ordnance' && ci.deployed === false) { blockers.push('орудие не развёрнуто'); return false; }
             // ⚡ v13.229: у машины — расчёт своего оружия (у БТР — десант) и общая башня.
             if (squad.armor && typeof tacticalCrewStationAlive === 'function') {
-                if (!tacticalCrewStationAlive(squad, ci)) return false;
-                if (typeof tacticalTurretShareBlock === 'function' && tacticalTurretShareBlock(squad, ci, cw)) return false;
+                if (!tacticalCrewStationAlive(squad, ci)) { blockers.push('расчёт станции не жив'); return false; }
+                if (typeof tacticalTurretShareBlock === 'function' && tacticalTurretShareBlock(squad, ci, cw)) { blockers.push('башня занята орудием'); return false; }
             } else
-            if (!(ci.fighterIndices || []).some(i => squad.fighters[i] && squad.fighters[i].hp > 0 && !squad.fighters[i].isAway)) return false;
+            if (!(ci.fighterIndices || []).some(i => squad.fighters[i] && squad.fighters[i].hp > 0 && !squad.fighters[i].isAway)) { blockers.push('расчёт выбит'); return false; }
             const used = Number(squad.actionsThisTurn && squad.actionsThisTurn.shotCounts && squad.actionsThisTurn.shotCounts[ci.uniqueKey]) || 0;
-            return used < getWeaponMaxShots(cw);
+            if (used >= getWeaponMaxShots(cw)) { blockers.push(`${cw.name}: лимит выстрелов исчерпан`); return false; }
+            return true;
         });
-        if (!usable) model.reasons.push('Нет доступного оружия: проверьте расчёт, развёртывание, дальность и лимит выстрелов.');
+        if (!usable) {
+            const unique = [...new Set(blockers)];
+            model.reasons.push(unique.length
+                ? `Нет доступного оружия: ${unique.join('; ')}.`
+                : 'Нет доступного оружия: проверьте расчёт и лимит выстрелов.');
+        }
     }
     model.title = def.label; // Plain text, unlike the map button label which may contain card-icon HTML.
     model.facts.push(`${squad.name} → ${target.name}`, `Гекс ${ev.hexKey} · дистанция ${ev.dist} гекс(ов)`);

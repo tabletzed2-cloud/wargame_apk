@@ -263,7 +263,7 @@ test('4: телефонный кабель — максимум 7 гексов �
         'ручная прокладка проверяет предел кабеля');
     const build = sliceFunction(HTML, 'buildPhoneSignalRouteTo');
     assert.ok(/route\.length - 1 <= PHONE_LINE_MAX_STEPS/.test(build) &&
-        /buildSwitchboardPhoneRoute\(hq, recipient\)/.test(build), 'автопрокладка проверяет предел и пробует коммутатор');
+        /buildSwitchboardPhoneRoute\(hq, recipient(?:, routeOpts)?\)/.test(build), 'автопрокладка проверяет предел и пробует коммутатор');
     assert.ok(/катушка не хватает/.test(build), 'понятная причина отказа');
     const check = sliceFunction(HTML, 'phoneCableCheckForDestination');
     assert.ok(/buildPhoneSignalRouteTo\(hq, \{ name: unit\.name/.test(check),

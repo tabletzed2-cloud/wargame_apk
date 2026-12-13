@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.257
+// ⚡ BUILD-МАРКЕР: v13.259
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -608,11 +608,14 @@
     if (outnumbered) {
       // Превосходство противника не делает стойку привлекательной: в таком
       // бою отряд либо сдерживает с отходом (delay), либо выходит (fallback).
-      if (doctrine === 'delay') score *= 1.5;
-      else if (doctrine === 'fallback') score *= 1.2;
+      // ⚡ v13.258 (тактика п.10): атака в меньшинстве задерживается вдвое
+      //    жёстче — «суицидальный» штурм проигрывает сдерживанию по счёту.
+      if (doctrine === 'delay') score *= 1.6;
+      else if (doctrine === 'fallback') score *= 1.3;
       else if (doctrine === 'hold') score *= 0.7;
-      else if (doctrine === 'assault' || doctrine === 'encircle') score *= 0.7;
-      else if (doctrine === 'counterattack') score *= 0.85;
+      else if (doctrine === 'assault' || doctrine === 'encircle') score *= 0.5;
+      else if (doctrine === 'counterattack') score *= 0.8;
+      else if (doctrine === 'sweep' || doctrine === 'probe') score *= 0.7;
     }
     if (superiority) {
       if (doctrine === 'assault' || doctrine === 'encircle') score *= 1.3;
@@ -635,7 +638,9 @@
       // Сломленный отряд не удерживает гекс и не идёт в ближний бой: дух важнее
       // геометрии. Иначе stronghold-стойка перевешивала бы всё.
       if (doctrine === 'fallback') score *= 1.5;
-      else if (doctrine === 'delay') score *= 1.25;
+      // ⚡ v13.258 (тактика п.10): сломленный не «сдерживается с отходом» —
+      //    при духе ниже 45 % отряд ВЫХОДИТ из боя (fallback), а не тянет delay.
+      else if (doctrine === 'delay') score *= 0.7;
       else if (doctrine === 'hold') score *= 0.65;
       else if (doctrine === 'counterattack') score *= 0.7;
       else if (doctrine === 'assault' || doctrine === 'encircle') score *= 0.8;
@@ -665,6 +670,15 @@
       // это не варианты, иначе стрелки без контакта шли бы в штурм слепо.
       if (ctx.probe && ['recon', 'sniper'].includes(role)) add('probe');
       if (['headquarters', 'fortification', 'mortar', 'antiArmor', 'sniper', 'machineGun'].includes(role)) add('support');
+      // ⚡ v13.258 (тактика п.10): АТАКУЮЩИЙ В МЕНЬШИНСТВЕ не идёт лобом.
+      //    Раньше у атакующего в вариантах не было НИ ОДНОГО отходного
+      //    статуса — только штурм/обход/поддержка, и «превосходство противника»
+      //    лишь снижало цену штурма. Теперь при подавляющем превосходстве
+      //    игрока в сравнение входят delay (сдерживание с отходом — уйти с
+      //    подхода и ждать подкреплений) и fallback (выход из-под удара).
+      //    Обе доктрины главнее планового «assault» при движении (см.
+      //    movementPlan: fallback/breakthrough/delay перекрывают назначение).
+      if (ctx.outnumbered && !ctx.pinned) { add('delay'); add('fallback'); }
     } else {
       add('hold');
       if (ctx.threatened) { add('fallback'); add('harass'); }
@@ -709,7 +723,10 @@
     //    отделений» — это 2 единицы по старой шкале, теперь примерно 2 авто-
     //    матчика-силы: один танк (9 единиц) на гексе больше не «копейка» и сам
     //    по себе включает осторожный режим, а два отделения пехоты — нет.
-    const outnumbered = balance.theirs >= Math.max(2, balance.ours * 1.6);
+    // ⚡ v13.258 (тактика п.10): порог снижен 1.6 → 1.4 — «игрок превосходит по
+    //    количеству» (3 отделения против 2) уже считается превосходством:
+    //    атакующий в меньшинстве уходит с подхода, а не идёт лобом.
+    const outnumbered = balance.theirs >= Math.max(2, balance.ours * 1.4);
     // ⚡ v13.257: после разведки боем отряд отходит в укрытие, а не остаётся
     //    стоять на вскрытом гексе под огнём.
     if (squad.tacticalAIProbeRevealed && !pinnedByStubbornness && role !== 'headquarters' &&
@@ -942,10 +959,13 @@
         if (x.weapon.type === 'mortar' && (target.armor || target.isVehicle)) return false;
         const maxRange = typeof getTacticalCrewWeaponRange === 'function'
           ? getTacticalCrewWeaponRange(x.weapon, shooter) : Number(x.weapon.effectiveRange || 99);
+        // ⚡ v13.258 (тактика п.6): у Bohler дальность не ограничена, но таблица
+        //    пробития кончается на 30 гексах — ИИ не бьёт дальше бесполезно.
+        const reachCap = Number.isFinite(maxRange) ? maxRange : 30;
         const used = typeof getWeaponShotCount === 'function' ? getWeaponShotCount(shooter, x.ci.uniqueKey) : 0;
         const shots = typeof getWeaponMaxShots === 'function' ? getWeaponMaxShots(x.weapon) : 1;
         const shared = shooter.armor && typeof tacticalTurretShareBlock === 'function' && tacticalTurretShareBlock(shooter, x.ci, x.weapon);
-        return dist <= maxRange && used < shots && !shared;
+        return dist <= reachCap && used < shots && !shared;
       });
       return usable.length > 0;
     }

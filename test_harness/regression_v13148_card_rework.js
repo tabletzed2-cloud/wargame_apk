@@ -64,8 +64,8 @@ function ok(condition, label, detail) {
         'со «Скоординированным заградительным огнём» цена остаётся 2,5 ОД');
     ok(s.evalCtx("tacticalCanUseCoordinatedSuppression({name:'Отделение поддержки',effects:{coordinatedBarrage:true}})") === true,
         'отделение поддержки с карточкой получает скоординированное подавление');
-    ok(s.evalCtx("tacticalCanUseCoordinatedSuppression({name:'Пехотное отделение',effects:{coordinatedBarrage:true}})") === false,
-        'обычная пехота скоординированное подавление не ведёт');
+    ok(s.evalCtx("tacticalCanUseCoordinatedSuppression({name:'Пехотное отделение',effects:{coordinatedBarrage:true}})") === true,
+        'v13.258 (тактика п.9): пехота с карточкой тоже подавляет два гекса');
     ok(s.evalCtx("tacticalCanUseCoordinatedSuppression({name:'Штаб взвода',effects:{coordinatedBarrage:true}})") === false,
         'штаб скоординированное подавление не ведёт');
     ok(s.evalCtx('COORDINATED_SUPPRESSION_HEXES') === 2, 'подавляются два гекса');

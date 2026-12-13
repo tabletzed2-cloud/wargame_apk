@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.257
+// ⚡ BUILD-МАРКЕР: v13.259
 // Presentation only: no dice, AP spending, target discovery or rule changes.
 function combatDetailedReportsEnabled() {
     try { return localStorage.getItem('wargame.detailedCombatReports') === 'true'; } catch (e) { return false; }
@@ -141,7 +141,13 @@ function combatDistanceFacts(squad, target, type, distance, extra) {
             const rangeText=rangeMod>0 ? '+'+rangeMod+' (близко)' : rangeMod<0 ? '−'+Math.abs(rangeMod)+' (далеко)' : '0';
             return `${name}: пробитие на ${distance} гекс. — ${tacticalPenetrationAtDistance(p.weapon,distance)} мм (по таблице); штраф за дальность ${rangeText}${penalty?'; ночью по движущейся цели −'+penalty:''}.`;
         }
-        if (p.maximum) return `${name}: максимальная дальность ${Number.isFinite(p.range)?p.range:'вся карта'}${Number.isFinite(p.range)?' гекс.':''}; штраф точности за дальность 0${distance>p.range?' · вне дальности':''}.`;
+        // ⚡ v13.258 (тактика п.6/7): орудие дальше эффективной дальности СТРЕЛЯЕТ,
+        //    но с штрафом — строка «вне дальности» больше не вводит в заблуждение.
+        if (p.maximum) {
+            if (!Number.isFinite(p.range)) return `${name}: ограничений по дальности нет — бьёт по всей карте (пробитие падает с дистанцией по таблице).`;
+            const pen = tacticalDistancePenalty(distance, p.range, p.mode);
+            return `${name}: эффективная дальность ${p.range} гекс.${distance > p.range ? ` · цель дальше — штраф за дальность −${pen}` : ' · штраф за дальность 0'}.`;
+        }
         const penalty = tacticalDistancePenalty(distance,p.range,p.mode);
         return `${name}: эффективная дальность ${p.range} гекс. · штраф за дальность ${penalty ? '−'+penalty : '0'}.`;
     });

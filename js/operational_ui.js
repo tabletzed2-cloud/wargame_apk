@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.257 — offline enemy visibility follows detection rules.
+// ⚡ BUILD-МАРКЕР: v13.259 — offline enemy visibility follows detection rules.
 (function () {
   'use strict';
 
@@ -953,19 +953,41 @@
     return formatMinuteInput(t);
   }
   function contactOptions(selected) {
+    // ⚡ v13.259 (контракты): 5 вариантов поведения при контакте.
+    //    Легаси-значения skirmish/retreat убраны из UI (в старых сохранениях работают).
     const list = [
-      ['ignore', 'Игнорировать'],
-      ['hold', 'Закрепиться и ждать · огонь с 1 гекса'],
-      ['engage', 'Обстрелять'],
-      ['assault', 'Штурмовать'],
-      ['skirmish', 'Обходить · держать около 2 гексов'],
-      ['retreat', 'Отойти на 3 гекса']
+      ['ignore', '🚶 Игнорировать — пройти без ответа на огонь'],
+      ['hold', '🛡️ Закрепиться — дойти и окопаться'],
+      ['engage', '🔥 Наступление — обстрелять и взять гекс'],
+      ['assault', '⚡ Штурм — войти в гекс и захватить'],
+      ['avoid', '🌀 Обход — мимо врага, у цели засада']
     ];
     return list.map(([value, label]) => `<option value="${value}"${selected === value ? ' selected' : ''}>${label}</option>`).join('');
   }
+  // ⚡ v13.259 (P2): карточки-пресеты вместо выпадающего списка — все пять
+  //    контрактов видно сразу, с обещанием в одну строку. Скрытый select
+  //    остаётся носителем значения (совместимость со старой логикой).
   function contactField(selected) {
-    return `<label class="op-cmd-field">При контакте с врагом в радиусе 2 гексов` +
-      `<select data-draft-field="behavior">${contactOptions(selected || 'hold')}</select></label>`;
+    const cur = selected || 'hold';
+    const cards = [
+      ['ignore', '🚶', 'Игнорировать', 'пройти без ответа на огонь'],
+      ['hold', '🛡️', 'Закрепиться', 'дойти и окопаться'],
+      ['engage', '🔥', 'Наступление', 'обстрелять и взять гекс'],
+      ['assault', '⚡', 'Штурм', 'войти в гекс и захватить'],
+      ['avoid', '🌀', 'Обход', 'мимо врага, у цели засада']
+    ];
+    const cardHtml = cards.map(function (c) {
+      const v = c[0], ico = c[1], name = c[2], hint = c[3];
+      const active = cur === v;
+      return `<button type="button" data-cmd="behavior" data-behavior="${v}" ` +
+        `style="text-align:left; width:100%; background:${active ? '#3d3420' : '#2f2f2f'}; ` +
+        `border:1px solid ${active ? '#f1c40f' : '#555'}; color:${active ? '#ffe9a8' : '#ddd'}; ` +
+        `border-radius:4px; padding:4px 7px; font-size:.8rem; cursor:pointer;">` +
+        `${ico} <b>${name}</b> <span style="opacity:.75;">— ${hint}</span></button>`;
+    }).join('');
+    return `<div class="op-cmd-field">При встрече с врагом` +
+      `<div style="display:flex; flex-direction:column; gap:3px; margin-top:3px;">${cardHtml}</div>` +
+      `<select data-draft-field="behavior" style="display:none;">${contactOptions(cur)}</select></div>`;
   }
   function timeField(value) {
     const displayedValue = value == null ? '' : value;
@@ -1237,7 +1259,8 @@
         body += `<label class="op-cmd-field">Кого сопровождать<select data-draft-field="escortInfantryId"><option value="">Выберите отряд</option>${escortTargetOptions(draft.escortInfantryId, units().indexOf(unit))}</select></label>` +
           `<div class="op-cmd-note">Отряд идёт вместе с выбранным и повторяет все его приказы (движение, обстрел, специальные действия).</div>`;
       }
-      body += contactField(draft.behavior) + timeField(draft.time) +
+      // ⚡ v13.259: подприказ — только для движения; у «Сопровождения» его нет
+      body += (draft.mode === 'escort' ? '' : contactField(draft.behavior)) + timeField(draft.time) +
         `<div class="op-cmd-note">Маршрут: ${esc(routeLabel(draft.waypoints))}</div>` +
         pointPicker('Выбрать маршрут на карте', 'route') +
         `<button type="button" class="op-cmd-wide" data-cmd="clear-route">Очистить маршрут</button>`;
@@ -1247,31 +1270,31 @@
         pointPicker('Выбрать гекс обстрела', 'target') +
         `<label class="op-cmd-field">Длительность обстрела<select data-draft-field="shellMinutes">${[10, 20, 30, 60].map(m => `<option value="${m}"${Number(draft.shellMinutes) === m ? ' selected' : ''}>${m} мин${m === 10 ? ' (один залп)' : ` (${m / 10} залп${m / 10 < 5 ? 'а' : 'ов'})`}</option>`).join('')}</select></label>` +
         `<div class="op-cmd-note">Один залп — каждые 10 минут (одна фаза). Окопы на гексе снижают урон залпов.</div>` +
-        contactField(draft.behavior) + timeField(draft.time);
+        timeField(draft.time);
       if (state.mapPick === 'target') body += mapPickHint();
     } else if (draft.category === 'specific') {
       body += `<label class="op-cmd-field">Конкретная цель<select data-draft-field="targetEnemyId"><option value="">Выберите обнаруженного врага</option>${enemyOptions(draft.targetEnemyId)}</select></label>` +
         `<div class="op-cmd-note">Отряд будет следить за выбранной целью и обстреляет её, когда она окажется в дальности оружия.</div>` +
-        contactField(draft.behavior) + timeField(draft.time);
+        timeField(draft.time);
     } else if (draft.category === 'fire_at_will' || draft.category === 'armor_priority') {
       const maxFireDistance = draft.category === 'fire_at_will' ? operationalWeaponRange(unit) : 5;
       body += `<label class="op-cmd-field">Дальность огня<select data-draft-field="targetDistance">` +
         Array.from({ length: Math.max(1, maxFireDistance) }, (_, i) => i + 1).map(n => `<option value="${n}"${Number(draft.targetDistance) === n ? ' selected' : ''}>${n} гекс${n === 1 ? '' : n < 5 ? 'а' : 'ов'}</option>`).join('') +
         `</select></label><div class="op-cmd-note">${draft.category === 'armor_priority' ? 'ПТО автоматически выбирает ближайшую бронетехнику; если цели нет, приказ ждёт её появления.' : 'Приказ остаётся активным и открывает огонь по обнаруженному противнику.'}</div>` +
-        contactField(draft.behavior) + timeField(draft.time);
+        timeField(draft.time);
     } else if (draft.category === 'sector_fire') {
       body += `<div class="op-cmd-note">Контролируемые гексы: ${esc(routeLabel(draft.targetHexes))}</div>` +
         pointPicker('Добавить гекс для контроля', 'sector') +
         `<label class="op-cmd-field">Дальность огня<select data-draft-field="targetDistance">` +
         [1, 2, 3, 4, 5].map(n => `<option value="${n}"${Number(draft.targetDistance) === n ? ' selected' : ''}>${n} гекс.</option>`).join('') + `</select></label>` +
-        contactField(draft.behavior) + timeField(draft.time);
+        timeField(draft.time);
       if (state.mapPick === 'sector') body += mapPickHint();
     } else if (draft.category === 'moving_fire') {
       // ⚡ v13.143 (п.2): огонь на ходу — разрешение стрелять после движения
       body += `<div class="op-cmd-note">Машина едет своим маршрутом (отдельный приказ «Движение») и после каждого перехода открывает огонь по <b>обнаруженным</b> целям в радиусе <b>3 гексов</b>. Точность снижена (×0.35). Приказ действует один оперативный ход.</div>` +
         `<div class="op-cmd-note">Приоритетная цель (необязательно): <b>${esc(draft.targetHex || 'нет — ближайший обнаруженный враг')}</b></div>` +
         pointPicker('Выбрать приоритетный гекс', 'target') +
-        contactField(draft.behavior) + timeField(draft.time);
+        timeField(draft.time);
       if (state.mapPick === 'target') body += mapPickHint();
     } else if (draft.category === 'ambush') {
       body += `<div class="op-cmd-note">Засада даёт бонус скрытности и не раскрывается обычной разведкой; при контакте — «Игнорировать».</div>` +
@@ -1346,7 +1369,7 @@
       if (draft.specialAction === 'pour_oil') {
         body += `<div class="op-cmd-note">После выполнения приказа откройте редактор местности и отметьте любые три клетки тактической карты. До срабатывания метки видны только вашему игроку; противник может свободно пройти по ним.</div>`;
       }
-      body += contactField(draft.behavior) + timeField(draft.time);
+      body += timeField(draft.time);
     } else if (draft.category === 'artillery') {
       body += `<div class="op-cmd-note">Пристрелка: 10 снарядов, 5% попадания, 1d12 урона. Полный интервал: 20 снарядов, 25% (в окопах 15%); корректировщик — 40% +5 п.п. за каждый дополнительный пехотный взвод на гексе. Каждый полный интервал расходует 1 из 4 единиц; минимум 20 минут.</div>` +
         `<div class="op-cmd-note">Целевой гекс: ${esc(draft.targetHex || 'не выбран')}</div>` +
@@ -2279,6 +2302,12 @@
     if (action === 'close') { closeCommandMenu(true); return; }
     if (action === 'back') { goBack(); return; }
     if (action === 'category') { setCategory(button.getAttribute('data-category')); return; }
+    // ⚡ v13.259 (P2): карточка-пресет поведения в блоке «При встрече с врагом»
+    if (action === 'behavior') {
+      if (state.draft) state.draft.behavior = button.getAttribute('data-behavior') || 'hold';
+      renderCommandMenu();
+      return;
+    }
     if (action === 'fire-kind') { startFireKind(button.getAttribute('data-kind')); return; }
     if (action === 'artillery') {
       state.menuPage = 'details';

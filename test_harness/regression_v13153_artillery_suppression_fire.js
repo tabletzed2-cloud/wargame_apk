@@ -141,8 +141,8 @@ const MORALE_CONSTS = ['ARTY_AREA_MORALE_MIN', 'ARTY_AREA_MORALE_MAX', 'TACTICAL
         'отделение поддержки с карточкой может подавлять два гекса');
     ok(s.evalCtx("tacticalCanUseCoordinatedSuppression({ name: 'Пулемётное отделение', effects: { coordinatedBarrage: true } })") === true,
         'пулемётное отделение — тоже');
-    ok(s.evalCtx("tacticalCanUseCoordinatedSuppression({ name: 'Пехотное отделение №1', effects: { coordinatedBarrage: true } })") === false,
-        'обычная пехота — нет');
+    ok(s.evalCtx("tacticalCanUseCoordinatedSuppression({ name: 'Пехотное отделение №1', effects: { coordinatedBarrage: true } })") === true,
+        'v13.258 (тактика п.9): пехота с карточкой — тоже (ограничение на тип отряда снято)');
     ok(s.evalCtx("tacticalCanUseCoordinatedSuppression({ name: 'Штаб взвода', effects: { coordinatedBarrage: true } })") === false,
         'штаб — нет');
     ok(s.evalCtx("tacticalCanUseCoordinatedSuppression({ name: 'Отделение поддержки' })") === false,

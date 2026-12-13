@@ -22,11 +22,12 @@ const makeCtx = (extra = {}) => {
 // ───────────── п.8: подприказы «при встрече» ─────────────
 {
   const sel = HTML.slice(HTML.indexOf('<select id="orderBehavior"'), HTML.indexOf('</select>', HTML.indexOf('<select id="orderBehavior"')));
-  ok(/<option value="ignore">🚶 Продолжить \(игнорировать врага\)<\/option>/.test(sel) &&
-     /<option value="engage">⚔️ Атаковать ближайшего<\/option>/.test(sel) &&
-     /<option value="assault">⚡ Штурм цели<\/option>/.test(sel) &&
-     /<option value="hold">🛡️ Ждать \(закрепиться на точке\)<\/option>/.test(sel),
-    'п.8: в панели приказов 4 опции — Продолжить / Атаковать ближайшего / Штурм цели / Ждать');
+  ok(/<option value="ignore">🚶 Игнорировать — пройти без ответа на огонь<\/option>/.test(sel) &&
+     /<option value="engage">🔥 Наступление — обстрелять и взять гекс<\/option>/.test(sel) &&
+     /<option value="assault">⚡ Штурм — войти в гекс и захватить<\/option>/.test(sel) &&
+     /<option value="hold">🛡️ Закрепиться — дойти и окопаться<\/option>/.test(sel) &&
+     /<option value="avoid">🌀 Обход — мимо врага, у цели засада<\/option>/.test(sel),
+    'v13.259: в панели приказов 5 контрактов — Игнорировать / Обход / Наступление / Штурм / Закрепиться');
   ok(!/<option value="retreat">/.test(sel) && !/<option value="skirmish">/.test(sel),
     'п.8: «Отступить» и «перехват» убраны из новых приказов (в старых сохранениях работают)');
 

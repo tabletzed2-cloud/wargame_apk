@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.257
+// ⚡ BUILD-МАРКЕР: v13.259
 /* Single-player campaign AI. This script intentionally does nothing in online games. */
 function isOfflineCampaignAIEnabled() {
     const campaign = (typeof appData !== 'undefined' && appData) ? appData.campaign : null;
@@ -716,6 +716,26 @@ function operationalAIPlanAssignments(targets) {
             (targets.remembered || []).forEach(contact => consider({ col: contact.col, row: contact.row,
                 objectiveId: contact.objectiveId, kind: 'contact', label: contact.label, lastKnown: true }, contactPriority, null));
         }
+        // ⚡ v13.258 (оп.п.7): ПОДКРЕПЛЕНИЕ НА ОСПАРИВАЕМЫЙ ГЕКС. Идущий бой
+        //    важнее обычной задачи: пехота, броня и разведка идут туда, где уже
+        //    дерётся свой взвод, и вступают в тот же бой подкреплением. Ключевые
+        //    гексы с противником игроком притягиваются сильнее прочих целей.
+        if (unitRole === 'recon' || unitRole === 'infantry' || unitRole === 'mobile') {
+            ((campaign.activeBattles) || []).forEach(battle => {
+                if (!battle || !battle.hexKey) return;
+                const botNames = battle.enemyUnitNames ||
+                    (battle.enemySquads || []).map(sq => sq && sq.opUnitName).filter(Boolean);
+                const inBattle = (botNames || []).some(name =>
+                    (campaign.enemyOpUnits || []).some(u => u && u.name === name && !u.isDestroyed));
+                if (!inBattle) return;
+                const parts = String(battle.hexKey).split(',').map(Number);
+                if (!Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) return;
+                const reinforceId = `reinforce:${battle.id || battle.hexKey}`;
+                if ((objectiveUse[reinforceId] || 0) >= 4) return;
+                consider({ col: parts[0], row: parts[1], objectiveId: reinforceId, kind: 'reinforce',
+                    label: 'Подкрепление: идущий бой', strategyTask: true, taskKind: 'reinforce' }, 12, null);
+            });
+        }
         if (unitRole === 'sapper') targets.visible.filter(target => target && !target.isDestroyed &&
             (isStaticOpUnit(target) || target.isDugIn || (typeof getOpHexTypes === 'function' && getOpHexTypes(target.col,target.row).some(type => /trenches|fortification|bunker/.test(String(type)))) || (target.squads || []).some(s => s && (s.fixedTacticalPosition || s.isDugIn || s.inTrench))))
             .forEach(target => consider({col:Number(target.col),row:Number(target.row),objectiveId:'sapper-fort-'+target.col+','+target.row,kind:'fortification',name:target.name},18,null));
@@ -869,6 +889,30 @@ function operationalAIChooseTarget(unit, targets, assignment) {
         if (role === 'anti_armor' && candidate.kind === 'contact' && !isArmoredUnit(candidate.target)) return;
         const distance = operationalAIUnitDistance(unit, candidate.target);
         const destinations = operationalAISpreadDestinations(candidate.target.col, candidate.target.row);
+        // ⚡ v13.258 (оп.п.6): БРОНЕ — ПОДСТУП НА ДАЛЬНОСТИ. Раньше у брони
+        //    были только гексы в кольце 0–1 вокруг цели, а зона ПТО/танков
+        //    игрока (3 гекса) отсекала их все — танк/БТР противника просто
+        //    стоял, даже когда игрок въезжал к нему на территорию. Теперь
+        //    броня занимает рубеж на дистанции standoff+1: вне зоны орудий,
+        //    но в пределах марша — и работает по цели с безопасной дистанции.
+        if (typeof isArmoredUnit === 'function' && isArmoredUnit(unit)) {
+            const standoff = OPERATIONAL_AI_ARMOR_STANDOFF + 1;
+            const have = new Set(destinations.map(d => `${d.col},${d.row}`));
+            try {
+                const grid = (appData.campaign && appData.campaign.opMapGrid) || {};
+                Object.keys(grid).forEach(hexKey => {
+                    const parts = String(hexKey).split(',').map(Number);
+                    if (!Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) return;
+                    const d = getOpHexDistance(parts[0], parts[1],
+                        Number(candidate.target.col), Number(candidate.target.row));
+                    if (d < standoff || d > standoff + 1) return;
+                    const key = `${parts[0]},${parts[1]}`;
+                    if (have.has(key)) return;
+                    have.add(key);
+                    destinations.push({ col: parts[0], row: parts[1], ring: d });
+                });
+            } catch (e) { console.warn('armor standoff destinations:', e && e.message); }
+        }
         destinations.forEach(destination => {
             const key = `${destination.col},${destination.row}`;
             const crowd = operationalAIHexFriendlyCount(key, unit);
@@ -880,7 +924,18 @@ function operationalAIChooseTarget(unit, targets, assignment) {
             if (destination.ring === 0 && !isContact && crowd >= comfort + 1) return;
             const verdict = operationalAIHexAcceptable(unit, destination.col, destination.row);
             const ownKey = `${Number(unit.col)},${Number(unit.row)}`;
-            if (!verdict.ok && ownKey !== key) return;
+            // ⚡ v13.258 (оп.п.6): неприемлемый гекс — ШТРАФ, а не стоп.
+            //    Раньше зона ПТО/танков игрока или память об огне отсекали
+            //    ВСЕ подступы брони к цели (в кольце 0–1 гекса от игрока их
+            //    и так не было свободных) — и броня противника простаивала.
+            //    Активный залп ('shelled') по-прежнему не входим ни для кого.
+            let verdictPenalty = 0;
+            if (!verdict.ok && ownKey !== key) {
+                if (verdict.reason === 'shelled') return;
+                verdictPenalty = verdict.reason === 'guns' ? 14
+                    : verdict.reason === 'recent-contact' ? 10
+                    : verdict.reason === 'remembered-fire' ? 8 : 6;
+            }
             let route = [];
             try { route = getRouteToTarget(Number(unit.col), Number(unit.row), destination.col, destination.row, unit) || []; }
             catch (e) { return; }
@@ -888,7 +943,7 @@ function operationalAIChooseTarget(unit, targets, assignment) {
             if (toTarget > 0 && !route.length) return;
             // Найти гекс цели выгоднее (там бой), но толпа и обход стоят дорого.
             const score = candidate.priority + toTarget + route.length * 0.05 + crowd * 3.5 + destination.ring * 0.6 +
-                (verdict.ok ? 0 : 6);
+                (verdict.ok ? 0 : verdictPenalty);
             if (!best || score < best.score) best = { ...candidate, score, route,
                 destCol: destination.col, destRow: destination.row, destKey: key, destRing: destination.ring };
         });
