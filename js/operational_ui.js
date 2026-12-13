@@ -1219,6 +1219,8 @@
       fireOnMove: category === 'moving_fire',
       // ⚡ v13.259 (M0): приказ движения — всем взводам роты (галка в форме)
       companyWide: false,
+      // ⚡ v13.260 (M1): автономное управление — резерв при штабе (0..2, О5)
+      autoReserve: 0,
       specialAction: firstSpecial
     };
     state.menuPage = 'details';
@@ -1253,6 +1255,8 @@
       `<button type="button" data-cmd="category" data-category="move">🚶 Движение</button>` +
       `<button type="button" data-cmd="category" data-category="fire">🎯 Обстрел${passenger ? ' (после высадки)' : ''}</button>` +
       `<button type="button" data-cmd="category" data-category="special">⚙️ Специальное</button>` +
+      // ⚡ v13.260 (M1): только у штаба роты — панель автономного управления.
+      (unit.type === 'company_hq' ? `<button type="button" data-cmd="category" data-category="autonomy">🤖 Автономия</button>` : '') +
       (artillery ? `<button type="button" class="op-cmd-wide" data-cmd="artillery">💣 Арт. обстрел · осталось ${Math.max(0, artilleryLeft)}</button>` : '') +
       (carried ? `<button type="button" class="op-cmd-wide" data-cmd="select-passenger" data-id="${carried.id}">👥 Приказы десанту: ${esc(carried.unit.name)}</button>` : '') +
       `</div>${cutPathsMenuNote(unit)}<div class="op-cmd-note">${passenger
@@ -1261,7 +1265,7 @@
   }
   function renderDetails(unit, draft) {
     const head = `<div class="op-cmd-head"><div><div class="op-cmd-title">${esc(unit.name)}</div>` +
-      `<div class="op-cmd-subtitle">${draft.category === 'move' ? 'Движение' : ['specific','hex_fire','fire_at_will','armor_priority','sector_fire','ambush','artillery','moving_fire'].includes(draft.category) ? 'Обстрел' : 'Специальное действие'}</div></div>` +
+      `<div class="op-cmd-subtitle">${draft.category === 'move' ? 'Движение' : draft.category === 'autonomy' ? 'Автономное управление' : ['specific','hex_fire','fire_at_will','armor_priority','sector_fire','ambush','artillery','moving_fire'].includes(draft.category) ? 'Обстрел' : 'Специальное действие'}</div></div>` +
       `<button type="button" data-cmd="close" aria-label="Закрыть">×</button></div>`;
     const back = `<button type="button" data-cmd="back" class="op-cmd-back">← Назад к типам приказа</button>`;
     let body = '';
@@ -1404,8 +1408,26 @@
       if (state.mapPick === 'target') body += mapPickHint();
     }
 
+    // ⚡ v13.260 (M1, ТЗ §11): панель автономного управления штаба роты.
+    //    Зона — существующий мульти-гексовый выбор mapPick:'sector'.
+    if (draft.category === 'autonomy') {
+      const hqId = units().indexOf(unit);
+      const status = (hqId >= 0 && typeof autoCommandStatusLine === 'function') ? autoCommandStatusLine(hqId) : null;
+      if (status) body += `<div class="op-cmd-note">${esc(status)}</div>`;
+      body += `<div class="op-cmd-note"><b>🎯 Задача: закрепиться в зоне.</b> Штаб отдаёт подчинённым взводам приказ движения к гексам зоны; по прибытию — авто-окопы. Ручные приказы взводам имеют приоритет — менеджер их не трогает.</div>`;
+      body += `<div class="op-cmd-note">Гексы зоны: ${esc(routeLabel(draft.targetHexes))}</div>` +
+        pointPicker('Добавить гекс зоны', 'sector') +
+        `<button type="button" class="op-cmd-wide" data-cmd="clear-route">Очистить зону</button>`;
+      if (state.mapPick === 'sector') body += mapPickHint();
+      body += `<label class="op-cmd-field">Резерв при штабе<select data-draft-field="autoReserve">` +
+        [0, 1, 2].map(n => `<option value="${n}"${Number(draft.autoReserve || 0) === n ? ' selected' : ''}>${n} взвод(ов)</option>`).join('') +
+        `</select></label>`;
+      body += `<div class="op-cmd-note">Резерв остаётся при штабе без приказа; остальные занимают ближайшие гексы зоны.</div>`;
+    }
+
     const arrivalPreview = renderDraftConsequences(unit, draft);
     const submitText = draft.category === 'move' ? '✅ Отдать приказ' :
+      draft.category === 'autonomy' ? '🤖 Включить автономию' :
       draft.category === 'artillery' ? '💣 Назначить обстрел' : '✅ Отдать приказ';
     return head + back + `<div class="op-cmd-form">${body}</div>` + arrivalPreview +
       (state.error ? `<div class="op-cmd-error">${esc(state.error)}</div>` : '') +
@@ -1413,6 +1435,8 @@
   }
 
   function renderDraftConsequences(unit, draft) {
+    // ⚡ v13.260 (M1): автономия — не приказ, а конфигурация штаба; превью не нужно.
+    if (draft.category === 'autonomy') return '';
     // Preview uses the same parser as submission, but never issues an order.
     try {
       const isArtillery = draft.category === 'artillery';
@@ -1560,6 +1584,8 @@
       state.draft = null;
       renderFireChoices(picked.unit);
     } else if (category === 'special') beginDraft('special', '');
+    // ⚡ v13.260 (M1): панель автономного управления штаба роты (ТЗ §11).
+    else if (category === 'autonomy') beginDraft('autonomy', '');
   }
   function renderFireChoices(unit) {
     const host = document.getElementById('opCommandMenu');
@@ -1602,6 +1628,8 @@
     if (!draft) return;
     if (field === 'moveMode') draft.mode = value;
     else if (field === 'companyWide') draft.companyWide = !!value;
+    // ⚡ v13.260 (M1): резерв при штабе — 0..2 (О5)
+    else if (field === 'autoReserve') draft.autoReserve = Math.max(0, Math.min(2, Number(value) || 0));
     else if (field === 'targetDistance') draft.targetDistance = Math.max(1, Math.min(10, Number(value) || 3));
     else if (field === 'time') draft.time = value;
     else if (field === 'behavior') draft.behavior = value;
@@ -2257,6 +2285,36 @@
     if (!picked.unit || picked.id < 0) throw new Error('Сначала выберите отряд.');
     if (!isOnlineTurn()) throw new Error('Сейчас ход оппонента.');
     if (!ensureHardMode()) throw new Error('Не удалось включить режим приказов.');
+    // ⚡ v13.260 (M1, ТЗ §11): включение/обновление автономного управления —
+    //    это конфигурация штаба, а не приказ: просто записываем autoCommand,
+    //    план выдаст первый тик в начале следующего хода (§7).
+    if (state.draft && state.draft.category === 'autonomy') {
+      if (picked.unit.type !== 'company_hq') throw new Error('Автономное управление доступно только штабу роты.');
+      const zoneHexes = (state.draft.targetHexes || []).map(p => p && typeof p === 'object' ? `${p.col},${p.row}` : String(p)).filter(Boolean);
+      if (!zoneHexes.length) throw new Error('Отметьте хотя бы один гекс зоны на карте.');
+      const reserve = Math.max(0, Math.min(2, Number(state.draft.autoReserve) || 0));
+      const prev = picked.unit.autoCommand || {};
+      picked.unit.autoCommand = {
+        enabled: true,
+        task: 'defend_zone',
+        hexes: zoneHexes,
+        roe: prev.roe || 'hold',
+        reserve: reserve,
+        reserveUnitId: null,
+        attachments: prev.attachments || [],
+        members: prev.members || {},
+        plan: prev.plan || {},
+        log: []
+      };
+      setMapMessage(`🤖 Автономное управление включено: закрепиться в зоне (${zoneHexes.length} гекс(ов)), резерв ${reserve}. Взводы получат приказы в начале следующего хода.`, '#27ae60');
+      try {
+        if (typeof log === 'function') log(`🤖 Штаб роты «${picked.unit.name}»: автономия ВКЛ — закрепиться в зоне (${zoneHexes.length} гекс(ов)), резерв ${reserve}.`);
+      } catch (e) {}
+      try { if (typeof saveData === 'function') saveData(); } catch (e) {}
+      try { if (typeof redrawOperationalMap === 'function') redrawOperationalMap(); } catch (e) {}
+      closeCommandMenu(true);
+      return;
+    }
     const result = parseDraftOptions(state.draft, picked.unit);
     // ⚡ v13.259 (M0): приказ движения — ВСЕМ подчинённым взводам штаба.
     //    Тот же конвейер, что у классической панели: company_order адресован
@@ -2649,6 +2707,9 @@
   window.opOpenCommandMenu = openCommandMenu;
   window.opCloseCommandMenu = () => closeCommandMenu(true);
   window.opIssueQuickOrder = issueDraftOrder;
+  // ⚡ v13.260 (M1): менеджер автономного управления выдаёт приказы через
+  //    ТОТ ЖЕ путь, что и игрок (issueOneOrder → createOrder → доставка).
+  window.opIssueOneOrder = issueOneOrder;
   window.opOperationalUiState = state;
   // Expose the live sector-fire draft to the campaign-map renderer so selected
   // control hexes are highlighted while the player is picking them.

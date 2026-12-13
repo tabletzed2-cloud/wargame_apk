@@ -4282,6 +4282,11 @@ function buildOperationalUnits() {
     if (!oldUnits || sigMismatch) {
         console.log('=== Создание своих юнитов ===');
         const opUnits = [];
+        // ⚡ v13.260 (M1, О1): штамп ростер-принадлежности — компания, которой
+        //    принадлежит взвод/штаб при создании кампании. Менеджер автономного
+        //    управления находит «свои» взводы ПО РОСТЕРУ (старые сейвы без поля
+        //    — fallback на ближайший штаб, см. autoCommandSubordinates).
+        let rosterCompanyTag = null;
 
         function addOpUnit(name, type, squads, icon = null) {
             if ((appData.campaign.mergedPlatoonNames || []).includes(name)) return;
@@ -4330,6 +4335,7 @@ function buildOperationalUnits() {
 
             opUnits.push({
                 name,
+                rosterCompany: rosterCompanyTag,
                 type,
                 squads: squads || [],
                 col: null,
@@ -4386,6 +4392,9 @@ function buildOperationalUnits() {
                     });
                     break;
                 case 'infantry_company':
+                    // ⚡ v13.260 (M1, О1): все взводы и штаб этой роты получают
+                    //    общий ростер-тег — база членства менеджера автономии.
+                    rosterCompanyTag = unit.name || null;
                     unit.platoons.forEach(pl => {
                         let platoonType = 'infantry_platoon';
                         const plName = pl.name || '';
@@ -4442,6 +4451,7 @@ function buildOperationalUnits() {
                         addOpUnit(unit.name, unit.type, []);
                     }
             }
+            rosterCompanyTag = null;
         });
 
         appData.campaign.opUnits = opUnits;
@@ -7487,6 +7497,29 @@ function showOpUnitInfoPopup(unit) {
       vehicleBlock +
       `<div class="op-unit-drawer-cards"><b>📋 Отделения (сводка)</b><div style="margin-top:5px;">${squadRows}${prisonerLossNote}</div></div>` +
       `<div class="op-unit-drawer-cards"><b>✨ Активированные бонусы и дебаффы</b><div style="margin-top:5px;">${cardMarkup}</div></div>` +
+      // ⚡ v13.260 (M1, ТЗ §11): строка статуса автономии на штабе роты,
+      //    чип 🤖 и тумблер ✋ на взводе под автономией.
+      (function () {
+        const idx = (appData && appData.campaign) ? (appData.campaign.opUnits || []).indexOf(unit) : -1;
+        if (unit.type === 'company_hq' && idx >= 0 && typeof autoCommandStatusLine === 'function') {
+          const status = autoCommandStatusLine(idx);
+          if (status) {
+            return `<div class="op-unit-drawer-cards"><b>🤖 Автономное управление</b>` +
+              `<div style="margin-top:5px;color:#9fd3ff;">${esc(status)}</div>` +
+              `<button type="button" onclick="opOpenCommandMenu()" style="margin-top:6px;background:#2980b9;">⚙️ Настроить (меню приказа)</button></div>`;
+          }
+          return '';
+        }
+        if (idx >= 0 && typeof autoCommandHqFor === 'function') {
+          const hqId = autoCommandHqFor(idx);
+          if (hqId >= 0) {
+            const chip = unit.noAuto ? '✋ Под моим управлением' : '🤖 Под автономным управлением штаба';
+            return `<div class="op-unit-drawer-cards"><b>${chip}</b>` +
+              `<button type="button" onclick="opAutoToggleNoAuto(${idx})" style="margin-top:6px;background:${unit.noAuto ? '#2980b9' : '#7f3b30'};">${unit.noAuto ? '🤖 Вернуть под автономию' : '✋ Взвод под моим управлением'}</button></div>`;
+          }
+        }
+        return '';
+      })() +
       supplyMarkup +
       regroupMarkup +
       routedReplenishMarkup(unit) +
@@ -11440,6 +11473,10 @@ function createOrder(fromUnitId, toUnitId, orderType, options = {}) {
         subUnitIdsAll: (options.subUnitIds || []).slice(),
         orderType: options.orderType || null,
         relayOnly: options.relayOnly === true,
+        // ⚡ v13.260 (M1): маркеры авто-приказа бота (ТЗ §5) — политика стопа
+        //    (§8) и правила override (§9); у обычных приказов false/null.
+        autoIssued: options.autoIssued === true,
+        autoCommandTask: options.autoCommandTask || null,
         // ⚡ v13.020: «не штурмовать бронетехнику» — состояние галочки на момент приказа
         ignoreArmor: typeof options.ignoreArmor === 'boolean' ? options.ignoreArmor : true,
         // ⚡ v13.037: приказ на время (минуты, например 870 = 14:30)
@@ -36076,6 +36113,14 @@ function endOperationalTurn() {
     //    чтобы после хода показать, по каким гексам они двигались
     const opPosBefore = (appData.campaign.opUnits || []).map(u => ({ col: u.col, row: u.row }));
 
+    // ⚡ v13.260 (M1, ТЗ §7): тик автономного управления ротой — в НАЧАЛЕ нового
+    //    хода, ДО действий игрока и ДО исполнения приказов. В online здесь НЕ
+    //    тикаем: ход становится моим в onlineOnTurnChanged (решение О3).
+    if (!(appData.campaign.online && typeof ONLINE !== 'undefined' && ONLINE.started) &&
+        typeof runAutoCommandTick === 'function') {
+        try { runAutoCommandTick(); } catch (e) { console.warn('autoCommand tick:', e && e.message); }
+    }
+
     // Обрабатываем приказы (Hard Mode)
     // ⚡ v13.039: онлайн — СВОИ приказы исполняются в НАЧАЛЕ СВОЕГО хода
     //    (onlineOnTurnChanged), а не во время хода оппонента
@@ -40096,6 +40141,12 @@ function executeMoveOrder(unit, order) {
         } else {
             order.stallTurns = (Number(order.stallTurns) || 0) + 1;
             if (order.stallTurns >= 2 && !order.patientStall) {
+                // ⚡ v13.260 (M1, ТЗ §8): авто-приказ бота НЕ спрашивает игрока —
+                //    решение берёт политика задачи (avoid→wait и т.д.). Ручные
+                //    приказы (!autoIssued) попадают ниже — их порядок не меняется.
+                if (order.autoIssued && typeof autoResolveStallOrder === 'function') {
+                    try { if (autoResolveStallOrder(order)) return; } catch (e) { console.warn('autoResolveStallOrder:', e && e.message); }
+                }
                 order.stallDecision = true;
                 order.stalledAt = `${unit.col},${unit.row}`;
                 order.stalledFrom = `${targetCol},${targetRow}`;
@@ -51055,7 +51106,11 @@ function onOrderTargetUnitChange() {
             relayParentId: order.id,
             // ⚡ v13.064: в списке приказов видно, что это передача через роту
             relayOrderType: order.orderType || order.type || null,
-            relayCompanyId: companyIdx
+            relayCompanyId: companyIdx,
+            // ⚡ v13.260 (M1): ретрансляция взводу сохраняет маркеры авто-приказа —
+            //    политика стопа (§8) и override (§9) работают на ИСПОЛНЯЕМОМ приказе.
+            autoIssued: !!order.autoIssued,
+            autoCommandTask: order.autoCommandTask || null
         };
 
         if (method === 'messenger') {
@@ -55119,6 +55174,11 @@ function onlineOnTurnChanged() {
     // в начале нового онлайн-хода, до обычных приказов.
     if (typeof applyOperationalMoralePressures === 'function') { try { applyOperationalMoralePressures(); } catch (e) {} }
     if (typeof hardMode !== 'undefined' && hardMode && hardMode.enabled && typeof processOrders === 'function') {
+        // ⚡ v13.260 (M1, ТЗ §7/О3): тик автономного управления — в НАЧАЛЕ СВОЕГО
+        //    онлайн-хода, ДО исполнения приказов; выдача — через стандартный путь.
+        if (typeof runAutoCommandTick === 'function') {
+            try { runAutoCommandTick(); } catch (e) { console.warn('autoCommand tick:', e && e.message); }
+        }
         try { processOrdersWithNotifications(); } catch (e) { console.warn('processOrders:', e.message); }
     }
     if (typeof processOperationalRetreats === 'function') { try { processOperationalRetreats(); } catch (e) {} }
@@ -56637,6 +56697,7 @@ window.uxGatesRefresh = function () { uxApplyGates(); uxRenderActionBar(); };
 <script src="js/tactical_ai.js"></script>
 <script src="js/operational_management.js"></script>
 <script src="js/operational_ui.js"></script>
+<script src="js/auto_command.js"></script>
 
 <script>
 (function () {
