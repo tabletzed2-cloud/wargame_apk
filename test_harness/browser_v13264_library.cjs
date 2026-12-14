@@ -31,6 +31,8 @@ const root = path.resolve(__dirname, '..');
     // 1. Кнопка в главном меню.
     await page.evaluate(() => { setCampaignTutorialEnabled(false); });
     assert.equal(await page.locator('#btnLibraryMenu').isVisible(), true, 'кнопка «📚 Библиотека» видна');
+    // Правка №6: версия в главном меню обновлена.
+    assert((await page.locator('#mainMenu h1').textContent()).includes('v13.265'), 'версия в главном меню v13.265');
 
     // 2. Открытие: модалка, две фракции, три вкладки, оружие BeVe отрендерено.
     await page.locator('#btnLibraryMenu').click();
@@ -51,6 +53,8 @@ const root = path.resolve(__dirname, '..');
     assert(weaponsHtml.includes('10 тактических гексов (1 операционный гекс)'), 'дальность 10 = 1 опер. гекс');
     // ⚡ v13.265: скорострельность станкового пулемёта.
     assert(weaponsHtml.includes('скорострельность 3к6 за атаку · 2 атаки/ход'), 'скорострельность Schwarzlose');
+    // Правка №1: пропорциональный масштаб — height без max-width (без искажений).
+    assert(!weaponsHtml.includes('max-width:'), 'иконки оружия без max-width (пропорции сохранены)');
 
     // 3. Вкладка «Техника»: САУ/БА BeVe.
     await page.locator('[data-lib-tab="vehicles"]').click();
@@ -64,7 +68,13 @@ const root = path.resolve(__dirname, '..');
     // ⚡ v13.265: грузовики/мотоциклы получают иконки (icon в пресетах пустой).
     assert(vehHtml.includes('images/BeVe/DAF Trado.png'), 'иконка грузовика DAF Trado');
     assert(vehHtml.includes('images/BeVe/DAF MC-V.png'), 'иконка автомобиля DAF MC-V');
-    assert(vehHtml.includes('images/BeVe/мотоцикл беве 1.jpg'), 'иконка мотоциклиста');
+    // Правка №2: у разведчика и посыльного СВОИ иконки из шаблонов.
+    assert(vehHtml.includes('images/BeVe/разведчик бенилюкс мото1.png'), 'иконка мотоциклиста-разведчика');
+    assert(vehHtml.includes('images/BeVe/разведчик бенилюкс мото.png'), 'иконка мотоциклиста-посыльного');
+    // Правка №5: у мотоциклетных штаба/расчётов иконок нет.
+    assert(!vehHtml.includes('Мотоциклетный взвод BeVe №4.png'), 'Штаб взвода №4 Мотоциклетный — без иконки');
+    assert(!vehHtml.includes('мотоцикл беве 1.jpg'), 'Мотоциклетный Пулеметный расчёт — без иконки');
+    assert(!vehHtml.includes('беве 1 мин.png'), 'Мотоциклетный миномётный расчёт — без иконки');
 
     // 4. Переключение на A.I.R.F.: своя техника и оружие.
     await page.locator('[data-lib-faction="A.I.R.F."]').click();
@@ -72,6 +82,9 @@ const root = path.resolve(__dirname, '..');
     assert(airfVeh.includes('Llanero'), 'БТР Llanero у A.I.R.F.');
     assert(airfVeh.includes('CL/39'), 'танки CL/39 у A.I.R.F.');
     assert(!airfVeh.includes('САУ Brugge'), 'САУ BeVe не утекают в A.I.R.F.');
+    // Правка №3: AL-41 Hidalgo в списке техники A.I.R.F. с иконкой из шаблона.
+    assert(airfVeh.includes('AL-41 Hidalgo'), 'Hidalgo в технике A.I.R.F.');
+    assert(airfVeh.includes('images/AIRF/Hidalgo GL-41.png'), 'иконка Hidalgo');
     await page.locator('[data-lib-tab="weapons"]').click();
     const airfWeapons = await page.locator('#libraryContent').innerHTML();
     assert(airfWeapons.includes('Vz.24'), 'оружие A.I.R.F. показано');
@@ -93,6 +106,8 @@ const root = path.resolve(__dirname, '..');
     await page.locator('[data-lib-faction="BeVe"]').click();
     const beveAwards = await page.locator('#libraryContent').innerHTML();
     assert(beveAwards.includes('Орден Доблести Бенилюкса'), 'награды BeVe показаны');
+    // Правка №4: «Медаль Леопольда» ×1,5 поверх +150% → 35×3.75 = 131px.
+    assert(beveAwards.includes('width:131px'), 'Медаль Леопольда увеличена ×1,5 (131px)');
 
     // 6. Закрытие: модалка скрыта, меню на месте.
     await page.locator('#libraryModal button[onclick="closeLibraryMenu()"]').click();
