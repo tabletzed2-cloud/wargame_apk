@@ -194,7 +194,8 @@ function makeGrid(ctx, size = 7, type = 'grass') {
   ctx.run = s => vm.runInContext(s, ctx);
   vm.createContext(ctx);
   runConst(ctx, PLACEMENT, ['PLACEMENT_STRIP_DEPTH']);
-  runSlice(ctx, PLACEMENT, ['placementPositions', 'placementZoneKeys', 'placementRandomizeAmbushEnemies',
+  // ⚡ v13.264 (п.6): placementRandomizeAmbushEnemies вызывает placementHexStackFull.
+  runSlice(ctx, PLACEMENT, ['placementPositions', 'placementZoneKeys', 'placementHexStackFull', 'placementRandomizeAmbushEnemies',
     'isVehicleImpassablePlacement', 'isVehicleForestPlacement', 'placementMapSize']);
   const grid = {};
   for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) grid[`${x},${y}`] = { type: 'grass', squadIds: [], enemySquadIds: [], markers: [] };

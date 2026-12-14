@@ -331,7 +331,7 @@
 }
 .squad-status-chip img { width: 20px; height: 20px; flex: 0 0 auto; }
 .squad-status-chip.status-ammo_low { border-color: #c99a17; color: #ffe08a; }
-.squad-status-chip.status-ammo_out, .squad-status-chip.status-routing, .squad-status-chip.status-immobilized { border-color: #c0392b; color: #ffb3aa; }
+.squad-status-chip.status-ammo_out, .squad-status-chip.status-routing, .squad-status-chip.status-immobilized, .squad-status-chip.status-dot_damaged { border-color: #c0392b; color: #ffb3aa; }
 .squad-status-chip.status-suppressed { border-color: #b9770e; color: #f8c471; }
 .squad-status-chip.status-withdrawing { border-color: #2e86c1; color: #aed6f1; }
 

@@ -32,7 +32,10 @@
     // v13.244 (§6): значок «связан рукопашной». «Нет ОД» не показываем —
     //    достаточно бледнения иконки (tacticalSquadDimmedForNoAP).
     melee_locked: { icon: 'images/status/melee_locked.png', fallback: '⚔️', label: 'Связан рукопашной',
-                   hint: 'Отряд в рукопашной: может только атаковать или отступить из боя.' }
+                   hint: 'Отряд в рукопашной: может только атаковать или отступить из боя.' },
+    // ⚡ v13.264 (п.13): ДОТ без живых амбразур не может стрелять — метка урона.
+    dot_damaged:  { icon: 'images/status/dot_damaged.png', fallback: '🏰', label: 'Амбразуры повреждены',
+                   hint: 'Все амбразуры ДОТа выведены из строя — ДОТ не может стрелять.' }
   };
   const AMMO_LABELS = { ammoSmall: 'патроны', ammoOrdnance: 'снаряды' };
   const INFANTRY_AMMO_PER_MAN = 15; // как в initializeInfantryAmmo()
@@ -139,6 +142,11 @@
     // v13.244 (§6): значок «связан рукопашной» (видно обеим сторонам).
     //    «Нет ОД» не показываем: иконка бледнеет, и этого достаточно.
     if (fn('tacticalIsMeleeEngaged') && call('tacticalIsMeleeEngaged', squad)) push('melee_locked', 'в рукопашной');
+    // ⚡ v13.264 (п.13): повреждение амбразур ДОТа видно обеим сторонам —
+    //    ДОТ не может стрелять (метка урона, а не дым).
+    if (isDot(squad) && fn('tacticalDotEmbrasuresOut') && call('tacticalDotEmbrasuresOut', squad)) {
+        push('dot_damaged', 'не может стрелять');
+    }
     return out;
   }
 

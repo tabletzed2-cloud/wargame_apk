@@ -1602,7 +1602,8 @@ function operationalAIPlaceEnemyBattleSquads(battle) {
             placementSideAllowed(battle, 'enemy', key, squad) &&
             !(grid[key].enemySquadIds || []).length && !(grid[key].squadIds || []).length);
         if (!fixed && !candidates.length) candidates = Object.keys(grid).filter(key => grid[key] &&
-            placementSideAllowed(battle, 'enemy', key, squad) && !(grid[key].squadIds || []).length);
+            placementSideAllowed(battle, 'enemy', key, squad) && !(grid[key].squadIds || []).length &&
+            (grid[key].enemySquadIds || []).length < 3); // ⚡ v13.264 (п.6): лимит 3 отрядов на гексе
         const distance = (a, b) => {
             const p = String(a).split(',').map(Number), q = String(b).split(',').map(Number);
             if (p.length !== 2 || q.length !== 2) return 99;

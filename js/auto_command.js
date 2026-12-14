@@ -239,6 +239,8 @@ function evaluateAutoCommand(hq, hqId) {
   let reserve;
   if (hq.type === 'battalion_hq') {
     const ru = Number(ac.reserveUnitId);
+    // ⚡ п.9 (c): резерв батальона назначает ИГРОК (§17) — бот его не трогает
+    //    даже при враге в зоне; «на помощь» выходит резерв роты (ветка ниже).
     reserve = (Number.isInteger(ru) && withPos.indexOf(ru) >= 0) ? [ru] : [];
   } else {
     const reserveCount = Math.max(0, Math.min(2, Number(ac.reserve) || 0));
@@ -247,7 +249,9 @@ function evaluateAutoCommand(hq, hqId) {
       const db = getOpHexDistance(hq.col, hq.row, units[b].col, units[b].row);
       return da - db || a - b;
     });
-    reserve = withPos.slice(0, reserveCount);
+    // ⚡ п.9 (c): обнаруженный враг в зоне → резервный взвод идёт на помощь
+    //    (входит в назначения); без угрозы — остаётся резервом у штаба.
+    reserve = enemyKeys.size ? [] : withPos.slice(0, reserveCount);
   }
   plan.reserve = reserve;
   reserve.forEach(id => { plan.skips[id] = 'reserve'; });
@@ -337,6 +341,30 @@ function evaluateAutoCommand(hq, hqId) {
       active.auto.length,
       autoCommandOrderTargetHex(autoCommandActiveAutoMove(id)) || ''];
   });
+  // ⚡ п.9 (b): поддержка (минбат, ПТО, гаубицы) — бот привязывает сам, если
+  //    игрок ничего не приданныл: без attachments support-tick молчит (§10).
+  //    Один раз на конфигурацию (`_autoAttached`), чтобы «снять» игроком не
+  //    пере-прикреплялось каждый тик.
+  if ((!Array.isArray(ac.attachments) || !ac.attachments.length) && !ac._autoAttached) {
+    let pick = -1, bd = Infinity;
+    units.forEach((u, id) => {
+      if (id === hqId) return;
+      // typeof-guard: тесты грузят функции точечно и могут не включать хелпер.
+      if (typeof autoCommandSupportCandidate !== 'function' || !autoCommandSupportCandidate(u)) return;
+      if (u.isDestroyed || u.isInBattle || u.col == null || u.row == null) return;
+      if (hq.type !== 'battalion_hq' && hq.rosterCompany && u.rosterCompany && u.rosterCompany !== hq.rosterCompany) return;
+      const d = getOpHexDistance(hq.col, hq.row, u.col, u.row);
+      if (d < bd) { bd = d; pick = id; }
+    });
+    if (pick >= 0) {
+      ac.attachments = [pick];
+      ac.attachmentPositions = Object.assign({}, ac.attachmentPositions);
+      ac.attachmentPositions[String(pick)] = `${units[pick].col},${units[pick].row}`;
+      ac._autoAttached = true;
+      try { if (typeof log === 'function') log(`🤖 Поддержка «${units[pick].name}» привязана ботом к позиции (${units[pick].col},${units[pick].row}) — подготовка и огонь по врагу в зоне.`); } catch (e) {}
+    }
+  }
+
   plan.stateHash = JSON.stringify([
     zone.slice().sort(),
     Array.from(enemyKeys).sort(),
@@ -356,9 +384,13 @@ function evaluateAutoCommand(hq, hqId) {
 function autoCommandIssueMove(unitId, hexKey, task, roe) {
   if (typeof opIssueOneOrder !== 'function') return null;
   const [col, row] = String(hexKey).split(',').map(Number);
+  const behavior = roe || 'hold';
   return opIssueOneOrder(unitId, 'move', {
     waypoints: [{ col, row }],
-    behavior: roe || 'hold',
+    behavior,
+    // ⚡ п.9 (a): закрепление бота — с галочками «окопаться/расчистка»:
+    //    взвод готовит позицию и стреляет по готовности (как п.10 у игрока).
+    ...(behavior === 'hold' ? { holdDigIn: true, holdPrep: true } : {}),
     autoIssued: true,            // бот: политика стопа §8, override §9
     autoCommandTask: task || 'defend_zone'
   }, null);

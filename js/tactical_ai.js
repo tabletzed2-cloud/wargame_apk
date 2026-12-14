@@ -649,6 +649,9 @@
       // Нечем стрелять — огневые доктрины теряют смысл, но не становятся невозможными.
       if (doctrine === 'harass' || doctrine === 'support') score *= 0.6;
       if (doctrine === 'assault' || doctrine === 'encircle') score *= 0.85;
+      // ⚡ v13.264 (п.4 R2): танк без БП («сухой») отступает — fallback
+      //    становится лучшим вариантом, а не одним из равных.
+      if (role === 'vehicle' && doctrine === 'fallback') score *= 1.6;
     }
     return Math.round(score * 1000) / 1000;
   }
@@ -664,7 +667,8 @@
       // ⚡ v13.257 (п.7): контратака — доктрина ОБОРОНЫ (вернуть гекс), а не наступления.
       //    Наступающий под огнём сближается (атака/обход), иначе он замирает
       //    в двух гексах и никогда не доходит до штыкового боя.
-      if (ctx.dry) add('hold');
+      if (ctx.dry) { add('hold'); // ⚡ v13.264 (п.4 R2): танк без БП отступает, а не держится.
+        if (role === 'vehicle') add('fallback'); }
       if (ctx.sweep) add('sweep');
       // Проба ведёт только тот, кто способен на разведку; для остальных
       // это не варианты, иначе стрелки без контакта шли бы в штурм слепо.
@@ -681,6 +685,8 @@
       if (ctx.outnumbered && !ctx.pinned) { add('delay'); add('fallback'); }
     } else {
       add('hold');
+      // ⚡ v13.264 (п.4 R2): сухой танк (нет БП) в обороне тоже уходит.
+      if (ctx.dry && role === 'vehicle') add('fallback');
       if (ctx.threatened) { add('fallback'); add('harass'); }
       if (ctx.threatened && role === 'rifle') add('counterattack');
       if (ctx.outnumbered && !ctx.pinned) add('delay');
@@ -758,6 +764,13 @@
     // Наличие боеприпасов: нечем стрелять — огневые доктрины теряют смысл.
     let dry = false;
     try { dry = typeof actionOptions === 'function' && actionOptions(squad).length === 0; } catch (e) { dry = false; }
+    // ⚡ v13.264 (п.4 R2): танк без БП — отступать. ЖЁСТКОЕ правило, как
+    //    окружение или вскрытая разведка боем: сухая машина не «держится» и
+    //    не «штурмует» — она уходит из боя (fallback → выход к краю карты).
+    //    Транспорт (роль transport) выше по коду — довозит десант, не уходит.
+    if (role === 'vehicle' && dry && !pinnedByStubbornness &&
+        !/БТР|BTR|Llanero/i.test(String(squad.name || '')) &&
+        !(typeof tacticalBtrPassengerIndices === 'function' && (tacticalBtrPassengerIndices(squad) || []).length)) return 'fallback';
     const ours = Number(balance && balance.ours) || 0;
     const theirs = Number(balance && balance.theirs) || 0;
     const ctx = {
@@ -1999,6 +2012,13 @@
       }
       return;
     }
+    // ⚡ v13.264 (п.4 R3): пушка без снарядов («бронебойных БП нет», пули
+    //    остались) — наведение для разведки: зона наведения расширяется
+    //    (tacticalRevealVehicleAimZone), башня +1, вместо бесполезной пальбы.
+    const reconGun = squad.armor && weaponCrewEntries(squad, ['at_gun', 'tank_gun']).length > 0;
+    if (reconGun && Number(squad.ammoOrdnance || 0) <= 0 && Number(squad.ammoSmall || 0) > 0) {
+      if (aiVehicleAimRecon(squad, index)) stats.recon = (stats.recon || 0) + 1;
+    }
     if (typeof tacticalAISupplyAction==='function' && tacticalAISupplyAction(squad,index)) stats.supply++;
     if (typeof tacticalAIReconAction==='function' && tacticalAIReconAction(squad,index)) stats.recon++;
     // ⚡ v13.257: радист с рацией и связью со штабом вызывает налёт по
@@ -2016,6 +2036,9 @@
     // Отказ одного действия (лимит ствола, сектор, БК) не завершает ход отряда:
     // это действие исключается, и ИИ пробует следующее лучшее.
     const refused = new Set();
+    // ⚡ v13.264 (п.4 R1): танк наступления стреляет издали ОДИН раз за ход —
+    //    дальше сближается (максимально), а не ведёт позиционную перестрелку.
+    let distantArmorShots = 0;
     // ⚡ v13.229: машина и ДОТ стреляют без ОД — каждое оружие своим расчётом; лимит —
     //    готовность станций (1 атака орудия, 2 очереди пулемёта за фазу).
     const freeFire = typeof tacticalFreeStationFire === 'function' && tacticalFreeStationFire(squad);
@@ -2044,7 +2067,14 @@
         if (plan && plan.path.length && from && notAtGoal) {
           const step = getMovementCost(squad,from.key,plan.path[0],false,getTacticalSideAP(squad,'enemy'));
           const shotCost = typeof attackPreviewCost === 'function' ? (attackPreviewCost(squad,shot.id) ?? 2) : 2;
-          if (getTacticalSideAP(squad,'enemy') - shotCost < step) break;
+          // ⚡ v13.264 (п.4 R1): бронированная машина — один дальний выстрел
+          //    (≥4 гекса) на ход, затем сближение; остальным — резерв шага.
+          const targetPos = shot.target ? position(shot.target, 'player') : null;
+          const dist = from && targetPos ? hexGridDistance(from.col, from.row, targetPos.col, targetPos.row) : 0;
+          if (squad.armor && dist >= 4) {
+            if (distantArmorShots >= 1) break; // уже выстрелил издали — хватит, идём сближаться
+            distantArmorShots++;
+          } else if (getTacticalSideAP(squad,'enemy') - shotCost < step) break;
         }
       }
       const result = runTacticalAIAction(squad, shot.targetIndex, shot.id, shot.extra);
@@ -2099,8 +2129,9 @@
         const shot = selectShot(squad, index, refused);
         if (!shot) break;
         // ⚡ v13.229: после движения машина делает короткую остановку (3 ОД):
-        //    огонь с −1 вместо −3 «с ходу».
-        if (freeFire && squad.armor && squad.movedThisTurn) aiVehicleHalt(squad, index, shot);
+        //    огонь с −1 вместо −3 «с ходу». ⚡ v13.264 (п.4 R4): ПРОРЫВ —
+        //    огонь без остановок: не тратим ход на наведение, бьём «с ходу».
+        if (freeFire && squad.armor && squad.movedThisTurn && chooseDoctrine(squad) !== 'breakthrough') aiVehicleHalt(squad, index, shot);
         const result = runTacticalAIAction(squad, shot.targetIndex, shot.id, shot.extra);
         if (!result || !result.ok) { refused.add(shot.key); if (refused.size >= 4) break; continue; }
         if (!result.spentAP && !freeFire) break;
@@ -2130,6 +2161,43 @@
     const context = { side: 'enemy', ai: true, squad, index };
     if (!tacticalActionAllowed(squad, 'utility', true, context)) return false;
     return !!tacticalVehicleHaltAt(squad, target.key, context).ok;
+  }
+  // ⚡ v13.264 (п.4 R3): «наведение для разведки» — машина без орудийных
+  //    снарядов наводится по ближайшей известной цели (видимый враг или свежий
+  //    контакт), расширяя обзор зоны наведения. То же правило, что у
+  //    aiVehicleHalt, но цель — РАЗВЕДКА, а не подготовка выстрела.
+  function aiVehicleAimRecon(squad, index) {
+    if (!squad || !squad.armor || squad.movedThisTurn) return false;
+    const cost = typeof VEHICLE_AIM_AP_COST !== 'undefined' ? VEHICLE_AIM_AP_COST : 6;
+    if (getTacticalSideAP(squad, 'enemy') < cost) return false;
+    const own = position(squad, 'enemy');
+    if (!own) return false;
+    // Цель наведения: ближайший видимый противник, иначе ближайший свежий контакт.
+    let hexKey = null;
+    const visible = (appData.squads || []).filter(alive).map(t => ({ t, pos: position(t, 'player') })).filter(x => x.pos);
+    if (visible.length) {
+      visible.sort((a, b) => hexGridDistance(own.col, own.row, a.pos.col, a.pos.row) - hexGridDistance(own.col, own.row, b.pos.col, b.pos.row));
+      hexKey = visible[0].pos.key;
+    } else {
+      const records = typeof tacticalRememberedContacts === 'function' ? tacticalRememberedContacts() : [];
+      if (records.length) {
+        records.sort((a, b) => hexGridDistance(own.col, own.row, a.col, a.row) - hexGridDistance(own.col, own.row, b.col, b.row));
+        hexKey = records[0].key;
+      }
+    }
+    if (!hexKey) return false;
+    // Наведение уже стоит на этом гексе — не тратим ОД повторно.
+    const aim = squad.vehicleAim;
+    if (aim && aim.fromKey === own.key && aim.hexKey === String(hexKey)) return false;
+    if (aim && aim.fromKey === own.key && typeof tacticalAimZoneKeys === 'function') {
+      const night = typeof isNightTime === 'function' && isNightTime();
+      const zone = tacticalAimZoneKeys(squad, own.key, night, appData.map.grid, typeof TACTICAL_MAP_SIZE === 'number' ? TACTICAL_MAP_SIZE : 20);
+      if (zone.includes(hexKey)) return false; // цель уже в зоне наведения — разведка состоялась
+    }
+    const context = { side: 'enemy', ai: true, squad, index };
+    if (!tacticalActionAllowed(squad, 'utility', true, context)) return false;
+    const res = tacticalVehicleHaltAt(squad, hexKey, context);
+    return !!(res && res.ok);
   }
   // ⚡ v13.228: машина ИИ с остатком ОД разворачивается лбом к ближайшей
   //    обнаруженной противотанковой угрозе (орудие, ПТО, техника с пушкой),

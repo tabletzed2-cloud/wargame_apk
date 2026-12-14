@@ -375,6 +375,12 @@ function placementSideAllowed(battle, side, key, squad) {
 // wasPlaced — отряд уже стоял на карте до этого клика (переставляем).
 // allowReposition — явное «перемещение» уже размещённого отряда (режим перемещения врага).
 // Возвращает текст запрета или null.
+// ⚡ v13.264 (п.6): лимит — не более 3 отрядов ОДНОЙ стороны на гексе.
+function placementHexStackFull(cell, side, selfIdx) {
+    if (!cell) return false;
+    const ids = side === 'enemy' ? (cell.enemySquadIds || []) : (cell.squadIds || []);
+    return ids.filter(i => i !== selfIdx).length >= 3;
+}
 function placementCheckPlace(side, key, wasPlaced, squad, allowReposition) {
     if (squad && (squad.isDestroyed || squad.isRetreated || squad.status === 'retreated' || (squad.fighters || []).every(f => !f || f.hp <= 0))) return 'Уничтоженный или отступивший отряд нельзя размещать.';
     const battle = getCurrentBattleRecord();
@@ -402,6 +408,22 @@ function placementCheckPlace(side, key, wasPlaced, squad, allowReposition) {
     if (placementBicycleBlitzEligible(battle, squad) && !(p.bicycleBlitzDirections && p.bicycleBlitzDirections[squad.opUnitName])) {
         return '🚲 Сначала выберите фланг «Велоблица» в панели размещения.';
     }
+    // ⚡ v13.264 (п.6): на гексе уже 3 отряда — больше не ставим (и не
+    //    переставляем сюда): пересчёт без самого отряда, чтобы перестановка
+    //    «на своё место» и повторный клик не считались нарушением.
+    try {
+        const grid6 = placementBattleGrid(battle);
+        const cell6 = grid6 && grid6[key];
+        if (cell6) {
+            const pool6 = side === 'player'
+                ? (typeof appData !== 'undefined' ? appData.squads : null)
+                : (typeof appData !== 'undefined' && appData.map ? appData.map.enemySquads : null);
+            const self6 = pool6 && squad ? pool6.indexOf(squad) : -1;
+            if (placementHexStackFull(cell6, side, self6)) {
+                return '⛔ На гексе уже 3 отряда — лимит стека, выберите соседний гекс.';
+            }
+        }
+    } catch (e) {}
     if (placementSideAllowed(battle, side, key, squad)) return null;
     // Обороняющемуся игроку не раскрываем направление и форму стартовой зоны атакующего.
     if (squad && squad.placementArrivalDir && p.attackerSide !== side) {
@@ -505,10 +527,21 @@ function placementRandomizeAmbushEnemies(tacticalMap, entryDir) {
             const list = armored ? (nextVehicle < availableVehicles.length ? availableVehicles : wholeMapVehicles) :
                 (next < available.length ? available : wholeMap);
             if (armored) { key = list[nextVehicle++] || null; } else { key = list[next++] || null; }
-            if (!key) { fellBack = true; key = fallback.find(k => !(grid[k].enemySquadIds || []).includes(i)) || passable[0]; }
+            if (!key) {
+                fellBack = true;
+                key = fallback.find(k => !placementHexStackFull(grid[k], 'enemy', i) && !(grid[k].enemySquadIds || []).includes(i))
+                    || passable.find(k => !placementHexStackFull(grid[k], 'enemy', i)) || passable[0];
+            }
         }
         if (!key || !grid[key]) return;
-        const cell = grid[key];
+        let cell = grid[key];
+        // ⚡ v13.264 (п.6): если выбранный гекс уже заполнен (3 отряда) —
+        //    ищем ближайший свободный, иначе отряд остаётся без позиции.
+        if (placementHexStackFull(cell, 'enemy', i)) {
+            const alt = passable.find(k => !placementHexStackFull(grid[k], 'enemy', i) && !(grid[k].squadIds || []).length) ||
+                passable.find(k => !placementHexStackFull(grid[k], 'enemy', i));
+            if (alt) { key = alt; cell = grid[key]; }
+        }
         if (!Array.isArray(cell.enemySquadIds)) cell.enemySquadIds = [];
         if (!cell.enemySquadIds.includes(i)) cell.enemySquadIds.push(i);
         s.hexPos = key.split(',').map(Number);
