@@ -1244,7 +1244,7 @@
     // ⚡ v13.261 (M2): повторное открытие панели — текущая конфигурация штаба.
     if (category === 'autonomy' && picked.unit && picked.unit.autoCommand) {
       const acPrev = picked.unit.autoCommand;
-      state.draft.autoTask = acPrev.task === 'capture_sector' ? 'capture_sector' : 'defend_zone';
+      state.draft.autoTask = ['capture_sector', 'occupy_line'].includes(acPrev.task) ? acPrev.task : 'defend_zone';
       state.draft.autoRoe = ['hold', 'engage', 'assault', 'ignore', 'avoid'].includes(acPrev.roe) ? acPrev.roe : 'hold';
       state.draft.autoReserve = Math.max(0, Math.min(2, Number(acPrev.reserve) || 0));
       // M3: приданная поддержка и резерв батальона — из текущей конфигурации.
@@ -1455,10 +1455,11 @@
       const hqId = units().indexOf(unit);
       const status = (hqId >= 0 && typeof autoCommandStatusLine === 'function') ? autoCommandStatusLine(hqId) : null;
       if (status) body += `<div class="op-cmd-note">${esc(status)}</div>`;
-      // ⚡ v13.261 (M2, §11): задача — карточки (захват сектора включён; occupy_line — M4).
+      // ⚡ v13.261 (M2, §11): задача — карточки; v13.263 (M4): «Занять линию» (§6.3).
       const autoTasks = [
         ['defend_zone', '🛡️', 'Закрепиться в зоне', 'занять гексы зоны и окопаться'],
-        ['capture_sector', '⚔️', 'Захватить сектор', 'взять назначенные гексы; контакт — по РОЕ']
+        ['capture_sector', '⚔️', 'Захватить сектор', 'взять назначенные гексы; контакт — по РОЕ'],
+        ['occupy_line', '📏', 'Занять линию', 'встать по порядку гексов игрока — линия фронта']
       ];
       body += `<div class="op-cmd-field">Задача` +
         `<div style="display:flex; flex-direction:column; gap:3px; margin-top:3px;">` +
@@ -1528,6 +1529,8 @@
           body += `<div class="op-cmd-note">Поддержка получает позицию при прикреплении: prep/окопы на позиции и огонь по врагу в зоне штаба; автопохода нет (§10).</div>`;
         }
       }
+      // M4 (О4): краткая справка по автономному управлению — прямо в панели.
+      body += `<div class="op-cmd-note">ℹ️ <b>Справка:</b> автономия — конфигурация штаба, не приказ: план выдаётся в начале каждого хода. Ручные приказы взводам имеют приоритет — менеджер их не трогает; ✋ в карточке взвода — «под моим управлением». Стопы: обход → терпение (без общего отхода — решение за игроком). «✋ Снять автономию» отменяет все авто-приказы.</div>`;
       // ⚡ v13.261 (M2, §11): кнопка «Снять автономию» — только когда включена.
       if (unit.autoCommand && unit.autoCommand.enabled) {
         body += `<button type="button" class="op-cmd-wide" data-cmd="autonomy-disable" ` +
@@ -1742,7 +1745,7 @@
     // ⚡ v13.260 (M1): резерв при штабе — 0..2 (О5)
     else if (field === 'autoReserve') draft.autoReserve = Math.max(0, Math.min(2, Number(value) || 0));
     // ⚡ v13.261 (M2): задача и РОЕ автономии
-    else if (field === 'autoTask') draft.autoTask = value === 'capture_sector' ? 'capture_sector' : 'defend_zone';
+    else if (field === 'autoTask') draft.autoTask = ['capture_sector', 'occupy_line'].includes(value) ? value : 'defend_zone';
     else if (field === 'autoroe') draft.autoRoe = ['hold', 'engage', 'assault', 'ignore', 'avoid'].includes(value) ? value : 'hold';
     // ⚡ v13.262 (M3): поддержка (§10) и резерв батальона (§17)
     else if (field === 'attachUnitId') draft.attachUnitId = value;
@@ -2419,7 +2422,7 @@
       if (!zoneHexes.length) throw new Error('Отметьте хотя бы один гекс зоны на карте.');
       const reserve = Math.max(0, Math.min(2, Number(state.draft.autoReserve) || 0));
       // ⚡ v13.261 (M2): задача и РОЕ выбираются игроком (по умолчанию — defend/hold).
-      const acTask = state.draft.autoTask === 'capture_sector' ? 'capture_sector' : 'defend_zone';
+      const acTask = ['capture_sector', 'occupy_line'].includes(state.draft.autoTask) ? state.draft.autoTask : 'defend_zone';
       const acRoe = ['hold', 'engage', 'assault', 'ignore', 'avoid'].includes(state.draft.autoRoe) ? state.draft.autoRoe : 'hold';
       // M3: резерв батальона (§17) — назначает игрок; поддержка (§10) — прикрепление с позицией.
       const reserveUnitId = (isBattalion && state.draft.autoReserveUnit !== '' && state.draft.autoReserveUnit != null &&
@@ -2447,7 +2450,8 @@
         plan: prev.plan || {},
         log: []
       };
-      const taskWord = acTask === 'capture_sector' ? 'захват сектора' : 'закрепиться в зоне';
+      const taskWord = acTask === 'capture_sector' ? 'захват сектора'
+        : acTask === 'occupy_line' ? 'занять линию' : 'закрепиться в зоне';
       const attWord = attachIds.length ? `, поддержка ${attachIds.length}` : '';
       const resWord = isBattalion
         ? (reserveUnitId != null ? `, резерв: ${((units()[reserveUnitId] || {}).name) || ('#' + reserveUnitId)}` : ', резерв не назначен')

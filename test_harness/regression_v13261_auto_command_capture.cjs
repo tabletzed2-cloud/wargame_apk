@@ -107,11 +107,14 @@ test('M2: статика — задача/РОЕ-карточки, кнопка 
   assert.match(UI_JS, /field === 'autoTask'\) draft\.autoTask/);
   assert.match(UI_JS, /field === 'autoroe'\) draft\.autoRoe/);
   // Запись конфига: task/roe из черновика (а не хардкод defend)
-  assert.match(UI_JS, /const acTask = state\.draft\.autoTask === 'capture_sector'/);
+  // M4 расширил валидацию: task по-прежнему из черновика (не хардкод defend),
+  // теперь допускается ещё и occupy_line.
+  assert.match(UI_JS, /const acTask = \['capture_sector', 'occupy_line'\]\.includes\(state\.draft\.autoTask\)/);
   assert.match(UI_JS, /task: acTask,/);
   assert.match(UI_JS, /roe: acRoe,/);
   // Префилл при повторном открытии
-  assert.match(UI_JS, /state\.draft\.autoTask = acPrev\.task === 'capture_sector'/);
+  // Префилл при повторном открытии (M4 расширил набор задач до occupy_line).
+  assert.match(UI_JS, /state\.draft\.autoTask = \['capture_sector', 'occupy_line'\]\.includes\(acPrev\.task\)/);
   // Ядро: экспорт функций + маркеры M2
   assert.match(AUTO_JS, /function opAutoCommandDisable\(/);
   assert.match(AUTO_JS, /plan\.captured = isCapture/);

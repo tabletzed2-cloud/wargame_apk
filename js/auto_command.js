@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.259 — autonomous company command manager (M1 defend_zone, M2 capture_sector, M3 multi-company).
+// ⚡ BUILD-МАРКЕР: v13.259 — autonomous company command manager (M1 defend_zone, M2 capture_sector, M3 multi-company, M4 occupy_line+polish).
 // ============================================================================
 // ТЗ: docs/AUTO_COMMAND_COMPANY_SPEC.md (v2). M1 — менеджер defend_zone;
 // M2 — задача capture_sector, РОЕ (5 контрактов), автопереключение
@@ -276,6 +276,33 @@ function evaluateAutoCommand(hq, hqId) {
   const candidates = (isCapture
     ? zone.filter(key => !ownOnZone.has(key) && !claimedSet.has(key))
     : zone.filter(key => !enemyKeys.has(key) && !claimedSet.has(key)));
+  const isOccupy = ac.task === 'occupy_line';
+  if (isOccupy) {
+    // M4 (§6.3): «Занять линию» — гексы заполняются В ПОРЯДКЕ, выбранным
+    // игроком (линия фронта), а не жадным «ближайший свободный». На своём
+    // гексе зоны взвод закрепляется (уже на линии); занятые/чужие/с врагом —
+    // пропускаются, остальные левые взводы ждут (zoneBlocked).
+    const free = [];
+    movers.forEach(id => {
+      const u = units[id];
+      const ownKey = `${u.col},${u.row}`;
+      if (zoneSet.has(ownKey) && ownOnZone.has(ownKey)) plan.assignments[id] = ownKey;
+      else free.push(id);
+    });
+    zone.forEach(key => { // zone — порядок гексов игрока
+      if (!free.length) return;
+      if (ownOnZone.has(key) || claimedSet.has(key) || enemyKeys.has(key)) return;
+      const parts = key.split(',').map(Number);
+      let bi = 0, bd = Infinity;
+      free.forEach((id, i) => {
+        const u = units[id];
+        const d = getOpHexDistance(u.col, u.row, parts[0], parts[1]);
+        if (d < bd) { bd = d; bi = i; }
+      });
+      plan.assignments[free.splice(bi, 1)[0]] = key;
+    });
+    free.forEach(id => { plan.skips[id] = zone.length ? 'zoneBlocked' : 'nozone'; });
+  } else {
   movers.forEach(id => {
     const u = units[id];
     const ownKey = `${u.col},${u.row}`;
@@ -293,6 +320,7 @@ function evaluateAutoCommand(hq, hqId) {
     });
     plan.assignments[id] = best;
   });
+  }
 
   // §6.2.3: все гексы сектора заняты своими → «Сектор захвачен»
   // (автопереход в defend_zone делает тик, здесь — чистый признак).
