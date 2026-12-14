@@ -29,6 +29,7 @@
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
       <button class="menu-btn menu-btn-main" id="btnNewBattleMenu" onclick="newStandaloneBattleFromMenu()">⚡ Бой</button>
       <button class="menu-btn menu-btn-main" id="btnTrainingMenu" style="background:#27ae60;" onclick="openTrainingMenu()">🎓 Обучение</button>
+      <button class="menu-btn menu-btn-main" id="btnLibraryMenu" style="background:#8e44ad;" onclick="openLibraryMenu()">📚 Библиотека</button>
       <button class="menu-btn menu-btn-main" id="btnNewCampaignMenu" onclick="newCampaignFromMenu()">🎖️ Кампания</button>
       <button class="menu-btn menu-btn-main" onclick="openOnlineMenu()" style="background:#16a085;">⚔️ Играть онлайн</button>
       <details id="mainMenuMore" class="main-menu-more">
@@ -78,6 +79,19 @@
     </div>
   </div>
 </div>
+  <!-- ⚡ v13.263: «Библиотека» — вооружение, техника и награды фракций (главное меню, только чтение). -->
+  <div id="libraryModal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.75); z-index:2000;">
+    <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:#2c2c2c; border:2px solid #8e44ad; border-radius:12px; padding:20px; width:min(96vw, 560px); max-height:90vh; overflow-y:auto; color:#ddd;">
+      <h3 style="margin-top:0;">📚 Библиотека</h3>
+      <p style="color:#aaa; font-size:.9rem;">Справочник по фракциям: вооружение, техника и награды.</p>
+      <div id="libraryFactionBar" style="display:flex; gap:8px; margin-top:8px;"></div>
+      <div id="libraryTabBar" style="display:flex; gap:8px; margin-top:8px;"></div>
+      <div id="libraryContent" style="margin-top:12px;"></div>
+      <div style="text-align:right; margin-top:14px;">
+        <button type="button" onclick="closeLibraryMenu()" style="background:#555;">✖ Закрыть</button>
+      </div>
+    </div>
+  </div>
   <!-- Приложение (бой) – изначально скрыто -->
   <div id="tacticalOrdersPauseOverlay" role="dialog" aria-modal="true" aria-labelledby="tacticalOrdersPauseTitle" style="display:none;">
     <div class="tactical-pause-dialog">
@@ -54179,6 +54193,165 @@ function closeTrainingMenu() {
         document.getElementById('trainingMenuModal').style.display = 'none';
         showOnlyAppScreen('mainMenu');
     } catch (e) { console.warn('closeTrainingMenu:', e && e.message); }
+}
+
+// ⚡ v13.263: «Библиотека» в главном меню — вооружение, техника и награды
+//    по фракциям. Только чтение: js/weapons.js (BEVE_/AIRF_WEAPONS,
+//    CREW_WEAPONS, AWARDS) + BATTALION_PRESETS (js/data.js) для техники.
+const LIBRARY_FACTIONS = ['BeVe', 'A.I.R.F.'];
+const LIBRARY_TABS = [
+    ['weapons', '\ud83d\udd2b \u0412\u043e\u043e\u0440\u0443\u0436\u0435\u043d\u0438\u0435'],
+    ['vehicles', '\ud83d\ude9c \u0422\u0435\u0445\u043d\u0438\u043a\u0430'],
+    ['awards', '\ud83c\udf94 \u041d\u0430\u0433\u0440\u0430\u0434\u044b']
+];
+let libraryState = { faction: 'BeVe', tab: 'weapons' };
+
+function openLibraryMenu() {
+    try {
+        showOnlyAppScreen('mainMenu');
+        document.getElementById('mainMenu').style.display = 'none';
+        document.getElementById('libraryModal').style.display = 'block';
+        renderLibraryMenu();
+    } catch (e) { console.warn('openLibraryMenu:', e && e.message); }
+}
+function closeLibraryMenu() {
+    try {
+        document.getElementById('libraryModal').style.display = 'none';
+        showOnlyAppScreen('mainMenu');
+    } catch (e) { console.warn('closeLibraryMenu:', e && e.message); }
+}
+function librarySetFaction(faction) {
+    if (LIBRARY_FACTIONS.indexOf(faction) < 0) return;
+    libraryState.faction = faction;
+    renderLibraryMenu();
+}
+function librarySetTab(tab) {
+    if (!LIBRARY_TABS.some(t => t[0] === tab)) return;
+    libraryState.tab = tab;
+    renderLibraryMenu();
+}
+function libraryEsc(value) {
+    const s = (value == null) ? '' : String(value);
+    return (typeof escapeCardHtml === 'function') ? escapeCardHtml(s) : s;
+}
+function libraryPersonalWeapons(faction) {
+    try {
+        if (faction === 'BeVe') return (typeof BEVE_WEAPONS !== 'undefined' && Array.isArray(BEVE_WEAPONS)) ? BEVE_WEAPONS : [];
+        return (typeof AIRF_WEAPONS !== 'undefined' && Array.isArray(AIRF_WEAPONS)) ? AIRF_WEAPONS : [];
+    } catch (e) { return []; }
+}
+function libraryCrewWeapons(faction) {
+    try {
+        const list = (faction === 'BeVe')
+            ? ((typeof BEVE_CREW_WEAPONS !== 'undefined' && Array.isArray(BEVE_CREW_WEAPONS)) ? BEVE_CREW_WEAPONS : [])
+            : ((typeof AIRF_CREW_WEAPONS !== 'undefined' && Array.isArray(AIRF_CREW_WEAPONS)) ? AIRF_CREW_WEAPONS : []);
+        // legacy — только совместимость старых сейвов, новыми шаблонами не используются.
+        return list.filter(w => w && !w.legacy);
+    } catch (e) { return []; }
+}
+function libraryAwards(faction) {
+    try {
+        if (faction === 'BeVe') return (typeof BEVE_AWARDS !== 'undefined' && Array.isArray(BEVE_AWARDS)) ? BEVE_AWARDS : [];
+        return (typeof AIRF_AWARDS !== 'undefined' && Array.isArray(AIRF_AWARDS)) ? AIRF_AWARDS : [];
+    } catch (e) { return []; }
+}
+// Техника — обход статичного состава батальона: supportOptions (САУ, БА, БТР,
+// танки) + дерево standard (мотоциклы штаба, грузовики/автомобили снабжения).
+function libraryVehicles(faction) {
+    const out = [];
+    const seen = new Set();
+    const VEHICLE_RE = /САУ|танк|БТР|Бронеавтомобил|Грузовик|Автомобиль|Мотоцикл|Бронепоезд/i;
+    const push = (group, item) => {
+        if (!item || typeof item !== 'object') return;
+        const name = item.name || item.templateName || '';
+        if (!name || !VEHICLE_RE.test(name)) return;
+        const key = (group || '') + '|' + name;
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push({ group: group || 'Техника', name: name, icon: item.icon || '' });
+    };
+    const walk = (node, group) => {
+        if (!node || typeof node !== 'object') return;
+        // Узел с templateName (hq с машинами, расчёт) — пушим, но спускаемся
+        // в squads/platoons: у «Штаб батальона» есть мотоциклы-разведчики.
+        if (node.templateName) push(group, node);
+        const g = node.name || group;
+        if (Array.isArray(node.templates)) node.templates.forEach(t => push(g, t));
+        if (Array.isArray(node.squads)) node.squads.forEach(t => push(g, t));
+        if (Array.isArray(node.platoons)) node.platoons.forEach(pl => {
+            if (!pl) return;
+            const pg = pl.name || g;
+            if (Array.isArray(pl.squads)) pl.squads.forEach(t => push(pg, t));
+            if (pl.hq) walk(pl.hq, pg);
+        });
+        if (node.hq && typeof node.hq === 'object') walk(node.hq, g);
+        Object.keys(node).forEach(k => {
+            if (k === 'hq' || k === 'platoons' || k === 'squads' || k === 'templates') return;
+            if (Array.isArray(node[k])) node[k].forEach(child => walk(child, g));
+        });
+    };
+    try {
+        const preset = (typeof BATTALION_PRESETS !== 'undefined' && BATTALION_PRESETS) ? BATTALION_PRESETS[faction] : null;
+        if (preset) Object.keys(preset).forEach(k => {
+            if (Array.isArray(preset[k])) preset[k].forEach(node => walk(node, 'Батальон'));
+        });
+    } catch (e) { console.warn('libraryVehicles:', e && e.message); }
+    return out;
+}
+function renderLibraryMenu() {
+    try {
+        const bar = document.getElementById('libraryFactionBar');
+        const tabs = document.getElementById('libraryTabBar');
+        const content = document.getElementById('libraryContent');
+        if (!bar || !tabs || !content) return;
+        bar.innerHTML = LIBRARY_FACTIONS.map(f =>
+            `<button type="button" class="menu-btn" data-lib-faction="${libraryEsc(f)}" onclick="librarySetFaction('${libraryEsc(f)}')" style="flex:1; background:${libraryState.faction === f ? '#2980b9' : '#444'}; border:1px solid ${libraryState.faction === f ? '#f1c40f' : '#666'};">${libraryEsc(f)}</button>`).join('');
+        tabs.innerHTML = LIBRARY_TABS.map(t =>
+            `<button type="button" class="menu-btn" data-lib-tab="${t[0]}" onclick="librarySetTab('${t[0]}')" style="flex:1; font-size:.85rem; background:${libraryState.tab === t[0] ? '#7d3c98' : '#444'}; border:1px solid ${libraryState.tab === t[0] ? '#f1c40f' : '#666'};">${t[1]}</button>`).join('');
+        const faction = libraryState.faction;
+        let html = '';
+        if (libraryState.tab === 'weapons') {
+            const personal = libraryPersonalWeapons(faction);
+            const crew = libraryCrewWeapons(faction);
+            html += `<div style="margin-bottom:10px;"><b>🔫 Личное оружие (${personal.length})</b>` +
+                personal.map(w =>
+                    `<div class="library-item" style="border-bottom:1px solid #444; padding:5px 0;">` +
+                    (w.icon ? `<img src="${libraryEsc(w.icon)}" alt="" style="height:34px; vertical-align:middle; margin-right:6px;">` : '') +
+                    `<b>${libraryEsc(w.name)}</b>` +
+                    `<div style="color:#aaa; font-size:.8rem;">d6: ${(Array.isArray(w.values) ? w.values : []).join('/')} · дальность ${Number(w.effectiveRange) || 0} · рукопашной +${Number(w.meleeBonus) || 0}` +
+                    `${w.isAutomatic ? ' · авто' : ''}${w.sniper ? ' · снайперский' : ''}${w.flamethrower ? ' · огнемёт' : ''}</div></div>`).join('') +
+                `</div>`;
+            const typeLabel = { mg: 'пулемёт', mortar: 'миномёт/расчёт', at_gun: 'противотанковое' };
+            html += `<div><b>🎯 Орудия и расчёты (${crew.length})</b>` +
+                crew.map(w =>
+                    `<div class="library-item" style="border-bottom:1px solid #444; padding:5px 0;">` +
+                    (w.icon ? `<img src="${libraryEsc(w.icon)}" alt="" style="height:34px; vertical-align:middle; margin-right:6px;">` : '') +
+                    `<b>${libraryEsc(w.name)}</b>` +
+                    `<div style="color:#aaa; font-size:.8rem;">${typeLabel[w.type] || libraryEsc(w.type || '')} · экипаж ${Number(w.crewSize) || 0}` +
+                    `${w.shotsFull ? ` · выстрелы ${w.shotsFull}/${w.shotsReduced2 || 0}/${w.shotsReduced1 || 0}` : ''}` +
+                    ` · дальность ${Number(w.effectiveRange) || 0}` +
+                    `${w.penetration ? ' · пробитие до ' + Math.max.apply(null, Object.keys(w.penetration).map(k => Number(w.penetration[k]) || 0)) : ''}` +
+                    `${w.vehicleOnly ? ' · только на технике' : ''}</div></div>`).join('') +
+                `</div>`;
+        } else if (libraryState.tab === 'vehicles') {
+            const vehicles = libraryVehicles(faction);
+            html += `<b>🚜 Техника фракции ${libraryEsc(faction)} (${vehicles.length})</b>` +
+                vehicles.map(v =>
+                    `<div class="library-item" style="border-bottom:1px solid #444; padding:5px 0;">` +
+                    (v.icon ? `<img src="${libraryEsc(v.icon)}" alt="" style="height:40px; vertical-align:middle; margin-right:6px;">` : '') +
+                    `<b>${libraryEsc(v.name)}</b> <span style="color:#888; font-size:.78rem;">— ${libraryEsc(v.group)}</span></div>`).join('');
+        } else {
+            const awards = libraryAwards(faction);
+            html += `<b>🎖 Награды фракции ${libraryEsc(faction)} (${awards.length})</b>` +
+                awards.map(a =>
+                    `<div class="library-item" style="border-bottom:1px solid #444; padding:5px 0; display:flex; gap:8px; align-items:flex-start;">` +
+                    (a.icon ? `<img src="${libraryEsc(a.icon)}" alt="" style="width:${libraryEsc(a.iconWidth || '40px')}; height:${libraryEsc(a.iconHeight || '40px')}; object-fit:contain; flex:none;">` : '') +
+                    `<div><b>${libraryEsc(a.name)}</b>` +
+                    `<div style="color:#cde; font-size:.82rem;">${libraryEsc(a.bonus || '')}</div>` +
+                    `<div style="color:#aaa; font-size:.78rem;">${libraryEsc(a.criteria || '')}</div></div></div>`).join('');
+        }
+        content.innerHTML = html;
+    } catch (e) { console.warn('renderLibraryMenu:', e && e.message); }
 }
 
 function onlineShowJoin() {

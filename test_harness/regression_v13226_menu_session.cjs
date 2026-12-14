@@ -28,11 +28,14 @@ ok('main menu: Continue + new Battle/Campaign + Online, the rest under «Ещё�
   const topLevel = menu.slice(0, menu.indexOf('<details'));
   const topButtons = [...topLevel.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map(m => m[1].trim());
   // ⚡ v13.247: вместо двух кнопок обучения — одна, открывающая меню двух курсов.
-  assert.deepEqual(topButtons, ['▶ Продолжить', '⚡ Бой', '🎓 Обучение', '🎖️ Кампания', '⚔️ Играть онлайн']);
+  // ⚡ v13.263: в главном меню появилась «📚 Библиотека» (вооружение, техника,
+  //    награды по фракциям) — инвентарь кнопок обновлён.
+  assert.deepEqual(topButtons, ['▶ Продолжить', '⚡ Бой', '🎓 Обучение', '📚 Библиотека', '🎖️ Кампания', '⚔️ Играть онлайн']);
   assert.match(topLevel, /id="btnContinueMenu"[^>]*onclick="continueLastSession\(\)"/);
   assert.match(topLevel, /onclick="newStandaloneBattleFromMenu\(\)"/);
   assert.match(topLevel, /onclick="newCampaignFromMenu\(\)"/);
   assert.match(topLevel, /id="btnTrainingMenu"[^>]*onclick="openTrainingMenu\(\)"/);
+  assert.match(topLevel, /id="btnLibraryMenu"[^>]*onclick="openLibraryMenu\(\)"/);
   // Меню обучения с двумя курсами есть в разметке (после онлайн-модалки).
   assert.match(HTML, /id="trainingMenuModal"/, 'training menu modal present');
   assert.match(HTML, /onclick="closeTrainingMenu\(\); newTrainingFromMenu\(\)"/, 'modal offers single-battle course');
