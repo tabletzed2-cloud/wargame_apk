@@ -21,7 +21,7 @@ function test(name, fn) {
 const HTML_FNS = ['libraryPersonalWeapons', 'libraryCrewWeapons', 'libraryAwards', 'libraryVehicles', 'purgeLegacySavedCards',
   // ⚡ v13.265 (правки библиотеки): размеры/диапазоны/иконки.
   'libraryWeaponIconPx', 'libraryRangeText', 'libraryCrewWeaponIcon', 'libraryVehicleIcon', 'libraryAwardsIconPx'];
-const HTML_CONSTS = ['LIBRARY_FACTIONS', 'LIBRARY_TABS', 'LIBRARY_WEAPON_ICON_PX', 'LIBRARY_VEHICLE_ICON_FALLBACK'];
+const HTML_CONSTS = ['LIBRARY_FACTIONS', 'LIBRARY_TABS', 'LIBRARY_WEAPON_ICON_PX', 'LIBRARY_VEHICLE_ICON_HIDE', 'LIBRARY_AWARDS_ICON_EXTRA'];
 
 function makeWorld() {
   const s = createSandbox(freshAppData());
@@ -227,37 +227,60 @@ test('Библиотека v13.265: дальность в обеих систе�
   assert.ok(rangeCalls >= 4, `libraryRangeText вызывается и в личном, и в расчётах (${rangeCalls})`);
 });
 
-// ⚡ v13.265: АМ-1 — картинка карточки; иконки грузовиков/мотоциклов; награды ×2.5.
-test('Библиотека v13.265: иконки — АМ-1 из карточки, техника-фолбэки, награды +150%', () => {
+// ⚡ v13.265: АМ-1 — картинка карточки; иконки техники из шаблонов; награды.
+test('Библиотека v13.265: иконки — АМ-1 из карточки, техника из SQUAD_TEMPLATES, Леопольд ×1,5', () => {
   const s = makeWorld();
   s.run(`
     var am1 = libraryCrewWeaponIcon({ name: 'Расчёт ампуломёта АМ-1', icon: 'images/AIRF/Ампуломёт расчет.jpg' });
     var other = libraryCrewWeaponIcon({ name: 'Станковый пулемет Schwarzlose M.08/15', icon: 'images/BeVe/Schwarcloze.png' });
     var none = libraryCrewWeaponIcon(null);
-    var truck = libraryVehicleIcon({ name: 'Грузовик DAF Trado II', icon: '' });
-    var car = libraryVehicleIcon({ name: 'Автомобиль DAF MC-V', icon: '' });
-    var vicuna = libraryVehicleIcon({ name: 'Легкий грузовик CLg-37 «Викунья»', icon: '' });
-    var moto = libraryVehicleIcon({ name: 'Мотоциклист-разведчик', icon: '' });
+    var truck = libraryVehicleIcon({ name: 'Грузовик DAF Trado II', templateName: 'Грузовик DAF Trado II (Бельгийцы)', icon: '' });
+    var car = libraryVehicleIcon({ name: 'Автомобиль DAF MC-V', templateName: 'Автомобиль DAF MC-V (Бельгийцы)', icon: '' });
+    var vicuna = libraryVehicleIcon({ name: 'Легкий грузовик CLg-37 «Викунья»', templateName: 'Легкий грузовик CLg-37 «Викунья» (A.I.R.F.)', icon: '' });
+    var razved = libraryVehicleIcon({ name: 'Мотоциклист-разведчик', templateName: 'Мотоциклист-разведчик', icon: '' });
+    var posyl = libraryVehicleIcon({ name: 'Мотоциклист-посыльный', templateName: 'Мотоциклист-посыльный', icon: '' });
+    var hidalgo = libraryVehicleIcon({ name: 'AL-41 Hidalgo', templateName: 'AL-41 Hidalgo', icon: '' });
+    var hidePulemet = libraryVehicleIcon({ name: 'Мотоциклетный Пулеметный расчёт', templateName: 'Мотоциклетный Пулеметный расчёт №1', icon: 'x' });
+    var hideShtab = libraryVehicleIcon({ name: 'Штаб взвода №4 Мотоциклетный', templateName: 'Штаб взвода №4 Мотоциклетный', icon: 'x' });
+    var hideMortar = libraryVehicleIcon({ name: 'Мотоциклетный миномётный расчёт', templateName: 'Мотоциклетный миномётный расчёт 50-мм №1', icon: 'x' });
     var sau = libraryVehicleIcon({ name: 'САУ Brugge №1', icon: 'images/BeVe/САУ Brugge №1.jpg' });
     var aw40 = libraryAwardsIconPx('40px');
     var awCustom = libraryAwardsIconPx('20px');
+    var leopoldW = libraryAwardsIconPx('35px', 'Медаль Леопольда');
+    var leopoldH = libraryAwardsIconPx('75px', 'Медаль Леопольда');
   `);
   assert.equal(s.evalCtx('am1'), 'images/Ампуломет.png', 'АМ-1 — иконка карточки');
   assert.equal(s.evalCtx('other'), 'images/BeVe/Schwarcloze.png', 'остальное оружие — своё icon');
   assert.equal(s.evalCtx('none'), '', 'null безопасен');
-  assert.equal(s.evalCtx('truck'), 'images/BeVe/DAF Trado.png', 'грузовик DAF Trado');
-  assert.equal(s.evalCtx('car'), 'images/BeVe/DAF MC-V.png', 'автомобиль DAF MC-V');
-  assert.equal(s.evalCtx('vicuna'), 'images/BeVe/Лёгкий грузовик CLg-37 «Викунья» (Vicuña).png', 'Викунья');
-  assert.equal(s.evalCtx('moto'), 'images/BeVe/мотоцикл беве 1.jpg', 'мотоцикл');
-  assert.equal(s.evalCtx('sau'), 'images/BeVe/САУ Brugge №1.jpg', 'своя иконка не перетирается');
+  // Правка №2,3: иконки берутся из SQUAD_TEMPLATES по templateName.
+  assert.equal(s.evalCtx('truck'), 'images/BeVe/DAF Trado.png', 'грузовик DAF Trado — из шаблона');
+  assert.equal(s.evalCtx('car'), 'images/BeVe/DAF MC-V.png', 'автомобиль DAF MC-V — из шаблона');
+  assert.equal(s.evalCtx('vicuna'), 'images/BeVe/Лёгкий грузовик CLg-37 «Викунья» (Vicuña).png', 'Викунья — из шаблона');
+  assert.equal(s.evalCtx('razved'), 'images/BeVe/разведчик бенилюкс мото1.png', 'мотоциклист-разведчик — СВОЯ иконка');
+  assert.equal(s.evalCtx('posyl'), 'images/BeVe/разведчик бенилюкс мото.png', 'мотоциклист-посыльный — СВОЯ иконка');
+  assert.notEqual(s.evalCtx('razved'), s.evalCtx('posyl'), 'иконки разведчика и посыльного разные');
+  assert.equal(s.evalCtx('hidalgo'), 'images/AIRF/Hidalgo GL-41.png', 'Hidalgo — иконка из шаблона');
+  // Правка №5: у трёх мотоциклетных строк иконки не показываем.
+  assert.equal(s.evalCtx('hidePulemet'), '', 'Мотоциклетный Пулеметный расчёт — без иконки');
+  assert.equal(s.evalCtx('hideShtab'), '', 'Штаб взвода №4 Мотоциклетный — без иконки');
+  assert.equal(s.evalCtx('hideMortar'), '', 'Мотоциклетный миномётный расчёт — без иконки');
+  assert.equal(s.evalCtx('sau'), 'images/BeVe/САУ Brugge №1.jpg', 'своя иконка пресета не перетирается');
+  // Правки №4 и «награды +150%».
   assert.equal(s.evalCtx('aw40'), '100px', 'награды 40px → 100px (+150%)');
   assert.equal(s.evalCtx('awCustom'), '50px', 'награды 20px → 50px');
-  // Статика рендера: скорострельность станковых, бейдж ×N убран, 160px у техники.
+  assert.equal(s.evalCtx('leopoldW'), '131px', 'Леопольд 35px ×2.5 ×1.5 = 131px');
+  assert.equal(s.evalCtx('leopoldH'), '281px', 'Леопольд 75px ×2.5 ×1.5 = 281px');
+  // Статика рендера: скорострельность станковых, бейдж ×N убран, 160px, Hidalgo в VEHICLE_RE.
   assert.match(HTML, /скорострельность \$\{Number\(w\.fullCrewDice\) \|\| 3\}к6 за атаку/, 'МГ: кубы за атаку в рендере');
   assert.match(HTML, /getWeaponMaxShots\(w\)/, 'МГ: лимит атак из правил');
   assert.ok(!/×\$\{v\.count\}/.test(HTML), 'бейдж ×N со вкладки Техника убран');
   assert.match(HTML, /height:160px; width:160px; object-fit:contain/, 'техника 160px (+300% к 40px)');
-  assert.match(HTML, /width:\$\{libraryAwardsIconPx\(a\.iconWidth\)\}/, 'награды через libraryAwardsIconPx');
+  assert.match(HTML, /Бронепоезд\|Hidalgo/, 'Hidalgo в VEHICLE_RE');
+  assert.match(HTML, /templateName: item\.templateName \|\| base/, 'templateName сохраняется в строке');
+  assert.ok(!/LIBRARY_VEHICLE_ICON_FALLBACK/.test(HTML), 'старый fallback-карта удалена');
+  assert.ok(!/max-width:\$\{libraryWeaponIconPx/.test(HTML) && !/max-width:\$\{px\}/.test(HTML),
+    'иконки оружия масштабируются пропорционально (без max-width-искажения)');
+  assert.match(HTML, /libraryAwardsIconPx\(a\.iconWidth, a\.name\)/, 'награды — с учётом имени (Леопольд)');
   assert.match(HTML, /images\/Ампуломет\.png/, 'ссылка на картинку карточки АМ-1');
 });
 
