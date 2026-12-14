@@ -75,8 +75,55 @@ const root = path.resolve(__dirname, '..');
       // Маршрут переживает паузу набора.
       const kept = await page.evaluate(() => (reconDraft.route || []).length);
       if (!kept) throw new Error(`${viewport.width}px: маршрут потерялся при паузе набора`);
+
+      // ── ⚡ v13.264 (п.3): анти-застревание. В компактной плашке обязаны быть
+      //    видны блок маршрута и кнопка выхода из набора, а «Отправить/Отмена»
+      //    — скрыты (раньше инлайновый display:flex их оставлял, а маршрут и
+      //    «Закончить набор» прятались — пользователь застревал без возможности
+      //    выбрать точки/режимы/доклад).
+      await page.evaluate(() => reconResumeRoutePicking());
+      await page.waitForTimeout(150);
+      const compactState = await page.evaluate(() => {
+        const p = document.getElementById('reconPanel');
+        const visibleText = [...p.children]
+          .filter(el => getComputedStyle(el).display !== 'none')
+          .map(el => (el.textContent || ''));
+        return {
+          compact: p.classList.contains('recon-picking-compact'),
+          hasRoute: visibleText.some(t => t.includes('Полный маршрут')),
+          hasExit: !!p.querySelector('button[onclick^="reconPauseRoutePicking"]') &&
+            getComputedStyle(p.querySelector('button[onclick^="reconPauseRoutePicking"]').closest('div')).display !== 'none',
+          sendVisible: visibleText.some(t => t.includes('Отправить')),
+          cancelVisible: visibleText.some(t => t.trim().endsWith('Отмена') || t.includes('🚀 Отправить'))
+        };
+      });
+      if (!compactState.compact) throw new Error(`${viewport.width}px: возобновление набора не вернуло компактную плашку`);
+      if (!compactState.hasRoute || !compactState.hasExit) throw new Error(`${viewport.width}px: в компакте нет маршрута или кнопки «Закончить набор»`);
+      if (compactState.sendVisible) throw new Error(`${viewport.width}px: «Отправить/Отмена» видны в компакте — можно отправить пустой маршрут`);
+
+      // Выход из набора → полная форма; выбор доклада больше не схлопывает меню.
+      await page.evaluate(() => reconPauseRoutePicking());
+      await page.waitForTimeout(150);
+      await page.evaluate(() => reconSetReportMethod('messenger'));
+      await page.waitForTimeout(150);
+      const fullState = await page.evaluate(() => {
+        const p = document.getElementById('reconPanel');
+        const visibleText = [...p.children]
+          .filter(el => getComputedStyle(el).display !== 'none')
+          .map(el => (el.textContent || ''));
+        return {
+          compact: p.classList.contains('recon-picking-compact'),
+          report: reconDraft && reconDraft.reportMethod,
+          hasModes: visibleText.some(t => t.includes('Наблюдение')),
+          hasReport: visibleText.some(t => t.includes('Доклад')),
+          hasSend: visibleText.some(t => t.includes('Отправить'))
+        };
+      });
+      if (fullState.compact) throw new Error(`${viewport.width}px: клик по «Доклад» снова схлопнул меню`);
+      if (fullState.report !== 'messenger') throw new Error(`${viewport.width}px: режим доклада не сохранился`);
+      if (!fullState.hasModes || !fullState.hasReport || !fullState.hasSend) throw new Error(`${viewport.width}px: после выбора доклада пропали режимы/доклад/отправка`);
       await browser.close();
-      console.log(`PASS v13.257 ${viewport.width}px: панель разведки не сжимает карту, клик ставит точку, набор идёт в компактной плашке`);
+      console.log(`PASS v13.257/v13.264 ${viewport.width}px: панель разведки не сжимает карту, компакт показывает маршрут и выход из набора, «Отправить/Отмена» скрыты, выбор доклада не схлопывает форму`);
     }
     if (errors.length) throw new Error('ошибки страницы: ' + errors.join('; '));
   } catch (e) {

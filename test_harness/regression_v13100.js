@@ -193,7 +193,8 @@ console.log('== v13.100: пункты 1–11 ==');
     'п.9: после подрыва двери рукопашная с ДОТом возможна');
 
   const s2 = createSandbox(freshAppData());
-  loadHtml(s2, ['tacticalIsDotSquad', 'tacticalDotBlindedBySmoke', 'tacticalDotFireRefusal']);
+  // ⚡ v13.264 (п.13): tacticalDotFireRefusal вызывает новый хелпер — грузим его тоже.
+  loadHtml(s2, ['tacticalIsDotSquad', 'tacticalDotBlindedBySmoke', 'tacticalDotEmbrasuresOut', 'tacticalDotFireRefusal']);
   s2.run(`tacticalSquadBattlePosition = function (squad) { return { key: '3,3' }; };
           tacticalHexIsSmoky = function () { return false; };
           appData.map = { grid: {} };`);

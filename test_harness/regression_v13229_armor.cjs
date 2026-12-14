@@ -252,7 +252,9 @@ ok('штатные расчёты: курсовой — у стрелка-рад
 ok('ИИ: стрельба машины/ДОТа не требует ОД, короткая остановка после движения, станции по готовности', () => {
   assert.match(TAI, /const freeFire = typeof tacticalFreeStationFire === 'function' && tacticalFreeStationFire\(squad\);/);
   assert.match(TAI, /if \(!result\.spentAP && !freeFire\) break;/);
-  assert.match(TAI, /if \(freeFire && squad\.armor && squad\.movedThisTurn\) aiVehicleHalt\(squad, index, shot\);/);
+  // ⚡ v13.264 (п.4 R4): «короткая остановка после движения» — кроме ПРОРЫВА
+  //    (breakthrough идёт без остановок); ожидание обновлено вместе с правкой.
+  assert.match(TAI, /if \(freeFire && squad\.armor && squad\.movedThisTurn && chooseDoctrine\(squad\) !== 'breakthrough'\) aiVehicleHalt\(squad, index, shot\);/);
   assert.match(TAI, /tacticalCrewStationReady\(squad, x\.ci, x\.weapon\)\.ok/);
   assert.match(TAI, /function aiVehicleHalt\(squad, index, shot\)/);
   // карточка: «Ход: x/y», станции, режим огня

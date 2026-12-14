@@ -61,7 +61,7 @@ test('M0: форма приказа — галка «Всем взводам р�
   assert.match(UI_JS, /📋 Всем взводам роты — \$\{massIds\.length\} в радиусе рации/);
   assert.match(UI_JS, /if \(draft\.mode !== 'escort'/, 'при «Сопровождении» галки нет');
   // чекбокс: checked передаётся как есть, draft.companyWide хранит boolean
-  assert.match(UI_JS, /applyDraftField\(field, field === 'companyWide' \? !!el\.checked : el\.value\)/);
+  assert.match(UI_JS, /applyDraftField\(field, \(field === 'companyWide' \|\| field === 'holdDigIn' \|\| field === 'holdPrep'\) \? !!el\.checked : el\.value\)/);
   assert.match(UI_JS, /else if \(field === 'companyWide'\) draft\.companyWide = !!value;/);
   assert.match(UI_JS, /companyWide: false,/);
 });

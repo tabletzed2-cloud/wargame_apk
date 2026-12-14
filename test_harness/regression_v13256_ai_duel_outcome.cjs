@@ -50,6 +50,17 @@ test('перевес меньше 15 пунктов — всё ещё ничья
   assert.equal(clear.winner, 'A', '75% против 50% — победа');
 });
 
+// ⚡ v13.263 (фикс баланс-инструмента): текст причины должен называть ту же
+//    сторону, что и код победителя. A = атакующий, B = обороняющийся.
+test('причина по долям называет правильную сторону (A=атакующий, B=обороняющийся)', () => {
+  const attackerBetter = duelOutcome([squad(4)], [squad(4)], [squad(3)], [squad(2)]);
+  assert.equal(attackerBetter.winner, 'A');
+  assert.match(attackerBetter.reason, /^Атакующий сохранил 75% бойцов против 50%$/);
+  const defenderBetter = duelOutcome([squad(4)], [squad(4)], [squad(2)], [squad(3)]);
+  assert.equal(defenderBetter.winner, 'B');
+  assert.match(defenderBetter.reason, /^Обороняющийся сохранил 75% бойцов против 50%$/);
+});
+
 test('сбежавший отряд не считается выжившим', () => {
   const out = duelOutcome([squad(4)], [squad(4)], [squad(2, { gone: true })], [squad(2)]);
   assert.equal(out.winner, 'B', 'отошедший отряд не держит гекс');

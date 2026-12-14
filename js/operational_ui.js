@@ -1331,7 +1331,12 @@
           `<div class="op-cmd-note">Отряд идёт вместе с выбранным и повторяет все его приказы (движение, обстрел, специальные действия).</div>`;
       }
       // ⚡ v13.259: подприказ — только для движения; у «Сопровождения» его нет
-      body += (draft.mode === 'escort' ? '' : contactField(draft.behavior)) + timeField(draft.time) +
+      const holdOpts = (draft.behavior === 'hold') ? (
+        `<div class="op-cmd-field" style="display:flex; flex-direction:column; gap:3px; padding:4px; border:1px solid #444; border-radius:4px;">` +
+        `<label style="cursor:pointer;"><input type="checkbox" data-draft-field="holdDigIn"${draft.holdDigIn ? ' checked' : ''}> 🕳️ Окопаться по прибытии</label>` +
+        `<label style="cursor:pointer;"><input type="checkbox" data-draft-field="holdPrep"${draft.holdPrep ? ' checked' : ''}> 🪓 Расчистка местности</label>` +
+        `<span style="opacity:.75; font-size:.78em;">Без галочек — по прибытии огонь по готовности.</span></div>`) : '';
+      body += (draft.mode === 'escort' ? '' : contactField(draft.behavior) + holdOpts) + timeField(draft.time) +
         `<div class="op-cmd-note">Маршрут: ${esc(routeLabel(draft.waypoints))}</div>` +
         pointPicker('Выбрать маршрут на карте', 'route') +
         `<button type="button" class="op-cmd-wide" data-cmd="clear-route">Очистить маршрут</button>`;
@@ -1742,6 +1747,9 @@
     if (!draft) return;
     if (field === 'moveMode') draft.mode = value;
     else if (field === 'companyWide') draft.companyWide = !!value;
+    // ⚡ v13.264 (п.10): галочки приказа «Закрепиться»
+    else if (field === 'holdDigIn') draft.holdDigIn = !!value;
+    else if (field === 'holdPrep') draft.holdPrep = !!value;
     // ⚡ v13.260 (M1): резерв при штабе — 0..2 (О5)
     else if (field === 'autoReserve') draft.autoReserve = Math.max(0, Math.min(2, Number(value) || 0));
     // ⚡ v13.261 (M2): задача и РОЕ автономии
@@ -1916,7 +1924,10 @@
       ignoreArmor: true,
       contactRadius: 2,
       holdFireDistance: (draft.behavior || 'hold') === 'hold' ? 1 : null,
-      retreatDistance: 3
+      retreatDistance: 3,
+      // ⚡ v13.264 (п.10): галочки «Закрепиться» (окопаться/расчистка)
+      holdDigIn: (draft.behavior || 'hold') === 'hold' ? !!draft.holdDigIn : false,
+      holdPrep: (draft.behavior || 'hold') === 'hold' ? !!draft.holdPrep : false
     };
     let type = '';
 
@@ -2676,7 +2687,7 @@
     const field = el.getAttribute('data-draft-field');
     if (!field || !state.draft) return;
     // ⚡ v13.259 (M0): чекбокс передаём как checked, а не как value
-    applyDraftField(field, field === 'companyWide' ? !!el.checked : el.value);
+    applyDraftField(field, (field === 'companyWide' || field === 'holdDigIn' || field === 'holdPrep') ? !!el.checked : el.value);
     if (field === 'moveMode' || field === 'specialAction') renderCommandMenu();
   }
   function onPinnedClick(event) {

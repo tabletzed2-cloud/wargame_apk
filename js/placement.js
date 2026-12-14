@@ -188,14 +188,30 @@ function placementMapSize(battle) {
 //   запасной вариант — сторона ближайшего своего юнита, потом — запад.
 function resolveBattleEntry(playerUnits, enemyUnits, hexKey, opts) {
     opts = opts || {};
-    const meeting = !opts.mirrorOf && tacticalMeetingEntry(playerUnits, enemyUnits, hexKey, typeof appData !== 'undefined' && appData.campaign && appData.campaign.currentTurn || 1);
+    // ⚡ v13.264 (п.5): гекс мог УДЕРЖИВАТЬСЯ чужой/свой стороной до этого хода.
+    //    Если на гексе стоит стационарный владелец (не входил в этот ход), бой —
+    //    НЕ встречный: атакует вошедшая сторона, а обороняющийся занимает свою
+    //    зону. Раньше «оба вошли в этот ход» без стационарного владельца давало
+    //    встречный бой со случайным первым ходом, а при стационарном защитнике
+    //    всё равно срабатывал fallback «атакует игрок» — оба своих взвода
+    //    считались атакующими (баг пользователя: защитник + подкрепление).
+    const parts0 = String(hexKey || '').split(',').map(Number);
+    const hc0 = parts0[0], hr0 = parts0[1];
+    const turn0 = Number(typeof appData !== 'undefined' && appData.campaign && appData.campaign.currentTurn) || 1;
+    const atHex0 = u => !!u && Number(u.col) === hc0 && Number(u.row) === hr0;
+    const entrant0 = u => atHex0(u) && Number(u.opLastMoveTurn) === turn0 &&
+        Number.isFinite(u.prevCol) && Number.isFinite(u.prevRow) && (u.prevCol !== u.col || u.prevRow !== u.row);
+    const stationaryPlayer = (playerUnits || []).some(u => atHex0(u) && !entrant0(u));
+    const stationaryEnemy = (enemyUnits || []).some(u => atHex0(u) && !entrant0(u));
+    const meeting = !opts.mirrorOf && !stationaryPlayer && !stationaryEnemy &&
+        tacticalMeetingEntry(playerUnits, enemyUnits, hexKey, typeof appData !== 'undefined' && appData.campaign && appData.campaign.currentTurn || 1);
     if (meeting) {
         if (typeof pendingBattleEntry !== 'undefined') pendingBattleEntry = null;
         return {...meeting, attackerSide:'player', entryDir:meeting.entryDirs.player, source:'meeting'};
     }
     // A real current-turn entrant wins over stale UI/AI attacker hints.
     if (!opts.mirrorOf) {
-        const turn = Number(typeof appData !== 'undefined' && appData.campaign && appData.campaign.currentTurn) || 1;
+        const turn = turn0;
         const entered = units => (units || []).find(u => u && Number(u.opLastMoveTurn) === turn &&
             `${u.col},${u.row}` === String(hexKey) && Number.isFinite(u.prevCol) && Number.isFinite(u.prevRow) &&
             (u.prevCol !== u.col || u.prevRow !== u.row));
@@ -204,6 +220,18 @@ function resolveBattleEntry(playerUnits, enemyUnits, hexKey, opts) {
             const mover = player || enemy;
             if (typeof pendingBattleEntry !== 'undefined') pendingBattleEntry = null;
             return {attackerSide:player?'player':'enemy', entryDir:opDirectionBetween(mover.col,mover.row,mover.prevCol,mover.prevRow),source:'move'};
+        }
+        // Оба вошли в этот ход, но гекс удерживался: атакует вошедшая на
+        // чужой/свой гекс сторона — не встречный бой.
+        if (player && enemy) {
+            if (stationaryPlayer && !stationaryEnemy) {
+                if (typeof pendingBattleEntry !== 'undefined') pendingBattleEntry = null;
+                return {attackerSide:'enemy', entryDir:opDirectionBetween(enemy.col,enemy.row,enemy.prevCol,enemy.prevRow), source:'move'};
+            }
+            if (stationaryEnemy && !stationaryPlayer) {
+                if (typeof pendingBattleEntry !== 'undefined') pendingBattleEntry = null;
+                return {attackerSide:'player', entryDir:opDirectionBetween(player.col,player.row,player.prevCol,player.prevRow), source:'move'};
+            }
         }
     }
     if (opts.entry && opts.entry.attackerSide) {
@@ -347,6 +375,12 @@ function placementSideAllowed(battle, side, key, squad) {
 // wasPlaced — отряд уже стоял на карте до этого клика (переставляем).
 // allowReposition — явное «перемещение» уже размещённого отряда (режим перемещения врага).
 // Возвращает текст запрета или null.
+// ⚡ v13.264 (п.6): лимит — не более 3 отрядов ОДНОЙ стороны на гексе.
+function placementHexStackFull(cell, side, selfIdx) {
+    if (!cell) return false;
+    const ids = side === 'enemy' ? (cell.enemySquadIds || []) : (cell.squadIds || []);
+    return ids.filter(i => i !== selfIdx).length >= 3;
+}
 function placementCheckPlace(side, key, wasPlaced, squad, allowReposition) {
     if (squad && (squad.isDestroyed || squad.isRetreated || squad.status === 'retreated' || (squad.fighters || []).every(f => !f || f.hp <= 0))) return 'Уничтоженный или отступивший отряд нельзя размещать.';
     const battle = getCurrentBattleRecord();
@@ -374,6 +408,22 @@ function placementCheckPlace(side, key, wasPlaced, squad, allowReposition) {
     if (placementBicycleBlitzEligible(battle, squad) && !(p.bicycleBlitzDirections && p.bicycleBlitzDirections[squad.opUnitName])) {
         return '🚲 Сначала выберите фланг «Велоблица» в панели размещения.';
     }
+    // ⚡ v13.264 (п.6): на гексе уже 3 отряда — больше не ставим (и не
+    //    переставляем сюда): пересчёт без самого отряда, чтобы перестановка
+    //    «на своё место» и повторный клик не считались нарушением.
+    try {
+        const grid6 = placementBattleGrid(battle);
+        const cell6 = grid6 && grid6[key];
+        if (cell6) {
+            const pool6 = side === 'player'
+                ? (typeof appData !== 'undefined' ? appData.squads : null)
+                : (typeof appData !== 'undefined' && appData.map ? appData.map.enemySquads : null);
+            const self6 = pool6 && squad ? pool6.indexOf(squad) : -1;
+            if (placementHexStackFull(cell6, side, self6)) {
+                return '⛔ На гексе уже 3 отряда — лимит стека, выберите соседний гекс.';
+            }
+        }
+    } catch (e) {}
     if (placementSideAllowed(battle, side, key, squad)) return null;
     // Обороняющемуся игроку не раскрываем направление и форму стартовой зоны атакующего.
     if (squad && squad.placementArrivalDir && p.attackerSide !== side) {
@@ -477,10 +527,21 @@ function placementRandomizeAmbushEnemies(tacticalMap, entryDir) {
             const list = armored ? (nextVehicle < availableVehicles.length ? availableVehicles : wholeMapVehicles) :
                 (next < available.length ? available : wholeMap);
             if (armored) { key = list[nextVehicle++] || null; } else { key = list[next++] || null; }
-            if (!key) { fellBack = true; key = fallback.find(k => !(grid[k].enemySquadIds || []).includes(i)) || passable[0]; }
+            if (!key) {
+                fellBack = true;
+                key = fallback.find(k => !placementHexStackFull(grid[k], 'enemy', i) && !(grid[k].enemySquadIds || []).includes(i))
+                    || passable.find(k => !placementHexStackFull(grid[k], 'enemy', i)) || passable[0];
+            }
         }
         if (!key || !grid[key]) return;
-        const cell = grid[key];
+        let cell = grid[key];
+        // ⚡ v13.264 (п.6): если выбранный гекс уже заполнен (3 отряда) —
+        //    ищем ближайший свободный, иначе отряд остаётся без позиции.
+        if (placementHexStackFull(cell, 'enemy', i)) {
+            const alt = passable.find(k => !placementHexStackFull(grid[k], 'enemy', i) && !(grid[k].squadIds || []).length) ||
+                passable.find(k => !placementHexStackFull(grid[k], 'enemy', i));
+            if (alt) { key = alt; cell = grid[key]; }
+        }
         if (!Array.isArray(cell.enemySquadIds)) cell.enemySquadIds = [];
         if (!cell.enemySquadIds.includes(i)) cell.enemySquadIds.push(i);
         s.hexPos = key.split(',').map(Number);

@@ -61,10 +61,11 @@ function duelOutcome(startA, startB, endA, endB) {
   else if (bAlive > 0 && aAlive === 0) { winner = 'B'; reason = 'Атакующий уничтожен'; }
   else if (aAlive === 0 && bAlive === 0) { winner = 'draw'; reason = 'Обе стороны выбиты'; }
   else {
-    const diff = shareB - shareA; // >0 — лучше сохранился атакующий? нет: shareA — оборона
+    // A = атакующий (снимок appData.squads), B = обороняющийся (enemySquads):
+    // коды победителей и тексты причин должны называть одну и ту же сторону.
     if (Math.abs(shareA - shareB) < 0.15) { winner = 'draw'; reason = `Ничья: сохранились ${Math.round(shareA * 100)}% против ${Math.round(shareB * 100)}%`; }
-    else if (shareA > shareB) { winner = 'A'; reason = `Обороняющийся сохранил ${Math.round(shareA * 100)}% бойцов против ${Math.round(shareB * 100)}%`; }
-    else { winner = 'B'; reason = `Атакующий сохранил ${Math.round(shareB * 100)}% бойцов против ${Math.round(shareA * 100)}%`; }
+    else if (shareA > shareB) { winner = 'A'; reason = `Атакующий сохранил ${Math.round(shareA * 100)}% бойцов против ${Math.round(shareB * 100)}%`; }
+    else { winner = 'B'; reason = `Обороняющийся сохранил ${Math.round(shareB * 100)}% бойцов против ${Math.round(shareA * 100)}%`; }
   }
   return { winner, reason, attackers0: a0, attackers1: a1, defenders0: b0, defenders1: b1,
     attackersAlive: aAlive, defendersAlive: bAlive,
@@ -228,7 +229,7 @@ if (require.main !== module) return;
       const line = `\n=== ${sc.title} (${RUNS}×${ROUNDS} раундов) ===\n` +
         `  Атакующий: потери бойцов ${pct(A.fighters1, A.fighters0)} (${A.fighters0}→${A.fighters1}), техника выбита ${A.armorLost}/${A.armor0}, обездвижена ${A.armorImmob}, отошло отрядов ${A.squadsGone}\n` +
         `  Обороняющийся: потери бойцов ${pct(B.fighters1, B.fighters0)} (${B.fighters0}→${B.fighters1}), техника выбита ${B.armorLost}/${B.armor0}, обездвижена ${B.armorImmob}, отошло отрядов ${B.squadsGone}\n` +
-        `  Исход: атакующий ${tally.B}, обороняющийся ${tally.A}, ничья ${tally.draw} из ${runs.length}\n` +
+        `  Исход: атакующий ${tally.A}, обороняющийся ${tally.B}, ничья ${tally.draw} из ${runs.length}\n` +
         `  ${runs.map((r, i) => `прогон ${i + 1}: ${r.outcome.winner} (${r.outcome.reason})`).join('; ')}\n` +
         `  События: ${JSON.stringify(st)}; фаз сыграно: ${runs.map(r => r.phases).join(', ')}` +
         (runs.some(r => r.errors.length) ? `\n  ⚠️ Ошибки страницы: ${[...new Set(runs.flatMap(r => r.errors))].slice(0, 5).join(' | ')}` : '');
@@ -242,7 +243,7 @@ if (require.main !== module) return;
   }
   if (summary.length > 1) {
     const total = DUEL_TALLY.A + DUEL_TALLY.B + DUEL_TALLY.draw;
-    console.log(`\n=== ИГОГО: атакующий ${DUEL_TALLY.B}, обороняющийся ${DUEL_TALLY.A}, ничья ${DUEL_TALLY.draw} из ${total} ===`);
+    console.log(`\n=== ИГОГО: атакующий ${DUEL_TALLY.A}, обороняющийся ${DUEL_TALLY.B}, ничья ${DUEL_TALLY.draw} из ${total} ===`);
   }
   const out = path.join(root, 'node_modules', 'ai-duel-report.json');
   try { fs.writeFileSync(out, JSON.stringify(summary, null, 2)); console.log(`\nПодробности: ${path.relative(root, out)}`); } catch (e) {}
