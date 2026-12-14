@@ -1898,7 +1898,7 @@ function renderReconPanel() {
     if (reconDraft.assetKey && !reconDraft.missionId) reconDraftEnsureSource();
     const sourceList = reconAvailableSources(reconDraft.assetKey);
     const sourceSelect = sourceList.length > 1
-        ? `<div style="margin-top:6px; font-size:.82rem; color:#ddd;">
+        ? `<div class="recon-compact-hide" style="margin-top:6px; font-size:.82rem; color:#ddd;">
             <label>Машина: <select onchange="reconSelectSource(this.value)" style="background:#444; color:#fff; max-width:240px;">
                 ${sourceList.map((source, index) => {
                     const chosen = Number(reconDraft.unitId) === Number(source.unitId) &&
@@ -1909,7 +1909,7 @@ function renderReconPanel() {
             <div style="color:#888; font-size:.75rem;">В разведку уйдёт именно эта машина: у каждой свой гекс, экипаж и своя судьба.</div>
         </div>`
         : (sourceList.length === 1
-            ? `<div style="margin-top:4px; color:#8ecbff; font-size:.78rem;">Машина: ${reconSourceName(sourceList[0])}</div>`
+            ? `<div class="recon-compact-hide" style="margin-top:4px; color:#8ecbff; font-size:.78rem;">Машина: ${reconSourceName(sourceList[0])}</div>`
             : '');
     const preview = reconDraftPreviewRoute();
     const routeText = preview && preview.length
@@ -1927,11 +1927,11 @@ function renderReconPanel() {
             <input type="radio" name="reconReport" value="${value}" ${reconDraft.reportMethod === value ? 'checked' : ''}
                    onchange="reconSetReportMethod('${value}')"> ${label}</label>`).join('');
     panel.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div class="recon-compact-keep" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <b style="color:#5dade2;">🔍 Разведывательная миссия</b>
             <button onclick="closeReconPanel()" style="background:#555; font-size:.75rem; padding:2px 7px;">✖ Закрыть</button>
         </div>
-        <div style="margin-top:6px; font-size:.82rem; color:#ddd;">
+        <div class="recon-compact-hide" style="margin-top:6px; font-size:.82rem; color:#ddd;">
             <label>1. Актив:
                 <select onchange="reconSelectAsset(this.value)" style="background:#444; color:#fff; max-width:240px;">
                     ${assetOptions}
@@ -1958,13 +1958,18 @@ function renderReconPanel() {
                     : `Клик задаёт МАРШРУТ (до ${RECON_ROUTE_MAX_POINTS}) — только движение, без глазков. Глазки добавьте кнопкой «🔍 Точку разведки» или галочками ниже. Клик по своему отряду прерывает набор и выбирает отряд.`)
                 : 'Набор точек приостановлен — клики по карте выбирают отряды. Маршрут сохранён.'}</div>
         </div>
-        <div style="margin-top:6px; font-size:.82rem; color:#ddd;">3. Наблюдение: ${modeRadio}</div>
-        <div style="margin-top:4px; font-size:.82rem; color:#ddd;">4. Доклад: ${reportRadio}</div>
-        <div style="margin-top:8px; display:flex; gap:8px;">
+        <div class="recon-compact-hide" style="margin-top:6px; font-size:.82rem; color:#ddd;">3. Наблюдение: ${modeRadio}</div>
+        <div class="recon-compact-hide" style="margin-top:4px; font-size:.82rem; color:#ddd;">4. Доклад: ${reportRadio}</div>
+        <div class="recon-compact-hide" style="margin-top:8px; display:flex; gap:8px;">
             <button onclick="reconSubmitMission()" style="background:#27ae60;">🚀 ${reconDraft.missionId ? 'Передать приказ' : 'Отправить'}</button>
             <button onclick="cancelReconMissionModal()" style="background:#7f3b30;">Отмена</button>
         </div>
-        ${reconMissionsPanelHtml()}`;
+        <div class="recon-compact-hide">${reconMissionsPanelHtml()}</div>`;
+    // ⚡ v13.264 (п.3): синхронизация компактного режима — В КОНЦЕ рендера.
+    //    Раньше она шла в начале, а pickingRoute выставлялся во время рендера
+    //    (свежее открытие) — первый клик по любой кнопке включал компакт задним
+    //    числом и прятал маршрут вместе с кнопкой «Закончить набор».
+    try { if (typeof reconSyncCompactPicker === 'function') reconSyncCompactPicker(); } catch (e) {}
     return true;
 }
 

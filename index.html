@@ -9249,6 +9249,34 @@ function migrateCardMoraleScaleForLibrary(library) {
     });
     return fixed;
 }
+// ⚡ v13.264 (п.2): «Noodrem Аварийный тормоз» удалена из каталога ещё в v13.079
+//    (способность стала врождённой кнопкой бронеавтомобилей BeVe), но в старых
+//    сейвах карта осталась и появлялась при выборе карт к бою. Чистим все
+//    библиотеки при загрузке.
+function purgeLegacySavedCards(data) {
+    const LEGACY = ['Noodrem Аварийный тормоз'];
+    try {
+        const factions = data && data.factions;
+        if (!factions) return 0;
+        let removed = 0;
+        Object.keys(factions).forEach(f => {
+            const lib = factions[f] && factions[f].cardLibrary;
+            if (!Array.isArray(lib)) return;
+            for (let i = lib.length - 1; i >= 0; i--) {
+                const c = lib[i];
+                if (c && LEGACY.indexOf(c.name) >= 0) { lib.splice(i, 1); removed++; }
+            }
+            const synced = factions[f].catalogSyncedNames;
+            if (Array.isArray(synced)) {
+                for (let i = synced.length - 1; i >= 0; i--) {
+                    if (LEGACY.indexOf(synced[i]) >= 0) synced.splice(i, 1);
+                }
+            }
+        });
+        return removed;
+    } catch (e) { console.warn('purgeLegacySavedCards:', e && e.message); return 0; }
+}
+
 function syncFactionCatalogs() {
     try {
         if (!appData || !appData.factions) return;
@@ -9356,6 +9384,8 @@ function syncFactionCatalogs() {
                 appData.factions._global.cardLibrary = globalLib.filter(card => card && card.name && !factionCardNames.has(card.name));
             }
         } catch (e) { console.warn('prune global card dupes:', e.message); }
+        // ⚡ v13.264 (п.2): удаление легаси-карты из сейва (см. purgeLegacySavedCards).
+        try { purgeLegacySavedCards(appData); } catch (e) { console.warn('legacy card purge:', e.message); }
         // ⚡ v13.148 (п.3–5): переработанные карточки обновляют описание и эффект
         //    в уже существующих сейвах (текст старых карт говорит о прежних правилах).
         try {
@@ -14221,6 +14251,34 @@ function startTacticalBattle(playerUnits, enemyUnits, opts) {
     refreshAssignedCardEffectsForNewBattle(playerSquads, newBattle.id, 'player', newBattle);
     refreshAssignedCardEffectsForNewBattle(newBattle.enemySquads, newBattle.id, 'enemy', newBattle);
     newBattle.tacticalMap.enemySquads = deepCloneGameData(newBattle.enemySquads);
+    // ⚡ v13.264 (п.5): защитник, пришедший на гекс УДЕРЖИВАЕМОЙ позиции своим
+    //    отрядом, размещается полосой у своего края входа (откуда подошёл), а не
+    //    в общей зоне обороны. Ставим placementArrivalDir на клоны до записи в
+    //    бой, чтобы и панель размещения, и авторазмещение видели полосу.
+    try {
+        if (battleEntry && battleEntry.attackerSide === 'enemy' && typeof opDirectionBetween === 'function' &&
+            typeof PLACEMENT_DIRS !== 'undefined') {
+            const turnN = Number(appData.campaign && appData.campaign.currentTurn) || 1;
+            const hcN = battleAnchor.col, hrN = battleAnchor.row;
+            const atHexN = u => !!u && Number(u.col) === hcN && Number(u.row) === hrN;
+            const entrantN = u => atHexN(u) && Number(u.opLastMoveTurn) === turnN &&
+                Number.isFinite(u.prevCol) && Number.isFinite(u.prevRow) &&
+                (u.prevCol !== u.col || u.prevRow !== u.row);
+            const stationaryFriendly = playerUnits.some(u => atHexN(u) && !entrantN(u));
+            if (stationaryFriendly) {
+                playerUnits.filter(entrantN).forEach(u => {
+                    const dir = opDirectionBetween(hcN, hrN, u.prevCol, u.prevRow);
+                    if (!PLACEMENT_DIRS.includes(dir)) return;
+                    playerSquads.forEach(sq => {
+                        if (sq && sq.opUnitName === u.name && !sq.placementArrivalDir) {
+                            sq.placementArrivalDir = dir;
+                            try { log(`🧭 Подкрепление «${sq.name}» размещается со стороны входа (${PLACEMENT_DIR_LABELS[dir] || dir}).`); } catch (e) {}
+                        }
+                    });
+                });
+            }
+        }
+    } catch (e) { console.warn('placementArrivalDir at battle start:', e && e.message); }
     newBattle.playerSquads = playerSquads.map(s => deepCloneGameData(s));
     ensureBattleHQFlareSupply(newBattle);
     playerSquads = newBattle.playerSquads.map(s => deepCloneGameData(s));
@@ -54261,14 +54319,19 @@ function libraryVehicles(faction) {
     const out = [];
     const seen = new Set();
     const VEHICLE_RE = /САУ|танк|БТР|Бронеавтомобил|Грузовик|Автомобиль|Мотоцикл|Бронепоезд/i;
+    // ⚡ v13.264 (п.1): одинаковая техника показывается ОДНОЙ строкой.
+    //    «Бронеавтомобиль Landsverk 183 №1/№2/№3» по всем параметрам
+    //    идентичны — ключ дедупа: templateName без « №N», счётчик ×N.
+    const stripNum = v => String(v || '').replace(/\s*№\d+$/, '').trim();
     const push = (group, item) => {
         if (!item || typeof item !== 'object') return;
-        const name = item.name || item.templateName || '';
-        if (!name || !VEHICLE_RE.test(name)) return;
-        const key = (group || '') + '|' + name;
-        if (seen.has(key)) return;
-        seen.add(key);
-        out.push({ group: group || 'Техника', name: name, icon: item.icon || '' });
+        const raw = item.name || item.templateName || '';
+        if (!raw || !VEHICLE_RE.test(raw)) return;
+        const base = stripNum(raw);
+        const ident = stripNum(item.templateName || base);
+        const prev = out.find(v => v.ident === ident);
+        if (prev) { prev.count++; return; }
+        out.push({ group: group || 'Техника', name: base, icon: item.icon || '', ident: ident, count: 1 });
     };
     const walk = (node, group) => {
         if (!node || typeof node !== 'object') return;
@@ -54339,7 +54402,7 @@ function renderLibraryMenu() {
                 vehicles.map(v =>
                     `<div class="library-item" style="border-bottom:1px solid #444; padding:5px 0;">` +
                     (v.icon ? `<img src="${libraryEsc(v.icon)}" alt="" style="height:40px; vertical-align:middle; margin-right:6px;">` : '') +
-                    `<b>${libraryEsc(v.name)}</b> <span style="color:#888; font-size:.78rem;">— ${libraryEsc(v.group)}</span></div>`).join('');
+                    `<b>${libraryEsc(v.name)}</b>${v.count > 1 ? ` <span style="color:#f1c40f;">×${v.count}</span>` : ''} <span style="color:#888; font-size:.78rem;">— ${libraryEsc(v.group)}</span></div>`).join('');
         } else {
             const awards = libraryAwards(faction);
             html += `<b>🎖 Награды фракции ${libraryEsc(faction)} (${awards.length})</b>` +

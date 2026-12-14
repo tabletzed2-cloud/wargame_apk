@@ -18,7 +18,7 @@ function test(name, fn) {
   catch (e) { f.push(name + ': ' + e.message); console.log('✗', name, e.message); }
 }
 
-const HTML_FNS = ['libraryPersonalWeapons', 'libraryCrewWeapons', 'libraryAwards', 'libraryVehicles'];
+const HTML_FNS = ['libraryPersonalWeapons', 'libraryCrewWeapons', 'libraryAwards', 'libraryVehicles', 'purgeLegacySavedCards'];
 const HTML_CONSTS = ['LIBRARY_FACTIONS', 'LIBRARY_TABS'];
 
 function makeWorld() {
@@ -120,11 +120,62 @@ test('Библиотека: техника из BATTALION_PRESETS — своя �
   assert.ok(!airfNames.some(x => /САУ Brugge/.test(x)), 'A.I.R.F. не имеет САУ Brugge');
   // Пехота — не техника
   assert.ok(!beveNames.some(x => /Пехотное отделение/.test(x)), 'пехота в список техники не попадает');
-  // Иконки у техники в основном есть (САУ/БА/танки)
+  // Иконки у техники в основном есть (САУ/БА/танки). После дедупа (п.1)
+  // Landsverk/САУ — по одной строке, поэтому минимум 2, а не 3.
   const beveV = JSON.parse(JSON.stringify(s.evalCtx('beveV')));
   const withIcons = beveV.filter(v => v.icon).length;
-  assert.ok(withIcons >= 3, `у техники BeVe есть иконки (${withIcons})`);
+  assert.ok(withIcons >= 2, `у техники BeVe есть иконки (${withIcons})`);
+  assert.ok(beveV.some(v => /Landsverk/.test(v.name) && v.icon), 'иконка Landsverk на месте');
+  assert.ok(beveV.some(v => /САУ Brugge/.test(v.name) && v.icon), 'иконка САУ на месте');
   assert.ok(beveV.every(v => v.group), 'у каждой позиции есть раздел-группа');
+});
+
+test('Библиотека: одинаковая техника — одна строка со счётчиком (п.1)', () => {
+  const s = makeWorld();
+  s.run('var veh = libraryVehicles("BeVe").map(v => ({name: v.name, count: v.count}));');
+  const veh = JSON.parse(JSON.stringify(s.evalCtx('veh')));
+  const landsverk = veh.filter(v => /Landsverk/.test(v.name));
+  assert.equal(landsverk.length, 1, 'Landsverk — одна строка, а не три');
+  assert.equal(landsverk[0].count, 3, 'счётчик ×3');
+  const sau = veh.filter(v => /САУ Brugge/.test(v.name));
+  assert.equal(sau.length, 1, 'САУ Brugge — одна строка');
+  assert.equal(sau[0].count, 3, 'САУ ×3');
+  // Дедуп по всей выборке: без повторов имён.
+  const names = veh.map(v => v.name);
+  assert.equal(new Set(names).size, names.length, 'имена без дублей');
+  // Номера в отображаемом имени не остаются.
+  assert.ok(!names.some(n => /\s№\d+$/.test(n)), 'суффиксы №N убраны из имён');
+  s.run('var airfV = libraryVehicles("A.I.R.F.").filter(v => /Llanero/.test(v.name));');
+  const airfLlanero = JSON.parse(JSON.stringify(s.evalCtx('airfV')));
+  assert.equal(airfLlanero.length, 1, 'Llanero у A.I.R.F. тоже одна строка');
+  assert.equal(airfLlanero[0].count, 5, 'Llanero ×5');
+});
+
+test('Легаси-карта «Noodrem Аварийный тормоз» удаляется из сейва (п.2)', () => {
+  const s = makeWorld();
+  s.run(`
+    var purgeData = { factions: {
+      'BeVe': { cardLibrary: [
+        { name: 'Noodrem Аварийный тормоз', desc: 'старая' },
+        { name: 'Двойной БК', desc: 'живая' }
+      ], catalogSyncedNames: ['Noodrem Аварийный тормоз', 'Двойной БК'] },
+      'A.I.R.F.': { cardLibrary: [{ name: 'Noodrem Аварийный тормоз' }] },
+      '_global': { cardLibrary: [{ name: 'Noodrem Аварийный тормоз' }, { name: 'Санитар' }] }
+    }};
+    var purged = purgeLegacySavedCards(purgeData);
+  `);
+  assert.equal(s.evalCtx('purged'), 3, 'удалено все 3 копии');
+  s.run(`
+    var leftNames = JSON.stringify(Object.keys(purgeData.factions).map(f =>
+      (purgeData.factions[f].cardLibrary || []).map(c => c.name)));
+    var leftSynced = JSON.stringify(purgeData.factions['BeVe'].catalogSyncedNames);
+  `);
+  assert.deepEqual(JSON.parse(s.evalCtx('leftNames')),
+    [['Двойной БК'], [], ['Санитар']], 'живые карты остались');
+  assert.deepEqual(JSON.parse(s.evalCtx('leftSynced')), ['Двойной БК'], 'catalogSyncedNames очищен');
+  // Повторный вызов идемпотентен.
+  s.run('var purged2 = purgeLegacySavedCards(purgeData);');
+  assert.equal(s.evalCtx('purged2'), 0, 'повторно удалять нечего');
 });
 
 console.log(`\nИтог Библиотека: PASS ${n} · FAIL ${f.length}`);

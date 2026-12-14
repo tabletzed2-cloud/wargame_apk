@@ -188,14 +188,30 @@ function placementMapSize(battle) {
 //   запасной вариант — сторона ближайшего своего юнита, потом — запад.
 function resolveBattleEntry(playerUnits, enemyUnits, hexKey, opts) {
     opts = opts || {};
-    const meeting = !opts.mirrorOf && tacticalMeetingEntry(playerUnits, enemyUnits, hexKey, typeof appData !== 'undefined' && appData.campaign && appData.campaign.currentTurn || 1);
+    // ⚡ v13.264 (п.5): гекс мог УДЕРЖИВАТЬСЯ чужой/свой стороной до этого хода.
+    //    Если на гексе стоит стационарный владелец (не входил в этот ход), бой —
+    //    НЕ встречный: атакует вошедшая сторона, а обороняющийся занимает свою
+    //    зону. Раньше «оба вошли в этот ход» без стационарного владельца давало
+    //    встречный бой со случайным первым ходом, а при стационарном защитнике
+    //    всё равно срабатывал fallback «атакует игрок» — оба своих взвода
+    //    считались атакующими (баг пользователя: защитник + подкрепление).
+    const parts0 = String(hexKey || '').split(',').map(Number);
+    const hc0 = parts0[0], hr0 = parts0[1];
+    const turn0 = Number(typeof appData !== 'undefined' && appData.campaign && appData.campaign.currentTurn) || 1;
+    const atHex0 = u => !!u && Number(u.col) === hc0 && Number(u.row) === hr0;
+    const entrant0 = u => atHex0(u) && Number(u.opLastMoveTurn) === turn0 &&
+        Number.isFinite(u.prevCol) && Number.isFinite(u.prevRow) && (u.prevCol !== u.col || u.prevRow !== u.row);
+    const stationaryPlayer = (playerUnits || []).some(u => atHex0(u) && !entrant0(u));
+    const stationaryEnemy = (enemyUnits || []).some(u => atHex0(u) && !entrant0(u));
+    const meeting = !opts.mirrorOf && !stationaryPlayer && !stationaryEnemy &&
+        tacticalMeetingEntry(playerUnits, enemyUnits, hexKey, typeof appData !== 'undefined' && appData.campaign && appData.campaign.currentTurn || 1);
     if (meeting) {
         if (typeof pendingBattleEntry !== 'undefined') pendingBattleEntry = null;
         return {...meeting, attackerSide:'player', entryDir:meeting.entryDirs.player, source:'meeting'};
     }
     // A real current-turn entrant wins over stale UI/AI attacker hints.
     if (!opts.mirrorOf) {
-        const turn = Number(typeof appData !== 'undefined' && appData.campaign && appData.campaign.currentTurn) || 1;
+        const turn = turn0;
         const entered = units => (units || []).find(u => u && Number(u.opLastMoveTurn) === turn &&
             `${u.col},${u.row}` === String(hexKey) && Number.isFinite(u.prevCol) && Number.isFinite(u.prevRow) &&
             (u.prevCol !== u.col || u.prevRow !== u.row));
@@ -204,6 +220,18 @@ function resolveBattleEntry(playerUnits, enemyUnits, hexKey, opts) {
             const mover = player || enemy;
             if (typeof pendingBattleEntry !== 'undefined') pendingBattleEntry = null;
             return {attackerSide:player?'player':'enemy', entryDir:opDirectionBetween(mover.col,mover.row,mover.prevCol,mover.prevRow),source:'move'};
+        }
+        // Оба вошли в этот ход, но гекс удерживался: атакует вошедшая на
+        // чужой/свой гекс сторона — не встречный бой.
+        if (player && enemy) {
+            if (stationaryPlayer && !stationaryEnemy) {
+                if (typeof pendingBattleEntry !== 'undefined') pendingBattleEntry = null;
+                return {attackerSide:'enemy', entryDir:opDirectionBetween(enemy.col,enemy.row,enemy.prevCol,enemy.prevRow), source:'move'};
+            }
+            if (stationaryEnemy && !stationaryPlayer) {
+                if (typeof pendingBattleEntry !== 'undefined') pendingBattleEntry = null;
+                return {attackerSide:'player', entryDir:opDirectionBetween(player.col,player.row,player.prevCol,player.prevRow), source:'move'};
+            }
         }
     }
     if (opts.entry && opts.entry.attackerSide) {

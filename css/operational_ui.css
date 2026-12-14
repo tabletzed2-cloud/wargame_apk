@@ -381,9 +381,14 @@ body.op-show-place-select #opPlaceSelectWrap { display: block !important; }
 #opMapWorkspace.op-right-open #opRightSidePanel { display: block; }
 /* ⚡ v13.256 (итерация 18, оп.п.1): КОМПАКТНЫЙ НАБОР МАРШРУТА РАЗВЕДКИ.
    Полная форма миссии занимала экран и накрывала карту, из-за чего клики «не ставили точку».
-   Пока идёт набор (класс recon-picking-compact), показываем только шапку, текущий
-   маршрут и кнопки управления набором. */
-#reconPanel.recon-picking-compact > *:not(:first-child):not(:nth-child(2)) { display: none; }
+   Пока идёт набор (класс recon-picking-compact), показываем только шапку и блок
+   маршрута (в нём «Закончить набор», режимы клика и текст маршрута). Всё остальное
+   — форма (актив, режимы, доклад) и «Отправить/Отмена» — скрыто.
+   ⚡ v13.264 (п.3): раньше использовался хрупкий :nth-child(2), а у кнопок
+   «Отправить/Отмена» был инлайновый display:flex, который перебивал скрытие —
+   пользователь застревал в компактной плашке без кнопки выхода и без возможности
+   выбрать маршрут/режимы. Теперь — явные классы секций и !important. */
+#reconPanel.recon-picking-compact > .recon-compact-hide { display: none !important; }
 #reconPanel.recon-picking-compact { padding: 6px 9px; max-height: 34vh; }
 @media (max-width: 760px) {
   #reconPanel.recon-picking-compact {
