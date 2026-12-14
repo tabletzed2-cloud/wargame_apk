@@ -29,6 +29,7 @@
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
       <button class="menu-btn menu-btn-main" id="btnNewBattleMenu" onclick="newStandaloneBattleFromMenu()">⚡ Бой</button>
       <button class="menu-btn menu-btn-main" id="btnTrainingMenu" style="background:#27ae60;" onclick="openTrainingMenu()">🎓 Обучение</button>
+      <button class="menu-btn menu-btn-main" id="btnLibraryMenu" style="background:#8e44ad;" onclick="openLibraryMenu()">📚 Библиотека</button>
       <button class="menu-btn menu-btn-main" id="btnNewCampaignMenu" onclick="newCampaignFromMenu()">🎖️ Кампания</button>
       <button class="menu-btn menu-btn-main" onclick="openOnlineMenu()" style="background:#16a085;">⚔️ Играть онлайн</button>
       <details id="mainMenuMore" class="main-menu-more">
@@ -78,6 +79,19 @@
     </div>
   </div>
 </div>
+  <!-- ⚡ v13.263: «Библиотека» — вооружение, техника и награды фракций (главное меню, только чтение). -->
+  <div id="libraryModal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.75); z-index:2000;">
+    <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:#2c2c2c; border:2px solid #8e44ad; border-radius:12px; padding:20px; width:min(96vw, 560px); max-height:90vh; overflow-y:auto; color:#ddd;">
+      <h3 style="margin-top:0;">📚 Библиотека</h3>
+      <p style="color:#aaa; font-size:.9rem;">Справочник по фракциям: вооружение, техника и награды.</p>
+      <div id="libraryFactionBar" style="display:flex; gap:8px; margin-top:8px;"></div>
+      <div id="libraryTabBar" style="display:flex; gap:8px; margin-top:8px;"></div>
+      <div id="libraryContent" style="margin-top:12px;"></div>
+      <div style="text-align:right; margin-top:14px;">
+        <button type="button" onclick="closeLibraryMenu()" style="background:#555;">✖ Закрыть</button>
+      </div>
+    </div>
+  </div>
   <!-- Приложение (бой) – изначально скрыто -->
   <div id="tacticalOrdersPauseOverlay" role="dialog" aria-modal="true" aria-labelledby="tacticalOrdersPauseTitle" style="display:none;">
     <div class="tactical-pause-dialog">
@@ -1521,6 +1535,8 @@ const CAMPAIGN_TRAINING_STEPS = [
     { id: 'order_d', stage: 'orders', title: 'Приказ: САУ — движение к 9,7 и огонь по готовности', task: 'Отдайте САУ приказ пройти к гексу 9,7 и включить «огонь по готовности» по раскрытому врагу.', text: '🎯 Задание 4 — САУ: движение к 9,7 + огонь по готовности.\n\nПРИКАЗ «Движение» (простое):\n1. Выберите САУ («САУ Brugge №1») — клик по её значку на карте.\n2. Откройте «📋 Приказ» → «🚶 Движение».\n3. Способ движения — «Простое».\n4. «При встрече с врагом» — «🚶 Игнорировать — пройти без ответа на огонь».\n5. «📍 Выбрать маршрут на карте» — проложите маршрут с последней точкой гекс 9,7.\n6. «✅ Отдать приказ» — САУ выдвинется к гексу 9,7.\n\nПРИКАЗ «Огонь по готовности»:\n7. Откройте «📋 Приказ» → «🎯 Обстрел» → «🔥 Огонь по готовности».\n8. Уточните дистанцию открытия огня (гексов) по раскрытому врагу — не более 3 гексов.\n9. «✅ Отдать приказ» — САУ будет атаковать обнаруженные цели в зоне видимости без отдельного приказа.\n\nОгонь по готовности у миномётов, САУ и орудий — только по видимым целям в 3 гексах. Дальний гекс накрывается приказом «🎯 Обстрелять гекс» с длительностью 10/20/30/60 минут. Выведите её на дистанцию — приказ выполнится, когда она достигнет позиции (гекс 9,7). После этого гид перейдёт к следующему заданию.' },
     { id: 'order_e', stage: 'orders', title: 'Приказ: включить автоматическое снабжение', task: 'Откройте панель снабжения и включите автоматическое снабжение — батальон будет сам подвозить боеприпасы и пайки подразделениям.', text: '🎯 Задание 5 — Автоматическое снабжение.\n\n1. Нажмите «📦 Снабжение» (кнопка в закреплённой панели или в боковом меню).\n2. В панели снабжения нажмите «⚙️ Включить автоматическое снабжение» — кнопка переключится в «✅ Автоматическое снабжение: включено».\n\nБез снабжения запасы боеприпасов и пайков истощатся — отряды перестанут стрелять и теряют дух. Автоснабжение снимает эту заботу: оно само рассчитывает потребности и отправляет грузовик к тем, кто на исходе запасов. После включения — последнее задание гид.' },
     { id: 'order_f', stage: 'orders', title: 'Приказ: сопровождение и штурм врага на гекс 2,11', task: 'Отдайте бронеавтомобилю приказ сопровождения 1-го самокатного взвода, а самокатному взводу — штурм раскрытого врага на гексе 2,11.', text: '🎯 Задание 6 — Штурм с сопровождением (после разведки).\n\nПРИКАЗ «Сопровождение» бронеавтомобилю:\n1. Выберите бронеавтомобиль («Бронеавтомобиль Landsverk 183 №1») — клик по его значку на карте.\n2. Откройте «📋 Приказ» → «🚶 Движение».\n3. Способ движения — «Сопровождение».\n4. Выберите сопровождаемый отряд — 1-й самокатный взвод.\n5. Поведение при встрече не задавайте — бронеавтомобиль прикрывает автоматически (огонь на ходу у бронетехники включён).\n6. «✅ Отдать приказ» — бронеавтомобиль будет идти рядом и прикрывать самокатный взвод.\n\nПРИКАЗ «Движение/Штурм» самокатному взводу:\n7. Выберите 1-й самокатный взвод.\n8. Откройте «📋 Приказ» → «🚶 Движение».\n9. Способ движения — «Простое».\n10. «При встрече с врагом» — «⚡ Штурм — войти в гекс и захватить».\n11. «📍 Выбрать маршрут на карте» — проложите маршрут к гексу 2,11 (где раскрыт враг).\n12. «✅ Отдать приказ».\n\nПри подходе к гексу 2,11 самокатный взвод вступит в тактический бой с раскрытым вражеским разведвзводом — ведите бой. Бронеавтомобиль сопровождения снижает потери пехоты, прорываясь к врагу. Это завершающее задание обучения по кампании — после него можно завершить обучение и начать обычную кампанию.' },
+    // ⚡ v13.263 (M4, решение О4): раздел «Автономное управление ротой».
+    { id: 'order_g', stage: 'orders', title: 'Автономное управление ротой', task: 'Откройте штаб роты, нажмите «🤖 Автономия», отметьте гексы зоны и включите автономию — менеджер расставит взводы в начале следующего хода.', text: '🎓 Раздел «Автономное управление ротой».\n\nАвтономия — это конфигурация штаба, а не приказ: бот выдаёт взводам приказы в начале каждого хода, исполнение — существующее.\n\nКак включить:\n1. Выберите штаб роты → «📋 Приказ» → «🤖 Автономия».\n2. Отметьте гексы зоны кликами по карте (📍 добавить гекс).\n3. Выберите задачу: «Закрепиться в зоне», «Захватить сектор» или «Занять линию» (встанет по порядку ваших гексов).\n4. Задайте РОЕ-контракт («При встрече с врагом») и резерв при штабе.\n5. «🤖 Включить автономию» — взводы получат приказы в начале следующего хода и окопаются по прибытию.\n\nВажное:\n• Ручные приказы взводам имеют приоритет — менеджер их не трогает; вернуть взвода — ✋ в его карточке («под моим управлением»).\n• «✋ Снять автономию» в панели штаба отменяет все авто-приказы.\n• Штаб батальона включает автономию так же, но резерв назначает игрок, а подчинённые — все взводы рот.\n• Поддержка (миномёт, ПТО): придайте её на позицию — менеджер готовит позицию и бьёт по обнаруженному врагу в зоне; сама поддержка не ходит.\n\nВключите автономию штабу роты, чтобы завершить шаг.' },
     { id: 'done', stage: null, title: 'Обучение по кампании завершено', text: 'Вы прошли все этапы подготовки операции: разместили войска и ДОты, настроили связь, распределили карты. На этапе приказов вы отдали все виды приказов по порядку с пошаговой последовательностью кликов — пехотный взвод №1 прошёл к гексу 8,8 и окопался, самокатный взвод проехал через 7,8, спешился на выбранном гексе, расчистил местность и устроил засаду, штабный мотоциклист-разведчик разведал гексы 5,9 → 5,10 → 3,10 → 2,11 и раскрыл врага, САУ выдвинулась к гексу 9,7 и взяла огонь по готовности, вы включили автоматическое снабжение, а бронеавтомобиль сопроводил самокатный взвод в штурм врага на гексе 2,11. Вы знаете, как управлять батальоном на оперативной карте. Теперь можно начать обычную кампанию.' }
 ];
 // Клонируем отделение из шаблонов фракции (аналог cloneTemplate внутри generateBattalion).
@@ -1761,6 +1777,12 @@ function campaignTrainingOrdersTaskDone(step) {
                 const state = (typeof ensureSupplyState === 'function') ? ensureSupplyState() : null;
                 return !!(state && state.automatic === true);
             } catch (e) { return false; }
+        }
+        if (id === 'order_g') {
+            // Автономное управление включено на штабе роты (M4, О4).
+            const idx = find(u => u.type === 'company_hq');
+            if (idx < 0) return false;
+            return !!(units[idx].autoCommand && units[idx].autoCommand.enabled);
         }
         if (id === 'order_f') {
             // Самокатный взвод: штурм + бронеавтомобиль в сопровождении.
@@ -4282,6 +4304,11 @@ function buildOperationalUnits() {
     if (!oldUnits || sigMismatch) {
         console.log('=== Создание своих юнитов ===');
         const opUnits = [];
+        // ⚡ v13.260 (M1, О1): штамп ростер-принадлежности — компания, которой
+        //    принадлежит взвод/штаб при создании кампании. Менеджер автономного
+        //    управления находит «свои» взводы ПО РОСТЕРУ (старые сейвы без поля
+        //    — fallback на ближайший штаб, см. autoCommandSubordinates).
+        let rosterCompanyTag = null;
 
         function addOpUnit(name, type, squads, icon = null) {
             if ((appData.campaign.mergedPlatoonNames || []).includes(name)) return;
@@ -4330,6 +4357,7 @@ function buildOperationalUnits() {
 
             opUnits.push({
                 name,
+                rosterCompany: rosterCompanyTag,
                 type,
                 squads: squads || [],
                 col: null,
@@ -4386,6 +4414,9 @@ function buildOperationalUnits() {
                     });
                     break;
                 case 'infantry_company':
+                    // ⚡ v13.260 (M1, О1): все взводы и штаб этой роты получают
+                    //    общий ростер-тег — база членства менеджера автономии.
+                    rosterCompanyTag = unit.name || null;
                     unit.platoons.forEach(pl => {
                         let platoonType = 'infantry_platoon';
                         const plName = pl.name || '';
@@ -4442,6 +4473,7 @@ function buildOperationalUnits() {
                         addOpUnit(unit.name, unit.type, []);
                     }
             }
+            rosterCompanyTag = null;
         });
 
         appData.campaign.opUnits = opUnits;
@@ -7487,6 +7519,29 @@ function showOpUnitInfoPopup(unit) {
       vehicleBlock +
       `<div class="op-unit-drawer-cards"><b>📋 Отделения (сводка)</b><div style="margin-top:5px;">${squadRows}${prisonerLossNote}</div></div>` +
       `<div class="op-unit-drawer-cards"><b>✨ Активированные бонусы и дебаффы</b><div style="margin-top:5px;">${cardMarkup}</div></div>` +
+      // ⚡ v13.260 (M1, ТЗ §11): строка статуса автономии на штабе роты,
+      //    чип 🤖 и тумблер ✋ на взводе под автономией.
+      (function () {
+        const idx = (appData && appData.campaign) ? (appData.campaign.opUnits || []).indexOf(unit) : -1;
+        if ((unit.type === 'company_hq' || unit.type === 'battalion_hq') && idx >= 0 && typeof autoCommandStatusLine === 'function') {
+          const status = autoCommandStatusLine(idx);
+          if (status) {
+            return `<div class="op-unit-drawer-cards"><b>🤖 Автономное управление</b>` +
+              `<div style="margin-top:5px;color:#9fd3ff;">${esc(status)}</div>` +
+              `<button type="button" onclick="opOpenCommandMenu()" style="margin-top:6px;background:#2980b9;">⚙️ Настроить (меню приказа)</button></div>`;
+          }
+          return '';
+        }
+        if (idx >= 0 && typeof autoCommandHqFor === 'function') {
+          const hqId = autoCommandHqFor(idx);
+          if (hqId >= 0) {
+            const chip = unit.noAuto ? '✋ Под моим управлением' : '🤖 Под автономным управлением штаба';
+            return `<div class="op-unit-drawer-cards"><b>${chip}</b>` +
+              `<button type="button" onclick="opAutoToggleNoAuto(${idx})" style="margin-top:6px;background:${unit.noAuto ? '#2980b9' : '#7f3b30'};">${unit.noAuto ? '🤖 Вернуть под автономию' : '✋ Взвод под моим управлением'}</button></div>`;
+          }
+        }
+        return '';
+      })() +
       supplyMarkup +
       regroupMarkup +
       routedReplenishMarkup(unit) +
@@ -11440,6 +11495,10 @@ function createOrder(fromUnitId, toUnitId, orderType, options = {}) {
         subUnitIdsAll: (options.subUnitIds || []).slice(),
         orderType: options.orderType || null,
         relayOnly: options.relayOnly === true,
+        // ⚡ v13.260 (M1): маркеры авто-приказа бота (ТЗ §5) — политика стопа
+        //    (§8) и правила override (§9); у обычных приказов false/null.
+        autoIssued: options.autoIssued === true,
+        autoCommandTask: options.autoCommandTask || null,
         // ⚡ v13.020: «не штурмовать бронетехнику» — состояние галочки на момент приказа
         ignoreArmor: typeof options.ignoreArmor === 'boolean' ? options.ignoreArmor : true,
         // ⚡ v13.037: приказ на время (минуты, например 870 = 14:30)
@@ -36076,6 +36135,14 @@ function endOperationalTurn() {
     //    чтобы после хода показать, по каким гексам они двигались
     const opPosBefore = (appData.campaign.opUnits || []).map(u => ({ col: u.col, row: u.row }));
 
+    // ⚡ v13.260 (M1, ТЗ §7): тик автономного управления ротой — в НАЧАЛЕ нового
+    //    хода, ДО действий игрока и ДО исполнения приказов. В online здесь НЕ
+    //    тикаем: ход становится моим в onlineOnTurnChanged (решение О3).
+    if (!(appData.campaign.online && typeof ONLINE !== 'undefined' && ONLINE.started) &&
+        typeof runAutoCommandTick === 'function') {
+        try { runAutoCommandTick(); } catch (e) { console.warn('autoCommand tick:', e && e.message); }
+    }
+
     // Обрабатываем приказы (Hard Mode)
     // ⚡ v13.039: онлайн — СВОИ приказы исполняются в НАЧАЛЕ СВОЕГО хода
     //    (onlineOnTurnChanged), а не во время хода оппонента
@@ -40096,6 +40163,12 @@ function executeMoveOrder(unit, order) {
         } else {
             order.stallTurns = (Number(order.stallTurns) || 0) + 1;
             if (order.stallTurns >= 2 && !order.patientStall) {
+                // ⚡ v13.260 (M1, ТЗ §8): авто-приказ бота НЕ спрашивает игрока —
+                //    решение берёт политика задачи (avoid→wait и т.д.). Ручные
+                //    приказы (!autoIssued) попадают ниже — их порядок не меняется.
+                if (order.autoIssued && typeof autoResolveStallOrder === 'function') {
+                    try { if (autoResolveStallOrder(order)) return; } catch (e) { console.warn('autoResolveStallOrder:', e && e.message); }
+                }
                 order.stallDecision = true;
                 order.stalledAt = `${unit.col},${unit.row}`;
                 order.stalledFrom = `${targetCol},${targetRow}`;
@@ -51055,7 +51128,11 @@ function onOrderTargetUnitChange() {
             relayParentId: order.id,
             // ⚡ v13.064: в списке приказов видно, что это передача через роту
             relayOrderType: order.orderType || order.type || null,
-            relayCompanyId: companyIdx
+            relayCompanyId: companyIdx,
+            // ⚡ v13.260 (M1): ретрансляция взводу сохраняет маркеры авто-приказа —
+            //    политика стопа (§8) и override (§9) работают на ИСПОЛНЯЕМОМ приказе.
+            autoIssued: !!order.autoIssued,
+            autoCommandTask: order.autoCommandTask || null
         };
 
         if (method === 'messenger') {
@@ -54118,6 +54195,165 @@ function closeTrainingMenu() {
     } catch (e) { console.warn('closeTrainingMenu:', e && e.message); }
 }
 
+// ⚡ v13.263: «Библиотека» в главном меню — вооружение, техника и награды
+//    по фракциям. Только чтение: js/weapons.js (BEVE_/AIRF_WEAPONS,
+//    CREW_WEAPONS, AWARDS) + BATTALION_PRESETS (js/data.js) для техники.
+const LIBRARY_FACTIONS = ['BeVe', 'A.I.R.F.'];
+const LIBRARY_TABS = [
+    ['weapons', '\ud83d\udd2b \u0412\u043e\u043e\u0440\u0443\u0436\u0435\u043d\u0438\u0435'],
+    ['vehicles', '\ud83d\ude9c \u0422\u0435\u0445\u043d\u0438\u043a\u0430'],
+    ['awards', '\ud83c\udf94 \u041d\u0430\u0433\u0440\u0430\u0434\u044b']
+];
+let libraryState = { faction: 'BeVe', tab: 'weapons' };
+
+function openLibraryMenu() {
+    try {
+        showOnlyAppScreen('mainMenu');
+        document.getElementById('mainMenu').style.display = 'none';
+        document.getElementById('libraryModal').style.display = 'block';
+        renderLibraryMenu();
+    } catch (e) { console.warn('openLibraryMenu:', e && e.message); }
+}
+function closeLibraryMenu() {
+    try {
+        document.getElementById('libraryModal').style.display = 'none';
+        showOnlyAppScreen('mainMenu');
+    } catch (e) { console.warn('closeLibraryMenu:', e && e.message); }
+}
+function librarySetFaction(faction) {
+    if (LIBRARY_FACTIONS.indexOf(faction) < 0) return;
+    libraryState.faction = faction;
+    renderLibraryMenu();
+}
+function librarySetTab(tab) {
+    if (!LIBRARY_TABS.some(t => t[0] === tab)) return;
+    libraryState.tab = tab;
+    renderLibraryMenu();
+}
+function libraryEsc(value) {
+    const s = (value == null) ? '' : String(value);
+    return (typeof escapeCardHtml === 'function') ? escapeCardHtml(s) : s;
+}
+function libraryPersonalWeapons(faction) {
+    try {
+        if (faction === 'BeVe') return (typeof BEVE_WEAPONS !== 'undefined' && Array.isArray(BEVE_WEAPONS)) ? BEVE_WEAPONS : [];
+        return (typeof AIRF_WEAPONS !== 'undefined' && Array.isArray(AIRF_WEAPONS)) ? AIRF_WEAPONS : [];
+    } catch (e) { return []; }
+}
+function libraryCrewWeapons(faction) {
+    try {
+        const list = (faction === 'BeVe')
+            ? ((typeof BEVE_CREW_WEAPONS !== 'undefined' && Array.isArray(BEVE_CREW_WEAPONS)) ? BEVE_CREW_WEAPONS : [])
+            : ((typeof AIRF_CREW_WEAPONS !== 'undefined' && Array.isArray(AIRF_CREW_WEAPONS)) ? AIRF_CREW_WEAPONS : []);
+        // legacy — только совместимость старых сейвов, новыми шаблонами не используются.
+        return list.filter(w => w && !w.legacy);
+    } catch (e) { return []; }
+}
+function libraryAwards(faction) {
+    try {
+        if (faction === 'BeVe') return (typeof BEVE_AWARDS !== 'undefined' && Array.isArray(BEVE_AWARDS)) ? BEVE_AWARDS : [];
+        return (typeof AIRF_AWARDS !== 'undefined' && Array.isArray(AIRF_AWARDS)) ? AIRF_AWARDS : [];
+    } catch (e) { return []; }
+}
+// Техника — обход статичного состава батальона: supportOptions (САУ, БА, БТР,
+// танки) + дерево standard (мотоциклы штаба, грузовики/автомобили снабжения).
+function libraryVehicles(faction) {
+    const out = [];
+    const seen = new Set();
+    const VEHICLE_RE = /САУ|танк|БТР|Бронеавтомобил|Грузовик|Автомобиль|Мотоцикл|Бронепоезд/i;
+    const push = (group, item) => {
+        if (!item || typeof item !== 'object') return;
+        const name = item.name || item.templateName || '';
+        if (!name || !VEHICLE_RE.test(name)) return;
+        const key = (group || '') + '|' + name;
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push({ group: group || 'Техника', name: name, icon: item.icon || '' });
+    };
+    const walk = (node, group) => {
+        if (!node || typeof node !== 'object') return;
+        // Узел с templateName (hq с машинами, расчёт) — пушим, но спускаемся
+        // в squads/platoons: у «Штаб батальона» есть мотоциклы-разведчики.
+        if (node.templateName) push(group, node);
+        const g = node.name || group;
+        if (Array.isArray(node.templates)) node.templates.forEach(t => push(g, t));
+        if (Array.isArray(node.squads)) node.squads.forEach(t => push(g, t));
+        if (Array.isArray(node.platoons)) node.platoons.forEach(pl => {
+            if (!pl) return;
+            const pg = pl.name || g;
+            if (Array.isArray(pl.squads)) pl.squads.forEach(t => push(pg, t));
+            if (pl.hq) walk(pl.hq, pg);
+        });
+        if (node.hq && typeof node.hq === 'object') walk(node.hq, g);
+        Object.keys(node).forEach(k => {
+            if (k === 'hq' || k === 'platoons' || k === 'squads' || k === 'templates') return;
+            if (Array.isArray(node[k])) node[k].forEach(child => walk(child, g));
+        });
+    };
+    try {
+        const preset = (typeof BATTALION_PRESETS !== 'undefined' && BATTALION_PRESETS) ? BATTALION_PRESETS[faction] : null;
+        if (preset) Object.keys(preset).forEach(k => {
+            if (Array.isArray(preset[k])) preset[k].forEach(node => walk(node, 'Батальон'));
+        });
+    } catch (e) { console.warn('libraryVehicles:', e && e.message); }
+    return out;
+}
+function renderLibraryMenu() {
+    try {
+        const bar = document.getElementById('libraryFactionBar');
+        const tabs = document.getElementById('libraryTabBar');
+        const content = document.getElementById('libraryContent');
+        if (!bar || !tabs || !content) return;
+        bar.innerHTML = LIBRARY_FACTIONS.map(f =>
+            `<button type="button" class="menu-btn" data-lib-faction="${libraryEsc(f)}" onclick="librarySetFaction('${libraryEsc(f)}')" style="flex:1; background:${libraryState.faction === f ? '#2980b9' : '#444'}; border:1px solid ${libraryState.faction === f ? '#f1c40f' : '#666'};">${libraryEsc(f)}</button>`).join('');
+        tabs.innerHTML = LIBRARY_TABS.map(t =>
+            `<button type="button" class="menu-btn" data-lib-tab="${t[0]}" onclick="librarySetTab('${t[0]}')" style="flex:1; font-size:.85rem; background:${libraryState.tab === t[0] ? '#7d3c98' : '#444'}; border:1px solid ${libraryState.tab === t[0] ? '#f1c40f' : '#666'};">${t[1]}</button>`).join('');
+        const faction = libraryState.faction;
+        let html = '';
+        if (libraryState.tab === 'weapons') {
+            const personal = libraryPersonalWeapons(faction);
+            const crew = libraryCrewWeapons(faction);
+            html += `<div style="margin-bottom:10px;"><b>🔫 Личное оружие (${personal.length})</b>` +
+                personal.map(w =>
+                    `<div class="library-item" style="border-bottom:1px solid #444; padding:5px 0;">` +
+                    (w.icon ? `<img src="${libraryEsc(w.icon)}" alt="" style="height:34px; vertical-align:middle; margin-right:6px;">` : '') +
+                    `<b>${libraryEsc(w.name)}</b>` +
+                    `<div style="color:#aaa; font-size:.8rem;">d6: ${(Array.isArray(w.values) ? w.values : []).join('/')} · дальность ${Number(w.effectiveRange) || 0} · рукопашной +${Number(w.meleeBonus) || 0}` +
+                    `${w.isAutomatic ? ' · авто' : ''}${w.sniper ? ' · снайперский' : ''}${w.flamethrower ? ' · огнемёт' : ''}</div></div>`).join('') +
+                `</div>`;
+            const typeLabel = { mg: 'пулемёт', mortar: 'миномёт/расчёт', at_gun: 'противотанковое' };
+            html += `<div><b>🎯 Орудия и расчёты (${crew.length})</b>` +
+                crew.map(w =>
+                    `<div class="library-item" style="border-bottom:1px solid #444; padding:5px 0;">` +
+                    (w.icon ? `<img src="${libraryEsc(w.icon)}" alt="" style="height:34px; vertical-align:middle; margin-right:6px;">` : '') +
+                    `<b>${libraryEsc(w.name)}</b>` +
+                    `<div style="color:#aaa; font-size:.8rem;">${typeLabel[w.type] || libraryEsc(w.type || '')} · экипаж ${Number(w.crewSize) || 0}` +
+                    `${w.shotsFull ? ` · выстрелы ${w.shotsFull}/${w.shotsReduced2 || 0}/${w.shotsReduced1 || 0}` : ''}` +
+                    ` · дальность ${Number(w.effectiveRange) || 0}` +
+                    `${w.penetration ? ' · пробитие до ' + Math.max.apply(null, Object.keys(w.penetration).map(k => Number(w.penetration[k]) || 0)) : ''}` +
+                    `${w.vehicleOnly ? ' · только на технике' : ''}</div></div>`).join('') +
+                `</div>`;
+        } else if (libraryState.tab === 'vehicles') {
+            const vehicles = libraryVehicles(faction);
+            html += `<b>🚜 Техника фракции ${libraryEsc(faction)} (${vehicles.length})</b>` +
+                vehicles.map(v =>
+                    `<div class="library-item" style="border-bottom:1px solid #444; padding:5px 0;">` +
+                    (v.icon ? `<img src="${libraryEsc(v.icon)}" alt="" style="height:40px; vertical-align:middle; margin-right:6px;">` : '') +
+                    `<b>${libraryEsc(v.name)}</b> <span style="color:#888; font-size:.78rem;">— ${libraryEsc(v.group)}</span></div>`).join('');
+        } else {
+            const awards = libraryAwards(faction);
+            html += `<b>🎖 Награды фракции ${libraryEsc(faction)} (${awards.length})</b>` +
+                awards.map(a =>
+                    `<div class="library-item" style="border-bottom:1px solid #444; padding:5px 0; display:flex; gap:8px; align-items:flex-start;">` +
+                    (a.icon ? `<img src="${libraryEsc(a.icon)}" alt="" style="width:${libraryEsc(a.iconWidth || '40px')}; height:${libraryEsc(a.iconHeight || '40px')}; object-fit:contain; flex:none;">` : '') +
+                    `<div><b>${libraryEsc(a.name)}</b>` +
+                    `<div style="color:#cde; font-size:.82rem;">${libraryEsc(a.bonus || '')}</div>` +
+                    `<div style="color:#aaa; font-size:.78rem;">${libraryEsc(a.criteria || '')}</div></div></div>`).join('');
+        }
+        content.innerHTML = html;
+    } catch (e) { console.warn('renderLibraryMenu:', e && e.message); }
+}
+
 function onlineShowJoin() {
     const b = document.getElementById('onlineJoinBox');
     if (!b) return;
@@ -55119,6 +55355,11 @@ function onlineOnTurnChanged() {
     // в начале нового онлайн-хода, до обычных приказов.
     if (typeof applyOperationalMoralePressures === 'function') { try { applyOperationalMoralePressures(); } catch (e) {} }
     if (typeof hardMode !== 'undefined' && hardMode && hardMode.enabled && typeof processOrders === 'function') {
+        // ⚡ v13.260 (M1, ТЗ §7/О3): тик автономного управления — в НАЧАЛЕ СВОЕГО
+        //    онлайн-хода, ДО исполнения приказов; выдача — через стандартный путь.
+        if (typeof runAutoCommandTick === 'function') {
+            try { runAutoCommandTick(); } catch (e) { console.warn('autoCommand tick:', e && e.message); }
+        }
         try { processOrdersWithNotifications(); } catch (e) { console.warn('processOrders:', e.message); }
     }
     if (typeof processOperationalRetreats === 'function') { try { processOperationalRetreats(); } catch (e) {} }
@@ -56637,6 +56878,7 @@ window.uxGatesRefresh = function () { uxApplyGates(); uxRenderActionBar(); };
 <script src="js/tactical_ai.js"></script>
 <script src="js/operational_management.js"></script>
 <script src="js/operational_ui.js"></script>
+<script src="js/auto_command.js"></script>
 
 <script>
 (function () {

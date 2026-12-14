@@ -1,0 +1,83 @@
+'use strict';
+// ⚡ v13.263: «Библиотека» в главном меню — вооружение, техника и награды
+//    по фракциям (только чтение). Кнопка, модалка, переключение фракций
+//    и вкладок, возврат в меню; pageerrors — 0.
+const assert = require('node:assert/strict');
+const {chromium} = require('playwright-core');
+const pkg = require('@sparticuz/chromium');
+const portable = pkg.default || pkg;
+const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
+const root = path.resolve(__dirname, '..');
+(async () => {
+  const server = http.createServer((req, res) => {
+    const file = path.resolve(root, '.' + (req.url.split('?')[0] === '/' ? '/index.html' : decodeURIComponent(req.url.split('?')[0])));
+    if (!file.startsWith(root + path.sep)) return res.writeHead(403).end();
+    fs.readFile(file, (e, data) => {
+      if (e) return res.writeHead(404).end();
+      res.setHeader('Content-Type', ({'.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png'})[path.extname(file)] || 'application/octet-stream');
+      res.end(data);
+    });
+  });
+  await new Promise(r => server.listen(0, '0.0.0.0', r));
+  let browser;
+  try {
+    browser = await chromium.launch({executablePath: await portable.executablePath(), args: portable.args, headless: true});
+    const page = await browser.newPage({viewport: {width: 390, height: 844}, serviceWorkers: 'block'});
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(`http://127.0.0.1:${server.address().port}/`, {waitUntil: 'load'});
+    await page.waitForFunction(() => typeof openLibraryMenu === 'function');
+
+    // 1. Кнопка в главном меню.
+    await page.evaluate(() => { setCampaignTutorialEnabled(false); });
+    assert.equal(await page.locator('#btnLibraryMenu').isVisible(), true, 'кнопка «📚 Библиотека» видна');
+
+    // 2. Открытие: модалка, две фракции, три вкладки, оружие BeVe отрендерено.
+    await page.locator('#btnLibraryMenu').click();
+    assert.equal(await page.locator('#libraryModal').isVisible(), true, 'модалка открылась');
+    assert.equal(await page.locator('#libraryFactionBar [data-lib-faction]').count(), 2, 'две фракции');
+    assert.equal(await page.locator('#libraryTabBar [data-lib-tab]').count(), 3, 'три вкладки');
+    const weaponsHtml = await page.locator('#libraryContent').innerHTML();
+    assert(weaponsHtml.includes('Личное оружие'), 'раздел личного оружия');
+    assert(weaponsHtml.includes('Винтовка FN model 24/30'), 'оружие BeVe показано');
+    assert(weaponsHtml.includes('Schwarzlose'), 'расчёты BeVe показаны');
+
+    // 3. Вкладка «Техника»: САУ/БА BeVe.
+    await page.locator('[data-lib-tab="vehicles"]').click();
+    const vehHtml = await page.locator('#libraryContent').innerHTML();
+    assert(vehHtml.includes('САУ Brugge'), 'САУ в технике BeVe');
+    assert(vehHtml.includes('Landsverk'), 'бронеавтомобили в технике BeVe');
+    assert(vehHtml.includes('Грузовик DAF'), 'грузовики снабжения в технике BeVe');
+
+    // 4. Переключение на A.I.R.F.: своя техника и оружие.
+    await page.locator('[data-lib-faction="A.I.R.F."]').click();
+    const airfVeh = await page.locator('#libraryContent').innerHTML();
+    assert(airfVeh.includes('Llanero'), 'БТР Llanero у A.I.R.F.');
+    assert(airfVeh.includes('CL/39'), 'танки CL/39 у A.I.R.F.');
+    assert(!airfVeh.includes('САУ Brugge'), 'САУ BeVe не утекают в A.I.R.F.');
+    await page.locator('[data-lib-tab="weapons"]').click();
+    const airfWeapons = await page.locator('#libraryContent').innerHTML();
+    assert(airfWeapons.includes('Vz.24'), 'оружие A.I.R.F. показано');
+    assert(!airfWeapons.includes('FN model 24/30'), 'оружие BeVe не утекает в A.I.R.F.');
+
+    // 5. Вкладка «Награды» по фракции.
+    await page.locator('[data-lib-tab="awards"]').click();
+    const awardsHtml = await page.locator('#libraryContent').innerHTML();
+    assert(awardsHtml.includes('Награды'), 'раздел наград');
+    assert(awardsHtml.includes('Орден Красное Солнце Анд'), 'награды A.I.R.F. показаны');
+    await page.locator('[data-lib-faction="BeVe"]').click();
+    const beveAwards = await page.locator('#libraryContent').innerHTML();
+    assert(beveAwards.includes('Орден Доблести Бенилюкса'), 'награды BeVe показаны');
+
+    // 6. Закрытие: модалка скрыта, меню на месте.
+    await page.locator('#libraryModal button[onclick="closeLibraryMenu()"]').click();
+    assert.equal(await page.locator('#libraryModal').isVisible(), false, 'модалка закрылась');
+    assert.equal(await page.locator('#mainMenu').isVisible(), true, 'главное меню видно');
+
+    assert.deepEqual(errors, [], 'pageerrors: ' + errors.join(' | '));
+    console.log('Библиотека: PASS 6/6 · 0 ошибок');
+  } finally {
+    if (browser) await browser.close();
+    server.close();
+  }
+})().catch(e => { console.error('Библиотека FAIL:', e.message); process.exit(1); });
