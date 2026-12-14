@@ -54459,6 +54459,59 @@ const LIBRARY_TABS = [
     ['awards', '\ud83c\udf94 \u041d\u0430\u0433\u0440\u0430\u0434\u044b']
 ];
 let libraryState = { faction: 'BeVe', tab: 'weapons' };
+// ⚡ v13.265 (правки библиотеки): индивидуальные размеры иконок оружия —
+//    база 34px; у перечисленных моделей размеры заданы по ТЗ-процентам
+//    (+50%…+150% к 34px), а не единым масштабом.
+const LIBRARY_WEAPON_ICON_PX = {
+    'Ручной пулемет FN model D': 54,              // +60%
+    'Ручной пулемет FN model D-exp': 54,          // +60%
+    'Geweer OIP M.38': 51,                        // +50%
+    'Винтовка Vz.24': 54,                         // +60%
+    'Ручной пулемет Zb.26': 61,                   // +80%
+    'РОКС-3': 85,                                 // +150%
+    'Станковый пулемет Schwarzlose M.08/15': 68,  // +100%
+    'Минометный расчёт 50мм DBT': 68,             // +100%
+    'Расчёт ПТО Bohler M37': 61,                  // +80%
+    'Станковый пулемет Hotchkiss Mle 1914': 68    // +100%
+};
+function libraryWeaponIconPx(name) {
+    return LIBRARY_WEAPON_ICON_PX[name] || 34;
+}
+// ⚡ v13.265: дальность показываем в ОБОИХ системах гексов. Данные
+//    effectiveRange даны в тактических гексах; 1 операционный гекс = 10 тактических.
+function libraryRangeText(value) {
+    const tactical = Number(value) || 0;
+    const operational = tactical / 10;
+    const opStr = String(operational).replace('.', ',');
+    const tacticalLabel = tactical === 1 ? '1 тактический гекс' : `${tactical} тактических гексов`;
+    const opLabel = operational === 1 ? '1 операционный гекс' : `${opStr} операционных`;
+    return `${tacticalLabel} (${opLabel})`;
+}
+// ⚡ v13.265: АМ-1 — картинка из карточки (js/cards.js), а не иконка отряда.
+function libraryCrewWeaponIcon(w) {
+    if (!w) return '';
+    if (/АМ-1/.test(w.name || '')) return 'images/Ампуломет.png';
+    return w.icon || '';
+}
+// ⚡ v13.265: техника с пустым icon в пресетах (грузовики, мотоциклы) —
+//    иконки берём из файлов, на которые ссылаются данные/шаблоны.
+const LIBRARY_VEHICLE_ICON_FALLBACK = [
+    [/DAF Trado/i, 'images/BeVe/DAF Trado.png'],
+    [/DAF MC-V/i, 'images/BeVe/DAF MC-V.png'],
+    [/Викунья/, 'images/BeVe/Лёгкий грузовик CLg-37 «Викунья» (Vicuña).png'],
+    [/Мотоцикл/i, 'images/BeVe/мотоцикл беве 1.jpg']
+];
+function libraryVehicleIcon(v) {
+    if (v && v.icon) return v.icon;
+    const hit = (typeof LIBRARY_VEHICLE_ICON_FALLBACK !== 'undefined' ? LIBRARY_VEHICLE_ICON_FALLBACK : [])
+        .find(entry => entry[0].test((v && v.name) || ''));
+    return hit ? hit[1] : '';
+}
+// ⚡ v13.265: награды +150% к базовым 40px → 100px.
+function libraryAwardsIconPx(value) {
+    const base = parseFloat(value) || 40;
+    return Math.round(base * 2.5) + 'px';
+}
 
 function openLibraryMenu() {
     try {
@@ -54575,36 +54628,50 @@ function renderLibraryMenu() {
             html += `<div style="margin-bottom:10px;"><b>🔫 Личное оружие (${personal.length})</b>` +
                 personal.map(w =>
                     `<div class="library-item" style="border-bottom:1px solid #444; padding:5px 0;">` +
-                    (w.icon ? `<img src="${libraryEsc(w.icon)}" alt="" style="height:34px; vertical-align:middle; margin-right:6px;">` : '') +
+                    (w.icon ? `<img src="${libraryEsc(w.icon)}" alt="" style="height:${libraryWeaponIconPx(w.name)}px; max-width:${libraryWeaponIconPx(w.name)}px; vertical-align:middle; margin-right:6px;" title="Дальность: ${libraryRangeText(w.effectiveRange)}, рукопашной +${Number(w.meleeBonus) || 0}">` : '') +
                     `<b>${libraryEsc(w.name)}</b>` +
-                    `<div style="color:#aaa; font-size:.8rem;">d6: ${(Array.isArray(w.values) ? w.values : []).join('/')} · дальность ${Number(w.effectiveRange) || 0} · рукопашной +${Number(w.meleeBonus) || 0}` +
+                    `<div style="color:#aaa; font-size:.8rem;">d6: ${(Array.isArray(w.values) ? w.values : []).join('/')} · дальность ${libraryRangeText(w.effectiveRange)} · рукопашной +${Number(w.meleeBonus) || 0}` +
                     `${w.isAutomatic ? ' · авто' : ''}${w.sniper ? ' · снайперский' : ''}${w.flamethrower ? ' · огнемёт' : ''}</div></div>`).join('') +
                 `</div>`;
             const typeLabel = { mg: 'пулемёт', mortar: 'миномёт/расчёт', at_gun: 'противотанковое' };
             html += `<div><b>🎯 Орудия и расчёты (${crew.length})</b>` +
                 crew.map(w =>
                     `<div class="library-item" style="border-bottom:1px solid #444; padding:5px 0;">` +
-                    (w.icon ? `<img src="${libraryEsc(w.icon)}" alt="" style="height:34px; vertical-align:middle; margin-right:6px;">` : '') +
-                    `<b>${libraryEsc(w.name)}</b>` +
-                    `<div style="color:#aaa; font-size:.8rem;">${typeLabel[w.type] || libraryEsc(w.type || '')} · экипаж ${Number(w.crewSize) || 0}` +
-                    `${w.shotsFull ? ` · выстрелы ${w.shotsFull}/${w.shotsReduced2 || 0}/${w.shotsReduced1 || 0}` : ''}` +
-                    ` · дальность ${Number(w.effectiveRange) || 0}` +
-                    `${w.penetration ? ' · пробитие до ' + Math.max.apply(null, Object.keys(w.penetration).map(k => Number(w.penetration[k]) || 0)) : ''}` +
-                    `${w.vehicleOnly ? ' · только на технике' : ''}</div></div>`).join('') +
+                    (() => {
+                        const icon = libraryCrewWeaponIcon(w);
+                        const px = libraryWeaponIconPx(w.name);
+                        // ⚡ v13.265: у станковых пулемётов показываем скорострельность
+                        //    (кубы за атаку + лимит атак), у остальных — тип, как раньше.
+                        const rate = w.type === 'mg'
+                            ? `скорострельность ${Number(w.fullCrewDice) || 3}к6 за атаку · ${typeof getWeaponMaxShots === 'function' ? getWeaponMaxShots(w) : 2} атаки/ход`
+                            : (typeLabel[w.type] || libraryEsc(w.type || ''));
+                        return (icon ? `<img src="${libraryEsc(icon)}" alt="" style="height:${px}px; max-width:${px}px; vertical-align:middle; margin-right:6px;">` : '') +
+                            `<b>${libraryEsc(w.name)}</b>` +
+                            `<div style="color:#aaa; font-size:.8rem;">${rate} · экипаж ${Number(w.crewSize) || 0}` +
+                            `${w.shotsFull ? ` · выстрелы ${w.shotsFull}/${w.shotsReduced2 || 0}/${w.shotsReduced1 || 0}` : ''}` +
+                            ` · дальность ${libraryRangeText(w.effectiveRange)}` +
+                            `${w.penetration ? ' · пробитие до ' + Math.max.apply(null, Object.keys(w.penetration).map(k => Number(w.penetration[k]) || 0)) : ''}` +
+                            `${w.vehicleOnly ? ' · только на технике' : ''}</div>`;
+                    })()).join('') +
                 `</div>`;
         } else if (libraryState.tab === 'vehicles') {
             const vehicles = libraryVehicles(faction);
             html += `<b>🚜 Техника фракции ${libraryEsc(faction)} (${vehicles.length})</b>` +
-                vehicles.map(v =>
-                    `<div class="library-item" style="border-bottom:1px solid #444; padding:5px 0;">` +
-                    (v.icon ? `<img src="${libraryEsc(v.icon)}" alt="" style="height:40px; vertical-align:middle; margin-right:6px;">` : '') +
-                    `<b>${libraryEsc(v.name)}</b>${v.count > 1 ? ` <span style="color:#f1c40f;">×${v.count}</span>` : ''} <span style="color:#888; font-size:.78rem;">— ${libraryEsc(v.group)}</span></div>`).join('');
+                vehicles.map(v => {
+                    // ⚡ v13.265 (п.5–7): бейдж ×N убран (дедуп строк сохранён),
+                    //    иконки +300% (40px → 160px), грузовики/мотоциклы получают
+                    //    иконки из файлов данных/шаблонов (icon в пресетах пустой).
+                    const icon = libraryVehicleIcon(v);
+                    return `<div class="library-item" style="border-bottom:1px solid #444; padding:5px 0;">` +
+                        (icon ? `<img src="${libraryEsc(icon)}" alt="" style="height:160px; width:160px; object-fit:contain; vertical-align:middle; margin-right:6px;">` : '') +
+                        `<b>${libraryEsc(v.name)}</b> <span style="color:#888; font-size:.78rem;">— ${libraryEsc(v.group)}</span></div>`;
+                }).join('');
         } else {
             const awards = libraryAwards(faction);
             html += `<b>🎖 Награды фракции ${libraryEsc(faction)} (${awards.length})</b>` +
                 awards.map(a =>
                     `<div class="library-item" style="border-bottom:1px solid #444; padding:5px 0; display:flex; gap:8px; align-items:flex-start;">` +
-                    (a.icon ? `<img src="${libraryEsc(a.icon)}" alt="" style="width:${libraryEsc(a.iconWidth || '40px')}; height:${libraryEsc(a.iconHeight || '40px')}; object-fit:contain; flex:none;">` : '') +
+                    (a.icon ? `<img src="${libraryEsc(a.icon)}" alt="" style="width:${libraryAwardsIconPx(a.iconWidth)}; height:${libraryAwardsIconPx(a.iconHeight)}; object-fit:contain; flex:none;">` : '') +
                     `<div><b>${libraryEsc(a.name)}</b>` +
                     `<div style="color:#cde; font-size:.82rem;">${libraryEsc(a.bonus || '')}</div>` +
                     `<div style="color:#aaa; font-size:.78rem;">${libraryEsc(a.criteria || '')}</div></div></div>`).join('');
