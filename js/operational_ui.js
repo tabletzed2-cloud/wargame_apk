@@ -656,6 +656,7 @@
     const hints = {
       route: 'Маршрут: кликайте по гексам по порядку; повторный клик по последней точке снимает её.',
       sector: 'Контроль гексов: клик добавляет гекс, повторный клик убирает.',
+      attach: 'Кликните по гексу — позиция для приданной поддержки (назначается один раз).',
       target: 'Кликните по целевому гексу на карте.',
       ambush: 'Кликните по гексу, где отряд устроит засаду.',
       prep: 'Кликните по гексу, который нужно расчистить.',
@@ -1012,6 +1013,7 @@
     if (!state.mapPick) return '';
     const map = { route: 'Кликайте по гексам по порядку; повторный клик по последней точке снимает её.',
       target: 'Кликните по целевому гексу на карте.', sector: 'Кликайте по гексам, которые нужно контролировать; повторный клик удаляет точку.',
+      attach: 'Кликните по гексу — позиция для приданной поддержки (назначается один раз).',
       ambush: 'Кликните по гексу, где отряд должен устроить засаду.', prep: 'Кликните по гексу, который нужно расчистить.',
       special: 'Кликните по гексу, где отряд выполнит действие.',
       cutpaths: 'Выберите 3 смежных гекса цепочкой: крайний → средний → крайний. Повторный клик снимает гекс.' };
@@ -1231,6 +1233,12 @@
       // ⚡ v13.261 (M2): задача и РОЕ автономии (ниже — префилл из autoCommand)
       autoTask: 'defend_zone',
       autoRoe: 'hold',
+      // ⚡ v13.262 (M3): поддержка (§10) — подразделение, позиция, приданное;
+      //    резерв батальона (§17) — назначает игрок (autoReserveUnit).
+      attachUnitId: '',
+      attachPos: '',
+      attachments: [],
+      autoReserveUnit: '',
       specialAction: firstSpecial
     };
     // ⚡ v13.261 (M2): повторное открытие панели — текущая конфигурация штаба.
@@ -1239,6 +1247,16 @@
       state.draft.autoTask = acPrev.task === 'capture_sector' ? 'capture_sector' : 'defend_zone';
       state.draft.autoRoe = ['hold', 'engage', 'assault', 'ignore', 'avoid'].includes(acPrev.roe) ? acPrev.roe : 'hold';
       state.draft.autoReserve = Math.max(0, Math.min(2, Number(acPrev.reserve) || 0));
+      // M3: приданная поддержка и резерв батальона — из текущей конфигурации.
+      state.draft.attachments = [];
+      const prevPos = acPrev.attachmentPositions || {};
+      (Array.isArray(acPrev.attachments) ? acPrev.attachments : []).forEach(aid => {
+        state.draft.attachments.push({ unitId: Number(aid), pos: prevPos[String(aid)] || '' });
+      });
+      state.draft.attachUnitId = '';
+      state.draft.attachPos = '';
+      state.draft.autoReserveUnit = (acPrev.reserveUnitId != null && Number.isInteger(Number(acPrev.reserveUnitId)))
+        ? String(Number(acPrev.reserveUnitId)) : '';
       if (Array.isArray(acPrev.hexes) && acPrev.hexes.length) {
         state.draft.targetHexes = acPrev.hexes.map(k => {
           const parts = String(k).split(',').map(Number);
@@ -1279,7 +1297,7 @@
       `<button type="button" data-cmd="category" data-category="fire">🎯 Обстрел${passenger ? ' (после высадки)' : ''}</button>` +
       `<button type="button" data-cmd="category" data-category="special">⚙️ Специальное</button>` +
       // ⚡ v13.260 (M1): только у штаба роты — панель автономного управления.
-      (unit.type === 'company_hq' ? `<button type="button" data-cmd="category" data-category="autonomy">🤖 Автономия</button>` : '') +
+      ((unit.type === 'company_hq' || unit.type === 'battalion_hq') ? `<button type="button" data-cmd="category" data-category="autonomy">🤖 Автономия</button>` : '') +
       (artillery ? `<button type="button" class="op-cmd-wide" data-cmd="artillery">💣 Арт. обстрел · осталось ${Math.max(0, artilleryLeft)}</button>` : '') +
       (carried ? `<button type="button" class="op-cmd-wide" data-cmd="select-passenger" data-id="${carried.id}">👥 Приказы десанту: ${esc(carried.unit.name)}</button>` : '') +
       `</div>${cutPathsMenuNote(unit)}<div class="op-cmd-note">${passenger
@@ -1468,10 +1486,48 @@
         pointPicker(isCapture ? 'Добавить гекс сектора' : 'Добавить гекс зоны', 'sector') +
         `<button type="button" class="op-cmd-wide" data-cmd="clear-route">Очистить ${isCapture ? 'сектор' : 'зону'}</button>`;
       if (state.mapPick === 'sector') body += mapPickHint();
-      body += `<label class="op-cmd-field">Резерв при штабе<select data-draft-field="autoReserve">` +
-        [0, 1, 2].map(n => `<option value="${n}"${Number(draft.autoReserve || 0) === n ? ' selected' : ''}>${n} взвод(ов)</option>`).join('') +
-        `</select></label>`;
-      body += `<div class="op-cmd-note">Резерв остаётся при штабе без приказа; остальные занимают ближайшие гексы ${isCapture ? 'сектора' : 'зоны'}.</div>`;
+      if (unit.type === 'battalion_hq') {
+        // M3 (§17): резерв батальона назначает ИГРОК (reserveUnitId), бот не выбирает.
+        const memberOpts = (typeof autoCommandSubordinates === 'function') ? autoCommandSubordinates(hqId) : [];
+        body += `<label class="op-cmd-field">Резерв (назначает игрок)<select data-draft-field="autoReserveUnit">` +
+          `<option value="">— без резерва —</option>` +
+          memberOpts.map(id => {
+            const mu = units()[id];
+            return `<option value="${id}"${String(draft.autoReserveUnit || '') === String(id) ? ' selected' : ''}>${esc((mu && mu.name) || ('#' + id))}</option>`;
+          }).join('') +
+          `</select></label>`;
+        body += `<div class="op-cmd-note">Резерв батальона остаётся при штабе без приказа; остальные взводы рот занимают ближайшие гексы ${isCapture ? 'сектора' : 'зоны'}.</div>`;
+      } else {
+        body += `<label class="op-cmd-field">Резерв при штабе<select data-draft-field="autoReserve">` +
+          [0, 1, 2].map(n => `<option value="${n}"${Number(draft.autoReserve || 0) === n ? ' selected' : ''}>${n} взвод(ов)</option>`).join('') +
+          `</select></label>`;
+        body += `<div class="op-cmd-note">Резерв остаётся при штабе без приказа; остальные занимают ближайшие гексы ${isCapture ? 'сектора' : 'зоны'}.</div>`;
+      }
+      // M3 (§10): поддержка — придать подразделение и назначить позицию
+      // (map-pick один раз при прикреплении; автопохода у поддержки нет).
+      const supportOpts = units().map((u, i) => ({ u, i }))
+        .filter(o => typeof autoCommandSupportCandidate === 'function' && autoCommandSupportCandidate(o.u));
+      const attList = Array.isArray(draft.attachments) ? draft.attachments : [];
+      if (supportOpts.length || attList.length) {
+        body += `<div class="op-cmd-field">Придать поддержку<select data-draft-field="attachUnitId">` +
+          `<option value="">— выберите подразделение —</option>` +
+          supportOpts.map(o => `<option value="${o.i}"${String(draft.attachUnitId || '') === String(o.i) ? ' selected' : ''}>${esc((o.u && o.u.name) || ('#' + o.i))}</option>`).join('') +
+          `</select></div>`;
+        body += pointPicker('Назначить позицию поддержки (один раз при прикреплении)', 'attach');
+        if (draft.attachPos) body += `<div class="op-cmd-note">📍 Позиция: (${esc(draft.attachPos)})</div>`;
+        if (state.mapPick === 'attach') body += mapPickHint();
+        body += `<button type="button" class="op-cmd-wide" data-cmd="attach-confirm">➕ Придать на позицию</button>`;
+        if (attList.length) {
+          body += `<div class="op-cmd-note">В поддержке: ` + attList.map((a, i2) => {
+            const au = units()[a.unitId];
+            return `${esc((au && au.name) || ('#' + a.unitId))}${a.pos ? ` → (${esc(a.pos)})` : ''} ` +
+              `<button type="button" data-cmd="attach-remove" data-attach-idx="${i2}" ` +
+              `style="background:#4a2f2f; border:1px solid #c0392b; color:#ffb3ab; border-radius:4px; cursor:pointer;">✖</button>`;
+          }).join(' · ') + `</div>`;
+        } else {
+          body += `<div class="op-cmd-note">Поддержка получает позицию при прикреплении: prep/окопы на позиции и огонь по врагу в зоне штаба; автопохода нет (§10).</div>`;
+        }
+      }
       // ⚡ v13.261 (M2, §11): кнопка «Снять автономию» — только когда включена.
       if (unit.autoCommand && unit.autoCommand.enabled) {
         body += `<button type="button" class="op-cmd-wide" data-cmd="autonomy-disable" ` +
@@ -1688,6 +1744,9 @@
     // ⚡ v13.261 (M2): задача и РОЕ автономии
     else if (field === 'autoTask') draft.autoTask = value === 'capture_sector' ? 'capture_sector' : 'defend_zone';
     else if (field === 'autoroe') draft.autoRoe = ['hold', 'engage', 'assault', 'ignore', 'avoid'].includes(value) ? value : 'hold';
+    // ⚡ v13.262 (M3): поддержка (§10) и резерв батальона (§17)
+    else if (field === 'attachUnitId') draft.attachUnitId = value;
+    else if (field === 'autoReserveUnit') draft.autoReserveUnit = value;
     else if (field === 'targetDistance') draft.targetDistance = Math.max(1, Math.min(10, Number(value) || 3));
     else if (field === 'time') draft.time = value;
     else if (field === 'behavior') draft.behavior = value;
@@ -1803,6 +1862,11 @@
       const at = hexes.findIndex(p => p.col === hex.col && p.row === hex.row);
       if (at >= 0) hexes.splice(at, 1); else hexes.push(hex);
       setMapMessage(`🧭 Гексов под контролем: ${hexes.length}.`, '#f1c40f');
+    } else if (state.mapPick === 'attach') {
+      // M3 (§10): позиция поддержки — один гекс, один раз при прикреплении.
+      draft.attachPos = key;
+      state.mapPick = null;
+      setMapMessage(`📍 Позиция поддержки: (${key}).`, '#f1c40f');
     } else if (state.mapPick === 'cutpaths') {
       // ⚡ v13.147: три смежных гекса; взвод встанет на средний
       const result = opDraftCutToggleHex(draft, hex);
@@ -2347,13 +2411,28 @@
     //    это конфигурация штаба, а не приказ: просто записываем autoCommand,
     //    план выдаст первый тик в начале следующего хода (§7).
     if (state.draft && state.draft.category === 'autonomy') {
-      if (picked.unit.type !== 'company_hq') throw new Error('Автономное управление доступно только штабу роты.');
+      if (picked.unit.type !== 'company_hq' && picked.unit.type !== 'battalion_hq') {
+        throw new Error('Автономное управление доступно только штабу роты или батальона.');
+      }
+      const isBattalion = picked.unit.type === 'battalion_hq';
       const zoneHexes = (state.draft.targetHexes || []).map(p => p && typeof p === 'object' ? `${p.col},${p.row}` : String(p)).filter(Boolean);
       if (!zoneHexes.length) throw new Error('Отметьте хотя бы один гекс зоны на карте.');
       const reserve = Math.max(0, Math.min(2, Number(state.draft.autoReserve) || 0));
       // ⚡ v13.261 (M2): задача и РОЕ выбираются игроком (по умолчанию — defend/hold).
       const acTask = state.draft.autoTask === 'capture_sector' ? 'capture_sector' : 'defend_zone';
       const acRoe = ['hold', 'engage', 'assault', 'ignore', 'avoid'].includes(state.draft.autoRoe) ? state.draft.autoRoe : 'hold';
+      // M3: резерв батальона (§17) — назначает игрок; поддержка (§10) — прикрепление с позицией.
+      const reserveUnitId = (isBattalion && state.draft.autoReserveUnit !== '' && state.draft.autoReserveUnit != null &&
+        Number.isInteger(Number(state.draft.autoReserveUnit))) ? Number(state.draft.autoReserveUnit) : null;
+      const attsDraft = Array.isArray(state.draft.attachments) ? state.draft.attachments : [];
+      const attachPositions = {};
+      const attachIds = [];
+      attsDraft.forEach(a => {
+        const aid = Number(a && a.unitId);
+        if (!Number.isInteger(aid) || !units()[aid]) return;
+        attachIds.push(aid);
+        if (a.pos) attachPositions[String(aid)] = String(a.pos);
+      });
       const prev = picked.unit.autoCommand || {};
       picked.unit.autoCommand = {
         enabled: true,
@@ -2361,16 +2440,21 @@
         hexes: zoneHexes,
         roe: acRoe,
         reserve: reserve,
-        reserveUnitId: null,
-        attachments: prev.attachments || [],
+        reserveUnitId: reserveUnitId,
+        attachments: attachIds,
+        attachmentPositions: attachPositions,
         members: prev.members || {},
         plan: prev.plan || {},
         log: []
       };
       const taskWord = acTask === 'capture_sector' ? 'захват сектора' : 'закрепиться в зоне';
-      setMapMessage(`🤖 Автономное управление включено: ${taskWord} (${zoneHexes.length} гекс(ов)), РОЕ «${acRoe}», резерв ${reserve}. Взводы получат приказы в начале следующего хода.`, '#27ae60');
+      const attWord = attachIds.length ? `, поддержка ${attachIds.length}` : '';
+      const resWord = isBattalion
+        ? (reserveUnitId != null ? `, резерв: ${((units()[reserveUnitId] || {}).name) || ('#' + reserveUnitId)}` : ', резерв не назначен')
+        : `, резерв ${reserve}`;
+      setMapMessage(`🤖 Автономное управление включено: ${taskWord} (${zoneHexes.length} гекс(ов)), РОЕ «${acRoe}»${resWord}${attWord}. Взводы получат приказы в начале следующего хода.`, '#27ae60');
       try {
-        if (typeof log === 'function') log(`🤖 Штаб роты «${picked.unit.name}»: автономия ВКЛ — ${taskWord} (${zoneHexes.length} гекс(ов)), РОЕ «${acRoe}», резерв ${reserve}.`);
+        if (typeof log === 'function') log(`🤖 Штаб роты «${picked.unit.name}»: автономия ВКЛ — ${taskWord} (${zoneHexes.length} гекс(ов)), РОЕ «${acRoe}»${resWord}${attWord}.`);
       } catch (e) {}
       try { if (typeof saveData === 'function') saveData(); } catch (e) {}
       try { if (typeof redrawOperationalMap === 'function') redrawOperationalMap(); } catch (e) {}
@@ -2497,9 +2581,43 @@
       renderCommandMenu();
       return;
     }
+    if (action === 'attach-confirm') {
+      const draftA = state.draft;
+      const aid = Number(draftA && draftA.attachUnitId);
+      if (!draftA || !Number.isInteger(aid) || !units()[aid]) {
+        state.error = 'Выберите подразделение для поддержки.';
+        renderCommandMenu();
+        return;
+      }
+      if (!draftA.attachPos) {
+        state.error = 'Назначьте позицию поддержки: 📍 на карте (один раз при прикреплении).';
+        renderCommandMenu();
+        return;
+      }
+      const atts = draftA.attachments || (draftA.attachments = []);
+      const rec = { unitId: aid, pos: String(draftA.attachPos) };
+      const at = atts.findIndex(a => a && Number(a.unitId) === aid);
+      if (at >= 0) atts[at] = rec; else atts.push(rec);
+      draftA.attachUnitId = '';
+      draftA.attachPos = '';
+      state.error = '';
+      try {
+        const au = units()[aid];
+        setMapMessage(`➕ Поддержка придана: ${(au && au.name) || ('#' + aid)} → (${rec.pos}).`, '#27ae60');
+      } catch (e) { setMapMessage('➕ Поддержка придана.', '#27ae60'); }
+      renderCommandMenu();
+      return;
+    }
+    if (action === 'attach-remove') {
+      const idxRemove = Number(button.getAttribute('data-attach-idx'));
+      if (state.draft && Array.isArray(state.draft.attachments)) state.draft.attachments.splice(idxRemove, 1);
+      state.error = '';
+      renderCommandMenu();
+      return;
+    }
     if (action === 'autonomy-disable') {
       const pickedDisable = selectedUnit();
-      if (pickedDisable.unit && pickedDisable.unit.type === 'company_hq') {
+      if (pickedDisable.unit && (pickedDisable.unit.type === 'company_hq' || pickedDisable.unit.type === 'battalion_hq')) {
         try {
           if (typeof opAutoCommandDisable === 'function') opAutoCommandDisable(units().indexOf(pickedDisable.unit));
         } catch (e) { state.error = e.message || 'Не удалось снять автономию.'; }

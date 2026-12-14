@@ -7501,7 +7501,7 @@ function showOpUnitInfoPopup(unit) {
       //    чип 🤖 и тумблер ✋ на взводе под автономией.
       (function () {
         const idx = (appData && appData.campaign) ? (appData.campaign.opUnits || []).indexOf(unit) : -1;
-        if (unit.type === 'company_hq' && idx >= 0 && typeof autoCommandStatusLine === 'function') {
+        if ((unit.type === 'company_hq' || unit.type === 'battalion_hq') && idx >= 0 && typeof autoCommandStatusLine === 'function') {
           const status = autoCommandStatusLine(idx);
           if (status) {
             return `<div class="op-unit-drawer-cards"><b>🤖 Автономное управление</b>` +

@@ -10,6 +10,7 @@ const selected = [
   'regression_v13259_m0_mass_order.cjs',
   'regression_v13260_auto_command_defend.cjs',
   'regression_v13261_auto_command_capture.cjs',
+  'regression_v13262_auto_command_multi.cjs',
   'regression_v13256_ai_modules.cjs','regression_v13256_ai_contacts.cjs','regression_v13256_ai_contacts_tactical.cjs','regression_v13256_ai_duel_outcome.cjs','regression_v13256_ai_doctrine_score.cjs','regression_v13256_ai_btr_landing.cjs','regression_v13256_ai_scenario_data.cjs','regression_v13256_ai_artillery.cjs','regression_v13256_ai_rules.cjs','regression_v13256_ai_doctrines.cjs',
   'regression_v13256_arty_animation.cjs',
   'regression_v13256_ai_crowd_axes.cjs',

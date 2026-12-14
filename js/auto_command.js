@@ -1,8 +1,12 @@
-// ⚡ BUILD-МАРКЕР: v13.259 — autonomous company command manager (M1 defend_zone, M2 capture_sector).
+// ⚡ BUILD-МАРКЕР: v13.259 — autonomous company command manager (M1 defend_zone, M2 capture_sector, M3 multi-company).
 // ============================================================================
 // ТЗ: docs/AUTO_COMMAND_COMPANY_SPEC.md (v2). M1 — менеджер defend_zone;
 // M2 — задача capture_sector, РОЕ (5 контрактов), автопереключение
-// «Сектор захвачен → закрепление» (§6.2) и кнопка «Снять автономию» (§11).
+// «Сектор захвачен → закрепление» (§6.2) и кнопка «Снять автономию» (§11);
+// M3 — несколько рот на общей зоне (ближайший гекс — своей роте, §14),
+// уровень батальона (§17: подчинённые — все взводы рот, резерв —
+// reserveUnitId) и поддержка (§10: позиция + prep/окопы + огонь по врагу
+// в зоне; автопохода у поддержки нет).
 //
 // Ключевой принцип (§3): бот — «игрок-заместитель» ТОЛЬКО на уровне выдачи
 // приказов. Он выпускает те же приказы через тот же конвейер
@@ -26,6 +30,19 @@ const AUTO_COMMAND_STALL_POLICY = {
 };
 
 const AUTO_COMMAND_ACTIVE_STATUSES = ['active', 'delivering', 'queued', 'pending', 'waiting'];
+
+// M3 (§10): поддержка (attachments) — «миномёты, ПТО, артиллерия — как их
+// ни назовёт ростер»: типы + название на всякий случай.
+const AUTO_COMMAND_SUPPORT_TYPES = ['mortar_battery', 'at_gun', 'tank_gun', 'artillery', 'artillery_battery', 'howitzer'];
+const AUTO_COMMAND_SUPPORT_NAME_RE = /миномёт|миномет|противотанк|гаубиц|пушк|артиллер/i;
+
+// Юнит пригоден в качестве приданных поддержки: не взвод и не штаб.
+function autoCommandSupportCandidate(u) {
+  if (!u || u.isDestroyed) return false;
+  if (AUTO_COMMAND_PLATOON_TYPES.includes(u.type)) return false;
+  if (['company_hq', 'battalion_hq', 'hq'].includes(u.type)) return false;
+  return AUTO_COMMAND_SUPPORT_TYPES.includes(u.type) || AUTO_COMMAND_SUPPORT_NAME_RE.test(String(u.name || ''));
+}
 
 // ── Утилиты приказов ─────────────────────────────────────────────────────────
 
@@ -113,11 +130,15 @@ function autoCommandSubordinates(hqId) {
   const units = appData.campaign.opUnits || [];
   const rosterTag = hq.rosterCompany || null;
   const ids = [];
+  const isBattalion = hq.type === 'battalion_hq';
   units.forEach((u, id) => {
     if (!u || id === hqId) return;
     if (!AUTO_COMMAND_PLATOON_TYPES.includes(u.type)) return;
     let belongs = false;
-    if (rosterTag && u.rosterCompany) belongs = (u.rosterCompany === rosterTag);
+    if (isBattalion) {
+      // M3 (§17): подчинённые батальона — взводы ВСЕХ рот (по типу) ± дельты О1.
+      belongs = true;
+    } else if (rosterTag && u.rosterCompany) belongs = (u.rosterCompany === rosterTag);
     else {
       // Старый сейв (нет штампа) — прежняя эвристика: ближайший штаб роты.
       try {
@@ -134,6 +155,41 @@ function autoCommandSubordinates(hqId) {
     .map(e => e.id);
   extra.forEach(id => { if (!out.includes(id) && units[id] && !removed.has(id)) out.push(id); });
   return out;
+}
+
+// M3 (§14): гексы, занятые назначениями ДРУГИХ включённых штабов (других
+// рот/батальонов). Общий сектор размежёвывается: «ближайший гекс — своей
+// роте», чужой план не перетираем; в stateHash — смена чужого плана будит тик.
+function autoCommandClaims(hqId) {
+  const claims = [];
+  try {
+    const units = (appData && appData.campaign && appData.campaign.opUnits) || [];
+    units.forEach((h, i) => {
+      if (i === hqId || !h || !h.autoCommand || !h.autoCommand.enabled || h.isDestroyed) return;
+      const plan = h.autoCommand.plan;
+      if (!plan || !plan.assignments) return;
+      // Значения assignments — это ГЕКСЫ (ключи — id подчинённых).
+      Object.keys(plan.assignments).forEach(idKey => {
+        const hexKey = plan.assignments[idKey];
+        if (hexKey) claims.push(`${i}:${hexKey}`);
+      });
+    });
+  } catch (e) { /* нет данных — занятости нет */ }
+  return claims.sort();
+}
+
+// M3 (§14/§17): включённый штаб батальона, которому принадлежит взвод
+// (подчинённые батальона — все взводы рот). -1 — нет такого штаба.
+function autoCommandBattalionOwner(unitId) {
+  try {
+    const units = (appData && appData.campaign && appData.campaign.opUnits) || [];
+    for (let i = 0; i < units.length; i++) {
+      const h = units[i];
+      if (!h || h.type !== 'battalion_hq' || !h.autoCommand || !h.autoCommand.enabled || h.isDestroyed) continue;
+      if (autoCommandSubordinates(i).indexOf(unitId) >= 0) return i;
+    }
+  } catch (e) { /* ignore */ }
+  return -1;
 }
 
 // ── Чистая функция: состояние → план (§6.1, §7) ─────────────────────────────
@@ -160,6 +216,8 @@ function evaluateAutoCommand(hq, hqId) {
   const memberIds = autoCommandSubordinates(hqId);
   // Для окопов под гексом (§6.2.3 «окопы — free»): не копаем под врагом.
   plan.enemyKeys = enemyKeys;
+  const claims = autoCommandClaims(hqId);
+  const claimedSet = new Set(claims.map(entry => entry.slice(entry.indexOf(':') + 1)));
 
   // 1. Фильтры доступности/override (§9): noAuto, бой, ручной приказ.
   const eligible = [];
@@ -169,21 +227,31 @@ function evaluateAutoCommand(hq, hqId) {
     if (u.noAuto) { plan.skips[id] = 'noAuto'; return; }
     if (u.isInBattle) { plan.skips[id] = 'battle'; return; }
     if (autoCommandHasManualOrder(id)) { plan.skips[id] = 'manual'; return; }
+    // M3 (§14/§17): приоритет эшелона — включённый батальон закрепляет за
+    // собой все взводы рот; компания его членов не трогает.
+    if (hq.type !== 'battalion_hq' && autoCommandBattalionOwner(id) >= 0) { plan.skips[id] = 'battalion'; return; }
     eligible.push(id);
   });
 
-  // 2. Резерв (О5): счётчик 0..2 — ближайшие к штабу, без приказа (§6.1.2).
-  const reserveCount = Math.max(0, Math.min(2, Number(ac.reserve) || 0));
+  // 2. Резерв: рота (О5) — счётчик 0..2, ближайшие к штабу без приказа;
+  //    батальон (§17) — резерв назначает ИГРОК (reserveUnitId), бот не выбирает.
   const withPos = eligible.filter(id => units[id].col != null);
-  withPos.sort((a, b) => {
-    const da = getOpHexDistance(hq.col, hq.row, units[a].col, units[a].row);
-    const db = getOpHexDistance(hq.col, hq.row, units[b].col, units[b].row);
-    return da - db || a - b;
-  });
-  const reserve = withPos.slice(0, reserveCount);
+  let reserve;
+  if (hq.type === 'battalion_hq') {
+    const ru = Number(ac.reserveUnitId);
+    reserve = (Number.isInteger(ru) && withPos.indexOf(ru) >= 0) ? [ru] : [];
+  } else {
+    const reserveCount = Math.max(0, Math.min(2, Number(ac.reserve) || 0));
+    withPos.sort((a, b) => {
+      const da = getOpHexDistance(hq.col, hq.row, units[a].col, units[a].row);
+      const db = getOpHexDistance(hq.col, hq.row, units[b].col, units[b].row);
+      return da - db || a - b;
+    });
+    reserve = withPos.slice(0, reserveCount);
+  }
   plan.reserve = reserve;
   reserve.forEach(id => { plan.skips[id] = 'reserve'; });
-  const movers = withPos.slice(reserveCount);
+  const movers = withPos.filter(id => reserve.indexOf(id) < 0);
 
   // 3. Назначения (§6.1/§6.2):
   //    defend/occupy — жадный «ближайший свободный» (гекс с обнаруженным врагом
@@ -195,14 +263,19 @@ function evaluateAutoCommand(hq, hqId) {
   //    привязывается к нему (на гексе → окопы, без перевыдачи движения).
   const isCapture = ac.task === 'capture_sector';
   const ownOnZone = new Set();
-  memberIds.forEach(id => {
-    const u = units[id];
+  // M3 (§14): «свои» — ЛЮБОЙ живой наш взвод (не только ростер этого штаба):
+  // гекс, занятый соседней ротой, не переназначается и двигает «захвачен».
+  units.forEach(u => {
     if (!u || u.isDestroyed || u.hidden || u.col == null || u.row == null) return;
+    if (!AUTO_COMMAND_PLATOON_TYPES.includes(u.type)) return;
     const key = `${u.col},${u.row}`;
     if (zoneSet.has(key)) ownOnZone.add(key);
   });
-  const candidates = (isCapture ? zone.filter(key => !ownOnZone.has(key))
-    : zone.filter(key => !enemyKeys.has(key)));
+  // M3 (§14): занятые назначениями других штабов гексы не предлагаем —
+  // ближайший свободный гекс достаётся «своей» роте (без наложений).
+  const candidates = (isCapture
+    ? zone.filter(key => !ownOnZone.has(key) && !claimedSet.has(key))
+    : zone.filter(key => !enemyKeys.has(key) && !claimedSet.has(key)));
   movers.forEach(id => {
     const u = units[id];
     const ownKey = `${u.col},${u.row}`;
@@ -242,6 +315,7 @@ function evaluateAutoCommand(hq, hqId) {
     hqKey,
     reserve.slice().sort(),
     memberFlags,
+    claims,                     // M3: занятость чужими штабами → переиздание
     ac.task || 'defend_zone',   // смена задачи игроком → новый хеш → тик отрабатывает
     ac.roe || 'hold'            // смена РОЕ → переиздание с новым контрактом
   ]);
@@ -351,7 +425,7 @@ function runAutoCommandTick() {
     if (typeof appData === 'undefined' || !appData || !appData.campaign) return;
     const units = appData.campaign.opUnits || [];
     units.forEach((hq, hqId) => {
-      if (!hq || hq.type !== 'company_hq') return;
+      if (!hq || (hq.type !== 'company_hq' && hq.type !== 'battalion_hq')) return;
       if (!hq.autoCommand || !hq.autoCommand.enabled) return;
       if (hq.isDestroyed) { releaseAutoCommand(hqId, 'штаб роты уничтожен'); return; }
 
@@ -425,8 +499,112 @@ function runAutoCommandTick() {
         try { if (typeof redrawOperationalMap === 'function') redrawOperationalMap(); } catch (e) {}
       }
     });
+    // M3 (§10): огневые приказы поддержки — после планов (зона уже у штабов).
+    autoCommandSupportTick();
   } catch (e) {
     try { if (typeof console !== 'undefined') console.warn('runAutoCommandTick:', e && e.message); } catch (e2) {}
+  }
+}
+
+// ── M3 (§10): поддержка — огневые приказы приданных подразделений ────────────
+// Менеджер НЕ двигает поддержку (автопохода нет): стоя на своей позиции
+// (назначенной один раз при прикреплении) она получает prep_positions/окопы,
+// а при обнаруженном враге в зоне штаба — артудар по СУЩЕСТВУЮЩЕЙ форме
+// заказа (лимиты/очередь — те же, что у игрока).
+function autoCommandSupportTick() {
+  try {
+    if (typeof appData === 'undefined' || !appData || !appData.campaign) return;
+    const units = appData.campaign.opUnits || [];
+    let changed = false;
+    units.forEach((hq, hqId) => {
+      if (!hq || (hq.type !== 'company_hq' && hq.type !== 'battalion_hq')) return;
+      if (!hq.autoCommand || !hq.autoCommand.enabled || hq.isDestroyed) return;
+      const ac = hq.autoCommand;
+      const atts = (Array.isArray(ac.attachments) ? ac.attachments : [])
+        .map(Number).filter(id => Number.isInteger(id) && units[id]);
+      if (!atts.length) return;
+      const zone = (Array.isArray(ac.hexes) ? ac.hexes : []).map(String);
+      const zoneSet = new Set(zone);
+
+      // 1) Расчистка: поддержка стоит на СВОЕЙ позиции и без активных prep/dig.
+      atts.forEach(id => {
+        const u = units[id];
+        if (!u || u.isDestroyed || u.col == null || u.row == null) return;
+        const pos = (ac.attachmentPositions || {})[String(id)];
+        if (!pos || `${u.col},${u.row}` !== String(pos)) return;
+        try {
+          const mine = autoCommandOrdersFor(id);
+          const busy = mine.auto.concat(mine.manual).some(o => o &&
+            (o.type === 'prep_positions' || o.type === 'dig_in') &&
+            AUTO_COMMAND_ACTIVE_STATUSES.includes(String(o.status || '').toLowerCase()));
+          if (busy) return;
+          if (typeof opIssueOneOrder === 'function') {
+            opIssueOneOrder(id, 'prep_positions', { targetHex: `${u.col},${u.row}` });
+            changed = true;
+            try { if (typeof log === 'function') log(`🤖 Поддержка «${u.name}»: расчистка позиции (${u.col},${u.row}).`); } catch (e2) {}
+          }
+        } catch (e2) { /* нет связи/штаба — позиция и так удерживается */ }
+      });
+
+      // 2) Огневой приказ: обнаруженный враг в зоне + лимиты артударов (4).
+      if (typeof canIssueArtilleryStrike !== 'function' || !canIssueArtilleryStrike()) return;
+      if (typeof hardMode === 'undefined' || !hardMode || !Array.isArray(hardMode.orders)) return;
+      const strikes = hardMode.orders.filter(o => o && o.type === 'artillery_strike');
+      const activeStrikes = strikes.filter(o => AUTO_COMMAND_ACTIVE_STATUSES.includes(String(o.status || '').toLowerCase()));
+      const enemyHexes = [];
+      ((appData.campaign.enemyOpUnits) || []).forEach(e => {
+        if (!e || e.isDestroyed || e.detected !== true || e.col == null || e.row == null) return;
+        const key = `${e.col},${e.row}`;
+        if (zoneSet.has(key) && enemyHexes.indexOf(key) < 0) enemyHexes.push(key);
+      });
+      if (!enemyHexes.length) return;
+      // Ближайший к штабу гекс с обнаруженным врагом.
+      let target = enemyHexes[0];
+      let bestD = Infinity;
+      enemyHexes.forEach(key => {
+        const parts = key.split(',').map(Number);
+        const d = (hq.col != null && hq.row != null) ? getOpHexDistance(hq.col, hq.row, parts[0], parts[1]) : 0;
+        if (d < bestD) { bestD = d; target = key; }
+      });
+      // Не дублировать: активный удар уже назначен на этот гекс.
+      if (activeStrikes.some(o => String(o.targetHex) === target)) return;
+      const duration = 20; // как в форме по умолчанию: пристрелка + 1 интервал
+      const unitsNeeded = Math.floor((duration - 10) / 10);
+      const reservedNow = activeStrikes.reduce((sum, o) => sum +
+        Math.max(0, (Number(o.artilleryUnitsReserved) || Math.floor(((Number(o.artilleryDurationMin) || 20) - 10) / 10)) -
+          (Number(o.artilleryUnitsFired) || 0)), 0);
+      const used = Number(appData.campaign.artilleryStrikesUsed) || 0;
+      if (used + reservedNow + unitsNeeded > 4) return;
+      hardMode.orders.push({
+        id: Date.now() + Math.random(),
+        fromUnitId: hqId,
+        toUnitId: -1, // не адресован ни одному отряду (форма заказа)
+        type: 'artillery_strike',
+        targetHex: target,
+        status: 'active',
+        issueTurn: Number(appData.campaign.currentTurn) || 1,
+        behavior: 'hold',
+        waypoints: [],
+        startHex: null,
+        targetDistance: null,
+        subUnitIds: [],
+        ignoreArmor: true,
+        startTimeMin: null, // начнётся в следующем ходу (как в форме без времени)
+        artilleryDurationMin: duration,
+        artilleryElapsedMinutes: 0,
+        artilleryUnitsReserved: unitsNeeded,
+        artilleryUnitsFired: 0,
+        artilleryLastStepTurn: Number(appData.campaign.currentTurn) || 1
+      });
+      changed = true;
+      try { if (typeof log === 'function') log(`🤖 Штаб: огневой приказ по гексу (${target}) — обнаружен враг в зоне (§10).`); } catch (e2) {}
+    });
+    if (changed) {
+      try { if (typeof saveData === 'function') saveData(); } catch (e) {}
+      try { if (typeof renderActiveOrders === 'function') renderActiveOrders(); } catch (e) {}
+    }
+  } catch (e) {
+    try { if (typeof console !== 'undefined') console.warn('autoCommandSupportTick:', e && e.message); } catch (e2) {}
   }
 }
 
@@ -501,7 +679,7 @@ function autoCommandHqFor(unitId) {
   if (!u) return -1;
   for (let i = 0; i < units.length; i++) {
     const h = units[i];
-    if (!h || h.type !== 'company_hq' || !h.autoCommand || !h.autoCommand.enabled || h.isDestroyed) continue;
+    if (!h || (h.type !== 'company_hq' && h.type !== 'battalion_hq') || !h.autoCommand || !h.autoCommand.enabled || h.isDestroyed) continue;
     try {
       if (autoCommandSubordinates(i).includes(unitId)) return i;
     } catch (e) {}

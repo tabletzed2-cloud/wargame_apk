@@ -26,9 +26,10 @@ function test(name, fn) {
 const FNS = [
   'autoCommandOrderTargetsUnit', 'autoCommandOrdersFor', 'autoCommandHasManualOrder',
   'autoCommandActiveAutoMove', 'autoCommandOrderTargetHex', 'autoCommandCancelOrder',
-  'autoCommandCancelAutoMove', 'autoCommandSubordinates', 'evaluateAutoCommand',
+  'autoCommandCancelAutoMove', 'autoCommandSubordinates', 'autoCommandClaims', 'autoCommandBattalionOwner',
+  'evaluateAutoCommand',
   'autoCommandIssueMove', 'autoCommandEnsureDig', 'releaseAutoCommand',
-  'opAutoCommandDisable', 'runAutoCommandTick', 'autoResolveStallOrder',
+  'opAutoCommandDisable', 'runAutoCommandTick', 'autoCommandSupportTick', 'autoResolveStallOrder',
   'autoCommandStatusLine', 'autoCommandToggleNoAuto', 'autoCommandHqFor'
 ];
 const CONSTS = ['AUTO_COMMAND_PLATOON_TYPES', 'AUTO_COMMAND_STALL_POLICY', 'AUTO_COMMAND_ACTIVE_STATUSES'];

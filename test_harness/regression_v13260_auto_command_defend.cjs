@@ -24,8 +24,9 @@ function test(name, fn) {
 const FNS = [
   'autoCommandOrderTargetsUnit', 'autoCommandOrdersFor', 'autoCommandHasManualOrder',
   'autoCommandActiveAutoMove', 'autoCommandOrderTargetHex', 'autoCommandCancelOrder',
-  'autoCommandCancelAutoMove', 'autoCommandSubordinates', 'evaluateAutoCommand',
-  'autoCommandIssueMove', 'releaseAutoCommand', 'runAutoCommandTick',
+  'autoCommandCancelAutoMove', 'autoCommandSubordinates', 'autoCommandClaims', 'autoCommandBattalionOwner',
+  'evaluateAutoCommand',
+  'autoCommandIssueMove', 'releaseAutoCommand', 'runAutoCommandTick', 'autoCommandSupportTick',
   'autoResolveStallOrder', 'autoCommandStatusLine', 'autoCommandToggleNoAuto',
   'autoCommandHqFor'
 ];
