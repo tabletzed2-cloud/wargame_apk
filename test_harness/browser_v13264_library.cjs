@@ -46,8 +46,8 @@ const root = path.resolve(__dirname, '..');
     // ⚡ v13.265: индивидуальные размеры иконок (база 34px, проценты ТЗ).
     assert(weaponsHtml.includes('height:54px'), 'FN model D +60% → 54px');
     assert(weaponsHtml.includes('height:51px'), 'OIP M.38 +50% → 51px');
-    assert(weaponsHtml.includes('height:68px'), 'Schwarzlose +100% → 68px');
-    assert(weaponsHtml.includes('height:61px'), 'Bohler +80% → 61px');
+    assert(weaponsHtml.includes('height:82px'), 'Schwarzlose/DBT → 82px (раунд 2: +20%)');
+    assert(weaponsHtml.includes('height:73px'), 'Bohler → 73px (раунд 2: +20%)');
     // ⚡ v13.265: дальность в обеих системах гексов.
     assert(weaponsHtml.includes('5 тактических гексов (0,5 операционных)'), 'дальность: такт. + оп.');
     assert(weaponsHtml.includes('10 тактических гексов (1 операционный гекс)'), 'дальность 10 = 1 опер. гекс');
@@ -91,9 +91,10 @@ const root = path.resolve(__dirname, '..');
     assert(!airfWeapons.includes('FN model 24/30'), 'оружие BeVe не утекает в A.I.R.F.');
     // ⚡ v13.265: размеры иконок A.I.R.F. и картинка АМ-1 из карточки.
     assert(airfWeapons.includes('height:54px'), 'Vz.24 +60% → 54px');
-    assert(airfWeapons.includes('height:61px'), 'Zb.26 +80% → 61px');
-    assert(airfWeapons.includes('height:68px'), 'DBT/Hotchkiss +100% → 68px');
-    assert(airfWeapons.includes('height:85px'), 'РОКС-3 +150% → 85px');
+    assert(airfWeapons.includes('height:39px'), 'ПП Star Si-35 → 39px (раунд 2: +15%)');
+    assert(airfWeapons.includes('height:70px'), 'Zb.26 → 70px (раунд 2: +15%)');
+    assert(airfWeapons.includes('height:82px'), 'Hotchkiss → 82px (раунд 2: +20%)');
+    assert(airfWeapons.includes('height:102px'), 'РОКС-3 → 102px (раунд 2: +20%)');
     assert(airfWeapons.includes('images/Ампуломет.png'), 'АМ-1 — картинка из карточки');
 
     // 5. Вкладка «Награды» по фракции.
