@@ -41,6 +41,16 @@ const root = path.resolve(__dirname, '..');
     assert(weaponsHtml.includes('Личное оружие'), 'раздел личного оружия');
     assert(weaponsHtml.includes('Винтовка FN model 24/30'), 'оружие BeVe показано');
     assert(weaponsHtml.includes('Schwarzlose'), 'расчёты BeVe показаны');
+    // ⚡ v13.265: индивидуальные размеры иконок (база 34px, проценты ТЗ).
+    assert(weaponsHtml.includes('height:54px'), 'FN model D +60% → 54px');
+    assert(weaponsHtml.includes('height:51px'), 'OIP M.38 +50% → 51px');
+    assert(weaponsHtml.includes('height:68px'), 'Schwarzlose +100% → 68px');
+    assert(weaponsHtml.includes('height:61px'), 'Bohler +80% → 61px');
+    // ⚡ v13.265: дальность в обеих системах гексов.
+    assert(weaponsHtml.includes('5 тактических гексов (0,5 операционных)'), 'дальность: такт. + оп.');
+    assert(weaponsHtml.includes('10 тактических гексов (1 операционный гекс)'), 'дальность 10 = 1 опер. гекс');
+    // ⚡ v13.265: скорострельность станкового пулемёта.
+    assert(weaponsHtml.includes('скорострельность 3к6 за атаку · 2 атаки/ход'), 'скорострельность Schwarzlose');
 
     // 3. Вкладка «Техника»: САУ/БА BeVe.
     await page.locator('[data-lib-tab="vehicles"]').click();
@@ -48,6 +58,13 @@ const root = path.resolve(__dirname, '..');
     assert(vehHtml.includes('САУ Brugge'), 'САУ в технике BeVe');
     assert(vehHtml.includes('Landsverk'), 'бронеавтомобили в технике BeVe');
     assert(vehHtml.includes('Грузовик DAF'), 'грузовики снабжения в технике BeVe');
+    // ⚡ v13.265: бейдж ×N убран (дедуп строк сохранён), иконки +300%.
+    assert(!/×\d/.test(vehHtml), 'бейджи ×N на вкладке Техника отсутствуют');
+    assert(vehHtml.includes('height:160px'), 'иконки техники 160px (+300% к 40px)');
+    // ⚡ v13.265: грузовики/мотоциклы получают иконки (icon в пресетах пустой).
+    assert(vehHtml.includes('images/BeVe/DAF Trado.png'), 'иконка грузовика DAF Trado');
+    assert(vehHtml.includes('images/BeVe/DAF MC-V.png'), 'иконка автомобиля DAF MC-V');
+    assert(vehHtml.includes('images/BeVe/мотоцикл беве 1.jpg'), 'иконка мотоциклиста');
 
     // 4. Переключение на A.I.R.F.: своя техника и оружие.
     await page.locator('[data-lib-faction="A.I.R.F."]').click();
@@ -59,12 +76,20 @@ const root = path.resolve(__dirname, '..');
     const airfWeapons = await page.locator('#libraryContent').innerHTML();
     assert(airfWeapons.includes('Vz.24'), 'оружие A.I.R.F. показано');
     assert(!airfWeapons.includes('FN model 24/30'), 'оружие BeVe не утекает в A.I.R.F.');
+    // ⚡ v13.265: размеры иконок A.I.R.F. и картинка АМ-1 из карточки.
+    assert(airfWeapons.includes('height:54px'), 'Vz.24 +60% → 54px');
+    assert(airfWeapons.includes('height:61px'), 'Zb.26 +80% → 61px');
+    assert(airfWeapons.includes('height:68px'), 'DBT/Hotchkiss +100% → 68px');
+    assert(airfWeapons.includes('height:85px'), 'РОКС-3 +150% → 85px');
+    assert(airfWeapons.includes('images/Ампуломет.png'), 'АМ-1 — картинка из карточки');
 
     // 5. Вкладка «Награды» по фракции.
     await page.locator('[data-lib-tab="awards"]').click();
     const awardsHtml = await page.locator('#libraryContent').innerHTML();
     assert(awardsHtml.includes('Награды'), 'раздел наград');
     assert(awardsHtml.includes('Орден Красное Солнце Анд'), 'награды A.I.R.F. показаны');
+    // ⚡ v13.265: награды +150% — базовые 40px → 100px.
+    assert(awardsHtml.includes('width:100px'), 'иконки наград 100px (+150% к 40px)');
     await page.locator('[data-lib-faction="BeVe"]').click();
     const beveAwards = await page.locator('#libraryContent').innerHTML();
     assert(beveAwards.includes('Орден Доблести Бенилюкса'), 'награды BeVe показаны');

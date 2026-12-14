@@ -18,8 +18,10 @@ function test(name, fn) {
   catch (e) { f.push(name + ': ' + e.message); console.log('✗', name, e.message); }
 }
 
-const HTML_FNS = ['libraryPersonalWeapons', 'libraryCrewWeapons', 'libraryAwards', 'libraryVehicles', 'purgeLegacySavedCards'];
-const HTML_CONSTS = ['LIBRARY_FACTIONS', 'LIBRARY_TABS'];
+const HTML_FNS = ['libraryPersonalWeapons', 'libraryCrewWeapons', 'libraryAwards', 'libraryVehicles', 'purgeLegacySavedCards',
+  // ⚡ v13.265 (правки библиотеки): размеры/диапазоны/иконки.
+  'libraryWeaponIconPx', 'libraryRangeText', 'libraryCrewWeaponIcon', 'libraryVehicleIcon', 'libraryAwardsIconPx'];
+const HTML_CONSTS = ['LIBRARY_FACTIONS', 'LIBRARY_TABS', 'LIBRARY_WEAPON_ICON_PX', 'LIBRARY_VEHICLE_ICON_FALLBACK'];
 
 function makeWorld() {
   const s = createSandbox(freshAppData());
@@ -176,6 +178,87 @@ test('Легаси-карта «Noodrem Аварийный тормоз» уда
   // Повторный вызов идемпотентен.
   s.run('var purged2 = purgeLegacySavedCards(purgeData);');
   assert.equal(s.evalCtx('purged2'), 0, 'повторно удалять нечего');
+});
+
+// ⚡ v13.265 (правки библиотеки): размеры иконок оружия по ТЗ-процентам.
+test('Библиотека v13.265: размеры иконок оружия — база 34px, проценты ТЗ', () => {
+  const s = makeWorld();
+  s.run(`
+    var px = {
+      fnD: libraryWeaponIconPx('Ручной пулемет FN model D'),
+      fnDexp: libraryWeaponIconPx('Ручной пулемет FN model D-exp'),
+      oip: libraryWeaponIconPx('Geweer OIP M.38'),
+      vz: libraryWeaponIconPx('Винтовка Vz.24'),
+      zb: libraryWeaponIconPx('Ручной пулемет Zb.26'),
+      roks: libraryWeaponIconPx('РОКС-3'),
+      schw: libraryWeaponIconPx('Станковый пулемет Schwarzlose M.08/15'),
+      dbt: libraryWeaponIconPx('Минометный расчёт 50мм DBT'),
+      bohler: libraryWeaponIconPx('Расчёт ПТО Bohler M37'),
+      hotch: libraryWeaponIconPx('Станковый пулемет Hotchkiss Mle 1914'),
+      base: libraryWeaponIconPx('Винтовка FN model 24/30')
+    };
+  `);
+  const px = JSON.parse(JSON.stringify(s.evalCtx('px')));
+  // 34 ×1.6=54.4→54 · ×1.5=51 · ×1.8=61.2→61 · ×2.0=68 · ×2.5=85
+  assert.deepEqual(px, {
+    fnD: 54, fnDexp: 54, oip: 51, vz: 54, zb: 61, roks: 85,
+    schw: 68, dbt: 68, bohler: 61, hotch: 68, base: 34
+  }, 'значения px по ТЗ');
+  // Статика рендера: индивидуальные px используются, а не фиксированные 34px.
+  assert.match(HTML, /libraryWeaponIconPx\(w\.name\)/, 'личное оружие масштабируется по имени');
+  assert.match(HTML, /const px = libraryWeaponIconPx\(w\.name\)/, 'расчёты масштабируются по имени');
+});
+
+// ⚡ v13.265: дальность — в тактических И операционных гексах (1 оп. = 10 такт.).
+test('Библиотека v13.265: дальность в обеих системах гексов', () => {
+  const s = makeWorld();
+  s.run(`
+    var r5 = libraryRangeText(5);
+    var r10 = libraryRangeText(10);
+    var r1 = libraryRangeText(1);
+    var r8 = libraryRangeText(8);
+  `);
+  assert.equal(s.evalCtx('r5'), '5 тактических гексов (0,5 операционных)', 'винтовка 5');
+  assert.equal(s.evalCtx('r10'), '10 тактических гексов (1 операционный гекс)', 'миномёт/ПТО 10');
+  assert.equal(s.evalCtx('r1'), '1 тактический гекс (0,1 операционных)', 'огнемёт 1');
+  assert.equal(s.evalCtx('r8'), '8 тактических гексов (0,8 операционных)', 'АМ-1 8');
+  // Рендер: обе вкладки используют libraryRangeText.
+  const rangeCalls = (HTML.match(/libraryRangeText\(/g) || []).length;
+  assert.ok(rangeCalls >= 4, `libraryRangeText вызывается и в личном, и в расчётах (${rangeCalls})`);
+});
+
+// ⚡ v13.265: АМ-1 — картинка карточки; иконки грузовиков/мотоциклов; награды ×2.5.
+test('Библиотека v13.265: иконки — АМ-1 из карточки, техника-фолбэки, награды +150%', () => {
+  const s = makeWorld();
+  s.run(`
+    var am1 = libraryCrewWeaponIcon({ name: 'Расчёт ампуломёта АМ-1', icon: 'images/AIRF/Ампуломёт расчет.jpg' });
+    var other = libraryCrewWeaponIcon({ name: 'Станковый пулемет Schwarzlose M.08/15', icon: 'images/BeVe/Schwarcloze.png' });
+    var none = libraryCrewWeaponIcon(null);
+    var truck = libraryVehicleIcon({ name: 'Грузовик DAF Trado II', icon: '' });
+    var car = libraryVehicleIcon({ name: 'Автомобиль DAF MC-V', icon: '' });
+    var vicuna = libraryVehicleIcon({ name: 'Легкий грузовик CLg-37 «Викунья»', icon: '' });
+    var moto = libraryVehicleIcon({ name: 'Мотоциклист-разведчик', icon: '' });
+    var sau = libraryVehicleIcon({ name: 'САУ Brugge №1', icon: 'images/BeVe/САУ Brugge №1.jpg' });
+    var aw40 = libraryAwardsIconPx('40px');
+    var awCustom = libraryAwardsIconPx('20px');
+  `);
+  assert.equal(s.evalCtx('am1'), 'images/Ампуломет.png', 'АМ-1 — иконка карточки');
+  assert.equal(s.evalCtx('other'), 'images/BeVe/Schwarcloze.png', 'остальное оружие — своё icon');
+  assert.equal(s.evalCtx('none'), '', 'null безопасен');
+  assert.equal(s.evalCtx('truck'), 'images/BeVe/DAF Trado.png', 'грузовик DAF Trado');
+  assert.equal(s.evalCtx('car'), 'images/BeVe/DAF MC-V.png', 'автомобиль DAF MC-V');
+  assert.equal(s.evalCtx('vicuna'), 'images/BeVe/Лёгкий грузовик CLg-37 «Викунья» (Vicuña).png', 'Викунья');
+  assert.equal(s.evalCtx('moto'), 'images/BeVe/мотоцикл беве 1.jpg', 'мотоцикл');
+  assert.equal(s.evalCtx('sau'), 'images/BeVe/САУ Brugge №1.jpg', 'своя иконка не перетирается');
+  assert.equal(s.evalCtx('aw40'), '100px', 'награды 40px → 100px (+150%)');
+  assert.equal(s.evalCtx('awCustom'), '50px', 'награды 20px → 50px');
+  // Статика рендера: скорострельность станковых, бейдж ×N убран, 160px у техники.
+  assert.match(HTML, /скорострельность \$\{Number\(w\.fullCrewDice\) \|\| 3\}к6 за атаку/, 'МГ: кубы за атаку в рендере');
+  assert.match(HTML, /getWeaponMaxShots\(w\)/, 'МГ: лимит атак из правил');
+  assert.ok(!/×\$\{v\.count\}/.test(HTML), 'бейдж ×N со вкладки Техника убран');
+  assert.match(HTML, /height:160px; width:160px; object-fit:contain/, 'техника 160px (+300% к 40px)');
+  assert.match(HTML, /width:\$\{libraryAwardsIconPx\(a\.iconWidth\)\}/, 'награды через libraryAwardsIconPx');
+  assert.match(HTML, /images\/Ампуломет\.png/, 'ссылка на картинку карточки АМ-1');
 });
 
 console.log(`\nИтог Библиотека: PASS ${n} · FAIL ${f.length}`);
