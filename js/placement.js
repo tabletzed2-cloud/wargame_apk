@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.265
+// ⚡ BUILD-МАРКЕР: v13.266
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
@@ -823,7 +823,39 @@ function installBattlePlacementTray() {
         // ⚡ v13.240: уже выбран другой отряд для расстановки — короткое нажатие по занятому
         //    гексу ставит ВЫБРАННЫЙ отряд туда же (несколько отрядов в одном гексе), а не
         //    перехватывает стоящий там отряд. Перетаскивание стоящего отряда работает как раньше.
-        const pendingPlace = !btn && !ambush && event.target.id === 'gameMap' ? placementPendingSelection(idx, enemy) : null;
+        let pendingPlace = !btn && !ambush && event.target.id === 'gameMap' ? placementPendingSelection(idx, enemy) : null;
+        // ⚡ v13.266 (п.2): выбранный в списке/лотке отряд ЕЩЁ НЕ стоит на этом
+        //    гексе (неразмещённый либо стоящий в другом) — тап по занятому гексу
+        //    ИМЕННО мимо иконок укладывает его стопкой (в т.ч. в расстановке
+        //    кампании, где лоток не взводит укладку), а не перехватывает стоящего.
+        //    Тап по иконке стоящего отряда — как раньше, это его выбор.
+        if (!pendingPlace && !btn && !ambush && !enemy && event.target.id === 'gameMap' &&
+            appData.map && appData.map.mode === 'place') {
+            const selSelect = document.getElementById('squadToPlace');
+            const selIdx = Number.isInteger(appData.map.placementSquadIdx)
+                ? appData.map.placementSquadIdx
+                : parseInt(selSelect && selSelect.value, 10);
+            if (Number.isInteger(selIdx) && selIdx >= 0 && (appData.squads || [])[selIdx]) {
+                const tapKey = typeof tacticalCanvasHexAt === 'function'
+                    ? tacticalCanvasHexAt(event.clientX, event.clientY, event.target) : null;
+                const cell = tapKey && appData.map.grid && appData.map.grid[tapKey];
+                const ownIds = (cell && Array.isArray(cell.squadIds) ? cell.squadIds : [])
+                    .filter(i => Number.isInteger(i) && (appData.squads || [])[i]);
+                const selOnHex = ownIds.includes(selIdx);
+                let onIcon = false;
+                try {
+                    if (ownIds.length && typeof window !== 'undefined' && typeof window.tacticalSquadAtPoint === 'function') {
+                        const hit = window.tacticalSquadAtPoint(tapKey, event.clientX, event.clientY);
+                        onIcon = !!(hit && Number.isInteger(hit.squadId) && ownIds.includes(hit.squadId));
+                    }
+                } catch (e) {}
+                const selPlaced = Object.keys(appData.map.grid || {}).some(k => {
+                    const c = appData.map.grid[k];
+                    return !!(c && Array.isArray(c.squadIds) && c.squadIds.includes(selIdx));
+                });
+                if (!selOnHex && !selPlaced && !onIcon) pendingPlace = { side: 'player', idx: selIdx };
+            }
+        }
         window.__battlePlacementDragging = true;
         event.stopPropagation();
         drag = { idx, ambush, enemy, fromChip, x: event.clientX, y: event.clientY, moved: false, pendingPlace,
@@ -925,9 +957,13 @@ function installBattlePlacementTray() {
         if (!key) return;
         try { if (typeof setMapMode === 'function') setMapMode('place'); } catch (e) {}
         if (select) select.value = String(d.idx);
+        // ⚡ v13.266 (п.2): дроп на занятый гекс — укладка/перестановка, а не
+        //    «выбор стоящего» (без force дроп не ставил отряд стопкой).
+        appData.map.placementForcePlace = true;
         try {
             if (typeof handleHexAction === 'function') handleHexAction(key, null);
         } catch (e) { console.warn('battle placement drop:', e && e.message); }
+        finally { appData.map.placementForcePlace = false; }
         try { if (typeof renderPlacementPanel === 'function') renderPlacementPanel(); } catch (e) {}
     }, { passive: true });
     document.addEventListener('pointercancel', () => { drag = null; window.__battlePlacementDragging=false; removeGhost(); }, { passive: true });

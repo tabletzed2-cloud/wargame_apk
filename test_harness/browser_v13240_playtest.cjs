@@ -60,8 +60,9 @@ const root = path.resolve(__dirname, '..');
       await page.waitForFunction(() => standaloneWizardStep() === 'placement' && appData.map.mode === 'place');
 
       // ── 2. Несколько отрядов в одном гексе и выбор отряда кликом
-      //    (итерация 18, оп.п.7): стопка кладётся значком из лотка, а тап по иконке
-      //    выбирает стоящий там отряд (не подкладывает следующий).
+      //    (v13.266, п.2): стопка кладётся значком из лотка И тапом по занятому
+      //    гексу, когда выбран неразмещённый отряд; тап ИМЕННО по иконке (или при
+      //    выбранном стоящем) — выбор стоящего отряда.
       assert.equal(await page.evaluate(() => appData.map.placementSquadIdx), 0);
       await tapHex(page, '6,6');
       assert.deepEqual(await page.evaluate(() => [appData.squads[0].hexPos, appData.map.placementSquadIdx]), [[6, 6], 1], await page.evaluate(() => document.getElementById('mapInfo').textContent + ' | mode=' + appData.map.mode));
@@ -74,10 +75,15 @@ const root = path.resolve(__dirname, '..');
       await tapChip(); await page.waitForTimeout(150); await tapHex(page, '6,6');
       await tapChip(); await page.waitForTimeout(150); await tapHex(page, '6,6');
       assert.deepEqual(await page.evaluate(() => appData.map.grid['6,6'].squadIds.slice().sort()), [0, 1, 2], 'три своих отряда в одном гексе');
-      // Простой тап по стоящему отряду выбирает его и не кладёт следующий.
+      // ⚡ v13.266 (п.2): выбран в списке неразмещённый отряд — тап по занятому
+      //    гексу мимо иконок укладывает его стопкой (восстановлено по ТЗ).
       await page.waitForTimeout(500);
       await tapHex(page, '6,6');
-      assert.equal(await page.evaluate(() => appData.map.grid['6,6'].squadIds.length), 3, 'тап по занятому гексу не добавил отряд');
+      assert.equal(await page.evaluate(() => appData.map.grid['6,6'].squadIds.length), 4, 'тап уложил выбранного неразмещённого отряда');
+      // Выбор стоящего: когда выбран уже стоящий на этом гексе — тап только выбирает.
+      await page.evaluate(() => { appData.map.placementSquadIdx = 0; });
+      await tapHex(page, '6,6');
+      assert.equal(await page.evaluate(() => appData.map.grid['6,6'].squadIds.length), 4, 'тап по занятому гексу не добавил отряд');
       assert.ok(await page.evaluate(() => appData.map.grid['6,6'].squadIds.includes(appData.map.placementSquadIdx)), 'выбран отряд из этого гекса');
       assert.ok(await page.evaluate(() => appData.map.grid['6,6'].squadIds.includes(appData.map.placementSelectedIdx)), 'выбор запомнен для панели');
       // Перетаскивание стоящего отряда по-прежнему работает (переставляет его).
@@ -91,7 +97,7 @@ const root = path.resolve(__dirname, '..');
       await page.waitForTimeout(120);
       assert(box, 'карта на экране');
       assert.equal(await page.evaluate(() => appData.map.grid['7,9'].squadIds.length), 1, 'перетаскивание переставило один отряд');
-      assert.equal(await page.evaluate(() => appData.map.grid['6,6'].squadIds.length), 2);
+      assert.equal(await page.evaluate(() => appData.map.grid['6,6'].squadIds.length), 3);
       // Остальные свои — автоматически, затем противник: два вражеских отряда в один гекс.
       await page.evaluate(() => { const rest = standaloneWizardUnplaced('player'); rest.forEach((x, n) => { appData.map.placementSquadIdx = x.i; setMapMode('place'); handleHexAction(`${2 + (n % 4)},${14 + Math.floor(n / 4)}`, null); }); });
       await page.waitForFunction(() => appData.map.mode === 'placeEnemy');

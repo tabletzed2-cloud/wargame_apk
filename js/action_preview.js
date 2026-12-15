@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.265
+// ⚡ BUILD-МАРКЕР: v13.266
 // Read-only presentation of known consequences. Never roll dice or simulate combat.
 function attackPreviewCost(squad, type) {
     // ⚡ v13.229: оружие машины и амбразуры ДОТа стреляют без ОД — у каждого свой расчёт.
@@ -277,7 +277,12 @@ function renderMapAttackPreview(notice) {
         const confirm = add('button', 'Подтвердить атаку', actions); confirm.type = 'button'; confirm.id = 'attackPreviewConfirm';
         confirm.addEventListener('click', confirmMapAttackPreview);
     }
-    dialog.querySelector('#attackPreviewAction').textContent = model.title;
+    // ⚡ v13.266 (п.1): эмблема действия картинкой (приложенные иконки),
+    //    текст заголовка — def.label без ведущего emoji.
+    const actionTitle = dialog.querySelector('#attackPreviewAction');
+    const previewDef = typeof mapActionDefById === 'function' ? mapActionDefById(state.pending.type) : null;
+    if (previewDef && typeof mapActionLabelHtml === 'function') actionTitle.innerHTML = mapActionLabelHtml(previewDef, state.shooter) || model.title;
+    else actionTitle.textContent = model.title;
     const note = dialog.querySelector('#attackPreviewNotice'); note.textContent = notice || ''; note.hidden = !notice; note.setAttribute('role', 'status');
     [['attackPreviewFacts', model.facts], ['attackPreviewWarnings', model.warnings], ['attackPreviewReasons', model.reasons]].forEach(([id, lines]) => {
         const parent = dialog.querySelector('#' + id); parent.replaceChildren();
