@@ -23217,11 +23217,11 @@ function renderActiveCardButtons() {
     return null;
   })();
   if (!currentSquad.armor && smallArmsBlockReason) {
-    shootHtml += `<button disabled title="${smallArmsBlockReason}" style="opacity:0.5;">🔫 Стрелковое / Пулемёты — недоступно</button> `;
+    shootHtml += `<button disabled title="${smallArmsBlockReason}" style="opacity:0.5;"><img src="images/btn_small_arms.png" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;object-fit:contain;">Стрелковое / Пулемёты — недоступно</button> `;
     // ⚡ v13.099 (п.16): причина видна строкой — на телефоне подсказка по наведению недоступна.
     shootHtml += `<div style="color:#e67e22; font-size:0.85rem; margin:2px 0 4px;">⚠️ Стрелковое оружие недоступно: ${smallArmsBlockReason}</div>`;
   } else if (!currentSquad.armor) {
-    shootHtml += `<button onclick="openTargetModal('smallArms')">🔫 Стрелковое / Пулемёты</button> `;
+    shootHtml += `<button onclick="openTargetModal('smallArms')"><img src="images/btn_small_arms.png" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;object-fit:contain;">Стрелковое / Пулемёты</button> `;
   }
   if (currentSquad.armor && currentSquad.crewInstances) {
     const vehicleCrewWeapons = getFactionCrewWeapons(currentSquad.faction);
@@ -23293,7 +23293,7 @@ function renderActiveCardButtons() {
     }
     shootHtml += `<button id="satchelCharge" onclick="satchelCharge()">🧨 Связка гранат</button> `;
     if (currentSquad && currentSquad.fighters.some(f => { const w = getFactionWeapons(currentSquad.faction).find(w => w.name === f.weapon); return w && w.sniper; })) {
-      shootHtml += `<button id=\"sniperShot\" onclick=\"openTargetModal(\'sniper\')\" ${Number(currentSquad.ammoSmall) > 0 ? '' : 'disabled title=\"Нет патронов — ОД не будут потрачены\"'}>🎯 Снайперский выстрел</button> `;
+      shootHtml += `<button id=\"sniperShot\" onclick=\"openTargetModal(\'sniper\')\" ${Number(currentSquad.ammoSmall) > 0 ? '' : 'disabled title=\"Нет патронов — ОД не будут потрачены\"'}><img src=\"images/btn_sniper_aim.png\" alt=\"\" style=\"width:20px;height:20px;vertical-align:middle;margin-right:4px;object-fit:contain;\">Снайперский выстрел</button> `;
     }
     shootHtml += `<button id="meleeAttack" onclick="openTargetModal('melee')">⚔️ Рукопашная</button> `;
   }

@@ -437,6 +437,10 @@ const ASSETS = [
     './images/рация.png',
     './images/сиеста1.png',
 
+    // ====== ИКОНКИ КНОПОК СТРЕЛЬБЫ (тактическая карта) ======
+    './images/btn_sniper_aim.png',
+    './images/btn_small_arms.png',
+
     // ====== МЕТКИ СОСТОЯНИЯ ОТРЯДОВ (тактическая карта) ======
     './images/status/ammo_low.png',
     './images/status/ammo_out.png',
