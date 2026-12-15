@@ -229,4 +229,19 @@ ok('лес: велосипеды и мотоциклы верхом не зах�
   assert.match(HTML, /Верхом в лес нельзя — сначала нажмите «🚲 Спешиться»/);
 });
 
-console.log(`${passed}/10 v13.238 checks passed`);
+ok('иконки кнопок стрельбы: прицел — снайперский, пуля — стрелковое/пулемёты', () => {
+  // Обычная кнопка и её disabled-вариант (обычные кавычки в шаблоне).
+  assert.match(HTML, /openTargetModal\('smallArms'\)"><img src="images\/btn_small_arms\.png"[^>]*>Стрелковое \/ Пулемёты<\/button>/,
+    'пуля у «Стрелковое / Пулемёты»');
+  assert.match(HTML, /style="opacity:0\.5;"><img src="images\/btn_small_arms\.png"[^>]*>Стрелковое \/ Пулемёты — недоступно/,
+    'пуля и у недоступной кнопки');
+  // Снайперская кнопка — атрибуты в её фирменном экранировании \".
+  assert.match(HTML, /<img src=\\"images\/btn_sniper_aim\.png\\"[^>]*>Снайперский выстрел<\/button>/,
+    'прицел у «Снайперский выстрел»');
+  // Обе картинки в precache service-worker (офлайн).
+  const sw = read('service-worker.js');
+  assert.match(sw, /\.\/images\/btn_sniper_aim\.png/, 'SW: прицел в precache');
+  assert.match(sw, /\.\/images\/btn_small_arms\.png/, 'SW: пуля в precache');
+});
+
+console.log(`${passed}/11 v13.238 checks passed`);
