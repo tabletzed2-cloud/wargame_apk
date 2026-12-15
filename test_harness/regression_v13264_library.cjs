@@ -189,6 +189,7 @@ test('Библиотека v13.265: размеры иконок оружия —
       fnDexp: libraryWeaponIconPx('Ручной пулемет FN model D-exp'),
       oip: libraryWeaponIconPx('Geweer OIP M.38'),
       vz: libraryWeaponIconPx('Винтовка Vz.24'),
+      star: libraryWeaponIconPx('ПП Star Si-35'),
       zb: libraryWeaponIconPx('Ручной пулемет Zb.26'),
       roks: libraryWeaponIconPx('РОКС-3'),
       schw: libraryWeaponIconPx('Станковый пулемет Schwarzlose M.08/15'),
@@ -199,11 +200,12 @@ test('Библиотека v13.265: размеры иконок оружия —
     };
   `);
   const px = JSON.parse(JSON.stringify(s.evalCtx('px')));
-  // 34 ×1.6=54.4→54 · ×1.5=51 · ×1.8=61.2→61 · ×2.0=68 · ×2.5=85
+  // Раунд 2 (+15%/+20% к текущим): 34×1.15→39 · 61×1.15→70 · 85×1.2→102 ·
+  // 68×1.2→81.6→82 · 61×1.2→73.2→73. Остальное не тронуто.
   assert.deepEqual(px, {
-    fnD: 54, fnDexp: 54, oip: 51, vz: 54, zb: 61, roks: 85,
-    schw: 68, dbt: 68, bohler: 61, hotch: 68, base: 34
-  }, 'значения px по ТЗ');
+    fnD: 54, fnDexp: 54, oip: 51, vz: 54, star: 39, zb: 70, roks: 102,
+    schw: 82, dbt: 82, bohler: 73, hotch: 82, base: 34
+  }, 'значения px по ТЗ (раунд 2)');
   // Статика рендера: индивидуальные px используются, а не фиксированные 34px.
   assert.match(HTML, /libraryWeaponIconPx\(w\.name\)/, 'личное оружие масштабируется по имени');
   assert.match(HTML, /const px = libraryWeaponIconPx\(w\.name\)/, 'расчёты масштабируются по имени');
