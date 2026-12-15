@@ -230,10 +230,11 @@ const root = path.resolve(__dirname, '..');
     assert(/8,8/.test(byId.order_a.text), 'order_a targets hex 8,8');
     assert(/Движение/.test(byId.order_a.text) && /Окопаться/.test(byId.order_a.text), 'order_a has movement + dig-in orders');
     assert(/Отдать приказ/.test(byId.order_a.text), 'order_a has the exact «Отдать приказ» click');
-    // order_b: self-propelled platoon, hex 7,8, dismount, ambush
+    // order_b: self-propelled platoon, hex 7,8, dig-in + ambush
+    // (v13.267 п.4: новая последовательность — движение + окопаться + замаскироваться)
     assert(/7,8/.test(byId.order_b.text), 'order_b targets hex 7,8');
-    assert(/Спешиться/.test(byId.order_b.text), 'order_b has the dismount order');
-    assert(/Выбрать гекс спешивания/.test(byId.order_b.text), 'order_b tells the player to choose the dismount hex');
+    assert(/Окопаться/.test(byId.order_b.text), 'order_b has the dig-in order');
+    assert(/Выбрать гекс на карте/.test(byId.order_b.text), 'order_b tells the player to choose the hex');
     assert(/Засада/.test(byId.order_b.text), 'order_b has the ambush (maskirovanie) order');
     // order_c: recon hexes 5,9 -> 5,10 -> 3,10 -> 2,11
     assert(/5,9/.test(byId.order_c.text) && /5,10/.test(byId.order_c.text) && /3,10/.test(byId.order_c.text) && /2,11/.test(byId.order_c.text), 'order_c lists recon hexes 5,9-5,10-3,10-2,11');

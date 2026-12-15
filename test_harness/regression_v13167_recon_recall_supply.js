@@ -237,7 +237,8 @@ console.log('— п.3: точка отзыва выбирается кликом
 console.log('— п.3/п.8: если обхода нет, актив всё равно возвращается, а не пропадает —');
 {
     const s = reconSandbox(CAR_UNITS, `
-      Object.keys(appData.campaign.opMapGrid).forEach(k => { appData.campaign.opMapGrid[k] = { types: ['forest'] }; });
+      // v13.267 п.7а: лес проходим для БА-разведчика — изоляцию делаем холмом.
+      Object.keys(appData.campaign.opMapGrid).forEach(k => { appData.campaign.opMapGrid[k] = { types: ['hill'] }; });
       appData.campaign.opMapGrid['3,3'] = { types: ['grass'] };
       appData.campaign.opMapGrid['5,3'] = { types: ['grass'] };
       appData.campaign.opMapGrid['6,3'] = { types: ['grass'] };

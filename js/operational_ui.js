@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.266 — offline enemy visibility follows detection rules.
+// ⚡ BUILD-МАРКЕР: v13.267 — offline enemy visibility follows detection rules.
 (function () {
   'use strict';
 
@@ -748,7 +748,7 @@
     if (stage === 'fortifications') {
       const hasDots = c.playerFaction === 'BeVe' && typeof initialFortificationHexCount === 'function' && initialFortificationHexCount() > 0;
       if (hasDots && !(typeof initialFortificationComplete === 'function' && initialFortificationComplete())) {
-        setMapMessage('🪖 Сначала завершите расстановку ДОТов: выберите оперативные гексы и клетки на картах ДОТов.', '#e67e22');
+        setMapMessage('Сначала завершите расстановку ДОТов: выберите оперативные гексы и клетки на картах ДОТов.', '#e67e22');
         try { if (typeof renderInitialFortificationStatus === 'function') renderInitialFortificationStatus(); } catch (e) {}
         renderSetup();
         return;
@@ -866,7 +866,7 @@
     try { if (typeof updateVehiclePanel === 'function') updateVehiclePanel(); } catch (e) {}
     updatePlacementSelectionStyles(); // do not replace the dragged DOM node mid-pointer gesture
     try { if (typeof redrawOperationalMap === 'function') redrawOperationalMap(); } catch (e) {}
-    setMapMessage(`Выбран «${unit.name}». Перетащите карточку на гекс или используйте список «Юнит».`, '#f1c40f');
+    setMapMessage(`Выбран «${unit.name}». Перетащите карточку на гекс или используйте список «Отряды».`, '#f1c40f');
     return true;
   }
 

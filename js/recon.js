@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.266 — разведывательные миссии и приказ «Наблюдение»
+// ⚡ BUILD-МАРКЕР: v13.267 — разведывательные миссии и приказ «Наблюдение»
 // ═══════════════════════════════════════════════════════════════════════
 // ⚡ v13.157: НОВАЯ РАЗВЕДКА (заменяет подсветку радиуса v13.018…v13.099)
 //
@@ -28,8 +28,9 @@ const RECON_ASSET_TYPES = {
     beve_motorcycle_scout: {
         name: 'Мотоциклист-разведчик', faction: 'BeVe', kind: 'motorcycle',
         canRecon: true, icon: 'images/BeVe/разведчик бенилюкс мото1.png',
-        // дорога / трава / кусты / лес; НЕ холм, болото, камни
-        speed: { road: 4, grass: 2, bushes: 2, forest: 1 }
+        // дорога / трава / кусты / лес (лес — темпом пешего разведчика);
+        // НЕ холм, болото, камни
+        speed: { road: 4, grass: 2, bushes: 2, forest: 2, fallen_forest: 2, shelled_forest: 2 }
     },
     beve_motorcycle_messenger: {
         name: 'Мотоциклист-посыльный', faction: 'BeVe', kind: 'motorcycle',
@@ -42,8 +43,9 @@ const RECON_ASSET_TYPES = {
     beve_armored_car: {
         name: 'Бронеавтомобиль Landsverk 183', faction: 'BeVe', kind: 'armored_car',
         canRecon: true, icon: 'images/BeVe/БА Landsverk 183 №1.jpg',
-        // дорога / трава / кусты; НЕ лес, болото, камни, холм
-        speed: { road: 4, grass: 4, bushes: 4 }
+        // дорога / трава / кусты; лес — темпом пешего разведчика;
+        // НЕ болото, камни, холм
+        speed: { road: 4, grass: 4, bushes: 4, forest: 2, fallen_forest: 2, shelled_forest: 2 }
     },
     airf_recon_platoon: {
         name: 'Развед. взвод', faction: 'A.I.R.F.', kind: 'foot',
@@ -552,6 +554,7 @@ function observeInRange(observer, mission, range, opts) {
             if (typeof addOperationalArtilleryNoise === 'function') addOperationalArtilleryNoise(enemy, `recon:${enemy.name}`, 'player');
         } catch (e) {}
     });
+    reconNoteNoise(mission, noise);
     if (found.length && typeof reportFindings === 'function') reportFindings(mission, found, opts);
     return { found, noise, rolls };
 }
@@ -623,6 +626,7 @@ function reportFindings(mission, enemies, opts) {
     opts = opts || {};
     const c = reconCampaign();
     if (!c || !Array.isArray(enemies) || !enemies.length) return 0;
+    const freshDetected = reconNoteDetected(mission, enemies);
     const turn = reconTurnNumber();
     const hq = reconNearestHQ(mission);
     const delay = Number.isFinite(Number(opts.delay)) ? Number(opts.delay) : getReconReportDelay(mission, hq ? hq.distance : 0);
@@ -640,6 +644,7 @@ function reportFindings(mission, enemies, opts) {
                 : 'позиции';
             log(`📡 [${label}]: на ${hex} обнаружено ${enemies.length} отр. Доклад в этом же ходу — враг раскрыт до конца следующего хода.`);
         }
+        if (freshDetected) reconNotifyResults(mission, 'доклад по рации');
     } else {
         enemies.forEach(enemy => scheduleReveal(enemy, turn + delay));
         if (typeof log === 'function') {
@@ -656,6 +661,54 @@ function reportFindings(mission, enemies, opts) {
         });
     }
     return delay;
+}
+
+// ---------- Результаты разведки для игрока (v13.267, п.7) ----------
+// Накапливаем обнаруженные отряды и гексы шума по миссии, чтобы показать
+// итоговое сообщение: по завершению разведки, при возвращении разведчика
+// и при передаче доклада по рации.
+function reconNoteNoise(mission, enemies) {
+    if (!mission || !Array.isArray(enemies) || !enemies.length) return;
+    if (!Array.isArray(mission.resultNoise)) mission.resultNoise = [];
+    enemies.forEach(enemy => {
+        const key = `${Number(enemy.col)},${Number(enemy.row)}`;
+        if (mission.resultNoise.indexOf(key) === -1) mission.resultNoise.push(key);
+    });
+}
+function reconNoteDetected(mission, enemies) {
+    if (!mission || !Array.isArray(enemies) || !enemies.length) return 0;
+    if (!Array.isArray(mission.resultDetected)) mission.resultDetected = [];
+    let added = 0;
+    enemies.forEach(enemy => {
+        const name = String(enemy.name || '');
+        if (!name || mission.resultDetected.some(e => e && e.name === name)) return;
+        mission.resultDetected.push({ name: name, col: Number(enemy.col), row: Number(enemy.row) });
+        added += 1;
+    });
+    return added;
+}
+function reconResultsSummary(mission) {
+    if (!mission) return '';
+    const parts = [];
+    const detected = Array.isArray(mission.resultDetected) ? mission.resultDetected : [];
+    if (detected.length) {
+        parts.push('обнаружены отряды: ' + detected.map(e => `«${e.name}» (${e.col},${e.row})`).join(', '));
+    }
+    const noise = Array.isArray(mission.resultNoise) ? mission.resultNoise : [];
+    if (noise.length) parts.push('шум в гексах ' + noise.join(', '));
+    return parts.join(' · ');
+}
+function reconNotifyResults(mission, context) {
+    const summary = reconResultsSummary(mission);
+    if (!summary) return false;
+    const label = (mission && mission.assetName) || 'разведка';
+    const text = `🔍 Результаты разведки (${context}) — ${label}: ${summary}.`;
+    if (typeof log === 'function') { try { log(text); } catch (e) {} }
+    try {
+        const el = (typeof document !== 'undefined') ? document.getElementById('mapInfo') : null;
+        if (el) { el.textContent = text; el.style.color = '#8fd3ff'; }
+    } catch (e) {}
+    return true;
 }
 
 // ---------- Миссия: актив и его юнит ----------
@@ -820,7 +873,10 @@ function finishReconMission(missionId, status) {
             }
         }
     } else {
-        if (mission.status === 'completed') releaseReconAsset(mission.assetKey);
+        if (mission.status === 'completed') {
+            releaseReconAsset(mission.assetKey);
+            reconNotifyResults(mission, mission.reportMethod === 'return' ? 'возвращение с докладом' : 'завершение разведки');
+        }
         if (mission.unitId !== null && mission.unitId !== undefined) {
             const unit = reconMissionUnit(mission);
             if (unit && mission.squadName) {

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.266 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.267 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ⚡ v13.066: start fortifications are DOT-only (trenches are standard on the
 //    maps), DOTs are placed as real units with their own icons, and every
 //    platoon HQ hex gets an ammo point marker.
@@ -386,7 +386,7 @@ function renderInitialFortificationStatus() {
     const enabled = !!(camp && camp.playerFaction === 'BeVe' && total > 0);
     if (button) {
         button.style.display = enabled ? 'inline-block' : 'none';
-        if (enabled) button.innerHTML = `🪖 Расставить ДОТы (${total})`;
+        if (enabled) button.innerHTML = `Расставить ДОТы (${total})`;
     }
     if (!panel || !camp) return;
     if (!enabled) { panel.style.display = 'none'; return; }
@@ -406,7 +406,7 @@ function renderInitialFortificationStatus() {
     } else if (state.phase === 'select' || camp.opMapMode === 'selectInitialFortificationHexes') {
         // ⚡ v13.092 (п.2): гексы ДОТов заданы стартовыми позициями — игрок
         //    выбирает только клетку на карте гекса, поэтому выбор не нужен
-        text = `🪖 ДОТы стоят на гексах стартовых позиций: ${safeKeys.map(k => `(${k})`).join(', ') || '—'}. Нажмите «🪖 Расставить ДОТы» и укажите на карте каждого гекса клетку для ДОТа.`;
+        text = `ДОТы стоят на гексах стартовых позиций: ${safeKeys.map(k => `(${k})`).join(', ') || '—'}. Нажмите «Расставить ДОТы» и укажите на карте каждого гекса клетку для ДОТа.`;
     } else {
         text = `Перед завершением начальной расстановки укажите на карте каждого гекса клетку для ДОТа: ${safeKeys.map(k => `(${k})`).join(', ') || '—'} (гексы ДОТов — из стартовых позиций в js/data.js, их нельзя менять).`;
     }
@@ -453,7 +453,7 @@ function startInitialFortificationSetup() {
     renderInitialFortificationStatus();
     const mi = document.getElementById('mapInfo');
     if (mi) {
-        mi.innerHTML = `🪖 ДОТы стоят на гексах стартовых позиций: ${keys.map(k => `(${k})`).join(', ')}. ` +
+        mi.innerHTML = `ДОТы стоят на гексах стартовых позиций: ${keys.map(k => `(${k})`).join(', ')}. ` +
             'Открываем карту гекса — укажите на ней клетку для ДОТа.';
         mi.style.color = '#f1c40f';
     }
@@ -1528,7 +1528,7 @@ function hexEditRuleFor(kind) {
     }
     if (kind === 'initialFortification') {
         return {
-            title: '🪖 Расстановка ДОТов',
+            title: 'Расстановка ДОТов',
             hint: 'Выберите ДОТ в списке и кликните по клетке — на этом гексе встанет иконка ДОТа. Кнопка «Готово» откроет следующую карту.',
             allowed: () => true,
             targetType: null,
@@ -1792,7 +1792,7 @@ function showHexEditorBanner() {    let banner = document.getElementById('hexEdi
         const index = Number.isInteger(st.initialSetupIndex) ? st.initialSetupIndex : (setup.nextIndex || 0);
         const active = tool => st.tool === tool ? 'background:#27ae60;' : 'background:#555;';
         const here = Object.keys(dotFixedSquadsForHex(st.hexKey)).length;
-        banner.innerHTML = `<b style="color:#2ecc71;">🪖 Расстановка ДОТов — оперативный гекс (${st.hexKey}), карта ${index + 1}/${total}</b><br>` +
+        banner.innerHTML = `<b style="color:#2ecc71;">Расстановка ДОТов — оперативный гекс (${st.hexKey}), карта ${index + 1}/${total}</b><br>` +
           `<span style="color:#ccc; font-size:.85rem;">${st.rule.hint}</span><br>` +
           `<span style="color:#f1c40f;">ДОТов на этой карте: <b>${here}</b> · всего ДОТов: <b>${initialDotCandidates().length}</b> · Инструмент: <b>${st.tool === 'erase' ? 'ластик' : 'ДОТ'}</b></span> ` +
           initialDotSelector(st) +

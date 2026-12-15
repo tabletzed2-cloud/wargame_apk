@@ -201,8 +201,8 @@ console.log('== v13.164: разведприказы — Hidalgo, развед. �
        s.evalCtx("getReconSpeed('armored_car', 'grass')") === 4 &&
        s.evalCtx("getReconSpeed('armored_car', 'bushes')") === 4,
         'подвижность БА: дорога/трава/кусты 4');
-    ok(s.evalCtx("getReconSpeed('armored_car', 'forest')") === 0,
-        'в лес бронеавтомобиль не разведует (лес недоступен)');
+    ok(s.evalCtx("getReconSpeed('armored_car', 'forest')") === 2,
+        'v13.267: в лес бронеавтомобиль-разведчик идёт пешим темпом (2)');
     // v13.235: слитый отряд машин — один актив целиком (уходит весь отряд).
     ok(s.evalCtx('appData.campaign.reconAssets.beve_armored_car.total') === 2,
         'отдельная машина и слитый отряд машин — по одному активу',

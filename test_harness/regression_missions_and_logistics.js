@@ -15,14 +15,14 @@ function isHexInPlayableArea(s,col,row) { return col>=0 && row>=0 && col<8 && ro
 function operationalHexHasActiveBattle(col,row) { return (appData.campaign.battleKeys||[]).includes(col+','+row); }
 appData.campaign.opMapGrid = {};
 for(let col=0;col<8;col++) for(let row=0;row<8;row++) appData.campaign.opMapGrid[col+','+row]={types:['grass']};
-appData.campaign.opMapGrid['1,1']={types:['forest']};
+appData.campaign.opMapGrid['1,1']={types:['hill']};  // v13.267: лес теперь проходим (п.7а) — непроходимый гекс = холм
 appData.campaign.opUnits=[{name:'Landsverk test',type:'armored_vehicle_platoon',col:0,row:1,squads:[{name:'Экипаж',fighters:[{hp:3}]}]}];
 appData.campaign.reconMissions=[];
 `);
 s.run(recon);
 let route = s.evalCtx("reconPlanRoute('armored_car',{col:0,row:1},[{col:3,row:1,observe:false},{col:4,row:2,observe:true}])");
 assert(route && route.length > 2);
-assert(!route.some(p => p.col === 1 && p.row === 1), 'route avoids impassable forest');
+assert(!route.some(p => p.col === 1 && p.row === 1), 'route avoids impassable hill');
 assert.equal(route.filter(p => p.observe).length, 1, 'transit point is not an observation point');
 let current = { col: 0, row: 1 };
 for (const hex of route) {

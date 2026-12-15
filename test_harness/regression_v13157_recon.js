@@ -99,20 +99,20 @@ console.log('== v13.157: разведка, время кампании, мино
     ok(s.evalCtx('RECON_ASSET_TYPES.airf_recon_platoon.canRecon') === true, 'п.2: развед.взвод A.I.R.F. — разведывательный актив');
     ok(s.evalCtx("getReconSpeed('motorcycle', 'road')") === 4 &&
        s.evalCtx("getReconSpeed('motorcycle', 'grass')") === 2 &&
-       s.evalCtx("getReconSpeed('motorcycle', 'forest')") === 1,
-       'п.2: мотоцикл — 4 дорога / 2 трава-кусты / 1 лес');
+       s.evalCtx("getReconSpeed('motorcycle', 'forest')") === 2,
+       'п.2 (v13.267): мотоцикл — 4 дорога / 2 трава-кусты / лес пешим темпом 2');
     // ⚡ v13.164: бронеавтомобилю BeVe снова можно отдать приказ на разведку
     ok(s.evalCtx('RECON_ASSET_TYPES.beve_armored_car.canRecon') === true,
        'п.2 (v13.164): у бронеавтомобиля BeVe снова есть разведывательная миссия');
     ok(s.evalCtx("getReconSpeed('armored_car', 'road')") === 4 &&
        s.evalCtx("getReconSpeed('armored_car', 'bushes')") === 4 &&
-       s.evalCtx("getReconSpeed('armored_car', 'forest')") === 0,
-       'п.2: бронеавтомобиль — 4 дорога/трава/кусты, лес недоступен');
+       s.evalCtx("getReconSpeed('armored_car', 'forest')") === 2,
+       'п.2 (v13.267): бронеавтомобиль — 4 дорога/трава/кусты, лес пешим темпом 2');
     ok(s.evalCtx("getReconSpeed('light_car', 'grass')") === 4 &&
        s.evalCtx("getReconSpeed('light_car', 'forest')") === 0,
        'п.2: Hidalgo — 4 трава, лес недоступен');
     ok(s.evalCtx("canReconMoveTo('motorcycle', {col:4,row:5}, {col:5,row:6})") === true,
-       'п.10.2: мотоцикл может заехать в лес (скорость 1)');
+       'п.10.2: мотоцикл может заехать в лес (скорость 2 — пеший темп)');
     ok(s.evalCtx("canReconMoveTo('motorcycle', {col:4,row:5}, {col:7,row:6})") === false,
        'п.2: мотоцикл НЕ заезжает на холм');
     ok(s.evalCtx("canReconMoveTo('light_car', {col:4,row:5}, {col:6,row:6})") === false,
