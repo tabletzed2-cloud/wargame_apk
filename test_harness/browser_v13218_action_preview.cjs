@@ -79,7 +79,9 @@ const root = path.resolve(__dirname, '..');
       const target = page.locator('#battleMapActionPanel button[onclick="mapPreviewTarget(0)"]');
       await target.click();
       assert(await page.locator('#attackPreviewDialog').isVisible());
-      assert.equal(await page.locator('#attackPreviewDialog img, #battleMapActionPanel b img').count(),0,'target names remain text, not injected markup');
+      // v13.266: легитимные картинки-эмблемы действий (btn_*.png) не считаем —
+    //    страж следит именно за внедрённой разметкой из имени цели.
+    assert.equal(await page.locator('#attackPreviewDialog img:not([src^="images/btn_"]), #battleMapActionPanel b img:not([src^="images/btn_"])').count(),0,'target names remain text, not injected markup');
       assert.equal(await page.evaluate(() => window.previewXSS || 0),0);
       assert.match(await page.locator('#attackPreviewDialog').innerText(), /Стоимость: 1 ОД/);
       const rect = await page.locator('#attackPreviewDialog').boundingBox();

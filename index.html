@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.265 — операция</title>
+  <title>Боевой модуль v13.266 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -23,7 +23,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.265</h1>
+    <h1>⚔️ Боевой модуль v13.266</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -43,7 +43,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.265</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.266</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -117,7 +117,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.265 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.266 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -304,6 +304,9 @@
     <option>Загрузка списка...</option>
   </select>
   <button onclick="loadMapFromRepo()">📥 Загрузить</button>
+  <!-- ⚡ v13.266 (п.3): миникарта выбранной карты — игрок видит ландшафт до загрузки. -->
+  <canvas id="repoMapMiniPreview" width="240" height="160" style="display:block; margin-top:8px; background:#141b22; border:1px solid #555; border-radius:6px;"></canvas>
+  <div id="repoMapMiniCaption" style="color:#999; font-size:.78rem; margin-top:4px;">Миникарта: выберите карту из списка</div>
 </div>
 
     <div id="mapContainer" style="position:relative; width:100%; height:70vh; border:1px solid #444; border-radius:8px; overflow:auto; background:#2c3e50;">
@@ -785,7 +788,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.265';
+var APP_VERSION = 'v13.266';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -35557,6 +35560,9 @@ async function loadMapIndex() {
           `</optgroup>`;
       }
     } catch (e2) { console.warn('Список карт гексов недоступен:', e2); }
+    // ⚡ v13.266 (п.3): миникарта выбранной карты — обновляется при смене пункта.
+    sel.onchange = function () { try { updateRepoMapMiniPreview(); } catch (e3) { console.warn('repoMapMiniPreview:', e3 && e3.message); } };
+    try { updateRepoMapMiniPreview(); } catch (e3) { console.warn('repoMapMiniPreview:', e3 && e3.message); }
   } catch (e) {
     console.error('Ошибка загрузки списка карт:', e);
     const sel = document.getElementById('repoMapSelect');
@@ -35632,6 +35638,104 @@ async function loadMapFromRepo() {
   } catch (e) {
     console.error('Ошибка загрузки карты:', e);
     alert('Ошибка загрузки карты: ' + e.message);
+  }
+}
+
+// ⚡ v13.266 (п.3): МИНИКАРТА ВЫБИРАЕМОЙ КАРТЫ в списке репозитория.
+//    Ландшафт (цвета местности TERRAIN_DATA), уровни высот светлее, точки
+//    своих/вражеских отрядов. Кэш: один fetch на выбранный файл.
+let __repoMapPreviewCache = { file: null, grid: null };
+function drawRepoMapMiniPreview(canvas, grid) {
+  if (!canvas || typeof canvas.getContext !== 'function' || !grid) return null;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.fillStyle = '#141b22';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const keys = Object.keys(grid);
+  let minC = Infinity, maxC = -Infinity, minR = Infinity, maxR = -Infinity;
+  keys.forEach(k => {
+    const parts = String(k).split(',');
+    const c = Number(parts[0]), r = Number(parts[1]);
+    if (!Number.isFinite(c) || !Number.isFinite(r)) return;
+    minC = Math.min(minC, c); maxC = Math.max(maxC, c);
+    minR = Math.min(minR, r); maxR = Math.max(maxR, r);
+  });
+  if (!Number.isFinite(minC)) return null;
+  const cols = maxC - minC + 1, rows = maxR - minR + 1;
+  const pad = 6;
+  const availW = canvas.width - 2 * pad, availH = canvas.height - 2 * pad;
+  const sqrt3 = Math.sqrt(3);
+  const size = Math.max(1.5, Math.min(availW / (sqrt3 * (cols + 0.5)), availH / (2 + 1.5 * (rows - 1))));
+  const hexW = sqrt3 * size;
+  const gridW = hexW * cols + hexW / 2;
+  const gridH = 2 * size + 1.5 * size * (rows - 1);
+  const offX = pad + (availW - gridW) / 2 + hexW / 2;
+  const offY = pad + (availH - gridH) / 2 + size;
+  const terrain = (typeof TERRAIN_DATA !== 'undefined' && TERRAIN_DATA) ? TERRAIN_DATA : {};
+  keys.forEach(k => {
+    const parts = String(k).split(',');
+    const c = Number(parts[0]), r = Number(parts[1]);
+    if (!Number.isFinite(c) || !Number.isFinite(r)) return;
+    const cell = grid[k] || {};
+    const cx = offX + (c - minC) * hexW + ((r - minR) % 2 ? hexW / 2 : 0);
+    const cy = offY + (r - minR) * 1.5 * size;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = Math.PI / 180 * (60 * i - 90);
+      const x = cx + size * Math.cos(a), y = cy + size * Math.sin(a);
+      if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    }
+    ctx.closePath();
+    const t = terrain[cell.type];
+    ctx.fillStyle = (t && t.color) || '#555';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.35)';
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+    const level = Number(cell.level) || 0;
+    if (level > 0) {
+      ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.35, 0.08 * level) + ')';
+      ctx.fill();
+    }
+    if ((cell.enemySquadIds || []).length) ctx.fillStyle = '#e74c3c';
+    else if ((cell.squadIds || []).length) ctx.fillStyle = '#3498db';
+    else return;
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(1.5, size * 0.3), 0, Math.PI * 2);
+    ctx.fill();
+  });
+  return { cols, rows };
+}
+async function updateRepoMapMiniPreview() {
+  const sel = document.getElementById('repoMapSelect');
+  const canvas = document.getElementById('repoMapMiniPreview');
+  const caption = document.getElementById('repoMapMiniCaption');
+  if (!sel || !canvas) return;
+  const file = String(sel.value || '');
+  const opt = sel.options[sel.selectedIndex];
+  const name = opt ? String(opt.text || '') : '';
+  try {
+    const ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+    if (ctx) { ctx.fillStyle = '#141b22'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+    if (!/\.json$/i.test(file)) {
+      if (caption) caption.textContent = 'Миникарта: выберите карту из списка';
+      return;
+    }
+    let grid = __repoMapPreviewCache.file === file ? __repoMapPreviewCache.grid : null;
+    if (!grid) {
+      const response = await fetch(file, { cache: 'no-cache' });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const mapData = await response.json();
+      grid = mapData.grid || (mapData.currentMap && mapData.currentMap.grid) || null;
+      if (!grid || !Object.keys(grid).length) throw new Error('нет сетки');
+      __repoMapPreviewCache = { file, grid };
+    }
+    const dims = drawRepoMapMiniPreview(canvas, grid);
+    if (caption) caption.textContent = dims
+      ? `Миникарта «${name}» · ${dims.cols}×${dims.rows} гексов`
+      : 'Миникарта для этой карты недоступна';
+  } catch (e) {
+    if (caption) caption.textContent = 'Миникарта для этой карты недоступна';
   }
 }
 
@@ -54473,7 +54577,8 @@ const LIBRARY_WEAPON_ICON_PX = {
     'Станковый пулемет Schwarzlose M.08/15': 82,  // +20% к 68 (было +100%)
     'Минометный расчёт 50мм DBT': 82,             // +20% к 68 (было +100%)
     'Расчёт ПТО Bohler M37': 73,                  // +20% к 61 (было +80%)
-    'Станковый пулемет Hotchkiss Mle 1914': 82    // +20% к 68 (было +100%)
+    'Станковый пулемет Hotchkiss Mle 1914': 82,   // +20% к 68 (было +100%)
+    'Ампуломёт АМ-1': 68                          // +100% к базе 34 (п.4)
 };
 function libraryWeaponIconPx(name) {
     return LIBRARY_WEAPON_ICON_PX[name] || 34;

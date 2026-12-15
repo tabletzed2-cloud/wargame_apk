@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.265
+// ⚡ BUILD-МАРКЕР: v13.266
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -69,19 +69,19 @@ var MAP_ACTION_DEFS = [
     {id:'panzerblinde', label:'💥 Ослепляющая граната', targets:'vehicle', maxDist:1, show:s => !s.armor && Number(s.panzerblindeCharges)>0},
     {id:'thermite', aiOnly:true, label:'🧨 Термитный заряд', targets:'any', maxDist:1, show:s => Number(s.thermiteCharges)>0},
     {id:'flamethrower', aiOnly:true, label:'🔥 Огнемёт РОКС', targets:'infantry', maxDist:1, show:s => !!(s.effects && s.effects.flamethrower && s.effects.flamethrower.charges>0)},
-    { id: 'smallArms',       label: '🔫 Стрелковое / пулемёты', targets: 'infantry',      small: true,
+    { id: 'smallArms',       label: '🔫 Стрелковое / пулемёты', targets: 'infantry',      small: true, icon: 'images/btn_small_arms.png',
       // ⚡ v13.137 (п.3): без патронов кнопка стрельбы недоступна.
       show: s => !(s.name || '').includes('ДОТ') && (s.ammoSmall || 0) > 0 },
     { id: 'ordnance',        label: '💥 Орудия / миномёты',     targets: 'any',
       show: s => mapActionHasCrewType(s, ['at_gun', 'mortar', 'tank_gun']) },
     { id: 'vehicle',         label: '🚀 ПТО по технике',        targets: 'vehicle',
       show: s => mapActionHasCrewType(s, ['at_gun', 'tank_gun']) },
-    { id: 'sniper',          label: '🎯 Снайперский выстрел',   targets: 'infantry', small: true,
+    { id: 'sniper',          label: '🎯 Снайперский выстрел',   targets: 'infantry', small: true, icon: 'images/btn_sniper_aim.png',
       // ⚡ v13.137 (п.3): снайперский выстрел без патронов тоже недоступен.
       show: s => mapActionHasSniper(s) && (s.ammoSmall || 0) > 0 },
     // ⚡ v13.238: снайпер по технике — только прицельно в мехвода, 5 % (d20 = 20).
     //    Кнопка видна, лишь когда на карте обнаружена вражеская машина.
-    { id: 'sniperDriver',    label: '🎯 Снайпер: по мехводу',   targets: 'vehicle', small: true,
+    { id: 'sniperDriver',    label: '🎯 Снайпер: по мехводу',   targets: 'vehicle', small: true, icon: 'images/btn_sniper_aim.png',
       show: s => mapActionHasSniper(s) && (s.ammoSmall || 0) > 0 },
     { id: 'suppressiveFire', label: '💫 Подавить (2,5 ОД)',     targets: 'infantry', small: true,
       show: s => !s.armor && !(s.name || '').includes('ДОТ') && (s.ammoSmall || 0) > 0 },
@@ -279,6 +279,22 @@ function mapActionFormatActionLabel(def, squad) {
         }
     }
     return def.label;
+}
+
+// ⚡ v13.266 (п.1): подпись действия с картинкой-эмблемой вместо emoji.
+//    def.label с emoji остаётся для логов и статусов (текст); в HTML-местах
+//    (панель действий, меню выбора цели, окно «Перед атакой») показываем
+//    приложенную картинку (images/btn_*.png) и текст без ведущего emoji.
+function mapActionEmblemText(label) {
+    return String(label == null ? '' : label)
+        .replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{2049}\u{203C}]\s*/u, '');
+}
+function mapActionLabelHtml(def, squad) {
+    if (!def) return '';
+    const base = typeof mapActionFormatActionLabel === 'function' ? mapActionFormatActionLabel(def, squad) : String(def.label || '');
+    if (!def.icon || base !== def.label) return base; // замена гранаты (готовый HTML) либо иконки нет
+    const esc = v => String(v == null ? '' : v).replace(/[&<>\"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    return `<img src="${esc(def.icon)}" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;object-fit:contain;">${esc(mapActionEmblemText(def.label))}`;
 }
 
 // Текущий выбранный на карте отряд (индекс в appData.squads) или -1
@@ -802,14 +818,14 @@ function renderMapActionPanel() {
             // ⚡ v13.238: «ПТО по технике» — долгое нажатие / правый клик открывает меню прицела.
             const aimAttrs = def.id === 'vehicle' && !reason ? mapAimButtonAttrs({ kind: 'vehicle' }) : '';
             const clickCall = def.id === 'vehicle' ? `if(mapAimClickSuppressed())return;mapAction('${def.id}')` : `mapAction('${def.id}')`;
-            html += `<button onclick="${clickCall}" ${aimAttrs} ${reason ? 'disabled' : ''}>${mapActionFormatActionLabel(def, squad)}${cost!=null ? (cost===0 ? ' · без ОД' : ` · ${fmtAp(cost)} ОД`) : ''}${reason ? ` — ${esc(reason)}` : ''}</button>`;
+            html += `<button onclick="${clickCall}" ${aimAttrs} ${reason ? 'disabled' : ''}>${mapActionLabelHtml(def, squad)}${cost!=null ? (cost===0 ? ' · без ОД' : ` · ${fmtAp(cost)} ОД`) : ''}${reason ? ` — ${esc(reason)}` : ''}</button>`;
         });
         // ⚡ v13.225: при пустом магазине кнопка стрельбы не исчезает молча —
         //    игрок видит причину и следующий шаг.
         if (!squad.armor && !squad.isVehicle && !(squad.name || '').includes('ДОТ') && (squad.fighters || []).length &&
             !(Number(squad.ammoSmall) > 0) &&
             (Number(squad.ammoSmallFull) > 0 || (typeof infantryAmmoEligible === 'function' && infantryAmmoEligible(squad)))) {
-            html += `<button disabled title="Патроны кончились: отправьте бойца за боеприпасами">🔫 Стрелковое — нет патронов (📦 за боеприпасами)</button>`;
+            html += `<button disabled title="Патроны кончились: отправьте бойца за боеприпасами"><img src="images/btn_small_arms.png" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;object-fit:contain;">Стрелковое — нет патронов (📦 за боеприпасами)</button>`;
         }
         const utilityAllowed = typeof tacticalActionAllowed !== 'function' || tacticalActionAllowed(squad, 'utility', true);
         const utilityDisabled = (ap < 2 || routed || !pos || phaseLocked || meleeEngaged || !utilityAllowed) ? 'disabled' : '';
@@ -1231,7 +1247,18 @@ function mapShowTargetFirstMenu(idx, hexKey, clientX, clientY) {
         const b = document.createElement('button');
         b.type = 'button'; b.dataset.mapQuickAction = 'attack:' + opt.def.id; b.disabled = !opt.ok;
         b.style.cssText = `width:100%; padding:7px 9px; text-align:left; border:1px solid #52616b; border-radius:6px; background:${opt.ok ? '#263743' : '#444'}; color:#f2f4f5; opacity:${opt.ok ? '1' : '.58'};`;
-        b.textContent = (typeof mapActionFormatActionLabel === 'function' ? mapActionFormatActionLabel(opt.def, squad) : opt.def.label) + (opt.ok ? '' : ' — ' + opt.reason);
+        // ⚡ v13.266 (п.1): эмблема действия — картинка; пункт меню по-прежнему
+        //    строится только текстовыми узлами и узлом img (без вставки разметки).
+        const labelText = (typeof mapActionFormatActionLabel === 'function' ? mapActionFormatActionLabel(opt.def, squad) : opt.def.label);
+        if (opt.def.icon && labelText === opt.def.label && typeof document !== 'undefined') {
+            const emblem = document.createElement('img');
+            emblem.src = opt.def.icon; emblem.alt = '';
+            emblem.style.cssText = 'width:20px;height:20px;vertical-align:middle;margin-right:4px;object-fit:contain;';
+            b.appendChild(emblem);
+            b.appendChild(document.createTextNode((typeof mapActionEmblemText === 'function' ? mapActionEmblemText(opt.def.label) : opt.def.label) + (opt.ok ? '' : ' — ' + opt.reason)));
+        } else {
+            b.textContent = labelText + (opt.ok ? '' : ' — ' + opt.reason);
+        }
         b.addEventListener('click', () => {
             if (b.disabled) return;
             mapCloseQuickActionMenu();
