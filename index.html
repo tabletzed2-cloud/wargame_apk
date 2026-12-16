@@ -16,6 +16,10 @@
 
 </head>
 <body>
+<!-- ⚡ v13.267 (фаза5): экран загрузки — декоративный (клик проходит сквозь),
+     сам гаснет через CSS и удаляется из DOM, чтобы не мешать тестам. -->
+<div id="bootSplash" aria-hidden="true"><div class="boot-splash-box"><span class="boot-splash-title">Wargame</span><span class="boot-splash-sub">Tactical Command</span></div></div>
+<script>try{var __bs=document.getElementById('bootSplash');if(__bs)__bs.addEventListener('animationend',function(){__bs.remove();});}catch(e){}</script>
 <div id="toastContainer" aria-live="polite" aria-atomic="true"></div>
 
    <!-- Главное меню -->
@@ -43,7 +47,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#c77f35;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.266</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.266</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
