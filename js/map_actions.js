@@ -2191,12 +2191,13 @@ function reportAttackOutcome(kind, data) {
             const d = data || {};
             const dmg = Math.round(Number(d.damage ?? d.dmg ?? 0));
             const kills = Math.round(Number(d.kills ?? d.killed ?? 0));
-            const hits = Math.round(Number(d.hits ?? 0));
+            const hits = Math.round(Number(d.hits ?? d.vehicleHits ?? 0));
             let label = '';
             if (dmg > 0) label = '-' + dmg;           // урон
             else if (kills > 0) label = 'x' + kills;  // убито
             else if (hits > 0) label = '+' + hits;    // попадания (без явного урона)
             spawnTacticalCombatFx(shooter, enemy, {
+                kind: String(kind || ''),
                 side: shooterSide === 'enemy' ? 'enemy' : 'player',
                 label: label,
                 tone: label ? 'hit' : 'miss'
