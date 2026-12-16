@@ -86,9 +86,11 @@ var MAP_ACTION_DEFS = [
     { id: 'suppressiveFire', label: '💫 Подавить (2,5 ОД)',     targets: 'infantry', small: true,
       show: s => !s.armor && !(s.name || '').includes('ДОТ') && (s.ammoSmall || 0) > 0 },
     { id: 'grenades',        label: '💣 Гранаты (до 1 гекса)', targets: 'infantry', maxDist: 1,
+      icon: 'images/btn_grenades.png',
       show: s => !s.armor },
     // ⚡ v13.238: связка по ДОТу — 10 гранат, 60 % (d10 5+), игрок выбирает амбразуру или дверь.
     { id: 'satchel',         label: '🧨 Связка гранат (техника рядом)', targets: 'vehicle', maxDist: 1, dotOk: true,
+      icon: 'images/btn_satchel.png',
       show: s => !s.armor },
     // ⚡ v13.227: бутылка с зажигательной смесью (карта «Коктейль Молотова») — с карты и для ИИ.
     { id: 'molotovThrow',    label: '🍾 Бутылка КС (техника до 2 гексов)', targets: 'vehicle', maxDist: 2,
