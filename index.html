@@ -32519,7 +32519,7 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
         else ctx.lineTo(xi, yi);
       }
       ctx.closePath();
-      ctx.fillStyle = '#4CAF50';
+      ctx.fillStyle = '#5f9e4a'; // ⚡ v13.267: полевой зелёный подсветки достижимости
       ctx.fill();
     }
   }
@@ -32995,13 +32995,15 @@ if (img && img.complete) {
   ctx.rotate(angle);
   ctx.drawImage(img, -size, -size, size * 2, size * 2);
   ctx.restore();
-  ctx.strokeStyle = '#fff';
+  // ⚡ v13.267 (визуал, фаза3): тёплая полупрозрачная сетка вместо холодного
+  //    белого — гексы читаются на любой местности и не спорят с полевой гаммой.
+  ctx.strokeStyle = 'rgba(232,228,217,0.34)';
   ctx.lineWidth = Math.max(1.5, size * 0.03);
   ctx.stroke();
 } else {
   ctx.fillStyle = tData.color;
   ctx.fill();
-  ctx.strokeStyle = '#fff';
+  ctx.strokeStyle = 'rgba(232,228,217,0.34)';
   ctx.lineWidth = Math.max(1.5, size * 0.03);
   ctx.stroke();
   ctx.font = (size * 0.4) + 'px Arial';
@@ -33012,7 +33014,7 @@ if (img && img.complete) {
 // Затемняем неразведанные тактические клетки (перед отрисовкой юнитов/меток).
 if (typeof tacticalVisibleHexes !== 'undefined' && tacticalVisibleHexes && !tacticalVisibleHexes.has(String(hexKey))) {
   ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,0.40)';
+  ctx.fillStyle = 'rgba(14,16,10,0.46)'; // ⚡ v13.267: тёплый туман вместо чистого чёрного
   ctx.fill();
   ctx.restore();
 }
