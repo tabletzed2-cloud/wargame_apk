@@ -70,7 +70,7 @@ run("appData.campaign={currentTurn:1,opUnits:[{detected:false}],enemyOpUnits:[]}
 assert.equal(run("operationalAIReconPreparation(appData.campaign,'BeVe',[scout]).mode"),'recon_prepare');
 // Guards: movement hooks remain on both live movement paths, supply runs by
 // completed side, and AI uses the shared recon/supply instead of dead code.
-assert.match(HTML,/processTacticalAmmoRunners\(completedSide\)/);
+assert.match(sliceFunction(HTML,'nextTurn'),/processTacticalAmmoRunners\(completedSide\)/);
 assert.match(HTML,/tacticalMovementContactChecks\(squad\)/);
 assert.match(src('js/tactical_ai.js'),/tacticalMovementContactChecks\(squad\)/);
 assert.match(src('js/tactical_ai.js'),/tacticalAISupplyAction\(squad,index\)/);

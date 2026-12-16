@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert/strict');
+const { sliceFunction, SRC } = require('./extract');
 const ROOT = path.join(__dirname, '..');
 const HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const MA = fs.readFileSync(path.join(ROOT, 'js/map_actions.js'), 'utf8');
@@ -16,9 +17,9 @@ test('btr link', ()=>assert.match(HTML,/function tacticalLinkInitialBtrPassenger
 test('melee resolver', ()=>assert.match(HTML,/function meleeAttack\(fromResolver\)/));
 test('pto auto', ()=>assert.match(HTML,/hitTarget = tacMoved/));
 test('stealth pace', ()=>assert.match(HTML,/function setTacticalMovePace/));
-test('turn text', ()=>assert.match(HTML,/СЕЙЧАС ВАШ ХОД/));
+test('turn text', ()=>assert.match(SRC,/СЕЙЧАС ВАШ ХОД/));
 test('fog', ()=>assert.match(HTML,/!enemy\.detected && !enemy\.isDestroyed/));
-test('clock', ()=>assert.match(HTML,/advanceTacticalClock\(2[,)]/)); // v13.235: появился второй аргумент
+test('clock', ()=>assert.match(sliceFunction(HTML,'nextTurn'),/advanceTacticalClock\(2[,)]/)); // v13.235: появился второй аргумент; вызов — в nextTurn (вынесен в js/tactical_run.js)
 test('campaign btn', ()=>assert.match(HTML,/btnReturnToCampaign/));
 test('multi hex', ()=>assert.match(MA,/pendingTargetHex/));
 test('opp finish', ()=>assert.match(OB,/Нажмите «✅ Завершить бой»/));

@@ -8,7 +8,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const {ROOT, HTML, sliceFunction} = require('./extract');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
-const TAI = read('js/tactical_ai.js');
+const TAI = read('js/tactical_engine.js') + '\n' + read('js/tactical_ai.js');
 const placementJs = read('js/placement.js');
 let passed = 0;
 function ok(name, fn) { fn(); passed++; console.log('PASS', name); }

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const source = fs.readFileSync(path.join(__dirname, '..', 'js', 'tactical_ai.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '..', 'js', 'tactical_engine.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '..', 'js', 'tactical_ai.js'), 'utf8');
 
 function unit(name, coords, extra = {}) {
   return { name, hexPos: coords, detected: true, tacticalAP: 2, ammoSmall: 0,

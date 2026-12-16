@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { HTML, sliceFunction, sliceConst, ROOT } = require('./extract.js');
+const { HTML, SRC, sliceFunction, sliceConst, ROOT } = require('./extract.js');
 
 const PLACEMENT = fs.readFileSync(ROOT + '/js/placement.js', 'utf8');
 const HEXMAPS = fs.readFileSync(ROOT + '/js/hexmaps.js', 'utf8');
@@ -372,7 +372,7 @@ function makeGrid(ctx, size = 7, type = 'grass') {
 }
 
 // ───────────────────────── п.5: гекс боя в шапке ─────────────────────────
-ok(/гекс \(\$\{battleHexKey\}\)/.test(HTML) && /battleHexKey = battle && battle\.hexKey/.test(HTML),
+ok(/гекс \(\$\{battleHexKey\}\)/.test(SRC) && /battleHexKey = battle && battle\.hexKey/.test(SRC),
   'п.5: updateTacticalRoundUI показывает оперативный гекс боя');
 
 // ───────────────────────── п.14: иконки расчётов ─────────────────────────

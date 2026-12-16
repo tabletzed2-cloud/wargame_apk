@@ -171,7 +171,7 @@ function tacticalContext() {
   };
   ctx.window = ctx;
   vm.createContext(ctx);
-  const src = read('js/tactical_ai.js');
+  const src = read('js/tactical_engine.js') + '\n' + read('js/tactical_ai.js');
   // Внутренние функции модуля живут в замыкании: подтягиваем выборочно.
   const expose = ['squadRole', 'squadStrength', 'squadMoraleRatio', 'aiLocalBalance', 'chooseDoctrine',
     'threatenedEnoughForHarassHold', 'deployAssaultSmoke', 'position', 'alive', 'targetVisible'];

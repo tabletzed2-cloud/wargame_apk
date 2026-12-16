@@ -10,9 +10,9 @@ const fs = require('fs');
 const path = require('path');
 const assert = require('assert/strict');
 const vm = require('vm');
-const { sliceFunction, sliceConst, HTML, ROOT } = require('./extract');
+const { sliceFunction, sliceConst, HTML, SRC, ROOT } = require('./extract');
 const MAP_ACTIONS = fs.readFileSync(path.join(ROOT, 'js/map_actions.js'), 'utf8');
-const TACTICAL_AI = fs.readFileSync(path.join(ROOT, 'js/tactical_ai.js'), 'utf8');
+const TACTICAL_AI = fs.readFileSync(path.join(ROOT, 'js/tactical_engine.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT, 'js/tactical_ai.js'), 'utf8');
 const OPERATIONAL_AI = fs.readFileSync(path.join(ROOT, 'js/operational_ai.js'), 'utf8');
 const RECON = fs.readFileSync(path.join(ROOT, 'js/recon.js'), 'utf8');
 
@@ -91,7 +91,7 @@ test('п.6: отступление в гекс с боем разрешено и
   const modal = sliceFunction(HTML, 'openRetreatZoneChoice');
   assert.match(modal, /вступите как подкрепление/);
   assert.doesNotMatch(modal, /btn\.disabled = battleBlocks/, 'кнопка зоны с боем активна');
-  assert.match(HTML, /retreatBattle && enemiesAtRetreat\.length && typeof startTacticalBattle === 'function'/, 'вход отступивших в бой на гексе');
+  assert.match(SRC, /retreatBattle && enemiesAtRetreat\.length && typeof startTacticalBattle === 'function'/, 'вход отступивших в бой на гексе');
 });
 
 // ── п.7: настройка одиночного боя ──

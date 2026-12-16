@@ -91,4 +91,24 @@ load(ai,['operationalAICardEligible','operationalAIEnsureEnemyCards']);
 run("appData.campaign.enemyOpUnits=[{name:'Сапёрный взвод',type:'engineer_platoon',squads:[{name:'Сапёрное отделение',fighters:[{hp:5}]}]}];operationalAIEnsureEnemyCards();");
 assert.deepEqual(applied,['Термитный заряд','Ранцевый огнемёт РОКС-3','Двойной БК']);
 run('operationalAIEnsureEnemyCards()');assert.equal(applied.length,3);
+// ⚡ v13.267 (замечание не-2): подсветка зоны наведения и вскрытие цели в ней.
+run("appData.squads=[tank];appData.map.selectedMoveSquadIdx=0;appData.map.enemySquads=[];appData.map.reconRevealedHexes=[];");
+let overlayZones=run('tacticalAimOverlayZones()');
+assert.equal(overlayZones.length,1,'aimed vehicle gets an overlay zone');
+assert.equal(overlayZones[0].keys.length,7,'day overlay = aim hex + 6 neighbours');
+assert.deepEqual(plain(overlayZones[0].keys),plain(run("tacticalAimZoneKeys(tank,tank.pos.key,false,appData.map.grid,20)")),'overlay mirrors tacticalAimZoneKeys exactly');
+assert.equal(overlayZones[0].selected,true,'the aimed vehicle is the selected one');
+run("tank.vehicleAim.fromKey='4,10';");
+assert.equal(run('tacticalAimOverlayZones().length'),0,'stale aim (moved since) is not highlighted');
+run("tank.vehicleAim.fromKey='5,10';");
+// Вскрытие: враг ВНУТРИ зоны обнаруживается, вне зоны — нет.
+run("getBattleSquadHex=(grid,index)=>{const e=appData.map.enemySquads[index];return e?{key:e.key}:null;};");
+run("appData.map.enemySquads=[{key:'10,10',fighters:[{hp:3}]},{key:'2,2',fighters:[{hp:3}]}];");
+// Ранние тесты засорили сетку рельефом — для проверки самой логики зоны
+// переключаем видимость на «чистую» (дым и ЛОС не должны её резать).
+run("tacticalHasLineOfSight=()=>true;tacticalSmokeBlocksSight=()=>false;");
+assert.deepEqual(plain(run('tacticalRevealVehicleAimZone(tank)')),[0],'enemy inside the aim zone is revealed');
+assert.equal(run('appData.map.enemySquads[0].detected'),true,'revealed enemy is marked detected');
+assert.equal(run('appData.map.enemySquads[1].detected'),undefined,'enemy outside the zone stays hidden');
+assert.ok((run('appData.map.reconRevealedHexes')||[]).some(i=>i&&i.key==='10,10'),'aim hex is registered as recon-revealed');
 console.log('PASS v13.201: meeting AI initiative and three prioritized, idempotent engineer card applications.');

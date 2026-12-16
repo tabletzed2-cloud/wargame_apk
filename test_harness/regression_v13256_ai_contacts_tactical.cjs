@@ -20,7 +20,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { ROOT } = require('./extract');
 
-const TACTICAL_AI = fs.readFileSync(path.join(ROOT, 'js', 'tactical_ai.js'), 'utf8');
+const TACTICAL_AI = fs.readFileSync(path.join(ROOT, 'js', 'tactical_engine.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT, 'js', 'tactical_ai.js'), 'utf8');
 const TACTICAL_RULES = fs.readFileSync(path.join(ROOT, 'js', 'tactical_rules.js'), 'utf8');
 const PLAYTEST_RULES = fs.readFileSync(path.join(ROOT, 'js', 'playtest_rules.js'), 'utf8');
 

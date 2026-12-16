@@ -17,7 +17,7 @@ assert.equal(run('repairSavedPenetrationTables(save,defaults)'),0,'migration is 
 assert.equal(run('tacticalPenetrationDistanceKnown(guns[0],31)'),false,'no invented extrapolation');
 assert.equal(run('tacticalPenetrationDistanceKnown({penetration:{1:0}},1)'),true,'0mm is data, not missing');
 assert.equal(run('tacticalPenetrationDistanceKnown({penetration:{1:null}},1)'),false);
-const ai=fs.readFileSync('js/tactical_ai.js','utf8');
+const ai=fs.readFileSync('js/tactical_engine.js','utf8') + '\n' + fs.readFileSync('js/tactical_ai.js','utf8');
 assert(sliceFunction(ai,'tryAdrenalineStep').includes('targetVisible'),'dash decisions use visible targets only');
 assert(sliceFunction(ai,'moveSquad').includes('tacticalMaybeTriggerFireField'),'dash reuses normal field contacts');
 assert(sliceFunction(ai,'moveSquad').includes('spendTacticalSideAP(squad, freeDash ? 0 : cost'),'normal AP authorization retained for free step');

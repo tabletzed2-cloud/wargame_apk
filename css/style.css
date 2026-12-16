@@ -1,34 +1,39 @@
 :root {
-  /* Фоны — от тёмного к светлому */
-  --bg-0: #0f1419;
-  --bg-1: #1a2129;
-  --bg-2: #242e38;
-  --bg-3: #2f3b47;
+  /* ⚡ v13.267 (фаза1, «реалистичный военный»): полевая гамма — тёплый
+     оливково-графитовый вместо синего «техно». Фоны от тёмного к светлому. */
+  --bg-0: #12140f;
+  --bg-1: #1a1d16;
+  --bg-2: #24281f;
+  --bg-3: #31362a;
 
-  /* Акцент — один главный цвет игры */
-  --accent: #3da9fc;
-  --accent-hover: #5cb8ff;
-  --accent-press: #2a8fd6;
-  --accent-text: #001018;
+  /* Акцент — латунь/песок (гильза, штабная карта) */
+  --accent: #c9a227;
+  --accent-hover: #dcb43c;
+  --accent-press: #a9871d;
+  --accent-text: #17140a;
 
-  /* Семантические цвета */
-  --success: #2ecc71;
-  --success-text: #001a0a;
-  --danger: #e74c3c;
+  /* Семантические цвета — полевые */
+  --success: #5f9e4a;
+  --success-text: #0c1408;
+  --danger: #b3402f;
   --danger-text: #ffffff;
   --warning: #f1c40f;
   --warning-text: #1a1400;
 
-  /* Текст */
-  --text-0: #ecf0f1;
-  --text-1: #bdc3c7;
-  --text-2: #95a5a6;
-  --text-muted: #7f8c8d;
+  /* Текст — тёплый (холст/бумага), не холодный серый */
+  --text-0: #e8e4d9;
+  --text-1: #b8b3a3;
+  --text-2: #8f8a7a;
+  --text-muted: #6f6b5e;
 
-  /* Геометрия */
-  --radius: 10px;
-  --radius-sm: 6px;
-  --radius-lg: 14px;
+  /* Рамки — тёплые волосяные линии */
+  --border: rgba(232, 228, 217, 0.14);
+  --border-strong: rgba(232, 228, 217, 0.28);
+
+  /* Геометрия — чёткая, утилитарная (военная, не «мыльная») */
+  --radius: 6px;
+  --radius-sm: 4px;
+  --radius-lg: 8px;
 
   /* Отступы (шаг 4px) */
   --space-1: 4px;
@@ -38,14 +43,14 @@
   --space-5: 24px;
   --space-6: 32px;
 
-  /* Тени */
-  --shadow-1: 0 2px 8px rgba(0,0,0,0.25);
-  --shadow-2: 0 4px 16px rgba(0,0,0,0.40);
-  --shadow-3: 0 12px 40px rgba(0,0,0,0.60);
+  /* Тени — с оливковым подтоном */
+  --shadow-1: 0 2px 8px rgba(8, 10, 6, 0.35);
+  --shadow-2: 0 4px 16px rgba(8, 10, 6, 0.45);
+  --shadow-3: 0 12px 40px rgba(8, 10, 6, 0.65);
 
-  /* Шрифты */
+  /* Шрифты — заголовки как на военных картах (антиква) */
   --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-display: 'Oswald', 'Bebas Neue', 'Inter', system-ui, sans-serif;
+  --font-display: Georgia, 'PT Serif', 'Times New Roman', serif;
 
   /* Анимации */
   --transition: 150ms ease-out;
@@ -157,38 +162,38 @@ a:hover { color: var(--accent-hover); }
 }
     body{font-family:sans-serif;background:#1e1e1e;color:#ddd;margin:10px}
     button,select,input,textarea{font-size:.9rem;padding:5px 8px;margin:2px;border-radius:4px;border:none}
-    button{background:#c0392b;color:#fff;font-weight:bold;cursor:pointer}
-    button:disabled {opacity: 0.5; cursor: not-allowed; background: #555 !important;}
-    button:active{background:#e74c3c}
-    .card{background:#2c2c2c;padding:6px;margin:4px 0;border-radius:6px}
+    button{background:#9c3527;color:#fff;font-weight:bold;cursor:pointer}
+    button:disabled {opacity: 0.5; cursor: not-allowed; background: #4f5147 !important;}
+    button:active{background:#b3402f}
+    .card{background:#23261d;padding:6px;margin:4px 0;border-radius:6px}
     .dead{background:#7f0000;color:#ccc;text-decoration:line-through}
-    .morale-bar{height:8px;background:#27ae60;border-radius:4px;margin:2px 0}
+    .morale-bar{height:8px;background:#4f8a3e;border-radius:4px;margin:2px 0}
     .log{background:#111;color:#aaa;font-family:monospace;font-size:.8rem;padding:6px;margin-top:8px;border-radius:4px;max-height:150px;overflow-y:auto}
-    .tab{overflow:hidden;border-bottom:2px solid #555;margin-bottom:8px}
+    .tab{overflow:hidden;border-bottom:2px solid #4f5147;margin-bottom:8px}
     .tab button{background-color:inherit;float:left;border:none;padding:8px 14px;font-size:.85rem;color:#aaa}
-    .tab button.active{background-color:#c0392b;color:#fff}
+    .tab button.active{background-color:#9c3527;color:#fff}
     .tabcontent{display:none}
     .section{margin:8px 0}
     .squad-header{display:flex;align-items:center;gap:8px;margin-bottom:6px}
     .squad-header img{max-height:110px;border-radius:4px}
     .modifier-row,.weapon-entry,.fighter-row,.crew-row{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
-    .card-item{border:1px solid #555;background:#2a2a2a;padding:8px;margin:6px 0;border-radius:6px;display:flex;gap:10px;align-items:flex-start}
+    .card-item{border:1px solid #4f5147;background:#2a2a2a;padding:8px;margin:6px 0;border-radius:6px;display:flex;gap:10px;align-items:flex-start}
     .card-item img{max-width:150px;max-height:150px;border-radius:6px}
     .card-info{flex:1}
     .card-info h4{margin:0 0 4px}
     .card-info .desc{font-size:.8rem;color:#aaa;margin-bottom:4px}
     .card-info .effect{font-size:.9rem;color:#f1c40f}
-    .active-card{background:#3a2a2a;border-color:#c0392b}
+    .active-card{background:#3a2a2a;border-color:#9c3527}
     .squad-select-card {
-      background:#2c2c2c; border:1px solid #555; border-radius:8px; padding:10px; margin:6px 0;
+      background:#23261d; border:1px solid #4f5147; border-radius:8px; padding:10px; margin:6px 0;
       display:flex; justify-content:space-between; align-items:center;
     }
     .squad-select-card.active-squad {
-      border:2px solid #e74c3c; background:#3a2a2a;
+      border:2px solid #b3402f; background:#3a2a2a;
     }
     .squad-select-info { flex:1; }
     .armor-badge {
-      background:#555; color:#fff; padding:2px 6px; border-radius:3px; font-size:0.8rem; margin-right:4px;
+      background:#4f5147; color:#fff; padding:2px 6px; border-radius:3px; font-size:0.8rem; margin-right:4px;
     }
     .embarked-info {
       background:#2a2a2a; padding:6px; border-radius:4px; margin-top:8px; display:inline-block;
@@ -197,20 +202,20 @@ a:hover { color: var(--accent-hover); }
        отделения уничтоженные/отступившие помечаются badge'ом. */
     .platoon-group {
       border: 1px solid #444;
-      border-left: 3px solid #f39c12;
+      border-left: 3px solid #d9a441;
       border-radius: 6px;
       margin: 6px 0;
       background: #242424;
       padding: 4px;
     }
-    .platoon-group.collapsed { border-left-color: #555; }
+    .platoon-group.collapsed { border-left-color: #4f5147; }
     .platoon-group-header {
       display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
       cursor: pointer; padding: 6px 8px; border-radius: 4px;
       background: #2f2f2f; user-select: none;
     }
     .platoon-group-header:hover { background: #3a3a3a; }
-    .platoon-group-toggle { color: #f39c12; font-size: 0.85rem; width: 1em; }
+    .platoon-group-toggle { color: #d9a441; font-size: 0.85rem; width: 1em; }
     .platoon-group-stat { color: #aaa; font-size: 0.78rem; margin-left: auto; }
     .squad-status-badge {
       display: inline-block; color: #fff; padding: 2px 6px;
@@ -219,14 +224,14 @@ a:hover { color: var(--accent-hover); }
     .squad-select-card.squad-lost { opacity: 0.7; border-color: #7f0000; }
     .squad-select-card.squad-lost .squad-select-info strong { text-decoration: line-through; }
     /* ⚡ v13.063: служебный блок «🔧 Инструменты» вкладки «Бой» */
-    #battleToolsPanel > div:first-child:hover { background: #2c2c2c; border-radius: 6px; }
+    #battleToolsPanel > div:first-child:hover { background: #23261d; border-radius: 6px; }
     .faction-modal {
   display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%;
   background-color: rgba(0,0,0,0.75); justify-content: center; align-items: center;
 }
 .faction-modal.active { display: flex; }
 .faction-card {
-  background: #2c2c2c; border: 2px solid #555; border-radius: 12px; padding: 15px;
+  background: #23261d; border: 2px solid #4f5147; border-radius: 12px; padding: 15px;
   margin: 15px; cursor: pointer; text-align: center; transition: all 0.2s ease;
   width: 160px; min-height: 220px;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -238,7 +243,7 @@ a:hover { color: var(--accent-hover); }
   pointer-events: auto !important;
 }
 .faction-card:hover {
-  border-color: #c0392b; background: #3a2a2a; transform: scale(1.05);
+  border-color: #9c3527; background: #3a2a2a; transform: scale(1.05);
   box-shadow: 0 0 20px rgba(192,57,43,0.5);
 }
 .faction-card img {
@@ -254,7 +259,7 @@ a:hover { color: var(--accent-hover); }
 }
 .detection-modal.active { display: flex; }
 .detection-modal-content {
-  background: #2c2c2c; border: 2px solid #555; border-radius: 12px; padding: 20px;
+  background: #23261d; border: 2px solid #4f5147; border-radius: 12px; padding: 20px;
   min-width: 320px; max-width: 90%; color: #ddd;
 }
 .detection-modal-content h3 { margin-top: 0; }
@@ -266,7 +271,7 @@ a:hover { color: var(--accent-hover); }
   transition: all 0.2s;
 }
 .card-item.selectable:hover {
-  border-color: #e74c3c;
+  border-color: #b3402f;
   background: #3a2a2a;
 }
 .card-item.selected {
@@ -283,8 +288,8 @@ a:hover { color: var(--accent-hover); }
   margin-right: 4px;
   color: #fff;
 }
-.card-type-badge.bonus { background: #27ae60; }
-.card-type-badge.negative { background: #c0392b; }
+.card-type-badge.bonus { background: #4f8a3e; }
+.card-type-badge.negative { background: #9c3527; }
 
 /* Стили для кнопок главного меню */
 .menu-btn {
@@ -298,7 +303,7 @@ a:hover { color: var(--accent-hover); }
   letter-spacing: 1px;
   border: none;
   border-radius: 12px;
-  background: linear-gradient(145deg, #c0392b, #a93226);
+  background: linear-gradient(145deg, #9c3527, #a93226);
   color: #fff;
   box-shadow: 0 6px 12px rgba(0,0,0,0.4);
   cursor: pointer;
@@ -306,7 +311,7 @@ a:hover { color: var(--accent-hover); }
   text-decoration: none;
 }
 .menu-btn:hover {
-  background: linear-gradient(145deg, #e74c3c, #c0392b);
+  background: linear-gradient(145deg, #b3402f, #9c3527);
   box-shadow: 0 8px 18px rgba(0,0,0,0.6);
   transform: translateY(-2px);
 }
@@ -382,8 +387,8 @@ a:hover { color: var(--accent-hover); }
   min-height: 100vh;
 }
 .campaign-scenario-card {
-  background: #2c2c2c;
-  border: 1px solid #555;
+  background: #23261d;
+  border: 1px solid #4f5147;
   border-radius: 12px;
   padding: 20px;
   margin: 15px auto;
@@ -392,7 +397,7 @@ a:hover { color: var(--accent-hover); }
   transition: all 0.2s;
 }
 .campaign-scenario-card:hover {
-  border-color: #c0392b;
+  border-color: #9c3527;
   background: #3a2a2a;
 }
 /* ⚡ v13.255: экраны запуска кампании (карта мира → выбор фракции → интро-экран) */
@@ -401,14 +406,14 @@ a:hover { color: var(--accent-hover); }
   width: 100%;
   max-width: 1200px;
   height: auto;
-  border: 1px solid #555;
+  border: 1px solid #4f5147;
   border-radius: 12px;
   margin: 12px auto;
   background: #161616;
 }
 .campaign-world-card {
-  background: #2c2c2c;
-  border: 1px solid #555;
+  background: #23261d;
+  border: 1px solid #4f5147;
   border-radius: 12px;
   padding: 20px;
   max-width: 900px;
@@ -430,14 +435,14 @@ a:hover { color: var(--accent-hover); }
   width: 100%;
   max-width: 1100px;
   height: auto;
-  border: 1px solid #555;
+  border: 1px solid #4f5147;
   border-radius: 12px;
   margin: 12px auto;
   background: #161616;
 }
 .campaign-mission-card {
-  background: #2c2c2c;
-  border: 1px solid #555;
+  background: #23261d;
+  border: 1px solid #4f5147;
   border-radius: 12px;
   padding: 20px;
   margin: 12px auto;
@@ -446,7 +451,7 @@ a:hover { color: var(--accent-hover); }
   transition: all 0.2s;
 }
 .campaign-mission-card:hover {
-  border-color: #2980b9;
+  border-color: #a9871d;
   background: #243240;
 }
 .campaign-mission-card.disabled {
@@ -467,7 +472,7 @@ a:hover { color: var(--accent-hover); }
   position: absolute;
   width: 30px;
   height: 30px;
-  background: #c0392b;
+  background: #9c3527;
   border: 2px solid #fff;
   border-radius: 50%;
   display: flex;
@@ -478,27 +483,27 @@ a:hover { color: var(--accent-hover); }
   user-select: none;
 }
 .op-enemy-icon {
-  background: #555;
-  border-color: #e74c3c;
+  background: #4f5147;
+  border-color: #b3402f;
 }
 
 /* Initial campaign card distribution (requirement 10). */
 .initial-card-screen { max-width: 1180px; margin: 0 auto; padding: 8px; }
 .initial-card-screen > p { color: #bbb; line-height: 1.45; }
-.initial-card-category { margin: 14px 0; padding: 10px; border: 1px solid #555; border-left: 4px solid #d7a52a; border-radius: 8px; background: #242424; }
+.initial-card-category { margin: 14px 0; padding: 10px; border: 1px solid #4f5147; border-left: 4px solid #c9a227; border-radius: 8px; background: #242424; }
 .initial-card-category h3 { margin: 0 0 8px; color: #f1c40f; }
 .initial-card-unit { margin: 8px 0; padding: 9px; border-radius: 6px; background: #303030; }
 .initial-card-unit h4 { margin: 0 0 8px; }
 .initial-card-unit h4 small { color: #aaa; font-weight: normal; }
 .initial-card-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px; }
 .initial-card-option { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 7px; border: 1px solid #4d4d4d; border-radius: 5px; background: #272727; cursor: pointer; }
-.initial-card-option:has(input:checked) { border-color: #d7a52a; background: #3a3421; }
+.initial-card-option:has(input:checked) { border-color: #c9a227; background: #3a3421; }
 .initial-card-option.is-unavailable { opacity: .5; cursor: not-allowed; }
-.initial-card-option input { flex: 0 0 auto; accent-color: #d7a52a; }
+.initial-card-option input { flex: 0 0 auto; accent-color: #c9a227; }
 .initial-card-option img { width: 48px; height: 48px; object-fit: contain; }
 .initial-card-option span { display: flex; flex-direction: column; gap: 3px; }
 .initial-card-option small { color: #aaa; font-size: .75rem; line-height: 1.25; }
-.initial-card-count { display: block; margin-top: 6px; color: #d7a52a; }
+.initial-card-count { display: block; margin-top: 6px; color: #c9a227; }
 .initial-card-empty { color: #888; font-size: .85rem; }
 .initial-card-actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0; background: #1e1e1e; }
 @media (max-width: 600px) {
@@ -509,7 +514,7 @@ a:hover { color: var(--accent-hover); }
 /* ⚡ v13.095 (п.1): отдельное меню раздачи карт ПОСЛЕ этапа связи — полноэкранный
    лист поверх оперативной карты; на телефоне карты идут в одну колонку. */
 #initialCardStageOverlay { position: fixed; inset: 0; z-index: 9000; overflow-y: auto; -webkit-overflow-scrolling: touch; background: rgba(10, 10, 12, .92); padding: 10px; box-sizing: border-box; }
-#initialCardStageOverlay .initial-card-screen { background: #1e1e1e; border: 1px solid #555; border-radius: 10px; padding: 14px; box-shadow: 0 8px 32px rgba(0,0,0,.6); }
+#initialCardStageOverlay .initial-card-screen { background: #1e1e1e; border: 1px solid #4f5147; border-radius: 10px; padding: 14px; box-shadow: 0 8px 32px rgba(0,0,0,.6); }
 #initialCardStageOverlay .initial-card-actions { background: #1e1e1e; }
 @media (max-width: 600px) {
   #initialCardStageOverlay { padding: 4px; }
@@ -697,3 +702,42 @@ h1 .icon, h2 .icon, h3 .icon {
   100% { filter: drop-shadow(0 0 4px #f59e0b); }
 }
 .initial-card-option.selected { border-color:#f1c40f; background:#3a3421; box-shadow:0 0 6px rgba(241,196,15,.4); }
+
+/* ============================================================
+   ⚡ v13.267 (фаза2): полировка панелей и контролов — «реалистичный
+   военный»: мягкое появление окон, глубина кнопок, тёплые
+   скроллбары и выделитель. Без изменения раскладки.
+   ========================================================= */
+
+/* Окна/диалоги: мягкое появление вместо резкого открытия */
+dialog[open] { animation: dialogIn 180ms ease-out; }
+@keyframes dialogIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+dialog::backdrop { background: rgba(8, 10, 6, 0.66); }
+
+/* Кнопки: глубина за счёт внутренней подсветки (layout не меняется) */
+.btn {
+  box-shadow: inset 0 1px 0 rgba(232, 228, 217, 0.10),
+              inset 0 -1px 0 rgba(0, 0, 0, 0.30);
+}
+.btn:active:not(:disabled) { box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45); }
+
+/* Карточки/панели: тёплая волосяная рамка вместо холодного #555 */
+.card-item { border-color: var(--border); }
+
+/* Скроллбары — тёплые, под палитру */
+* { scrollbar-color: var(--bg-3) transparent; scrollbar-width: thin; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--bg-3);
+  border-radius: var(--radius-sm);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background: #454b3c; background-clip: padding-box; }
+
+/* Выделение текста — сигнальный янтарь */
+::selection { background: rgba(201, 162, 39, 0.35); color: var(--text-0); }

@@ -5,7 +5,7 @@ const assert = require('assert/strict');
 const vm = require('vm');
 const { sliceFunction, sliceConst, HTML, ROOT } = require('./extract');
 const MAP_ACTIONS = fs.readFileSync(path.join(ROOT, 'js/map_actions.js'), 'utf8');
-const TACTICAL_AI = fs.readFileSync(path.join(ROOT, 'js/tactical_ai.js'), 'utf8');
+const TACTICAL_AI = fs.readFileSync(path.join(ROOT, 'js/tactical_engine.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT, 'js/tactical_ai.js'), 'utf8');
 const PLACEMENT = fs.readFileSync(path.join(ROOT, 'js/placement.js'), 'utf8');
 let passed = 0;
 function test(name, fn) { fn(); passed++; console.log('✓ ' + name); }

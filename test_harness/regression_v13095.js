@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { createSandbox, freshAppData } = require('./sandbox');
-const { sliceFunction, HTML, ROOT } = require('./extract');
+const { sliceFunction, HTML, SRC, ROOT } = require('./extract');
 
 let pass = 0, fail = 0;
 function test(name, fn) {
@@ -137,7 +137,7 @@ test('3a: отступивший отряд — отмена приказов и
 test('3b: applyTacticalRetreatConsequences вызывается при завершении и при отступлении из боя', () => {
   const finish = sliceFunction(HTML, 'finishBattle');
   includes(finish, 'applyTacticalRetreatConsequences(battle)', 'finishBattle не применяет последствия отступления');
-  const occurrences = (HTML.match(/applyTacticalRetreatConsequences\(battle\)/g) || []).length;
+  const occurrences = (SRC.match(/applyTacticalRetreatConsequences\(battle\)/g) || []).length;
   assert(occurrences >= 2, 'нужен вызов и в retreatFromBattle');
   includes(HTML, 'function applyTacticalRetreatConsequences(battle, filter)', 'нет функции последствий отступления с фильтром вышедшего взвода');
   includes(HTML, 'function findTacticalDefeatRetreatHex(', 'нет поиска гекса отхода на 3 гекса');

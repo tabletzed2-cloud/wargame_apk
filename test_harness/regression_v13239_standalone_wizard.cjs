@@ -92,7 +92,7 @@ ok('каталог: иконка позиции, счётчик «В соста�
   ctx.appData._battleBuilder = {player: [{name: '1-й взвод · И1', catalogName: '1-й взвод'}, {name: '1-й взвод · И2'}], enemy: [], serial: 2};
   ctx.appData.squads.push({opUnitName: '1-й взвод · И1'}, {opUnitName: '1-й взвод · И2'});
   assert.equal(vm.runInContext("battleBuilderAddedCount({name:'1-й взвод'},'player')", ctx), 2);
-  assert.match(CSS, /button\.battle-builder-add\.is-added \{ background: #27ae60 !important;/);
+  assert.match(CSS, /button\.battle-builder-add\.is-added \{ background: #4f8a3e !important;/);
   assert.match(CSS, /button\.battle-builder-add:active, \.battle-builder-columns button\.battle-builder-add\.is-pressed \{ transform: scale\(\.95\)/);
 });
 
