@@ -2184,6 +2184,25 @@ function reportAttackOutcome(kind, data) {
             window.recordTacticalShotLine(shooter, enemy, currentSquadIndex, idx, shooterSide);
         }
     } catch (e) {}
+    // ⚡ v13.267 (фаза4): боевые эффекты на канве — вспышка выстрела у стрелка,
+    //    всплыш попадания у цели и всплывающий результат (урон/убийства/попадания).
+    try {
+        if (typeof spawnTacticalCombatFx === 'function' && shooter && enemy) {
+            const d = data || {};
+            const dmg = Math.round(Number(d.damage ?? d.dmg ?? 0));
+            const kills = Math.round(Number(d.kills ?? d.killed ?? 0));
+            const hits = Math.round(Number(d.hits ?? 0));
+            let label = '';
+            if (dmg > 0) label = '-' + dmg;           // урон
+            else if (kills > 0) label = 'x' + kills;  // убито
+            else if (hits > 0) label = '+' + hits;    // попадания (без явного урона)
+            spawnTacticalCombatFx(shooter, enemy, {
+                side: shooterSide === 'enemy' ? 'enemy' : 'player',
+                label: label,
+                tone: label ? 'hit' : 'miss'
+            });
+        }
+    } catch (e) {}
     // Общая проверка дыма для обоих направлений огня.
     let smokeBlocked = false;
     const shooterPos = shooter && typeof getBattleSquadHex === 'function'

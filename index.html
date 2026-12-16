@@ -26211,6 +26211,105 @@ function drawTacticalShotLines(ctx, size) {
     ctx.restore();
   });
 }
+// ⚡ v13.267 (фаза4): боевые эффекты на тактической канве — вспышка выстрела у
+//    стрелка, расходящийся всплыш попадания у цели и всплывающий результат
+//    (урон/убийства/попадания). Живут ~1 с; пока живы — короткий RAF-цикл
+//    дёргает redrawMap (в покое карта сама не перерисовывается).
+function spawnTacticalCombatFx(fromKey, toKey, opts) {
+  try {
+    const map = appData && appData.map;
+    if (!map || !fromKey || !toKey) return;
+    opts = opts || {};
+    if (!Array.isArray(map.tacticalCombatFx)) map.tacticalCombatFx = [];
+    map.tacticalCombatFx.push({
+      born: Date.now(),
+      from: String(fromKey),
+      to: String(toKey),
+      side: opts.side === 'enemy' ? 'enemy' : 'player',
+      label: String(opts.label || ''),
+      tone: opts.tone === 'miss' ? 'miss' : (opts.tone === 'crit' ? 'crit' : 'hit')
+    });
+    if (map.tacticalCombatFx.length > 24) map.tacticalCombatFx.splice(0, map.tacticalCombatFx.length - 24);
+    tacticalCombatFxAnimate();
+  } catch (e) {}
+}
+let __tacticalFxRaf = 0;
+function tacticalCombatFxAnimate() {
+  if (__tacticalFxRaf) return;
+  const step = () => {
+    __tacticalFxRaf = 0;
+    try {
+      const map = appData && appData.map;
+      const now = Date.now();
+      if (map && Array.isArray(map.tacticalCombatFx)) {
+        map.tacticalCombatFx = map.tacticalCombatFx.filter(e => e && now - e.born < 1000);
+        if (typeof redrawMap === 'function') redrawMap();
+        if (map.tacticalCombatFx.length) __tacticalFxRaf = requestAnimationFrame(step);
+      }
+    } catch (e) { __tacticalFxRaf = 0; }
+  };
+  __tacticalFxRaf = requestAnimationFrame(step);
+}
+function drawTacticalCombatFx(ctx, size) {
+  const map = appData && appData.map;
+  const fx = map && map.tacticalCombatFx;
+  if (!ctx || !Array.isArray(fx) || !fx.length) return;
+  const now = Date.now();
+  const centers = map.centers || [];
+  for (const e of fx) {
+    const age = now - e.born;
+    if (!(age >= 0) || age > 1000) continue;
+    const p = age / 1000;
+    const from = centers.find(c => c.key === e.from);
+    const to = centers.find(c => c.key === e.to);
+    ctx.save();
+    // 1) вспышка выстрела — быстро гаснет (первые ~350 мс)
+    if (from && p < 0.35) {
+      const a = 1 - p / 0.35;
+      const r = size * (0.30 + p * 1.4);
+      ctx.globalAlpha = a;
+      const g = ctx.createRadialGradient(from.x, from.y, 0, from.x, from.y, r);
+      g.addColorStop(0, 'rgba(255,238,178,0.95)');
+      g.addColorStop(0.4, 'rgba(233,176,75,0.55)');
+      g.addColorStop(1, 'rgba(233,176,75,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(from.x, from.y, r, 0, Math.PI * 2); ctx.fill();
+    }
+    // 2) попадание: расходящееся кольцо + искры (у промаха — бледное, без искр)
+    if (to && p >= 0.10 && p < 0.85) {
+      const q = (p - 0.10) / 0.75;
+      ctx.globalAlpha = 1 - q;
+      ctx.strokeStyle = e.tone === 'miss' ? 'rgba(200,196,180,0.75)' : 'rgba(240,150,60,0.95)';
+      ctx.lineWidth = Math.max(2, size * 0.07 * (1 - q));
+      ctx.beginPath(); ctx.arc(to.x, to.y, size * (0.15 + q * 0.55), 0, Math.PI * 2); ctx.stroke();
+      if (e.tone !== 'miss') {
+        ctx.fillStyle = 'rgba(255,214,120,0.9)';
+        for (let i = 0; i < 6; i++) {
+          const ang = i * Math.PI / 3 + q;
+          const d = size * (0.18 + q * 0.5);
+          ctx.beginPath();
+          ctx.arc(to.x + Math.cos(ang) * d, to.y + Math.sin(ang) * d,
+            Math.max(1.5, size * 0.05 * (1 - q)), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    // 3) всплывающий результат: поднимается и растворяется
+    if (to && e.label) {
+      ctx.globalAlpha = p < 0.15 ? p / 0.15 : (p > 0.7 ? (1 - p) / 0.3 : 1);
+      ctx.font = 'bold ' + Math.max(11, Math.round(size * 0.30)) + 'px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = Math.max(2, size * 0.06);
+      ctx.strokeStyle = 'rgba(10,12,8,0.85)';
+      const ty = to.y - size * (0.20 + p * 0.9);
+      ctx.strokeText(e.label, to.x, ty);
+      ctx.fillStyle = e.tone === 'miss' ? '#c8c4b4' : (e.tone === 'crit' ? '#ffb54d' : '#ffe6b0');
+      ctx.fillText(e.label, to.x, ty);
+    }
+    ctx.restore();
+  }
+}
 function drawTacticalNoiseMarkers(ctx, size) {
   const map = appData && appData.map;
   if (!map || !ctx) return;
@@ -32462,6 +32561,7 @@ function setupTacticalMapPanning() {
       } catch (e) { console.warn('relief overlay:', e); }
       try { drawTacticalNoiseMarkers(ctx, size); } catch (e) {}
       try { drawTacticalShotLines(ctx, size); } catch (e) {}
+      try { drawTacticalCombatFx(ctx, size); } catch (e) {}
 
       const tacticalCanvas = document.getElementById('gameMap');
       if (tacticalCanvas) {
