@@ -188,13 +188,25 @@ const root = path.resolve(__dirname, '..');
       if (!overlay) {
         const d = document.createElement('div'); d.id = 'initialCardStageOverlay'; document.body.appendChild(d);
       }
+      // ⚡ v13.267: в обучении начальная памятка НЕ показывается (нет двойного
+      //    окна — правила даёт showCampaignCardTrainingHint) — меню сразу.
+      openInitialCardDistributionStage();
+      const inTraining = document.getElementById('initialCardStageOverlay').innerHTML;
+      const trainingShowsMenu = inTraining.indexOf('initial-card-distribution') !== -1 || /card-group/i.test(inTraining);
+      const trainingSkipsBriefing = inTraining.indexOf('Памятка перед распределением карт') === -1;
+      // Вне обучения — прежнее поведение: памятка идёт до меню.
+      const savedGuide = (typeof campaignTrainingGuide !== 'undefined') ? campaignTrainingGuide : null;
+      campaignTrainingGuide = null;
+      c.initialCardBriefingSeen = false;
       openInitialCardDistributionStage();
       const html = document.getElementById('initialCardStageOverlay').innerHTML;
-      return {
-        hasBriefing: html.indexOf('Памятка перед распределением карт') !== -1,
-        hasMenu: html.indexOf('initial-card-distribution') !== -1 || /card-group/i.test(html),
-      };
+      const hasBriefing = html.indexOf('Памятка перед распределением карт') !== -1;
+      const hasMenu = html.indexOf('initial-card-distribution') !== -1 || /card-group/i.test(html);
+      campaignTrainingGuide = savedGuide; // вернуть гида для следующих проверок
+      return { trainingShowsMenu, trainingSkipsBriefing, hasBriefing, hasMenu };
     });
+    assert.strictEqual(briefingFirst.trainingShowsMenu, true, 'training: card menu shows right away (briefing suppressed)');
+    assert.strictEqual(briefingFirst.trainingSkipsBriefing, true, 'training: no duplicate памятка (v13.267)');
     assert.strictEqual(briefingFirst.hasBriefing, true, 'cards briefing (hint) shows first');
     assert.strictEqual(briefingFirst.hasMenu, false, 'cards assignment menu does NOT show before the briefing');
 
