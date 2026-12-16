@@ -1383,7 +1383,7 @@ function placementAnnounceDone(battle) {
     const msg = `⚔️ Размещение завершено — бой на гексе (${hp[0]},${hp[1]}) начинается!` +
         ((appData.campaign && appData.campaign.online) ? ' Расстановка противника открыта.' : '');
     try { log(msg); } catch (e) {}
-    placementInfo(msg, '#2ecc71');
+    placementInfo(msg, '#5f9e4a');
     if (typeof appData !== 'undefined' && appData.currentBattleId === battle.id) {
         try { alert(msg); } catch (e) {}
         renderPlacementPanel();
@@ -1413,7 +1413,7 @@ function drawPlacementZone(ctx, size) {
     const mine = true;
     ctx.save();
     ctx.globalAlpha = 0.28;
-    ctx.fillStyle = mine ? '#2ecc71' : '#e74c3c';
+    ctx.fillStyle = mine ? '#5f9e4a' : '#e74c3c';
     zone.forEach(key => {
         const c = centers[key];
         if (!c) return;
@@ -1429,7 +1429,7 @@ function drawPlacementZone(ctx, size) {
     const blitzNames = placementBicycleBlitzUnitNames(battle);
     if (blitzNames.length) {
         ctx.globalAlpha = 0.42;
-        ctx.fillStyle = '#16d9e0';
+        ctx.fillStyle = '#d9a441';
         blitzNames.forEach(name => {
             const dir = p.bicycleBlitzDirections && p.bicycleBlitzDirections[name];
             if (!dir) return;

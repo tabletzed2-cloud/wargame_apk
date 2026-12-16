@@ -51,6 +51,9 @@
   /* Шрифты — заголовки как на военных картах (антиква) */
   --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-display: Georgia, 'PT Serif', 'Times New Roman', serif;
+  /* ⚡ v13.267 (фаза5): моноширинный «приборный» — счётчики, HUD, бейджи.
+     Только локальные/системные семейства: офлайн-PWA, CDN запрещён. */
+  --font-hud: ui-monospace, 'Cascadia Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 
   /* Анимации */
   --transition: 150ms ease-out;
@@ -58,7 +61,12 @@
 
 
 html, body {
-  background: var(--bg-0);
+  /* ⚡ v13.267 (фаза5): полевой фон — мягкий верхний блик + едва заметная
+     горизонтальная фактура (бумага/скан) поверх базового цвета. CSS-only. */
+  background:
+    radial-gradient(1400px 800px at 50% -12%, rgba(122, 134, 96, 0.16), rgba(0, 0, 0, 0) 62%),
+    repeating-linear-gradient(0deg, rgba(232, 228, 217, 0.016) 0 1px, rgba(0, 0, 0, 0) 1px 3px),
+    var(--bg-0);
   color: var(--text-0);
   font-family: var(--font-ui);
   font-size: 15px;
@@ -741,3 +749,45 @@ dialog::backdrop { background: rgba(8, 10, 6, 0.66); }
 
 /* Выделение текста — сигнальный янтарь */
 ::selection { background: rgba(201, 162, 39, 0.35); color: var(--text-0); }
+
+/* ⚡ v13.267 (фаза5): экран загрузки — декоративный слой над всем (клик
+   проходит сквозь: pointer-events:none), сам гаснет CSS-анимацией и удаляется
+   из DOM скриптом сразу после — тесты и доступность его не видят. */
+#bootSplash {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: radial-gradient(120% 90% at 50% 35%, #232a1e 0%, #14170f 55%, #0d0f0a 100%);
+  animation: bootSplashOut 0.45s ease 0.65s forwards;
+}
+.boot-splash-box {
+  text-align: center;
+  transform: translateY(-4vh);
+}
+.boot-splash-title {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(34px, 9vw, 64px);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #d9c98a;
+  text-shadow: 0 2px 0 #0b0d08, 0 0 26px rgba(217, 169, 65, 0.25);
+}
+.boot-splash-sub {
+  display: block;
+  margin-top: 10px;
+  font-family: var(--font-hud);
+  font-size: 12px;
+  letter-spacing: 0.5em;
+  color: #8a9179;
+}
+@keyframes bootSplashOut {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}

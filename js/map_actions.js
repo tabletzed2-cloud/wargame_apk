@@ -86,9 +86,11 @@ var MAP_ACTION_DEFS = [
     { id: 'suppressiveFire', label: '💫 Подавить (2,5 ОД)',     targets: 'infantry', small: true,
       show: s => !s.armor && !(s.name || '').includes('ДОТ') && (s.ammoSmall || 0) > 0 },
     { id: 'grenades',        label: '💣 Гранаты (до 1 гекса)', targets: 'infantry', maxDist: 1,
+      icon: 'images/btn_grenades.png',
       show: s => !s.armor },
     // ⚡ v13.238: связка по ДОТу — 10 гранат, 60 % (d10 5+), игрок выбирает амбразуру или дверь.
     { id: 'satchel',         label: '🧨 Связка гранат (техника рядом)', targets: 'vehicle', maxDist: 1, dotOk: true,
+      icon: 'images/btn_satchel.png',
       show: s => !s.armor },
     // ⚡ v13.227: бутылка с зажигательной смесью (карта «Коктейль Молотова») — с карты и для ИИ.
     { id: 'molotovThrow',    label: '🍾 Бутылка КС (техника до 2 гексов)', targets: 'vehicle', maxDist: 2,
@@ -2180,6 +2182,25 @@ function reportAttackOutcome(kind, data) {
     try {
         if (shooter && typeof window !== 'undefined' && typeof window.recordTacticalShotLine === 'function') {
             window.recordTacticalShotLine(shooter, enemy, currentSquadIndex, idx, shooterSide);
+        }
+    } catch (e) {}
+    // ⚡ v13.267 (фаза4): боевые эффекты на канве — вспышка выстрела у стрелка,
+    //    всплыш попадания у цели и всплывающий результат (урон/убийства/попадания).
+    try {
+        if (typeof spawnTacticalCombatFx === 'function' && shooter && enemy) {
+            const d = data || {};
+            const dmg = Math.round(Number(d.damage ?? d.dmg ?? 0));
+            const kills = Math.round(Number(d.kills ?? d.killed ?? 0));
+            const hits = Math.round(Number(d.hits ?? 0));
+            let label = '';
+            if (dmg > 0) label = '-' + dmg;           // урон
+            else if (kills > 0) label = 'x' + kills;  // убито
+            else if (hits > 0) label = '+' + hits;    // попадания (без явного урона)
+            spawnTacticalCombatFx(shooter, enemy, {
+                side: shooterSide === 'enemy' ? 'enemy' : 'player',
+                label: label,
+                tone: label ? 'hit' : 'miss'
+            });
         }
     } catch (e) {}
     // Общая проверка дыма для обоих направлений огня.

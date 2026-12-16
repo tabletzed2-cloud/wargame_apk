@@ -442,6 +442,8 @@ const ASSETS = [
     // ====== ИКОНКИ КНОПОК СТРЕЛЬБЫ (тактическая карта) ======
     './images/btn_sniper_aim.png',
     './images/btn_small_arms.png',
+    './images/btn_grenades.png',
+    './images/btn_satchel.png',
 
     // ====== МЕТКИ СОСТОЯНИЯ ОТРЯДОВ (тактическая карта) ======
     './images/status/ammo_low.png',

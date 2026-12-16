@@ -248,6 +248,12 @@ function renderMapAttackPreview(notice) {
             const old = playerAttackPreview; playerAttackPreview = null;
             if (old && old.returnFocus && old.returnFocus.isConnected) old.returnFocus.focus({ preventScroll: true });
         });
+        // ⚡ v13.267: нативный Escape шлёт cancel ДО blur/change числового инпута
+        //    превью — без этой чистки change-обработчик успевал переоткрыть диалог
+        //    с устаревшим state (гонка: диалог закрыт, но playerAttackPreview жив).
+        dialog.addEventListener('cancel', () => {
+            try { closeMapAttackPreview(); } catch (e) {}
+        });
         document.body.appendChild(dialog);
     }
     const model = buildMapAttackPreview(state.idx, state.enemyIdx, state.pending.type, state.extra);
