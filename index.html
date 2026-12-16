@@ -28,10 +28,10 @@
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
       <button class="menu-btn menu-btn-main" id="btnNewBattleMenu" onclick="newStandaloneBattleFromMenu()">⚡ Бой</button>
-      <button class="menu-btn menu-btn-main" id="btnTrainingMenu" style="background:#27ae60;" onclick="openTrainingMenu()">🎓 Обучение</button>
+      <button class="menu-btn menu-btn-main" id="btnTrainingMenu" style="background:#4f8a3e;" onclick="openTrainingMenu()">🎓 Обучение</button>
       <button class="menu-btn menu-btn-main" id="btnLibraryMenu" style="background:#8e44ad;" onclick="openLibraryMenu()">📚 Библиотека</button>
       <button class="menu-btn menu-btn-main" id="btnNewCampaignMenu" onclick="newCampaignFromMenu()">🎖️ Кампания</button>
-      <button class="menu-btn menu-btn-main" onclick="openOnlineMenu()" style="background:#16a085;">⚔️ Играть онлайн</button>
+      <button class="menu-btn menu-btn-main" onclick="openOnlineMenu()" style="background:#4a7c59;">⚔️ Играть онлайн</button>
       <details id="mainMenuMore" class="main-menu-more">
         <summary>☰ Ещё</summary>
         <div class="main-menu-more-body">
@@ -40,7 +40,7 @@
           <button class="menu-btn" onclick="forceAppUpdate()" style="background:#8e44ad;">🔄 Обновить игру (свежая версия)</button>
           <p id="appUpdateStatus" role="status" aria-live="polite" style="display:none; color:#aaa; font-size:0.85rem; margin:4px 0;"></p>
           <label class="menu-more-option" for="attackConfirmToggle"><input type="checkbox" id="attackConfirmToggle" onchange="setAttackConfirmEnabled(this.checked)"> Подтверждать каждую атаку (окно «Перед атакой»)</label>
-          <button class="menu-btn" onclick="resetAllData()" style="background:#e67e22;">🗑️ Сбросить все данные</button>
+          <button class="menu-btn" onclick="resetAllData()" style="background:#c77f35;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
           <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;">v13.266</p>
@@ -57,25 +57,25 @@
 
 <!-- ⚡ v13.031: ОНЛАЙН-ЛОББИ (Firebase) -->
 <div id="onlineModal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.75); z-index:2000;">
-  <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:#2c2c2c; border:2px solid #16a085; border-radius:12px; padding:20px; width:min(94vw, 460px); max-height:90vh; overflow-y:auto; color:#ddd;">
+  <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:#2c2c2c; border:2px solid #4a7c59; border-radius:12px; padding:20px; width:min(94vw, 460px); max-height:90vh; overflow-y:auto; color:#ddd;">
     <h3 style="margin-top:0;">⚔️ Игра вдвоём по сети</h3>
     <div id="onlineModalBody"></div>
     <div style="text-align:right; margin-top:14px;">
-      <button onclick="closeOnlineModal()" style="background:#555;">✖ Закрыть</button>
+      <button onclick="closeOnlineModal()" style="background:#4f5147;">✖ Закрыть</button>
     </div>
   </div>
 </div>
 <!-- v13.249: меню обучения — два курса: взвод (одиночный бой) и батальон (кампания). -->
 <div id="trainingMenuModal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.75); z-index:2000;">
-  <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:#2c2c2c; border:2px solid #27ae60; border-radius:12px; padding:20px; width:min(94vw, 460px); max-height:90vh; overflow-y:auto; color:#ddd;">
+  <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:#2c2c2c; border:2px solid #4f8a3e; border-radius:12px; padding:20px; width:min(94vw, 460px); max-height:90vh; overflow-y:auto; color:#ddd;">
     <h3 style="margin-top:0;">🎓 Обучение</h3>
     <p style="color:#aaa; font-size:.9rem;">Выберите курс: интерактивное обучение без живого оппонента.</p>
     <div style="display:flex; flex-direction:column; gap:10px; margin-top:10px;">
-      <button type="button" class="menu-btn" style="background:#27ae60;" onclick="closeTrainingMenu(); newTrainingFromMenu()">🎓 Курсы командира взвода <span style="font-size:.8rem; color:#cde;">(Одиночный бой)</span></button>
-      <button type="button" class="menu-btn" style="background:#16a085;" onclick="closeTrainingMenu(); newCampaignTrainingFromMenu()">🗺️ Курсы командира батальона <span style="font-size:.8rem; color:#cde;">(обучение кампании)</span></button>
+      <button type="button" class="menu-btn" style="background:#4f8a3e;" onclick="closeTrainingMenu(); newTrainingFromMenu()">🎓 Курсы командира взвода <span style="font-size:.8rem; color:#cde;">(Одиночный бой)</span></button>
+      <button type="button" class="menu-btn" style="background:#4a7c59;" onclick="closeTrainingMenu(); newCampaignTrainingFromMenu()">🗺️ Курсы командира батальона <span style="font-size:.8rem; color:#cde;">(обучение кампании)</span></button>
     </div>
     <div style="text-align:right; margin-top:14px;">
-      <button type="button" onclick="closeTrainingMenu()" style="background:#555;">✖ Закрыть</button>
+      <button type="button" onclick="closeTrainingMenu()" style="background:#4f5147;">✖ Закрыть</button>
     </div>
   </div>
 </div>
@@ -88,7 +88,7 @@
       <div id="libraryTabBar" style="display:flex; gap:8px; margin-top:8px;"></div>
       <div id="libraryContent" style="margin-top:12px;"></div>
       <div style="text-align:right; margin-top:14px;">
-        <button type="button" onclick="closeLibraryMenu()" style="background:#555;">✖ Закрыть</button>
+        <button type="button" onclick="closeLibraryMenu()" style="background:#4f5147;">✖ Закрыть</button>
       </div>
     </div>
   </div>
@@ -98,7 +98,7 @@
       <h2 id="tacticalOrdersPauseTitle">⏸ Пять тактических раундов завершены</h2>
       <p id="tacticalOrdersPauseText"></p>
       <p>Сначала отдайте необходимые приказы на оперативной карте, затем нажмите <b>«⏭️ Завершить ход»</b>. Это завершит именно оперативный ход, а не тактическую фазу.</p>
-      <button id="tacticalOrdersPauseAcknowledge" onclick="closeTacticalOrdersPauseNotice(true)" style="background:#2980b9;">К оперативным приказам</button>
+      <button id="tacticalOrdersPauseAcknowledge" onclick="closeTacticalOrdersPauseNotice(true)" style="background:#8a6d1f;">К оперативным приказам</button>
     </div>
   </div>
   <div id="battleApp" style="display:none;">
@@ -107,11 +107,11 @@
       <span id="tacticalRoundProgress"></span>
       <span id="tacticalRoundSide"></span>
       <div id="tacticalRoundActions" role="toolbar" aria-label="Действия боя">
-        <button id="btnReturnToCampaign" style="display:none; background:#f39c12;" onclick="returnToCampaign()">↩️ В кампанию</button>
-        <button id="btnFinishBattle" onclick="finishBattle()" style="display:none; background:#27ae60;">✅ Завершить бой</button>
-        <button id="btnFinishStandaloneBattle" onclick="standaloneFinishBattle()" style="display:none; background:#27ae60;" title="Все противники уничтожены, сдались или бежали">🏆 Завершить бой</button>
+        <button id="btnReturnToCampaign" style="display:none; background:#d9a441;" onclick="returnToCampaign()">↩️ В кампанию</button>
+        <button id="btnFinishBattle" onclick="finishBattle()" style="display:none; background:#4f8a3e;">✅ Завершить бой</button>
+        <button id="btnFinishStandaloneBattle" onclick="standaloneFinishBattle()" style="display:none; background:#4f8a3e;" title="Все противники уничтожены, сдались или бежали">🏆 Завершить бой</button>
         <button id="btnForceFinishBattleAsDraw" onclick="forceFinishBattleAsDraw()" style="display:none; background:#7f8c8d;" title="Завершить зависший бой как ничью: сохранить текущие потери, не присуждать победу">🟰 Завершить как ничью</button>
-        <button id="btnRetreatBattle" onclick="openRetreatZoneChoice()" style="display:none; background:#c0392b;">🏳️ Отступить</button>
+        <button id="btnRetreatBattle" onclick="openRetreatZoneChoice()" style="display:none; background:#9c3527;">🏳️ Отступить</button>
         <button id="btnFinishBattleBySuperiority" onclick="finishBattleByNumericalSuperiority()" style="display:none; background:#8e44ad;">🏳️‍⚧️ Принять капитуляцию</button>
       </div>
     </div>
@@ -161,7 +161,7 @@
   <span id="turnPhaseLabel" style="color:#999; font-size:0.85rem;"></span> |
   ОД: <strong id="apDisplay">0</strong>/<strong id="maxApDisplay">0</strong>
   <span id="tacticalTurnStatus" style="margin:0 6px; font-weight:bold;"></span>
-  <button onclick="nextTurn()" style="background:#2980b9;">⏭️ Завершить ход</button>
+  <button onclick="nextTurn()" style="background:#8a6d1f;">⏭️ Завершить ход</button>
   <span id="timeDisplayBattle" style="margin-left:16px;">Время: --:--</span>
   <button onclick="moveToNextSquad()">→ Следующий отряд</button>
   <button onclick="skipSquad()">⏩ Пропустить отряд</button>
@@ -181,10 +181,10 @@
     <!-- ⚡ v13.063: снабжение, правка духа и служебные кнопки убраны в
          свёрнутый блок «🔧 Инструменты» — в бою они нужны редко и занимали
          две трети вкладки «Бой» между отрядами и панелями действий. -->
-    <div id="battleToolsPanel" style="margin:8px 0; background:#232323; border:1px solid #555; border-radius:6px;">
+    <div id="battleToolsPanel" style="margin:8px 0; background:#232323; border:1px solid #4f5147; border-radius:6px;">
       <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer; padding:6px 8px;"
            onclick="toggleBattleTools()" title="Снабжение, боевой дух, получение урона">
-        <strong style="color:#f39c12;">🔧 Инструменты</strong>
+        <strong style="color:#d9a441;">🔧 Инструменты</strong>
         <span id="battleToolsToggleIcon" style="color:#aaa; font-size:1.1rem;">▶</span>
       </div>
       <div id="battleToolsContent" style="display:none; padding:6px 8px; border-top:1px solid #444;">
@@ -219,7 +219,7 @@
   <div id="cardsTab" class="tabcontent">
     <h3>🃏 Выбор карт</h3>
     <!-- ⚡ v13.042 (R27#11): выбор карт в начале тактического боя -->
-    <div id="battleCardPickBanner" style="display:none; background:#12241a; border:1px solid #27ae60; border-radius:8px; padding:10px; margin-bottom:10px;">
+    <div id="battleCardPickBanner" style="display:none; background:#12241a; border:1px solid #4f8a3e; border-radius:8px; padding:10px; margin-bottom:10px;">
       <b style="color:#2ecc71;">⚔️ Начало тактического боя!</b> Обычно доступно до <b>2 выбранных бонусных карточек</b>,
       а при полном выборе выдаётся <b>одна случайная карта фракции игрока — бонус или дебафф</b>.
       Карта «Комиссар» (АИРФ) разрешает третью выбранную карту и добавляет ещё одну случайную
@@ -237,29 +237,29 @@
     </div>
     <div style="margin:8px 0; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
       <label>Показать карты: <select id="cardCatalogFactionFilter" onchange="renderCardSelectionForBattle()" style="background:#444;color:#fff;"><option value="current">Текущая (в бою)</option><option value="all">Все (общие+A.I.R.F.+BeVe)</option><option value="AIRF">A.I.R.F.</option><option value="BeVe">BeVe</option><option value="_global">Общие</option></select></label>
-      <button onclick="renderCardSelectionForBattle()" style="background:#555;">🔄 Обновить каталог</button>
+      <button onclick="renderCardSelectionForBattle()" style="background:#4f5147;">🔄 Обновить каталог</button>
     </div>
     <div id="cardSelectionForBattle"></div>
     <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
       <button onclick="activateSelectedCards()">✅ Активировать выбранные карты</button>
-      <button id="battleCardSkipUnitBtn" style="display:none; background:#555;" onclick="skipCurrentUnitCardSelection()">⏭️ Пропустить этот взвод</button>
-      <button id="battleCardSkipAllBtn" style="display:none; background:#555;" onclick="skipRemainingBattleCardSelections()">⏭️ Пропустить весь выбор</button>
-      <button id="battleStartToBattleBtn" style="display:none; background:#27ae60;" onclick="markBattleCardsChosen(); activateBattleTab();">⚔️ В бой</button>
+      <button id="battleCardSkipUnitBtn" style="display:none; background:#4f5147;" onclick="skipCurrentUnitCardSelection()">⏭️ Пропустить этот взвод</button>
+      <button id="battleCardSkipAllBtn" style="display:none; background:#4f5147;" onclick="skipRemainingBattleCardSelections()">⏭️ Пропустить весь выбор</button>
+      <button id="battleStartToBattleBtn" style="display:none; background:#4f8a3e;" onclick="markBattleCardsChosen(); activateBattleTab();">⚔️ В бой</button>
     </div>
   </div>
   <div id="activeEffectsTab" class="tabcontent"><h3>✨ Активные эффекты</h3><p>Текущие модификаторы, влияющие на бой:</p><div id="activeCardsList"></div><hr><h4>Добавить свободный модификатор</h4><div class="modifier-row"><input type="text" id="modName" placeholder="Название" style="width:100px"><label>Выстр: <input type="number" id="modShots" value="0" style="width:50px"></label><label>Точн: <input type="number" id="modAcc" value="0" style="width:50px"></label><label>Дух: <input type="number" id="modMorale" value="0" style="width:50px"></label><button onclick="addModifier()">➕</button></div><div id="modifiersList"></div></div>
   <div id="mapTab" class="tabcontent">
     <h3>🗺️ Игровое поле (20x20)</h3>
     <div style="display:flex; flex-wrap:wrap; gap:4px; align-items:center; margin-bottom:6px;">
-      <button onclick="setMapMode('place')" style="background:#27ae60;">🏷️ Разместить</button>
-      <button onclick="setMapMode('move')" style="background:#2980b9;">🚶 Переместить</button>
-      <button class="online-editor-control" onclick="removeSelectedSquad()" style="background:#c0392b;">🗑️ Убрать свой отряд с карты</button>
-      <button class="online-editor-control" onclick="setMapMode('edit')" style="background:#f39c12;">✏️ Редактор</button>
+      <button onclick="setMapMode('place')" style="background:#4f8a3e;">🏷️ Разместить</button>
+      <button onclick="setMapMode('move')" style="background:#8a6d1f;">🚶 Переместить</button>
+      <button class="online-editor-control" onclick="removeSelectedSquad()" style="background:#9c3527;">🗑️ Убрать свой отряд с карты</button>
+      <button class="online-editor-control" onclick="setMapMode('edit')" style="background:#d9a441;">✏️ Редактор</button>
       <button onclick="setMapMode('marker')" style="background:#8e44ad;">📌 Метки</button>
-      <button onclick="setMapMode('view')" style="background:#555;">🖱️ Просмотр</button>
+      <button onclick="setMapMode('view')" style="background:#4f5147;">🖱️ Просмотр</button>
 
       <button class="online-editor-control" onclick="exportCurrentMap()">💾 Экспорт текущей карты</button>
-      <button onclick="nextTurn()" style="background:#2980b9;">⏭️ Завершить ход</button>
+      <button onclick="nextTurn()" style="background:#8a6d1f;">⏭️ Завершить ход</button>
 
       <div id="timeDisplayMap">Время: --:--</div>
       <div id="turnCounterMap" style="font-weight:bold; color:#f1c40f; margin-left:6px;">Раунд: 1/5</div>
@@ -305,7 +305,7 @@
   </select>
   <button onclick="loadMapFromRepo()">📥 Загрузить</button>
   <!-- ⚡ v13.266 (п.3): миникарта выбранной карты — игрок видит ландшафт до загрузки. -->
-  <canvas id="repoMapMiniPreview" width="240" height="160" style="display:block; margin-top:8px; background:#141b22; border:1px solid #555; border-radius:6px;"></canvas>
+  <canvas id="repoMapMiniPreview" width="240" height="160" style="display:block; margin-top:8px; background:#141b22; border:1px solid #4f5147; border-radius:6px;"></canvas>
   <div id="repoMapMiniCaption" style="color:#999; font-size:.78rem; margin-top:4px;">Миникарта: выберите карту из списка</div>
 </div>
 
@@ -346,7 +346,7 @@
          расставить окопы и вернуться в бой кнопкой «✅ Готово — вернуться в бой» -->
     <!-- ⚡ v13.055 (R39#3): фаза размещения перед боем — роль (атакующий/обороняющийся), зона, готовность -->
     <!-- ⚡ v13.136 (п.4): отдельное меню отрядов для перетаскивания на карту боя -->
-    <div id="battleHexEditsPanel" style="display:none; margin:6px 0; padding:8px; background:#12241a; border:1px solid #27ae60; border-radius:8px; font-size:0.9rem;"></div>
+    <div id="battleHexEditsPanel" style="display:none; margin:6px 0; padding:8px; background:#12241a; border:1px solid #4f8a3e; border-radius:8px; font-size:0.9rem;"></div>
     <!-- ⚡ v13.066: миникарта кампании при открытом меню тактической карты
          (бой или редактор карты гекса — окопы, подготовка позиций).
          Жёлтым подсвечен оперативный гекс, открытый сейчас. -->
@@ -362,19 +362,19 @@
     <!-- Панель меток и врагов (исправленные ID) -->
     <div style="margin-top:6px; display:flex; flex-wrap:wrap; gap:4px; align-items:center;">
       <button onclick="setMapMode('marker')" style="background:#8e44ad;">📌 Установить метку</button>
-      <button onclick="clearAllMarkers()" style="background:#555;">🧹 Очистить метки</button>
-      <button onclick="setMarkerByCoords()" style="background:#e67e22;">📍 По координатам</button>
+      <button onclick="clearAllMarkers()" style="background:#4f5147;">🧹 Очистить метки</button>
+      <button onclick="setMarkerByCoords()" style="background:#c77f35;">📍 По координатам</button>
     </div>
 
       <div id="tacticalEnemyPlacementPanel" style="margin-top:6px; display:flex; flex-wrap:wrap; gap:4px; align-items:center;">
       <label>Фракция врага: <select id="enemyFactionSelect" onchange="updateEnemySquadDropdown()"></select></label>
       <label>Отряд: <select id="enemySquadToPlace"></select></label>
-      <button onclick="setMapMode('moveEnemy')" style="background:#e67e22;">🚶 Выбрать/переместить врага</button>
+      <button onclick="setMapMode('moveEnemy')" style="background:#c77f35;">🚶 Выбрать/переместить врага</button>
       <button id="retreatSelectedEnemyBtn" onclick="retreatSelectedEnemySquad()" disabled style="background:#8e44ad;">🏳️ Отступить выбранному отряду</button>
-      <button onclick="setMapMode('placeEnemy')" style="background:#c0392b;">📌 Разместить врага (клик)</button>
-      <button onclick="placeEnemyByCoords()" style="background:#e67e22;">📍 По координатам</button>
-      <button onclick="removeSelectedEnemyByHighlight()" style="background:#c0392b;">🗑️ Удалить выбранного</button>
-      <button onclick="removeSelectedEnemy()" style="background:#555;">❌ Удалить врага</button>
+      <button onclick="setMapMode('placeEnemy')" style="background:#9c3527;">📌 Разместить врага (клик)</button>
+      <button onclick="placeEnemyByCoords()" style="background:#c77f35;">📍 По координатам</button>
+      <button onclick="removeSelectedEnemyByHighlight()" style="background:#9c3527;">🗑️ Удалить выбранного</button>
+      <button onclick="removeSelectedEnemy()" style="background:#4f5147;">❌ Удалить врага</button>
     </div>
     <!-- ⚡ v13.216 (п.7): настройка одиночного боя — кто атакует, стороны входа
          атакующего (несколько), автосстановка противника ИИ и старт боя -->
@@ -917,7 +917,7 @@ function showCampaignTutorialStage(stage, force) {
     <h2 style="margin:6px 0 12px;color:#f1c40f;">${data.title}</h2>
     <p style="margin:0;line-height:1.55;white-space:pre-line;">${data.text}</p>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
-      <button type="button" onclick="document.getElementById('campaignTutorialModal').style.display='none'" style="background:#2980b9;">Понятно, перейти к этапу</button>
+      <button type="button" onclick="document.getElementById('campaignTutorialModal').style.display='none'" style="background:#8a6d1f;">Понятно, перейти к этапу</button>
     </div>
   </section>`;
   modal.style.display = 'flex';
@@ -1487,7 +1487,7 @@ function renderTrainingGuide() {
                 ? `<button type="button" class="menu-btn" onclick="trainingPrevStep()">◀ Предыдущий шаг</button>` : ''}
             ${trainingGuide.idx < total - 1
                 ? `<button type="button" class="menu-btn" onclick="trainingNextStep()">Следующий шаг ▶</button>`
-                : `<button type="button" class="menu-btn" style="background:#27ae60;" onclick="closeTraining()">Готово, выйти из обучения</button>`}
+                : `<button type="button" class="menu-btn" style="background:#4f8a3e;" onclick="closeTraining()">Готово, выйти из обучения</button>`}
           </div>
         </div>`;
     if (trainingGuide.collapsed) {
@@ -1935,7 +1935,7 @@ function renderCampaignTrainingGuide() {
                 ? `<button type="button" class="menu-btn" onclick="campaignTrainingPrevStep()">◀ Предыдущий шаг</button>` : ''}
             ${campaignTrainingGuide.idx < total - 1
                 ? `<button type="button" class="menu-btn" onclick="campaignTrainingNextStep()">Следующий шаг ▶</button>`
-                : `<button type="button" class="menu-btn" style="background:#27ae60;" onclick="campaignTrainingStopGuide()">Готово, выйти из обучения</button>`}
+                : `<button type="button" class="menu-btn" style="background:#4f8a3e;" onclick="campaignTrainingStopGuide()">Готово, выйти из обучения</button>`}
           </div>
         </div>`;
     if (campaignTrainingGuide.collapsed) {
@@ -3141,11 +3141,11 @@ function showCampaignWorldMap() {
 
   // ⚡ v13.086: незавершённая кампания — кнопка «Продолжить» (поведение прежнее)
   const resumeHtml = campaignCanResume()
-    ? `<div style="margin-bottom:12px;"><button class="menu-btn" style="background:#27ae60;" onclick="returnToCampaignFromMenu()">▶️ Продолжить текущую кампанию</button>
+    ? `<div style="margin-bottom:12px;"><button class="menu-btn" style="background:#4f8a3e;" onclick="returnToCampaignFromMenu()">▶️ Продолжить текущую кампанию</button>
        <p style="color:#aaa; font-size:0.85em;">Выбор кампании ниже начнёт новую кампанию и сбросит прогресс текущей.</p></div>`
     : '';
   // ⚡ v13.226: «Быстрый старт» — вариант новой кампании (поведение прежнее)
-  const quickHtml = `<div style="margin-bottom:12px;"><button class="menu-btn" id="btnQuickStartScenario" style="background:#27ae60; font-weight:700;" onclick="quickStartCampaign()">⚡ Быстрый старт</button>
+  const quickHtml = `<div style="margin-bottom:12px;"><button class="menu-btn" id="btnQuickStartScenario" style="background:#4f8a3e; font-weight:700;" onclick="quickStartCampaign()">⚡ Быстрый старт</button>
        <p style="color:#aaa; font-size:0.85em;">Валенсия за BeVe с рекомендуемыми поддержками — сразу на карту расстановки.</p></div>`;
 
   // Карта мира — артельное изображение (первой кампании)
@@ -3196,7 +3196,7 @@ function showCampaignFactionSelection(campaignId) {
     </div>
     ${factionBonusHtml('BeVe')}
     ${factionBonusHtml('A.I.R.F.')}
-    <button onclick="showCampaignWorldMap()" style="background:#555; margin-top:14px;">← Назад к карте мира</button>
+    <button onclick="showCampaignWorldMap()" style="background:#4f5147; margin-top:14px;">← Назад к карте мира</button>
   `;
 }
 
@@ -3236,7 +3236,7 @@ function showCampaignIntro(campaignId, faction) {
     ${artHtml}
     <h3>Доступные сценарии</h3>
     ${missionsHtml}
-    <button onclick="showCampaignFactionSelection('${campaignId}')" style="background:#555; margin-top:14px;">← Назад к выбору фракции</button>
+    <button onclick="showCampaignFactionSelection('${campaignId}')" style="background:#4f5147; margin-top:14px;">← Назад к выбору фракции</button>
   `;
 }
 
@@ -3259,11 +3259,11 @@ function showScenarioSelection() {
   const container = document.getElementById('campaignContent');
   // ⚡ v13.086: незавершённая кампания — отдельная кнопка «Продолжить»
   const resumeHtml = campaignCanResume()
-    ? `<div style="margin-bottom:12px;"><button class="menu-btn" style="background:#27ae60;" onclick="returnToCampaignFromMenu()">▶️ Продолжить текущую кампанию</button>
+    ? `<div style="margin-bottom:12px;"><button class="menu-btn" style="background:#4f8a3e;" onclick="returnToCampaignFromMenu()">▶️ Продолжить текущую кампанию</button>
        <p style="color:#aaa; font-size:0.85em;">Выбор сценария ниже начнёт новую кампанию и сбросит прогресс текущей.</p></div>`
     : '';
   // ⚡ v13.226: «Быстрый старт» переехал из главного меню сюда — это вариант новой кампании.
-  const quickHtml = `<div style="margin-bottom:12px;"><button class="menu-btn" id="btnQuickStartScenario" style="background:#27ae60; font-weight:700;" onclick="quickStartCampaign()">⚡ Быстрый старт</button>
+  const quickHtml = `<div style="margin-bottom:12px;"><button class="menu-btn" id="btnQuickStartScenario" style="background:#4f8a3e; font-weight:700;" onclick="quickStartCampaign()">⚡ Быстрый старт</button>
        <p style="color:#aaa; font-size:0.85em;">Валенсия за BeVe с рекомендуемыми поддержками — сразу на карту расстановки.</p></div>`;
   container.innerHTML = `
     <h3>Выберите сценарий</h3>
@@ -3421,7 +3421,7 @@ function selectCampaignFaction(faction) {
     <p><strong>Задача:</strong> ${taskText}</p>
     <p><em>Для успеха операции ваши силы должны достичь поставленных целей до истечения времени.</em></p>
     <button class="menu-btn" onclick="startBattalionAssembly('${faction}')">Продолжить к сбору батальона</button>
-    <button onclick="showScenarioSelection()" style="background:#555;">Назад к выбору сценария</button>
+    <button onclick="showScenarioSelection()" style="background:#4f5147;">Назад к выбору сценария</button>
   `;
 }
 // ⚡ v13.092 (п.3): поддержка, выбранная за игрока ПО УМОЛЧАНИЮ при сборке
@@ -3482,7 +3482,7 @@ function startBattalionAssembly(faction) {
     <div id="assemblySupportStatus" style="margin-top:4px; font-size:0.8rem;"></div>
     ${bonusHtml}
     <button class="menu-btn" id="assemblyConfirmBtn" onclick="confirmBattalion('${faction}')">Сформировать батальон</button>
-    <button onclick="selectCampaignFaction('${faction}')" style="background:#555;">Назад</button>
+    <button onclick="selectCampaignFaction('${faction}')" style="background:#4f5147;">Назад</button>
   `;
   if (need3of4) updateAssemblySupportCheck();
 }
@@ -3506,7 +3506,7 @@ function updateAssemblySupportCheck() {
         const dotsOn = checks.some(c => c.value === 'dots' && c.checked);
         status.innerHTML = `Выбрано ${checked} из 4 — нужно <b>ровно 3</b>` +
             (dotsOn ? ' <span style="color:#95a5a6;">(ДОТы отмечены по умолчанию — при желании снимите галочку)</span>' : '');
-        status.style.color = checked === 3 ? '#2ecc71' : '#e67e22';
+        status.style.color = checked === 3 ? '#2ecc71' : '#c77f35';
         btn.disabled = checked !== 3;
         btn.style.opacity = checked === 3 ? '1' : '0.5';
     } else {
@@ -3869,7 +3869,7 @@ function initialCardBriefingHtml() {
     </ul>
     <div class="initial-card-actions">
       <button class="menu-btn" type="button" onclick="beginInitialCardDistribution()">Понятно, перейти к распределению</button>
-      <button type="button" onclick="skipInitialCampaignBonusCards()" style="background:#555;">Продолжить без карт</button>
+      <button type="button" onclick="skipInitialCampaignBonusCards()" style="background:#4f5147;">Продолжить без карт</button>
     </div>
   </div>`;
 }
@@ -4018,7 +4018,7 @@ function initialCardDistributionHtml(inStageMenu) {
     ${sections}
     <div class="initial-card-actions">
       <button class="menu-btn" onclick="selectInitialCampaignBonusCards()">✅ Закрепить карты и продолжить</button>
-      <button onclick="skipInitialCampaignBonusCards()" style="background:#555;">Продолжить без карт</button>
+      <button onclick="skipInitialCampaignBonusCards()" style="background:#4f5147;">Продолжить без карт</button>
       ${inStageMenu ? '<button onclick="minimizeInitialCardDistributionStage()" style="background:#34495e;">🗺️ Свернуть меню и посмотреть карту</button>' : '<button onclick="closeCampaign()" style="background:#333;">Выход в меню</button>'}
     </div>
   </div>`;
@@ -4221,7 +4221,7 @@ function showCampaignReadyAfterCardDistribution() {
   container.innerHTML = `<h2>Батальон сформирован!</h2>
     <p>В составе ${squadCount} отделений/расчётов. Бонусных карт назначено: ${assignedCount}.${appData.campaign && appData.campaign.initialPlatoonCardsAssigned ? '' : ' Раздача бонусных карт пехотным, сапёрным и разведывательным взводам пройдёт отдельным меню после этапа связи на оперативной карте.'}</p>
     <button class="menu-btn" onclick="showOperationalMap()">Перейти к карте</button>
-    <button onclick="closeCampaign()" style="background:#555;">Выход в меню</button>`;
+    <button onclick="closeCampaign()" style="background:#4f5147;">Выход в меню</button>`;
 }
 // ⚡ v13.019: сигнатура состава батальона (имя:тип по всем юнитам).
 //    Позволяет понять, что сохранившиеся операционные юниты построены
@@ -4869,10 +4869,10 @@ function renderBattalionRoster() {
     // Проверяем, что у юнита есть squads или это группа техники
     if ((!unit.squads || unit.squads.length === 0) && !unit.isGroup) {
       html += `
-        <div style="background:#2c2c2c; padding:10px; margin:6px 0; border-radius:6px; border-left:4px solid #f39c12;">
+        <div style="background:#2c2c2c; padding:10px; margin:6px 0; border-radius:6px; border-left:4px solid #d9a441;">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
             <div>
-              <strong>${escapeCardHtml(unit.name)}</strong> (${escapeCardHtml(unit.type)}) — <span style="color:#f39c12;">нет отрядов</span> ${unit.col !== null && unit.col !== undefined ? `(${escapeCardHtml(unit.col)},${escapeCardHtml(unit.row)})` : '(не размещён)'}
+              <strong>${escapeCardHtml(unit.name)}</strong> (${escapeCardHtml(unit.type)}) — <span style="color:#d9a441;">нет отрядов</span> ${unit.col !== null && unit.col !== undefined ? `(${escapeCardHtml(unit.col)},${escapeCardHtml(unit.row)})` : '(не размещён)'}
             </div>
           </div>
         </div>`;
@@ -4915,7 +4915,7 @@ function renderBattalionRoster() {
     // ⚡ v13.054 (R39#2): уничтоженный юнит остаётся в списке — красным,
     //    «осталось/было» (0/24), учитывается в общем личном составе
     const destroyed = !!unit.isDestroyed || (unitAlive === 0 && unitTotal > 0);
-    const color = destroyed ? '#e74c3c' : (unitLost > 0 ? '#e67e22' : '#27ae60');
+    const color = destroyed ? '#e74c3c' : (unitLost > 0 ? '#c77f35' : '#4f8a3e');
     const bg = destroyed ? '#3a1f1f' : '#2c2c2c';
     const pos = destroyed
         ? (unit.destroyedHex ? `(погиб на гексе ${escapeCardHtml(unit.destroyedHex)})` : '')
@@ -4934,8 +4934,8 @@ function renderBattalionRoster() {
           ${operationalMoraleMarkup(unit)}
             <div style="display:flex; align-items:center; gap:4px; ${destroyed ? 'display:none;' : ''}">
             <label style="color:#aaa; font-size:0.85rem;">Урон:</label>
-            <input type="number" id="damage_input_${index}" value="0" min="0" max="${unitAlive}" style="width:60px; background:#333; color:#fff; border:1px solid #555; border-radius:4px; padding:4px;">
-            <button onclick="applyDamageToUnit(${index})" style="background:#c0392b; font-size:0.8rem; padding:4px 8px;">Получить</button>
+            <input type="number" id="damage_input_${index}" value="0" min="0" max="${unitAlive}" style="width:60px; background:#333; color:#fff; border:1px solid #4f5147; border-radius:4px; padding:4px;">
+            <button onclick="applyDamageToUnit(${index})" style="background:#9c3527; font-size:0.8rem; padding:4px 8px;">Получить</button>
           </div>
         </div>
         <div style="font-size:0.8rem; color:#aaa; margin-top:4px; cursor:pointer; padding:4px; border-radius:4px; hover:background:#3a3a3a;" onclick="showUnitDetails(${index})">
@@ -4946,7 +4946,7 @@ function renderBattalionRoster() {
 
   // ⚡ v13.054 (R39#2): общий личный состав «осталось/было» — с учётом уничтоженных юнитов
   const destroyedCount = opUnits.filter(u => u && u.isDestroyed).length;
-  summaryDiv.innerHTML = `<b style="font-size:1.05rem;">👥 Личный состав батальона: <span style="color:${totalLost > 0 ? '#e67e22' : '#2ecc71'};">${totalAlive}/${totalFighters}</span></b>` +
+  summaryDiv.innerHTML = `<b style="font-size:1.05rem;">👥 Личный состав батальона: <span style="color:${totalLost > 0 ? '#c77f35' : '#2ecc71'};">${totalAlive}/${totalFighters}</span></b>` +
       ` | Потерь: <span style="color:${totalLost > 0 ? '#e74c3c' : '#aaa'};">${totalLost}</span>` +
       (destroyedCount > 0 ? ` | <span style="color:#e74c3c;">💀 Уничтожено подразделений: ${destroyedCount}</span>` : '');
   listDiv.innerHTML = html;
@@ -4954,7 +4954,7 @@ function renderBattalionRoster() {
   // Добавляем кнопку применения урона
   const applyBtn = document.createElement('button');
   applyBtn.textContent = '💥 Применить урон ко всем подразделениям';
-  applyBtn.style.cssText = 'background:#c0392b; color:#fff; padding:10px 20px; margin:10px 0; border:none; border-radius:6px; cursor:pointer; font-weight:bold;';
+  applyBtn.style.cssText = 'background:#9c3527; color:#fff; padding:10px 20px; margin:10px 0; border:none; border-radius:6px; cursor:pointer; font-weight:bold;';
   applyBtn.onclick = function() {
     applyDamageToAllUnits();
   };
@@ -4998,7 +4998,7 @@ function showUnitDetails(index) {
 
     html += `<div style="margin-bottom:6px; background:#2a2a2a; padding:6px; border-radius:4px;"><strong>${escapeCardHtml(squad.name)}</strong>`;
     squad.fighters.forEach(f => {
-      const hpColor = f.hp === 0 ? '#e74c3c' : '#27ae60';
+      const hpColor = f.hp === 0 ? '#e74c3c' : '#4f8a3e';
       const status = f.hp === 0 ? '💀' : '✅';
       // ⚡ v13.067: связисты, приданные штабу, видны с должностью и устройством
       const line = f.isSignalman
@@ -6295,7 +6295,7 @@ function drawOperationalCutPathsDraftHighlights(ctx, size) {
         opCutPathsHexPath(ctx, x, y, size);
         ctx.fillStyle = isMiddle ? 'rgba(231, 76, 60, 0.42)' : 'rgba(230, 126, 34, 0.40)';
         ctx.fill();
-        ctx.strokeStyle = isMiddle ? '#e74c3c' : '#e67e22';
+        ctx.strokeStyle = isMiddle ? '#e74c3c' : '#c77f35';
         ctx.lineWidth = Math.max(3, size * 0.09);
         ctx.stroke();
         ctx.fillStyle = '#fff';
@@ -6330,8 +6330,8 @@ function drawCampaignObjectiveMarkers(ctx, size) {
             if (Number.isFinite(objective.col)) add(objective.col, objective.row, 'ДОП', '#2ecc71', true);
             (objective.hexes || []).forEach(point => add(point[0], point[1], 'ДОП', '#2ecc71', true));
             if (objective.id === 'airf_destroy_dots') {
-                add(4, 7, 'ДОТ', '#e67e22', true);
-                add(8, 10, 'ДОТ', '#e67e22', true);
+                add(4, 7, 'ДОТ', '#c77f35', true);
+                add(8, 10, 'ДОТ', '#c77f35', true);
             }
         });
     }
@@ -6396,8 +6396,8 @@ function shellNoticeCardHtml(n, solo) {
     }).join('');
     const trench = n.trench ? '<div style="color:#7fb3d5;">Окопы на гексе: урон снижен (÷1,5, минимум 1).</div>' : '';
     const note = n.note ? `<div style="color:#bdc3c7;">${shellNoticeEsc(n.note)}</div>` : '';
-    return `<div class="shell-notice" data-notice-id="${shellNoticeEsc(n.id)}" style="background:#2c1d1d; border:1px solid #c0392b; border-left:4px solid #e67e22; border-radius:8px; padding:8px 10px; color:#ecf0f1; box-shadow:0 2px 8px rgba(0,0,0,.5); cursor:pointer; font-size:0.85rem;">` +
-        `<div style="display:flex; justify-content:space-between; gap:8px; align-items:flex-start;"><b style="color:#f39c12;">💥 ${when}</b>` +
+    return `<div class="shell-notice" data-notice-id="${shellNoticeEsc(n.id)}" style="background:#2c1d1d; border:1px solid #9c3527; border-left:4px solid #c77f35; border-radius:8px; padding:8px 10px; color:#ecf0f1; box-shadow:0 2px 8px rgba(0,0,0,.5); cursor:pointer; font-size:0.85rem;">` +
+        `<div style="display:flex; justify-content:space-between; gap:8px; align-items:flex-start;"><b style="color:#d9a441;">💥 ${when}</b>` +
         `<button type="button" data-shell-close="${shellNoticeEsc(n.id)}" title="Закрыть" style="background:none; border:none; color:#bdc3c7; font-size:1.1rem; line-height:1; cursor:pointer; padding:0 2px;">×</button></div>` +
         `<div style="margin-top:4px;">${head}</div>${victims}${trench}${note}` +
         (n.col != null ? '<div style="color:#95a5a6; font-size:0.75rem; margin-top:4px;">нажмите, чтобы подсветить гекс</div>' : '') +
@@ -6965,7 +6965,7 @@ if (pickingTargetHex) {
             const y = currentY * 1.5 * size + size;
 
             ctx.save();
-            ctx.fillStyle = '#f39c12';
+            ctx.fillStyle = '#d9a441';
             ctx.beginPath();
             ctx.arc(x, y - size * 0.5, size * 0.2, 0, 2 * Math.PI);
             ctx.fill();
@@ -7216,7 +7216,7 @@ function opVehicleStatusMarkup(unit) {
         const text = stuck
             ? '🪤 Машина застряла: экипаж вытаскивает её — этот ход без движения.'
             : `🔧 Машина сломалась: идёт автоматический ремонт (~30–40 мин), осталось ~${turnsLeft * 10} мин (${turnsLeft} ход/ов). Рядом со взводом снабжения — готова сразу.`;
-        return `<div class="op-unit-drawer-cards" style="border-color:#f39c12;"><b>🚙 Состояние техники</b>` +
+        return `<div class="op-unit-drawer-cards" style="border-color:#d9a441;"><b>🚙 Состояние техники</b>` +
             `<div style="margin-top:5px;color:#f1c40f;font-size:.82rem;">${text}</div></div>`;
     } catch (e) { return ''; }
 }
@@ -7236,9 +7236,9 @@ function routedReplenishMarkup(unit) {
         if (typeof replenishRoutedUnitFromDepot !== 'function') return '';
         const idx = (appData.campaign.opUnits || []).indexOf(unit);
         if (idx < 0) return '';
-        return `<div class="op-unit-drawer-cards" style="border-color:#27ae60;"><b>📦 Сбор у штаба</b>` +
+        return `<div class="op-unit-drawer-cards" style="border-color:#4f8a3e;"><b>📦 Сбор у штаба</b>` +
             `<p style="margin:4px 0;color:#bbb;font-size:.8rem;">Взвод отошёл к штабу. Отделения другого взвода примите кнопками «Пополнение взвода», боезапас — из запаса склада снабжения.</p>` +
-            `<button type="button" onclick="replenishRoutedUnitFromDepot(${idx})" style="margin-top:6px;background:#27ae60;">📦 Пополнить БК из запаса склада</button></div>`;
+            `<button type="button" onclick="replenishRoutedUnitFromDepot(${idx})" style="margin-top:6px;background:#4f8a3e;">📦 Пополнить БК из запаса склада</button></div>`;
     } catch (e) { return ''; }
 }
 // ⚡ v13.210 (п.1): при выборе отряда на оперкарте — уведомление о состоянии
@@ -7294,7 +7294,7 @@ function showOpUnitInfoPopup(unit) {
       .forEach(card => rememberCard(card.name, card.type, card));
     const cardMarkup = Array.from(assignedCards.values()).map(card => {
         const debuff = card.type === 'negative';
-        return `<span style="display:inline-block;margin:2px;padding:3px 7px;border-radius:12px;border:1px solid ${debuff ? '#c0392b' : '#27ae60'};background:${debuff ? 'rgba(192,57,43,.16)' : 'rgba(39,174,96,.14)'};color:${debuff ? '#ffaaa0' : '#a8efba'};font-size:.75rem;">${debuff ? '⚠️' : '✨'} ${esc(card.name)}</span>`;
+        return `<span style="display:inline-block;margin:2px;padding:3px 7px;border-radius:12px;border:1px solid ${debuff ? '#9c3527' : '#4f8a3e'};background:${debuff ? 'rgba(192,57,43,.16)' : 'rgba(95,158,74,.14)'};color:${debuff ? '#ffaaa0' : '#a8efba'};font-size:.75rem;">${debuff ? '⚠️' : '✨'} ${esc(card.name)}</span>`;
     }).join('') || '<span style="color:#888;">Нет назначенных карт</span>';
     const ammo = squads.reduce((totals, squad) => {
         totals.small += Math.max(0, Number(squad.ammoSmall) || 0);
@@ -7362,12 +7362,12 @@ function showOpUnitInfoPopup(unit) {
         if (!squad || squad.isDestroyed) return '<span style="color:#e74c3c;">💀 уничтожена</span>';
         const hull = squad.modules && squad.modules.hull && squad.modules.hull.status;
         const suspension = (squad.modules && squad.modules.suspension && squad.modules.suspension.status) || null;
-        if (squad.isImmobilized || suspension === 'destroyed') return '<span style="color:#f39c12;">🚫 обездвижена</span>';
+        if (squad.isImmobilized || suspension === 'destroyed') return '<span style="color:#d9a441;">🚫 обездвижена</span>';
         if (hull === 'destroyed') return '<span style="color:#e74c3c;">💀 разбита</span>';
-        if (hull === 'damaged') return '<span style="color:#f39c12;">⚠️ корпус повреждён</span>';
-        if (squad.burning) return '<span style="color:#e67e22;">🔥 горит</span>';
+        if (hull === 'damaged') return '<span style="color:#d9a441;">⚠️ корпус повреждён</span>';
+        if (squad.burning) return '<span style="color:#c77f35;">🔥 горит</span>';
         if (squad.isRetreated || squad.status === 'retreated') return '<span style="color:#95a5a6;">↩️ отошла</span>';
-        return '<span style="color:#27ae60;">✅ в строю</span>';
+        return '<span style="color:#4f8a3e;">✅ в строю</span>';
     };
     const moduleLabel = (squad, part) => {
         const status = squad && squad.modules && squad.modules[part] && squad.modules[part].status;
@@ -7379,7 +7379,7 @@ function showOpUnitInfoPopup(unit) {
         const crewAlive = (squad.fighters || []).filter(f => f && Number(f.hp) > 0).length;
         const crewTotal = (squad.fighters || []).length;
         const guns = (squad.crewInstances || []).filter(ci => ci && ci.active !== false).length;
-        return `<div style="margin:4px 0;padding:5px 8px;border-radius:8px;background:rgba(255,255,255,.05);font-size:.78rem;border-left:3px solid #f39c12;">` +
+        return `<div style="margin:4px 0;padding:5px 8px;border-radius:8px;background:rgba(255,255,255,.05);font-size:.78rem;border-left:3px solid #d9a441;">` +
           `<b>${esc(title || squad.name || 'Машина')}</b> — ${vehicleStateLabel(squad)}` +
           `<div style="color:#bbb;">👥 Экипаж: <b style="color:#eee;">${crewAlive}/${crewTotal}</b> · 🎯 Расчётов/оружия: <b style="color:#eee;">${guns}</b> · 🔫 Патроны: <b style="color:#eee;">${Math.max(0, Number(squad.ammoSmall) || 0)}</b> · 💥 Снаряды: <b style="color:#eee;">${Math.max(0, Number(squad.ammoOrdnance) || 0)}</b></div>` +
           `<div style="color:#bbb;">🔧 Башня ${moduleLabel(squad, 'turret')} · Корпус ${moduleLabel(squad, 'hull')} · Ходовая ${moduleLabel(squad, 'suspension')}</div>` +
@@ -7435,7 +7435,7 @@ function showOpUnitInfoPopup(unit) {
             return `<div class="op-unit-drawer-cards" style="border-color:#3498db;"><b>🔍 Разведка — актив в поле</b>` +
                 rows +
                 `<div style="margin-top:5px;color:#8ecbff;font-size:.78rem;">Пока актив в поле, он не рисуется на своём гексе — ищите его по иконке с координатами на карте.</div>` +
-                `<button type="button" onclick="showReconPanel()" style="margin-top:6px;background:#555;">🔍 Открыть панель разведки</button></div>`;
+                `<button type="button" onclick="showReconPanel()" style="margin-top:6px;background:#4f5147;">🔍 Открыть панель разведки</button></div>`;
         } catch (e) { return ''; }
     })();
     const reconButtonMarkup = (function () {
@@ -7460,7 +7460,7 @@ function showOpUnitInfoPopup(unit) {
                 const handler = isHqUnit
                     ? `openReconMissionModalForAsset(${unitIndex}, '${item.key}')`
                     : `openReconMissionModalForAsset(${unitIndex >= 0 ? unitIndex : 'null'}, '${item.key}')`;
-                return `<button type="button" onclick="${handler}" style="margin-top:6px;margin-right:6px;background:#2980b9;">🔍 ${esc(item.name)} (${item.available}/${item.total})</button>`;
+                return `<button type="button" onclick="${handler}" style="margin-top:6px;margin-right:6px;background:#8a6d1f;">🔍 ${esc(item.name)} (${item.available}/${item.total})</button>`;
             };
             const buttons = own.map(buttonFor).join('');
             const hint = isHqUnit
@@ -7470,7 +7470,7 @@ function showOpUnitInfoPopup(unit) {
                 `<div style="margin-top:5px;color:#bbb;font-size:.8rem;">Свои активы: ${names}</div>` +
                 `<div style="margin-top:5px;color:#8ecbff;font-size:.8rem;">${hint}</div>` +
                 buttons +
-                `<button type="button" onclick="showReconPanel()" style="margin-top:6px;margin-left:6px;background:#555;">Список миссий</button></div>`;
+                `<button type="button" onclick="showReconPanel()" style="margin-top:6px;margin-left:6px;background:#4f5147;">Список миссий</button></div>`;
         } catch (e) { return ''; }
     })();
     // ⚡ v13.167 (п.7): из карточки юнита на операционной карте — сразу отправка
@@ -7503,11 +7503,11 @@ function showOpUnitInfoPopup(unit) {
                 (st.ammoOrdnance.max > 0 ? ` · 🚀 ${st.ammoOrdnance.cur}/${st.ammoOrdnance.max}` : '') + `</div>`;
             const state = pendingSum > 0
                 ? `<div style="margin-top:4px;color:#f1c40f;font-size:.8rem;">🚚 Колонна уже в пути (${pendingSum} ед. груза) — можно отправить ещё.</div>`
-                : (!hasAmmoTypes ? '' : (shortage ? `<div style="margin-top:4px;color:#e67e22;font-size:.8rem;">Не хватает: ${shortage}</div>`
+                : (!hasAmmoTypes ? '' : (shortage ? `<div style="margin-top:4px;color:#c77f35;font-size:.8rem;">Не хватает: ${shortage}</div>`
                     : `<div style="margin-top:4px;color:#2ecc71;font-size:.8rem;">✅ Боезапас полный — отправка не требуется.</div>`));
-            return `<div class="op-unit-drawer-cards" style="border-color:#e67e22;"><b>🚚 Снабжение</b>` +
+            return `<div class="op-unit-drawer-cards" style="border-color:#c77f35;"><b>🚚 Снабжение</b>` +
                 bar + state +
-                `<button type="button" onclick="openSupplyForUnit(${unitIndex})" style="margin-top:6px;background:#e67e22;">🚚 Отправить снабжение</button>` +
+                `<button type="button" onclick="openSupplyForUnit(${unitIndex})" style="margin-top:6px;background:#c77f35;">🚚 Отправить снабжение</button>` +
                 `<div style="margin-top:5px;color:#8ecbff;font-size:.78rem;">Откроется панель снабжения с выбранным получателем — отметьте, кого отправить со грузом (носильщиков, мулов, машины), и подтвердите.</div></div>`;
         } catch (e) { return ''; }
     })();
@@ -7521,7 +7521,7 @@ function showOpUnitInfoPopup(unit) {
             const options = opUnitRegroupOptions(unitIndex);
             if (!options.length) return '';
             const buttons = options.map(option =>
-                `<button type="button" onclick="opUnitRegroupApply(${option.unitIdx},${option.donorIdx},${option.receiverIdx})" style="margin:4px 4px 0 0;background:#2980b9;">🔗 ${option.count}: «${esc(option.donor)}» → «${esc(option.receiver)}»</button>`).join('');
+                `<button type="button" onclick="opUnitRegroupApply(${option.unitIdx},${option.donorIdx},${option.receiverIdx})" style="margin:4px 4px 0 0;background:#8a6d1f;">🔗 ${option.count}: «${esc(option.donor)}» → «${esc(option.receiver)}»</button>`).join('');
             return `<div class="op-unit-drawer-cards" style="border-color:#3498db;"><b>🔗 Объединение отделений</b>` +
                 `<div style="margin-top:5px;color:#bbb;font-size:.8rem;">Истощённое отделение (потери ≥ половины штата) можно слить в однотипное отделение этого взвода со свободными местами — выжившие и боеприпасы перейдут туда.</div>` +
                 buttons + `</div>`;
@@ -7533,17 +7533,17 @@ function showOpUnitInfoPopup(unit) {
             if (isReconPlatoonUnit(unit)) {
                 const index = (appData.campaign.opUnits || []).indexOf(unit);
                 if (index < 0) return '';
-                return `<div class="op-unit-drawer-cards" style="border-color:#e67e22;"><b>✂️ Развед. взвод</b>` +
+                return `<div class="op-unit-drawer-cards" style="border-color:#c77f35;"><b>✂️ Развед. взвод</b>` +
                     `<div style="margin-top:5px;color:#bbb;font-size:.8rem;">Разделите взвод на отделения — у каждого будет свой гекс и своя разведывательная миссия. Карточки по-прежнему выбираются на взвод и действуют на каждое отделение.</div>` +
-                    `<button type="button" onclick="splitReconPlatoonByIndex(${index})" style="margin-top:6px;background:#e67e22;">✂️ Разделить на отделения</button></div>`;
+                    `<button type="button" onclick="splitReconPlatoonByIndex(${index})" style="margin-top:6px;background:#c77f35;">✂️ Разделить на отделения</button></div>`;
             }
             if (isReconPlatoonPart(unit)) {
                 const index = (appData.campaign.opUnits || []).indexOf(unit);
                 if (index < 0) return '';
                 const siblings = (appData.campaign.opUnits || []).filter(other => other && other.splitPlatoonName === unit.splitPlatoonName).length;
-                return `<div class="op-unit-drawer-cards" style="border-color:#e67e22;"><b>🔗 Отделение развед. взвода</b>` +
+                return `<div class="op-unit-drawer-cards" style="border-color:#c77f35;"><b>🔗 Отделение развед. взвода</b>` +
                     `<div style="margin-top:5px;color:#bbb;font-size:.8rem;">Часть «${esc(unit.splitPlatoonName)}» (отделений: ${siblings}). Бонусы карточек общие для всего взвода.</div>` +
-                    `<button type="button" onclick="mergeReconPlatoonByIndex(${index})" style="margin-top:6px;background:#e67e22;">🔗 Собрать взвод обратно</button></div>`;
+                    `<button type="button" onclick="mergeReconPlatoonByIndex(${index})" style="margin-top:6px;background:#c77f35;">🔗 Собрать взвод обратно</button></div>`;
             }
             return '';
         } catch (e) { return ''; }
@@ -7563,7 +7563,7 @@ function showOpUnitInfoPopup(unit) {
           if (status) {
             return `<div class="op-unit-drawer-cards"><b>🤖 Автономное управление</b>` +
               `<div style="margin-top:5px;color:#9fd3ff;">${esc(status)}</div>` +
-              `<button type="button" onclick="opOpenCommandMenu()" style="margin-top:6px;background:#2980b9;">⚙️ Настроить (меню приказа)</button></div>`;
+              `<button type="button" onclick="opOpenCommandMenu()" style="margin-top:6px;background:#8a6d1f;">⚙️ Настроить (меню приказа)</button></div>`;
           }
           return '';
         }
@@ -7686,9 +7686,9 @@ function showTacticalSquadSummary(squad) {
         : `<span style="width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;background:#111;border-radius:5px;">🪖</span>`;
     // ⚡ v13.147 (п.11): самокатным взводам видно, спешен отряд или нет
     const mobilityHtml = (squad.mobilityType === 'bicycle')
-        ? `<div style="color:#ccc;">🚲 Самокатный взвод: <b style="color:${squad.dismounted ? '#f39c12' : '#2ecc71'};">${squad.dismounted ? 'спешен' : 'на велосипедах'}</b></div>`
+        ? `<div style="color:#ccc;">🚲 Самокатный взвод: <b style="color:${squad.dismounted ? '#d9a441' : '#2ecc71'};">${squad.dismounted ? 'спешен' : 'на велосипедах'}</b></div>`
         : (squad.mobilityType === 'motorcycle'
-            ? `<div style="color:#ccc;">🏍️ Мотоциклетный взвод: <b style="color:${squad.dismounted ? '#f39c12' : '#2ecc71'};">${squad.dismounted ? 'спешен' : 'верхом'}</b></div>`
+            ? `<div style="color:#ccc;">🏍️ Мотоциклетный взвод: <b style="color:${squad.dismounted ? '#d9a441' : '#2ecc71'};">${squad.dismounted ? 'спешен' : 'верхом'}</b></div>`
             : '');
     // ⚡ v13.147 (п.4/п.6): у бронетехники — состояние машины: модули и экипаж
     let vehicleHtml = '';
@@ -7888,7 +7888,7 @@ function handleOpMapClick(e) {
             if (typeof isHexInPlayableArea === 'function' &&
                 !isHexInPlayableArea(appData.campaign && appData.campaign.scenario, col, row)) {
                 const miWp = document.getElementById('mapInfo');
-                if (miWp) { miWp.innerHTML = '❌ Гекс вне поля сценария — сюда нельзя.'; miWp.style.color = '#e67e22'; }
+                if (miWp) { miWp.innerHTML = '❌ Гекс вне поля сценария — сюда нельзя.'; miWp.style.color = '#c77f35'; }
                 return;
             }
             addOrderWaypoint(col, row);
@@ -7944,7 +7944,7 @@ function handleOpMapClick(e) {
     if (typeof isHexInPlayableArea === 'function' &&
         !isHexInPlayableArea(appData.campaign && appData.campaign.scenario, pc, pr)) {
       const miArea = document.getElementById('mapInfo');
-      if (miArea) { miArea.innerHTML = '❌ Гекс вне поля сценария — действия недоступны.'; miArea.style.color = '#e67e22'; }
+      if (miArea) { miArea.innerHTML = '❌ Гекс вне поля сценария — действия недоступны.'; miArea.style.color = '#c77f35'; }
       return;
     }
   }
@@ -7953,7 +7953,7 @@ function handleOpMapClick(e) {
   if (appData.campaign.opMapMode === 'selectInitialFortificationHexes') {
     if (!closestKey || minDist >= size) {
       const miFort = document.getElementById('mapInfo');
-      if (miFort) { miFort.innerHTML = 'Кликните ближе к центру оперативного гекса, чтобы выбрать его.'; miFort.style.color = '#e67e22'; }
+      if (miFort) { miFort.innerHTML = 'Кликните ближе к центру оперативного гекса, чтобы выбрать его.'; miFort.style.color = '#c77f35'; }
       return;
     }
     if (typeof selectInitialFortificationHex === 'function') selectInitialFortificationHex(closestKey);
@@ -12271,7 +12271,7 @@ function renderOrderJournalRows() {
             return `<div style="display:flex; justify-content:space-between; gap:8px; align-items:center; padding:6px 8px; border-bottom:1px solid #333;">
                 <div><b>${getOrderTypeLabel ? getOrderTypeLabel(realType) : realType}</b>${targetLabel ? ` → ${targetLabel}` : ''}
                 <div style="color:#ecf0f1; font-size:0.86rem;">${orderJournalStatusLabel(o.status)}</div>${etaTxt}</div>
-                <button type="button" data-journal-cancel="${String(o.id)}" style="background:#c0392b; color:#fff; border:none; border-radius:6px; padding:4px 10px; cursor:pointer; white-space:nowrap;">❌ Отменить</button>
+                <button type="button" data-journal-cancel="${String(o.id)}" style="background:#9c3527; color:#fff; border:none; border-radius:6px; padding:4px 10px; cursor:pointer; white-space:nowrap;">❌ Отменить</button>
             </div>`;
         }).join('')
         : '<div style="color:#95a5a6; padding:10px;">Текущих приказов нет.</div>';
@@ -12317,12 +12317,12 @@ function openOrderJournal() {
     modal.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
             <h2 style="color:#f1c40f; margin:0; font-size:1.05rem;">📜 Журнал приказов${unitName ? ` — ${unitName}` : ''}</h2>
-            <button onclick="closeOrderJournal()" style="background:#555; color:#fff; border:none; border-radius:50%; width:28px; height:28px; cursor:pointer;">✕</button>
+            <button onclick="closeOrderJournal()" style="background:#4f5147; color:#fff; border:none; border-radius:50%; width:28px; height:28px; cursor:pointer;">✕</button>
         </div>
         <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:8px; font-size:0.85rem;">
             <button onclick="clearOrderJournal()" style="background:#7f8c8d; font-size:0.8rem;">🧹 Очистить историю</button>
         </div>
-        <div id="orderJournalRows" style="overflow-y:auto; flex:1; background:#1a1a2e; border:1px solid #444; border-radius:8px;"></div>
+        <div id="orderJournalRows" style="overflow-y:auto; flex:1; background:#1e2118; border:1px solid #444; border-radius:8px;"></div>
     `;
     document.body.appendChild(modal);
     renderOrderJournalRows();
@@ -12718,7 +12718,7 @@ function saveData() {
       const actions = document.createElement('div'); actions.className = 'reset-confirm-actions';
       const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = 'Отмена';
       const ok = document.createElement('button'); ok.type = 'button'; ok.id = 'resetConfirmOk';
-      ok.textContent = 'Сбросить'; ok.style.background = '#c0392b'; ok.disabled = true;
+      ok.textContent = 'Сбросить'; ok.style.background = '#9c3527'; ok.disabled = true;
       const close = () => back.remove();
       input.addEventListener('input', () => { ok.disabled = !resetConfirmWordMatches(input.value); });
       input.addEventListener('keydown', e => { if (e.key === 'Enter' && !ok.disabled) ok.click(); if (e.key === 'Escape') close(); });
@@ -15231,11 +15231,11 @@ function getOperationalMorale(unit) {
 function operationalMoraleMarkup(unit) {
     if (!isOperationalMoraleUnit(unit)) return '';
     const morale = getOperationalMorale(unit);
-    const color = morale <= OPERATIONAL_MORALE_ROUT_THRESHOLD ? '#e74c3c' : morale < 60 ? '#f39c12' : '#2ecc71';
+    const color = morale <= OPERATIONAL_MORALE_ROUT_THRESHOLD ? '#e74c3c' : morale < 60 ? '#d9a441' : '#2ecc71';
     const state = unit.operationalAmmoRouted
         ? (unit.operationalAmmoAtTarget ? 'ждёт боеприпасы' : 'отходит за боеприпасами')
         : (unit.operationalRouted ? (unit.operationalAtHQ ? 'сбор у штаба' : 'отходит к штабу') : 'в строю');
-    return `<div style="display:flex;align-items:center;gap:7px;margin:5px 0 2px;font-size:.82rem;color:#bbb;" title="Потери, артобстрел, окружение и угроза танков снижают дух. При 25 и ниже взвод отходит к штабу."><span>🫡 Дух ${morale}/100 · ${state}</span><span style="display:inline-block;width:120px;height:9px;background:#181818;border:1px solid #555;border-radius:6px;overflow:hidden;"><span style="display:block;width:${morale}%;height:100%;background:${color};"></span></span></div>`;
+    return `<div style="display:flex;align-items:center;gap:7px;margin:5px 0 2px;font-size:.82rem;color:#bbb;" title="Потери, артобстрел, окружение и угроза танков снижают дух. При 25 и ниже взвод отходит к штабу."><span>🫡 Дух ${morale}/100 · ${state}</span><span style="display:inline-block;width:120px;height:9px;background:#181818;border:1px solid #4f5147;border-radius:6px;overflow:hidden;"><span style="display:block;width:${morale}%;height:100%;background:${color};"></span></span></div>`;
 }
 function findOperationalRallyHQ(unit) {
     if (!unit || !appData.campaign || !Array.isArray(appData.campaign.opUnits)) return null;
@@ -20427,7 +20427,7 @@ function setStableTacticalHtml(element, html) {
       const fighters = Array.isArray(squad.fighters) ? squad.fighters : [];
       const wipedOut = fighters.length > 0 && fighters.every(f => !f || Number(f.hp) <= 0);
       if (squad.isDestroyed || wipedOut) return { key: 'destroyed', label: '💀 Уничтожен', color: '#e74c3c' };
-      if (squad.isRetreated || squad.status === 'retreated') return { key: 'retreated', label: '🏳️ Отступил', color: '#e67e22' };
+      if (squad.isRetreated || squad.status === 'retreated') return { key: 'retreated', label: '🏳️ Отступил', color: '#c77f35' };
       // ⚡ v13.143 (п.4): «Отходит» — только пока дух действительно критичен
       //    (или отход приказан). Иначе 94/100 духа и «бежит» в одном списке.
       const routingByMorale = squad.retreatReason === 'command' ||
@@ -20468,9 +20468,9 @@ function setStableTacticalHtml(element, html) {
         <span style="color:#aaa; font-size:0.8rem;"> · в строю: ${aliveSquads.length}` +
         (lostCount > 0 ? ` · <span style="color:#e74c3c;">потери: ${lostCount}</span>` : '') +
         `</span>
-        <button onclick="expandAllSquadGroups(false)" style="background:#555; font-size:0.72rem; padding:2px 6px; margin-left:6px;"
+        <button onclick="expandAllSquadGroups(false)" style="background:#4f5147; font-size:0.72rem; padding:2px 6px; margin-left:6px;"
                 title="Свернуть все взводы">⇱ Свернуть все</button>
-        <button onclick="expandAllSquadGroups(true)" style="background:#555; font-size:0.72rem; padding:2px 6px;"
+        <button onclick="expandAllSquadGroups(true)" style="background:#4f5147; font-size:0.72rem; padding:2px 6px;"
                 title="Развернуть все взводы">⇲ Развернуть все</button>
         <div style="color:#777; font-size:0.72rem; margin-top:2px;">Отделения сгруппированы по взводу (${groupsCount}); шапку взвода можно свернуть.</div>
       </div>`;
@@ -20544,7 +20544,7 @@ function setStableTacticalHtml(element, html) {
                   ${squad.embarkedSquadIndex != null && appData.squads[squad.embarkedSquadIndex] ? ' <span class="embarked-info">🚌 Десант: ' + appData.squads[squad.embarkedSquadIndex].name + '</span>' : ''}
                 </div>
                 <button onclick="selectSquad(${index})" ${isActive ? 'disabled' : ''}>${isActive ? '✅ Текущий' : 'Выбрать'}</button>
-                <button onclick="removeSquadByIndex(${index})" style="background:#555;">❌</button>
+                <button onclick="removeSquadByIndex(${index})" style="background:#4f5147;">❌</button>
               </div>
             `;
           });
@@ -20835,9 +20835,9 @@ currentSquad.fighters.forEach((f, index) => {
         ? `<img src="${weaponIcon.src}" alt="${f.weapon || 'Оружие бойца'}" style="height:${weaponIcon.height}; max-width:220px; object-fit:contain; vertical-align:middle; margin:0 4px;" title="${f.weapon}">`
         : `[${f.weapon || 'Без оружия'}]`;
     })()} ${awardsHtml} HP: ${f.hp}/${f.maxHp} ${f.isCommander ? '⭐' : ''} ${status}
-    ${allowManualHpEdit ? `<button onclick="adjustHP(${index}, 1)" style="background:#27ae60; padding:2px 5px; margin-left:8px;">+</button><button onclick="adjustHP(${index}, -1)" style="background:#c0392b; padding:2px 5px;">-</button>` : ''}
-    ${fighterAmmoRunOffered && !f.isCommander && f.hp > 0 && !f.isAway ? `<button onclick="sendForAmmo(${index})" style="background:#f39c12;">📦 За боеприпасами</button>` : ''}
-    ${f.hasIPP && f.hp > 0 && f.hp < f.maxHp ? `<button onclick="useFighterIPP(${index})" style="background:#27ae60; padding:2px 5px; margin-left:4px;">💗 ИПП</button>` : ''}
+    ${allowManualHpEdit ? `<button onclick="adjustHP(${index}, 1)" style="background:#4f8a3e; padding:2px 5px; margin-left:8px;">+</button><button onclick="adjustHP(${index}, -1)" style="background:#9c3527; padding:2px 5px;">-</button>` : ''}
+    ${fighterAmmoRunOffered && !f.isCommander && f.hp > 0 && !f.isAway ? `<button onclick="sendForAmmo(${index})" style="background:#d9a441;">📦 За боеприпасами</button>` : ''}
+    ${f.hasIPP && f.hp > 0 && f.hp < f.maxHp ? `<button onclick="useFighterIPP(${index})" style="background:#4f8a3e; padding:2px 5px; margin-left:4px;">💗 ИПП</button>` : ''}
     ${allowManualAward ? `<button onclick="assignAwardToFighter(${index})" style="background:#f1c40f; padding:2px 5px; margin-left:4px;" title="Наградить">🏅</button>` : ''}
   </div>`;
 });
@@ -20898,7 +20898,7 @@ currentSquad.fighters.forEach((f, index) => {
       // ⚡ v13.148 (п.3): пассивного бонуса от «Geen Duibreed Terug!» больше нет.
       const eff = current + mod + tacticalMoraleDeltaPercent(currentSquad, extraMorale);
       const pct = Math.max(0, eff / base * 100);
-      document.getElementById('moraleContainer').innerHTML = `<div>Дух: ${current}/${base} ${mod !== 0 ? `(эфф. ${eff.toFixed(1)})` : ''}</div><div class="morale-bar" style="width:${pct}%; background:${eff <= 0 ? '#c0392b' : eff <= base/2 ? '#f39c12' : '#27ae60'}"></div>`;
+      document.getElementById('moraleContainer').innerHTML = `<div>Дух: ${current}/${base} ${mod !== 0 ? `(эфф. ${eff.toFixed(1)})` : ''}</div><div class="morale-bar" style="width:${pct}%; background:${eff <= 0 ? '#9c3527' : eff <= base/2 ? '#d9a441' : '#4f8a3e'}"></div>`;
 
       // Обновляем отображение ОД и хода
       document.getElementById('apDisplay').innerText = formatTacticalAP(getAP(currentSquadIndex));
@@ -20911,7 +20911,7 @@ currentSquad.fighters.forEach((f, index) => {
         ? `${grenReplacement.icon ? `<img class="grenade-card-btn-icon" src="${escapeCardHtml(grenReplacement.icon)}" alt="${escapeCardHtml(grenReplacement.cardName)}" style="width:18px;height:18px;vertical-align:middle;margin-right:3px;border-radius:3px;object-fit:contain;">` : '💣 '}Гранаты (${escapeCardHtml(grenReplacement.cardName)}): ${currentSquad.grenades}`
         : `💣 Гранаты: ${currentSquad.grenades}`;
 document.getElementById('statusContainer').innerHTML = `
-  ${currentSquad.detected ? '<span style="color:#e74c3c;">🔴 ОБНАРУЖЕН!</span>' : '<span style="color:#27ae60;">🟢 Скрыт</span>'}
+  ${currentSquad.detected ? '<span style="color:#e74c3c;">🔴 ОБНАРУЖЕН!</span>' : '<span style="color:#4f8a3e;">🟢 Скрыт</span>'}
   | 🔫 Патроны: ${currentSquad.ammoSmall} | ${grenStatusHtml} | 🚀 Снаряды: ${currentSquad.ammoOrdnance} | 🎯 Выстрелов: ${shotsUsed}/${maxShots}
 `;
 const hasMolotovCrew = currentSquad && currentSquad.crewInstances && currentSquad.crewInstances.some(ci => {
@@ -21810,7 +21810,7 @@ function openSatchelDotPicker(dotIndex) {
         return btn;
     };
     thermiteDotParts(dot).forEach(part => addButton(part.label.replace('подорвать (открывает путь в рукопашную)', 'подорвать — путь в рукопашную'),
-        '#c0392b', () => satchelDotCommitChoice(dotIndex, part.kind, part.embrasureIndex), part.disabled));
+        '#9c3527', () => satchelDotCommitChoice(dotIndex, part.kind, part.embrasureIndex), part.disabled));
     addButton('✖ Отмена (гранаты и ОД не тратятся)', '#555', () => closeThermitePicker(), false);
     if (modal.classList) modal.classList.add('active');
     return true;
@@ -21979,7 +21979,7 @@ function renderActiveCardButtons() {
   let moveHtml = '';
   if (!currentSquad.armor && getAP(currentSquadIndex) > 0) {
     const crouchOn = !!(appData.map && appData.map.isCrouchMode);
-    moveHtml += `<button onclick="setTacticalMovePace(false)" style="background:${crouchOn ? '#555' : '#27ae60'};">Обычный ход</button> `;
+    moveHtml += `<button onclick="setTacticalMovePace(false)" style="background:${crouchOn ? '#555' : '#4f8a3e'};">Обычный ход</button> `;
     moveHtml += `<button onclick="setTacticalMovePace(true)" style="background:${crouchOn ? '#8e44ad' : '#555'}; font-weight:700; border:2px solid ${crouchOn ? '#d7a4ff' : '#8e44ad'};" title="Медленнее, но тише: снижает вероятность обнаружения при движении">🥷 Скрытный темп — 2 ОД</button> `;
   }
   if (currentSquad.armor && getAP(currentSquadIndex) > 0) {
@@ -22029,7 +22029,7 @@ function renderActiveCardButtons() {
   if (!currentSquad.armor && smallArmsBlockReason) {
     shootHtml += `<button disabled title="${smallArmsBlockReason}" style="opacity:0.5;"><img src="images/btn_small_arms.png" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;object-fit:contain;">Стрелковое / Пулемёты — недоступно</button> `;
     // ⚡ v13.099 (п.16): причина видна строкой — на телефоне подсказка по наведению недоступна.
-    shootHtml += `<div style="color:#e67e22; font-size:0.85rem; margin:2px 0 4px;">⚠️ Стрелковое оружие недоступно: ${smallArmsBlockReason}</div>`;
+    shootHtml += `<div style="color:#c77f35; font-size:0.85rem; margin:2px 0 4px;">⚠️ Стрелковое оружие недоступно: ${smallArmsBlockReason}</div>`;
   } else if (!currentSquad.armor) {
     shootHtml += `<button onclick="openTargetModal('smallArms')"><img src="images/btn_small_arms.png" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;object-fit:contain;">Стрелковое / Пулемёты</button> `;
   }
@@ -22075,7 +22075,7 @@ function renderActiveCardButtons() {
   }
   if (typeof tacticalCanFireAreaHex === 'function' && tacticalCanFireAreaHex(currentSquad)) {
     const areaOn = !!(appData.map && appData.map.tacticalAreaFireMode);
-    shootHtml += `<button onclick="toggleTacticalAreaFire()" style="background:${areaOn ? '#c0392b' : '#555'};">${areaOn ? '🎯 Обстрел гекса: ВКЛ' : '🎯 Обстрелить гекс'}</button> `;
+    shootHtml += `<button onclick="toggleTacticalAreaFire()" style="background:${areaOn ? '#9c3527' : '#555'};">${areaOn ? '🎯 Обстрел гекса: ВКЛ' : '🎯 Обстрелить гекс'}</button> `;
   }
   const showAntiTankButton = !currentSquad.armor && squadHasAntiTankCrew;
   if (showAntiTankButton) {
@@ -22247,12 +22247,12 @@ function renderActiveCardButtons() {
     const ampRange = (typeof ampulometSmokeRange === 'function') ? ampulometSmokeRange(currentSquad) : 8;
     if (ampSmoke > 0) {
       const ampPending = !!(appData.map && appData.map.pendingAmpulometSmoke);
-      specialHtml += `<button onclick="beginAmpulometSmoke()" style="background:${ampPending ? '#16a085' : '#5d7b8a'};" title="Дымовая завеса по правилам дымовых гранат (d12 на ветер, 2 фазы), но в любой гекс в пределах ${ampRange} гексов. Заряд не тратит снаряды ампуломёта.">🌫️ Дымовой снаряд ампуломёта (${ampSmoke}/${AMPULOMET_SMOKE_CHARGES}) — ${ampRange} гекс.</button> `;
+      specialHtml += `<button onclick="beginAmpulometSmoke()" style="background:${ampPending ? '#4a7c59' : '#5d7b8a'};" title="Дымовая завеса по правилам дымовых гранат (d12 на ветер, 2 фазы), но в любой гекс в пределах ${ampRange} гексов. Заряд не тратит снаряды ампуломёта.">🌫️ Дымовой снаряд ампуломёта (${ampSmoke}/${AMPULOMET_SMOKE_CHARGES}) — ${ampRange} гекс.</button> `;
       if (ampPending) {
-        specialHtml += `<button onclick="cancelAmpulometSmoke()" style="background:#555;">✖ Отменить выбор гекса</button> `;
+        specialHtml += `<button onclick="cancelAmpulometSmoke()" style="background:#4f5147;">✖ Отменить выбор гекса</button> `;
       }
     } else {
-      specialHtml += `<span style="display:inline-block; color:#e67e22; font-size:0.85rem; margin-right:6px;">🌫️ Дымовые снаряды ампуломёта израсходованы</span> `;
+      specialHtml += `<span style="display:inline-block; color:#c77f35; font-size:0.85rem; margin-right:6px;">🌫️ Дымовые снаряды ампуломёта израсходованы</span> `;
     }
   }
   // ⚡ v13.099 (п.30): штурм ДОТа — связка из 8 гранат (амбразура/дверь) и дым в амбразуры
@@ -22264,12 +22264,12 @@ function renderActiveCardButtons() {
     if (dotAssault) {
       const grenadeCount = Number(currentSquad.grenades) || 0;
       if (grenadeCount >= sabotageCost) {
-        specialHtml += `<button onclick="sabotageDotEmbrasure()" style="background:#c0392b;" title="Связка из ${sabotageCost} гранат в выбранную амбразуру ДОТа — успех 60 % (d10 5+), при промахе гранаты потрачены; отряд должен стоять в гексе ДОТа">🧨 Подорвать амбразуру ДОТа (${sabotageCost} грн., 60%)</button> `;
+        specialHtml += `<button onclick="sabotageDotEmbrasure()" style="background:#9c3527;" title="Связка из ${sabotageCost} гранат в выбранную амбразуру ДОТа — успех 60 % (d10 5+), при промахе гранаты потрачены; отряд должен стоять в гексе ДОТа">🧨 Подорвать амбразуру ДОТа (${sabotageCost} грн., 60%)</button> `;
         if (!dotAssault.enemy.dotDoorDestroyed) {
-          specialHtml += `<button onclick="sabotageDotDoor()" style="background:#c0392b;" title="Связка из ${sabotageCost} гранат в дверь ДОТа — успех 60 % (d10 5+); после подрыва расчёт ДОТа можно атаковать в рукопашной">🚪 Подорвать дверь ДОТа (${sabotageCost} грн., 60%)</button> `;
+          specialHtml += `<button onclick="sabotageDotDoor()" style="background:#9c3527;" title="Связка из ${sabotageCost} гранат в дверь ДОТа — успех 60 % (d10 5+); после подрыва расчёт ДОТа можно атаковать в рукопашной">🚪 Подорвать дверь ДОТа (${sabotageCost} грн., 60%)</button> `;
         }
       } else {
-        specialHtml += `<span style="display:inline-block; color:#e67e22; font-size:0.85rem; margin-right:6px;">🧨 Подрыв ДОТа: нужна связка из ${sabotageCost} гранат (у отряда ${grenadeCount})</span> `;
+        specialHtml += `<span style="display:inline-block; color:#c77f35; font-size:0.85rem; margin-right:6px;">🧨 Подрыв ДОТа: нужна связка из ${sabotageCost} гранат (у отряда ${grenadeCount})</span> `;
       }
     }
     const dotNear = (typeof tacticalDotNearSquad === 'function') ? tacticalDotNearSquad(currentSquad) : null;
@@ -22290,7 +22290,7 @@ function renderActiveCardButtons() {
         : true;
       // Кнопка остаётся на месте всегда (в бегстве — неактивной), чтобы игрок
       // видел и причину отказа, и правило: дух 5 и ниже приказа не слышит.
-      specialHtml += `<button onclick="tacticalRegroupSquadAtHQ()" ${canFallBack ? '' : 'disabled '}style="background:${lowMorale || currentSquad.isRouting ? '#c0392b' : '#7f8c8d'};" title="${canFallBack
+      specialHtml += `<button onclick="tacticalRegroupSquadAtHQ()" ${canFallBack ? '' : 'disabled '}style="background:${lowMorale || currentSquad.isRouting ? '#9c3527' : '#7f8c8d'};" title="${canFallBack
         ? (currentSquad.isRouting ? 'Отряд в бегстве: приказ остановит бегство, отведёт его к штабу и восстановит дух до половины' : 'Отряд идёт к штабу взвода и восстанавливает дух до половины')
         : (currentSquad.retreatReason === 'command' ? 'Отряд отступает по приказу — к штабу его не вернуть' : 'Дух ниже 6 — отряд не слышит приказа и остаётся в бегстве')}">🏳️ К штабу: ${currentSquad.isRouting ? 'отступить (бегство)' : 'передохнуть (дух до половины)'}${lowMorale ? ' — дух подавлен' : ''}</button> `;
     }
@@ -22303,9 +22303,9 @@ function renderActiveCardButtons() {
   {
     const dashPending = !!(appData.map && appData.map.pendingAdrenalineDash);
     if (dashPending) {
-      specialHtml += `<button onclick="tacticalAdrenalineCancel('Рывок отменён.')" style="background:#555;">✖ Отменить рывок</button> `;
+      specialHtml += `<button onclick="tacticalAdrenalineCancel('Рывок отменён.')" style="background:#4f5147;">✖ Отменить рывок</button> `;
     } else if (typeof tacticalAdrenalineAvailable === 'function' && tacticalAdrenalineAvailable(currentSquad)) {
-      specialHtml += `<button onclick="tacticalAdrenalineArm()" style="background:#c0392b;" title="Один раз за бой: отряд проходит на 1 гекс больше (любая проходимая местность) без затрат ОД. В следующей вашей фазе у отряда −2 ОД.">💉 Рывок (+1 гекс, затем −2 ОД)</button> `;
+      specialHtml += `<button onclick="tacticalAdrenalineArm()" style="background:#9c3527;" title="Один раз за бой: отряд проходит на 1 гекс больше (любая проходимая местность) без затрат ОД. В следующей вашей фазе у отряда −2 ОД.">💉 Рывок (+1 гекс, затем −2 ОД)</button> `;
     } else if (typeof tacticalAdrenalineCardActive === 'function' && tacticalAdrenalineCardActive(currentSquad) &&
                typeof tacticalAdrenalineUsedThisBattle === 'function' && tacticalAdrenalineUsedThisBattle(currentSquad)) {
       specialHtml += `<span style="display:inline-block; color:#8f8; font-size:0.85rem; margin-right:6px;">💉 Рывок использован в этом бою</span> `;
@@ -22317,7 +22317,7 @@ function renderActiveCardButtons() {
     const ippCost = (typeof IPP_SQUAD_AP_COST === 'number') ? IPP_SQUAD_AP_COST / 2 : 2;
     const ippHeal = (typeof IPP_SQUAD_HEAL === 'number') ? IPP_SQUAD_HEAL : 2;
     if (ippStatus.ok) {
-      specialHtml += `<button onclick="tacticalUseIPPSquad()" style="background:#27ae60;" title="Одноразовый ИПП отряда: каждому раненому бойцу +${ippHeal} HP. Стоимость — ${ippCost} ОД, один раз за бой.">💗 ИПП отряда (+${ippHeal} HP всем раненым, ${ippCost} ОД)</button> `;
+      specialHtml += `<button onclick="tacticalUseIPPSquad()" style="background:#4f8a3e;" title="Одноразовый ИПП отряда: каждому раненому бойцу +${ippHeal} HP. Стоимость — ${ippCost} ОД, один раз за бой.">💗 ИПП отряда (+${ippHeal} HP всем раненым, ${ippCost} ОД)</button> `;
     } else if (ippStatus.reason === 'ИПП уже использован в этом бою') {
       specialHtml += `<span style="display:inline-block; color:#8f8; font-size:0.85rem; margin-right:6px;">💗 ИПП отряда использован в этом бою</span> `;
     }
@@ -22328,7 +22328,7 @@ function renderActiveCardButtons() {
     if (geenStatus.ok) {
       specialHtml += `<button onclick="tacticalGeenDuibreedUse()" style="background:#8e44ad;" title="+20 боевого духа всем живым отрядам. Один раз за бой, нужен живой командир.">🇧🇪 Geen Duibreed Terug! (+20 духа)</button> `;
     } else if (currentSquad && currentSquad.effects && currentSquad.effects.geenDuibreed && /Штаб/i.test(String(currentSquad.name || '')) && geenStatus.reason) {
-      specialHtml += `<span style="display:inline-block; color:#e67e22; font-size:0.85rem; margin-right:6px;">🇧🇪 Geen Duibreed Terug!: ${escapeCardHtml(geenStatus.reason)}</span> `;
+      specialHtml += `<span style="display:inline-block; color:#c77f35; font-size:0.85rem; margin-right:6px;">🇧🇪 Geen Duibreed Terug!: ${escapeCardHtml(geenStatus.reason)}</span> `;
     }
   }
   // Миномётный обстрел (только для штаба, если ещё не вызывался)
@@ -22343,12 +22343,12 @@ function renderActiveCardButtons() {
     if (artyStatus.ok) {
       const bat = artyStatus.battery;
       const batLabel = `${bat.unit.name} · ${bat.dist} гекс. · ${bat.isSau ? 'САУ' : '82-мм миномёты'}`;
-      specialHtml += `<button onclick="beginTacticalArtilleryCall()" style="background:${artyPending ? '#16a085' : '#8e44ad'};" title="Вызвать огонь батареи с оперативной карты. 1 ОД: гекс выбирается на карте, залп приходит в начале следующего хода. Нужен живой радист и рабочая рация.">📻 Вызвать артналёт (1 ОД) — ${batLabel}</button> `;
+      specialHtml += `<button onclick="beginTacticalArtilleryCall()" style="background:${artyPending ? '#4a7c59' : '#8e44ad'};" title="Вызвать огонь батареи с оперативной карты. 1 ОД: гекс выбирается на карте, залп приходит в начале следующего хода. Нужен живой радист и рабочая рация.">📻 Вызвать артналёт (1 ОД) — ${batLabel}</button> `;
       if (artyPending) {
-        specialHtml += `<button onclick="cancelTacticalArtilleryCall()" style="background:#555;">✖ Отменить выбор гекса</button> `;
+        specialHtml += `<button onclick="cancelTacticalArtilleryCall()" style="background:#4f5147;">✖ Отменить выбор гекса</button> `;
       }
     } else {
-      specialHtml += `<span style="display:inline-block; color:#e67e22; font-size:0.85rem; margin-right:6px;">📻 Артподдержка недоступна: ${artyStatus.reason}</span> `;
+      specialHtml += `<span style="display:inline-block; color:#c77f35; font-size:0.85rem; margin-right:6px;">📻 Артподдержка недоступна: ${artyStatus.reason}</span> `;
     }
   }
   // ⚡ v13.109 (п.2): статус уже вызванных налётов
@@ -25616,7 +25616,7 @@ function tacticalBeginStandaloneFireFieldSelection(unit) {
   const info = document.getElementById('mapInfo');
   if (info) {
     info.textContent = '🔥 Огненное поле: выберите любые три клетки. Повторный клик снимает выбор клетки.';
-    info.style.color = '#f39c12';
+    info.style.color = '#d9a441';
   }
   try { redrawMap(); } catch (e) {}
   return true;
@@ -25638,7 +25638,7 @@ function tacticalStandaloneFireFieldEditClick(hexKey) {
     if (!cell.markers.includes('fireField')) cell.markers.push('fireField');
   } else {
     const info = document.getElementById('mapInfo');
-    if (info) { info.textContent = 'Вы уже выбрали три клетки. Снимите отметку с одной перед заменой.'; info.style.color = '#e67e22'; }
+    if (info) { info.textContent = 'Вы уже выбрали три клетки. Снимите отметку с одной перед заменой.'; info.style.color = '#c77f35'; }
     return true;
   }
   const info = document.getElementById('mapInfo');
@@ -25648,7 +25648,7 @@ function tacticalStandaloneFireFieldEditClick(hexKey) {
       hexes: draft.cells.slice(), state: 'armed', createdTurn: null, expiresAfterTurn: null });
     delete map.pendingFireFieldSelection;
     map.mode = 'view';
-    if (info) { info.textContent = '✅ Отмечены три клетки огненного поля. Противник не увидит их до срабатывания.'; info.style.color = '#27ae60'; }
+    if (info) { info.textContent = '✅ Отмечены три клетки огненного поля. Противник не увидит их до срабатывания.'; info.style.color = '#4f8a3e'; }
     try { saveData(); } catch (e) {}
   } else if (info) {
     info.textContent = `Выбрано клеток: ${draft.cells.length}/3. Можно выбирать любые клетки карты.`;
@@ -27275,7 +27275,7 @@ function openThermitePicker(targets) {
             return;
         }
         addButton(`🚗 ${target.enemy.name} (${thermiteDistanceLabel(target.distance)}) — бронетехника: прожечь броню любой толщины`,
-            '#c0392b', () => thermiteCommitChoice(target.index, 'vehicle', null), false);
+            '#9c3527', () => thermiteCommitChoice(target.index, 'vehicle', null), false);
     });
     addButton('✖ Отмена (заряд и ОД не тратятся)', '#555', () => closeThermitePicker(), false);
 
@@ -27679,7 +27679,7 @@ function useFlamethrower() {
   const msg = '🔥 Огнемёт РОКС-3: кликните по гексу карты — струя накроет всех в нём ' +
     '(поражается 50–90 % бойцов, каждому 2–3 урона, дух −20 в гексе и −10 рядом).';
   try { log(msg); } catch (e) {}
-  try { if (typeof mapActionInfo === 'function') mapActionInfo(msg, '#e67e22'); } catch (e) {}
+  try { if (typeof mapActionInfo === 'function') mapActionInfo(msg, '#c77f35'); } catch (e) {}
   try { if (typeof renderMapActionPanel === 'function') renderMapActionPanel(); } catch (e) {}
   try { redrawMap(); } catch (e) {}
 }
@@ -28759,7 +28759,7 @@ function handleFighterDeath(squad) {
           <label>Иконка:
             <input type="file" id="squadIconFile" accept="image/*" style="display:none" onchange="previewIcon(this)">
             <button onclick="document.getElementById('squadIconFile').click()">Загрузить иконку</button>
-            <button onclick="clearSquadIcon()" style="background:#555;">Очистить</button>
+            <button onclick="clearSquadIcon()" style="background:#4f5147;">Очистить</button>
             <br><img id="iconPreview" src="${currentSquad.icon || ''}" style="max-height:60px;margin-top:4px;${currentSquad.icon?'':'display:none'}">
             <input type="hidden" id="squadIconData" value="${currentSquad.icon || ''}">
           </label>
@@ -29407,10 +29407,10 @@ function openCardTargetDialog(card, candidates, requiredCount) {
             ${s.icon ? `<img src="${escapeCardHtml(s.icon)}" alt="" style="width:42px;height:42px;object-fit:contain;" onerror="this.style.display='none'">` : ''}
             <span><b>${escapeCardHtml(s.name)}</b><br><small style="color:#aaa;">${escapeCardHtml(s.faction || '')}</small></span>
           </label>`).join('');
-        overlay.innerHTML = `<div style="width:min(620px,100%);max-height:90vh;overflow:auto;background:#202020;border:1px solid #27ae60;border-radius:10px;padding:16px;color:#fff;box-shadow:0 10px 35px #000;">
+        overlay.innerHTML = `<div style="width:min(620px,100%);max-height:90vh;overflow:auto;background:#202020;border:1px solid #4f8a3e;border-radius:10px;padding:16px;color:#fff;box-shadow:0 10px 35px #000;">
           <div style="display:flex;gap:12px;align-items:center;">${icon}<div><h3 style="margin:0 0 4px;">${escapeCardHtml(card && card.name)}</h3><div style="color:#bbb;">${escapeCardHtml(card && card.desc)}</div><div style="color:#f1c40f;margin-top:3px;">Эффект: ${escapeCardHtml(card && card.effect)}</div></div></div>
           <hr><p>Выберите отряды, к которым будет применён эффект: <b data-card-target-count>Выбрано 0 из ${need}</b></p>${rows}
-          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;"><button onclick="closeCardTargetDialog(null)" style="background:#555;">Отмена</button><button data-card-target-confirm disabled onclick="confirmCardTargetDialog()">Применить к выбранным</button></div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;"><button onclick="closeCardTargetDialog(null)" style="background:#4f5147;">Отмена</button><button data-card-target-confirm disabled onclick="confirmCardTargetDialog()">Применить к выбранным</button></div>
         </div>`;
         document.body.appendChild(overlay);
         updateCardTargetDialogCount();
@@ -29674,7 +29674,7 @@ function tacticalAdrenalineArm() {
     appData.map.pendingAdrenalineDash = { squadIdx: currentSquadIndex };
     const msg = '💉 Рывок: кликните соседний гекс — отряд пройдёт его без затрат ОД (непроходимый гекс не пройти). В следующей вашей фазе у отряда −2 ОД.';
     try { log(msg); } catch (e) {}
-    try { if (typeof mapActionInfo === 'function') mapActionInfo(msg, '#e67e22'); } catch (e) {}
+    try { if (typeof mapActionInfo === 'function') mapActionInfo(msg, '#c77f35'); } catch (e) {}
     try { renderActiveCardButtons(); } catch (e) {}
     try { redrawMap(); } catch (e) {}
 }
@@ -29768,7 +29768,7 @@ function tacticalGeenDuibreedUse(squad, options) {
         raised++;
     });
     try { log(`🇧🇪 «Geen Duibreed Terug!»: +20 боевого духа ${raised} отряд(ам) — один раз за бой.`); } catch (e) {}
-    try { if (typeof mapActionInfo === 'function') mapActionInfo(`🇧🇪 Geen Duibreed Terug!: +20 духа всем живым отрядам (${raised}).`, '#27ae60'); } catch (e) {}
+    try { if (typeof mapActionInfo === 'function') mapActionInfo(`🇧🇪 Geen Duibreed Terug!: +20 духа всем живым отрядам (${raised}).`, '#4f8a3e'); } catch (e) {}
     try { saveData(); } catch (e) {}
     try { updateUI(); } catch (e) {}
     try { redrawMap(); } catch (e) {}
@@ -30275,8 +30275,8 @@ function syncCardTabModeButtons() {
     const refBtn = document.getElementById('cardTabModeReferenceBtn');
     const pickBtn = document.getElementById('cardTabModePickBtn');
     const mode = cardTabMode();
-    if (refBtn) refBtn.style.background = mode === 'reference' ? '#27ae60' : '#555';
-    if (pickBtn) pickBtn.style.background = mode === 'pick' ? '#c0392b' : '#555';
+    if (refBtn) refBtn.style.background = mode === 'reference' ? '#4f8a3e' : '#555';
+    if (pickBtn) pickBtn.style.background = mode === 'pick' ? '#9c3527' : '#555';
     const hint = document.getElementById('cardTabModeHint');
     if (hint && mode === 'reference') hint.textContent = 'Все карточки батальона: что даёт каждая и кому положена.';
 }
@@ -30325,7 +30325,7 @@ function renderCardCatalogReference(container) {
     const debuffs = all.length - bonuses;
     const factionLabel = f => f === '_global' ? 'Общие' : (f === 'A.I.R.F.' ? 'A.I.R.F.' : (f === 'BeVe' ? 'BeVe' : f));
     const head = `<p style="color:#9ad3a8; margin:4px 0 8px;">📖 Справочник: всего карточек <b>${all.length}</b> — бонусов <b>${bonuses}</b>, дебаффов <b>${debuffs}</b>. Это полный список того, что может выпасть взводу; выбор карт к бою — на вкладке «⚔️ Выбор карт к бою».</p>`;
-    if (!all.length) { container.innerHTML = head + '<p style="color:#e67e22;">Каталог пуст — проверьте сохранение (каталоги карт подтягиваются из js/cards.js).</p>'; return; }
+    if (!all.length) { container.innerHTML = head + '<p style="color:#c77f35;">Каталог пуст — проверьте сохранение (каталоги карт подтягиваются из js/cards.js).</p>'; return; }
     const groups = new Map();
     all.forEach(card => {
         const key = factionLabel(card.faction);
@@ -30440,9 +30440,9 @@ function renderCardSelectionForBattle() {
             ? `<img src="${escapeCardHtml(c.icon)}" alt="" onerror="this.style.display='none'" style="max-width:50px;max-height:75px;object-fit:contain;border-radius:4px;">`
             : '';
         const typeLabel = isNegative ? 'Дебафф' : 'Бонус';
-        const note = battle && isNegative ? '<div style="color:#e67e22;font-size:.78rem;">При полном выборе бонусов добавляется случайная карта; она может быть бонусом или дебаффом</div>' : '';
+        const note = battle && isNegative ? '<div style="color:#c77f35;font-size:.78rem;">При полном выборе бонусов добавляется случайная карта; она может быть бонусом или дебаффом</div>' : '';
         const unavailableNote = battle && !available ? '<div style="color:#999;font-size:.78rem;">Нет подходящего подразделения в этом взводе</div>' : '';
-        const limitNote = battalionLimitReached ? '<div style="color:#e67e22;font-size:.78rem;">Лимит батальона исчерпан (3 экземпляра)</div>' : '';
+        const limitNote = battalionLimitReached ? '<div style="color:#c77f35;font-size:.78rem;">Лимит батальона исчерпан (3 экземпляра)</div>' : '';
         const itemStyle = canPick ? 'cursor:pointer;' : 'opacity:.52;cursor:not-allowed;';
         html += `<div class="card-item selectable ${canPick ? '' : 'not-selectable'}" data-faction="${escapeCardHtml(c.faction)}" data-name="${escapeCardHtml(c.name)}" data-card-type="${isNegative ? 'negative' : 'bonus'}" data-pickable="${canPick ? '1' : '0'}" ${canPick ? 'onclick="toggleBattleCardSelection(this)"' : ''} style="${itemStyle}">
           ${imgTag}<div class="card-info"><h4><span class="card-type-badge ${isNegative ? 'negative' : 'bonus'}">${typeLabel}</span> ${escapeCardHtml(c.name)} <small>[${c.faction === '_global' ? 'Общие' : escapeCardHtml(c.faction)}]</small></h4>
@@ -33238,7 +33238,7 @@ if (squadIds.length > 0) {
       const badgeR = Math.max(7, size * 0.14);
       ctx.save();
       ctx.beginPath();
-      ctx.fillStyle = '#c0392b';
+      ctx.fillStyle = '#9c3527';
       ctx.arc(badgeX, badgeY, badgeR, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fff';
@@ -33359,7 +33359,7 @@ if (enemy.name) {
           } else if (tacticalSquadIsSuppressed(enemy)) {
             // ⚡ v13.132 (п.2): PNG-иконка подавления вместо эмодзи-квадратика в WebView
             if (!(typeof drawTacticalStatusIcon === 'function' && drawTacticalStatusIcon(ctx, 'suppressed', drawX + iconSize/2, drawY - iconSize/2, Math.max(14, size * 0.4), '💫', (size * 0.4) + 'px Arial'))) {
-              ctx.fillStyle = '#f39c12';
+              ctx.fillStyle = '#d9a441';
               ctx.font = (size * 0.4) + 'px Arial';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
@@ -33711,7 +33711,7 @@ if (mode === 'move') {
   // ⚡ v13.055 (R39#3): пока не завершено размещение — ходить нельзя
   if (typeof placementPendingReason === 'function') {
     const pr = placementPendingReason();
-    if (pr) { infoBox.innerHTML = pr; infoBox.style.color = '#e67e22'; return; }
+    if (pr) { infoBox.innerHTML = pr; infoBox.style.color = '#c77f35'; return; }
   }
   const selectedIdx = appData.map.selectedMoveSquadIdx;
   const squadIds = hex.squadIds || [];
@@ -33899,10 +33899,10 @@ if (mode === 'move') {
         infoBox.textContent = tacticalMoraleIsSuppressed(enemy)
           ? '😵 Дух ниже 30%: вражеский отряд подавлен и не может перемещаться.'
           : '💫 Подавленный огнём вражеский отряд не может перемещаться в этой фазе.';
-        infoBox.style.color = '#e67e22'; return;
+        infoBox.style.color = '#c77f35'; return;
       }
       if (enemy.isRouting || enemy.fixedTacticalPosition || /ДОТ/.test(enemy.name || '') || tacticalIsMeleeEngaged(enemy)) { infoBox.textContent = 'Этот отряд не может перемещаться вручную.'; return; }
-      if (typeof tacticalFireFieldAt === 'function' && tacticalFireFieldAt(key, appData.map)) { infoBox.textContent = '🔥 Загоревшееся поле непроходимо.'; infoBox.style.color = '#e67e22'; return; }
+      if (typeof tacticalFireFieldAt === 'function' && tacticalFireFieldAt(key, appData.map)) { infoBox.textContent = '🔥 Загоревшееся поле непроходимо.'; infoBox.style.color = '#c77f35'; return; }
       const fromHex = appData.map.grid[fromKey];
       fromHex.enemySquadIds = fromHex.enemySquadIds.filter(id => id !== enemyIdx);
       if (!hex.enemySquadIds) hex.enemySquadIds = [];
@@ -34245,7 +34245,7 @@ function adjustOpMapParam(paramId, delta) {
           <div>
             <button onclick="loadMapTemplate(${idx})">Загрузить</button>
             <button onclick="startReplaceMapTemplate(${idx})" title="Заменить этот шаблон картой из JSON-файла">⬆️ Заменить из файла</button>
-            <button onclick="deleteMapTemplate(${idx})" style="background:#555;">Удалить</button>
+            <button onclick="deleteMapTemplate(${idx})" style="background:#4f5147;">Удалить</button>
           </div>
         </div>
       `).join('');
@@ -34908,7 +34908,7 @@ function rotateSelectedHex(delta) {
   const info = document.getElementById('mapInfo');
   if (info) {
     info.innerHTML = reset ? `↺ Гекс ${key}: исходная ориентация (0°)` : `🔄 Гекс ${key}: поворот ${hex.rotation}°`;
-    info.style.color = '#27ae60';
+    info.style.color = '#4f8a3e';
   }
   redrawMap();
 }
@@ -35037,7 +35037,7 @@ function endOperationalTurn() {
         try { alert(msg); } catch (e) {}
         log(msg);
         const miW = document.getElementById('mapInfo');
-        if (miW) { miW.innerHTML = msg; miW.style.color = '#e67e22'; }
+        if (miW) { miW.innerHTML = msg; miW.style.color = '#c77f35'; }
         return;
     }
     // ⚡ v13.099 (п.9): НЕЛЬЗЯ ПРОПУСТИТЬ оперативный ход, пока тактический бой
@@ -35058,7 +35058,7 @@ function endOperationalTurn() {
             try { alert(msg); } catch (e) {}
             log(msg);
             const miBlock = document.getElementById('mapInfo');
-            if (miBlock) { miBlock.innerHTML = msg; miBlock.style.color = '#e67e22'; }
+            if (miBlock) { miBlock.innerHTML = msg; miBlock.style.color = '#c77f35'; }
             return;
         }
     }
@@ -36055,7 +36055,7 @@ function executePourOilOrder(unit, order) {
     log(`🛢️ [${unit.name}] нефть разлита на оперативном гексе (${hexKey}). Выберите три клетки через редактор местности.`);
     const mapInfo = document.getElementById('mapInfo');
     if (mapInfo) {
-        mapInfo.innerHTML = `🛢️ Приказ выполнен. <button onclick="openHexEditorForBattle('${hexKey}','fireField')" style="background:#c0392b;">🔥 Выбрать три клетки огненного поля</button>`;
+        mapInfo.innerHTML = `🛢️ Приказ выполнен. <button onclick="openHexEditorForBattle('${hexKey}','fireField')" style="background:#9c3527;">🔥 Выбрать три клетки огненного поля</button>`;
         mapInfo.style.color = '#ff9f43';
     }
     if (typeof renderHexEditsPanel === 'function') { try { renderHexEditsPanel(); } catch (e) {} }
@@ -37060,7 +37060,7 @@ function executeMortarSalvo(unit, enemies, distance, rounds, dmgPerHit) {
     if (mortarNoArmor && infTargets.length === 0) {
         log(`🚫 ${unit.name}: в гексе (${aliveFirst[0].col},${aliveFirst[0].row}) только бронетехника — миномёт по броне не работает.`);
         const miArmor = document.getElementById('mapInfo');
-        if (miArmor) { miArmor.innerHTML = `🚫 ${unit.name}: миномёт не наносит урон бронетехнике.`; miArmor.style.color = '#e67e22'; }
+        if (miArmor) { miArmor.innerHTML = `🚫 ${unit.name}: миномёт не наносит урон бронетехнике.`; miArmor.style.color = '#c77f35'; }
         return;
     }
     if (armorSkipped > 0) {
@@ -37075,7 +37075,7 @@ function executeMortarSalvo(unit, enemies, distance, rounds, dmgPerHit) {
         //    считаться завершённым без единого урона.
         log(`🚫 ${unit.name}: обстрел не выполнен — нет снарядов (боезапас взвода пуст).`);
         const miAmmo2 = document.getElementById('mapInfo');
-        if (miAmmo2) { miAmmo2.innerHTML = `🚫 ${unit.name}: нет снарядов для обстрела.`; miAmmo2.style.color = '#e67e22'; }
+        if (miAmmo2) { miAmmo2.innerHTML = `🚫 ${unit.name}: нет снарядов для обстрела.`; miAmmo2.style.color = '#c77f35'; }
         return;
     }
     unit.firedThisTurn = true;
@@ -37160,7 +37160,7 @@ function executeMortarSalvo(unit, enemies, distance, rounds, dmgPerHit) {
     const mapInfo = document.getElementById('mapInfo');
     if (mapInfo) {
         mapInfo.innerHTML = summary;
-        mapInfo.style.color = '#27ae60';
+        mapInfo.style.color = '#4f8a3e';
     }
     // ⚡ v13.108: итог залпа — в постоянную панель «уведомления об обстрелах»
     //    (видна на карте операции и не исчезает, пока игрок её не закроет).
@@ -37230,7 +37230,7 @@ function executeLightArtilleryBarrage(unit, targets, distance) {
     const mapInfo = document.getElementById('mapInfo');
     if (mapInfo) {
         mapInfo.innerHTML = summary;
-        mapInfo.style.color = '#27ae60';
+        mapInfo.style.color = '#4f8a3e';
     }
     try { if (atShellCapture && typeof endOpShellCapture === 'function') endOpShellCapture(atShellCapture, {}); } catch (e) {}
     try { if (typeof renderShellNotices === 'function') renderShellNotices(); } catch (e) {}
@@ -37482,7 +37482,7 @@ function executeShootOrder(unit, order) {
             const denyMsg = `❌ ${unit.name}: обстрел гекса (${targetCol},${targetRow}) невозможен — ${denyReason}.`;
             log(denyMsg);
             const miDeny = document.getElementById('mapInfo');
-            if (miDeny) { miDeny.innerHTML = denyMsg; miDeny.style.color = '#e67e22'; }
+            if (miDeny) { miDeny.innerHTML = denyMsg; miDeny.style.color = '#c77f35'; }
             try { if (typeof toast === 'function') toast(denyMsg, 'warn'); } catch (e) {}
             order.status = 'cancelled';
             try { recordOrderJournal(order, 'refused', denyReason); } catch (e) {}
@@ -37663,7 +37663,7 @@ function executeShootOrder(unit, order) {
         try { recordOrderJournal(order, 'refused', shootRefusal); } catch (e) {}
         log(`❌ ${unit.name}: обстрел гекса (${targetCol},${targetRow}) не выполнен — ${shootRefusal}`);
         const miRefuse = document.getElementById('mapInfo');
-        if (miRefuse) { miRefuse.innerHTML = `❌ ${unit.name}: обстрел гекса не выполнен — ${shootRefusal}`; miRefuse.style.color = '#e67e22'; }
+        if (miRefuse) { miRefuse.innerHTML = `❌ ${unit.name}: обстрел гекса не выполнен — ${shootRefusal}`; miRefuse.style.color = '#c77f35'; }
     } else {
         order.status = 'completed';
         log(`✅ ${unit.name} обстрелял гекс (${targetCol},${targetRow}).`);
@@ -40457,7 +40457,7 @@ function platoonAmmoLowNotice(unit, kind, options) {
     try { log(text); } catch (e) {}
     try {
         const mi = document.getElementById('mapInfo');
-        if (mi) { mi.innerHTML = `⚠️ ${unit.name || 'Взвод'}: ${whatGen} осталось ${remaining} из ${initial}.`; mi.style.color = '#e67e22'; }
+        if (mi) { mi.innerHTML = `⚠️ ${unit.name || 'Взвод'}: ${whatGen} осталось ${remaining} из ${initial}.`; mi.style.color = '#c77f35'; }
     } catch (e) {}
     return true;
 }
@@ -41152,7 +41152,7 @@ function drawSupplyDangerOverlay(ctx, size) {
         }
         ctx.closePath();
         ctx.fillStyle = manual.has(key) ? 'rgba(231,76,60,.30)' : 'rgba(230,126,34,.22)';
-        ctx.strokeStyle = manual.has(key) ? '#e74c3c' : '#e67e22';
+        ctx.strokeStyle = manual.has(key) ? '#e74c3c' : '#c77f35';
         ctx.fill(); ctx.stroke();
     });
     ctx.restore();
@@ -41305,7 +41305,7 @@ function notifySupplyDelivery(delivery, key, message) {
     delivery.noticeTurn = (appData.campaign && appData.campaign.currentTurn) || 1;
     log(`⚠️ Снабжение: ${message}`);
     const info = document.getElementById('mapInfo');
-    if (info) { info.textContent = `⚠️ ${message}`; info.style.color = '#e67e22'; }
+    if (info) { info.textContent = `⚠️ ${message}`; info.style.color = '#c77f35'; }
     return true;
 }
 function supplyDeliveryDestination(delivery) {
@@ -41861,7 +41861,7 @@ function renderSupplyPanel() {
     syncSupplyAssetsFromPlatoon();
     const rearLink = syncSupplyRearConnection();
     const depot = getSupplyDepotHex();
-    let html = `<strong style="color:#e67e22;">🚚 Батальонный склад боеприпасов</strong>
+    let html = `<strong style="color:#c77f35;">🚚 Батальонный склад боеприпасов</strong>
 `;
     html += depot
         ? `<span style="color:#aaa; font-size:0.85rem;">Склад: (${depot.col},${depot.row}) — там, где стоит взвод снабжения; охрана: ` +
@@ -41881,7 +41881,7 @@ function renderSupplyPanel() {
 
     html += `<button type="button" id="automaticSupplyToggle" aria-pressed="${!!st.automatic}" onclick="toggleAutomaticSupply()" style="background:${st.automatic ? '#277b4b' : '#555'};width:100%;margin:8px 0;">${st.automatic ? '✅ Автоматическое снабжение: включено' : '⚙️ Включить автоматическое снабжение'}</button><div style="font-size:.8rem;color:#ccc">Отправка при запасе любого вида БК ниже 80% с учётом караванов в пути. Склад пополняется рейсами в тыл. Ручные рейсы доступны всегда.</div>`;
     html += `<div class="supply-danger-tools">
-        <button onclick="toggleSupplyDangerPicking()" style="background:${supplyDangerPicking ? '#c0392b' : '#7f3b30'};">${supplyDangerPicking ? '✅ Закончить отметку зон' : '⛔ Опасные зоны на карте'}</button>
+        <button onclick="toggleSupplyDangerPicking()" style="background:${supplyDangerPicking ? '#9c3527' : '#7f3b30'};">${supplyDangerPicking ? '✅ Закончить отметку зон' : '⛔ Опасные зоны на карте'}</button>
         <button onclick="clearSupplyDangerHexes()">Снять свои запреты</button>
         <small>Колонны обходят отмеченные гексы, бои и известные позиции противника с соседними гексами. При отсутствии безопасного пути ждут. Необнаруженная угроза не показывается.</small>
     </div>`;
@@ -41901,7 +41901,7 @@ function renderSupplyPanel() {
         if (!supplyPanelDestination || !depot || typeof supplyReachForMobilityCached !== 'function') return null;
         return supplyReachForMobilityCached(reachCache, mobility, depot.col, depot.row, supplyPanelDestination);
     };
-    html += `<div style="margin-top:8px;"><strong style="color:#e67e22;">Транспорт и носильщики:</strong></div>`;
+    html += `<div style="margin-top:8px;"><strong style="color:#c77f35;">Транспорт и носильщики:</strong></div>`;
     if (supplyPanelDestination) {
         html += `<div style="font-size:0.78rem; color:#8ecbff;">Пункт назначения: ${supplyPanelDestination.label} (${supplyPanelDestination.col},${supplyPanelDestination.row}). Средства, которые туда не дойдут, недоступны для назначения.</div>`;
     }
@@ -41923,17 +41923,17 @@ function renderSupplyPanel() {
         const blockedNote = blockedHere
             ? `<div style="font-size:0.75rem; color:#e74c3c; font-weight:bold; margin-left:4px;">⛔ не дойдёт до ${supplyPanelDestination.label === 'полкового склада (тыл)' ? supplyPanelDestination.label : supplyPanelDestination.label + ' (' + supplyPanelDestination.col + ',' + supplyPanelDestination.row + ')'} — недоступно для назначения</div>`
             : (reach && reach.adjacent
-                ? `<div style="font-size:0.75rem; color:#e67e22; margin-left:4px;">🧗 к гексу получателя не подъехать — разгрузка на соседнем (${reach.col},${reach.row}), колонна задержится там на ход</div>`
+                ? `<div style="font-size:0.75rem; color:#c77f35; margin-left:4px;">🧗 к гексу получателя не подъехать — разгрузка на соседнем (${reach.col},${reach.row}), колонна задержится там на ход</div>`
                 : '');
         html += `<div style="margin-top:2px;${blockedHere ? ' opacity:0.55;' : ''}"><label style="font-size:0.85rem;">${supplyAssetIconHtml(id)}${supplyAssetName(id)} — свободно ${pool.available} из ${pool.total}` +
             ` <input type="number" id="supply_asset_${id}" value="${pickedCount}" min="0" max="${blockedHere ? 0 : pool.available}"${blockedHere ? ' disabled' : ''}` +
             ` oninput="rememberSupplyAsset('${id}', this.value)" onchange="rememberSupplyAsset('${id}', this.value)"` +
-            ` style="width:56px; background:#333; color:#fff; border:1px solid #555;"${blockedHere ? ' title="Транспорт не сможет добраться до выбранного пункта назначения"' : ''}>` +
+            ` style="width:56px; background:#333; color:#fff; border:1px solid #4f5147;"${blockedHere ? ' title="Транспорт не сможет добраться до выбранного пункта назначения"' : ''}>` +
             `<span style="color:#888; font-size:0.75rem;">${cargoNote}</span></label>${blockedNote}</div>`;
     });
 
     // получатели
-    html += `<div style="margin-top:8px;"><strong style="color:#e67e22;">Получатели (шкала боезапаса):</strong></div>`;
+    html += `<div style="margin-top:8px;"><strong style="color:#c77f35;">Получатели (шкала боезапаса):</strong></div>`;
     const targets = supplyUnitList();
     const selectedIdx = supplyPanelGetSelection();
     // ⚡ v13.156 (п.17): отметка сбрасывается только если юнита больше нет в
@@ -42000,10 +42000,10 @@ function renderSupplyPanel() {
             : (pickBlocks
                 ? ' <span style="color:#e74c3c; font-weight:bold;" title="Выбранный транспорт не сможет подойти: только пешие носильщики, вьючные и повозки проходят любую местность">⛔ выбранный транспорт не подойдёт — нужны носильщики/вьючные/повозка</span>'
                 : (blockedIds.length
-                    ? ` <span style="color:#e67e22;" title="Эти средства не подойдут к получателю — нужны пешие носильщики, вьючные или повозка">⚠️ не подойдут: ${blockedIds.map(id => SUPPLY_ASSET_TYPES[id].icon).join(' ')}</span>`
+                    ? ` <span style="color:#c77f35;" title="Эти средства не подойдут к получателю — нужны пешие носильщики, вьючные или повозка">⚠️ не подойдут: ${blockedIds.map(id => SUPPLY_ASSET_TYPES[id].icon).join(' ')}</span>`
                     : '')) +
             (adjacentOnly
-                ? ` <span style="color:#e67e22;" title="К самому гексу получателя этот транспорт не подъедет: груз будет сгружен на соседний гекс, колонна задержится там на ход">` +
+                ? ` <span style="color:#c77f35;" title="К самому гексу получателя этот транспорт не подъедет: груз будет сгружен на соседний гекс, колонна задержится там на ход">` +
                   `🧗 ${adjacentOnly.map(item => SUPPLY_ASSET_TYPES[item.id].icon).join(' ')} разгрузка на соседнем (${adjacentOnly[0].col},${adjacentOnly[0].row}), +1 ход</span>`
                 : '');
         // ⚡ v13.152 (п.37): у каждого типа боеприпасов — своя шкала
@@ -42021,9 +42021,9 @@ function renderSupplyPanel() {
             (isSelected ? ' <span style="color:#5dade2; font-weight:bold;">✔ выбран</span>' : '') +
             (needsAmmo ? '' : ' <span style="color:#2ecc71;" title="Боезапас полный: доставка возможна, но не требуется">✅ боезапас полный</span>') +
             reachNote +
-            (bureaucracy ? ' <span style="color:#e67e22;" title="Карточка «Бюрократия»: доставка идёт на 1 ход дольше">📄 +1 ход</span>' : '') +
+            (bureaucracy ? ' <span style="color:#c77f35;" title="Карточка «Бюрократия»: доставка идёт на 1 ход дольше">📄 +1 ход</span>' : '') +
             `</label>` +
-            typeBar('🔫 Патроны:', s.ammoSmall, '#e67e22') +
+            typeBar('🔫 Патроны:', s.ammoSmall, '#c77f35') +
             typeBar('💣 Гранаты:', s.grenades, '#9b59b6') +
             typeBar('🚀 Снаряды:', s.ammoOrdnance, '#3498db') +
             `<div style="color:#888; font-size:0.75rem;">${ammo} / ${gren} / ${ord}; не хватает: ${shortage || '—'}</div></div>`;
@@ -42033,12 +42033,12 @@ function renderSupplyPanel() {
     html += `<div id="supplyPanelChosen" style="margin-top:6px; font-size:0.85rem; color:${chosenName ? '#5dade2' : '#f1c40f'};">` +
         (chosenName ? `Получатель выбран: <b>${chosenName}</b>` : 'Получатель не выбран — кликните по строке юнита выше (или «Рейс в тыл»).') + `</div>`;
 
-    html += `<div style="margin-top:8px;"><button onclick="dispatchSupplyFromPanel()" style="background:#e67e22;">🚚 Отправить снабжение</button> ` +
-        `<button onclick="renderSupplyPanel()" style="background:#555;">🔄 Обновить</button></div>`;
+    html += `<div style="margin-top:8px;"><button onclick="dispatchSupplyFromPanel()" style="background:#c77f35;">🚚 Отправить снабжение</button> ` +
+        `<button onclick="renderSupplyPanel()" style="background:#4f5147;">🔄 Обновить</button></div>`;
 
     // колонны в пути
     const moves = st.deliveries || [];
-    html += `<div style="margin-top:8px;"><strong style="color:#e67e22;">Колонны в пути:</strong>`;
+    html += `<div style="margin-top:8px;"><strong style="color:#c77f35;">Колонны в пути:</strong>`;
     if (!moves.length) html += ` <span style="color:#aaa; font-size:0.85rem;">нет</span>`;
     moves.forEach(d => {
         const units = appData.campaign.opUnits || [];
@@ -42056,7 +42056,7 @@ function renderSupplyPanel() {
             ? `<img src="${convoySrc}" alt="" style="width:38px;height:38px;object-fit:contain;vertical-align:middle;margin-right:6px;">`
             : '';
         html += `<div style="font-size:0.85rem; color:#f1c40f;">${convoyIcon}${dir} к «${who}» — ${supplyAssetsLabel(d.assets)} (${amb}), текущий гекс (${d.col},${d.row}) · ${eta}${delay}</div>`;
-        if (d.notice) html += `<div style="font-size:0.8rem;color:#e67e22;margin-left:8px;">⚠️ ${d.notice}</div>`;
+        if (d.notice) html += `<div style="font-size:0.8rem;color:#c77f35;margin-left:8px;">⚠️ ${d.notice}</div>`;
     });
     html += `</div>`;
     host.innerHTML = html;
@@ -42220,7 +42220,7 @@ function renderCommunicationPanel() {
                 : entry.isVehicleRadio ? ' · встроенная рация бронетехники'
                 : ' · ✅ доставлена';
             const canRecall = !entry.isHQ && !entry.isCompanyRadio && !entry.isVehicleRadio && !entry.isDestroyed && entry.status !== 'returning' && signalTeamAlive(unit, entry);
-            const returnBtn = canRecall ? ` <button onclick="${kind === 'radio' ? 'returnRadio' : 'returnPhone'}(${idx})" style="background:#555;font-size:.7rem;">Отозвать</button>` : '';
+            const returnBtn = canRecall ? ` <button onclick="${kind === 'radio' ? 'returnRadio' : 'returnPhone'}(${idx})" style="background:#4f5147;font-size:.7rem;">Отозвать</button>` : '';
             return `<div style="color:#f1c40f;"><img src="${icon}" style="width:25px;height:25px;vertical-align:middle;"> ${unitName}${status}${returnBtn}</div>`;
         }).join('');
         const seenTransfers = new Set();
@@ -42255,8 +42255,8 @@ function renderCommunicationPanel() {
                 if (!def || !def.canRecon) return;
                 const has = !!signalSquadRadioEntry(holder, squad.name);
                 const action = has
-                    ? `<button onclick="returnReconOrganRadio(${holderIdx}, ${squadIdx})" style="background:#555;font-size:.7rem;">Отозвать</button>`
-                    : `<button onclick="requestSignalIssueToReconOrgan(${holderIdx}, ${squadIdx})" style="background:#2980b9;font-size:.7rem;">📻 Выдать рацию</button>`;
+                    ? `<button onclick="returnReconOrganRadio(${holderIdx}, ${squadIdx})" style="background:#4f5147;font-size:.7rem;">Отозвать</button>`
+                    : `<button onclick="requestSignalIssueToReconOrgan(${holderIdx}, ${squadIdx})" style="background:#8a6d1f;font-size:.7rem;">📻 Выдать рацию</button>`;
                 rows.push(`<div style="color:${has ? '#2ecc71' : '#f1c40f'}; font-size:.82rem;">` +
                     `${has ? '📻' : '🔍'} ${squad.name} <span style="color:#8aa0b0;">при «${holder.name}»</span> ` +
                     `${has ? '· рация есть' : '· рации нет'} ${action}</div>`);
@@ -42270,7 +42270,7 @@ function renderCommunicationPanel() {
         const lines = hardMode.phoneLines || [];
         const draft = hardMode.signalPlatoon.phoneRouteDraft;
         const draftUnit = draft && units[draft.unitId];
-        const draftHtml = draft ? `<div style="color:#9bdcff;">🧭 Маршрут к ${draftUnit ? draftUnit.name : 'получателю'}: ${Math.max(0, (draft.path || []).length - 1)}/7 гексов <button onclick="cancelPhoneRouteDraft()" style="background:#555;font-size:.7rem;">Отменить</button></div>` : '';
+        const draftHtml = draft ? `<div style="color:#9bdcff;">🧭 Маршрут к ${draftUnit ? draftUnit.name : 'получателю'}: ${Math.max(0, (draft.path || []).length - 1)}/7 гексов <button onclick="cancelPhoneRouteDraft()" style="background:#4f5147;font-size:.7rem;">Отменить</button></div>` : '';
         const lineHtml = lines.map((line, idx) => {
             if (line && line.intact === false && !line.laying && !line.cutHex) {
                 const legacyPath = phoneLinePathHexKeys(line);
@@ -42308,7 +42308,7 @@ function renderCommunicationPanel() {
                 ((line.id && entry.phoneLineId === line.id) ||
                     ((entry.unitId === line.toUnitId || entry.unitId === line.fromUnitId) && (!line.id || !entry.phoneLineId || entry.phoneLineId === line.id))));
             const actionLabel = linkedPhone ? 'Отозвать' : 'Убрать кабель';
-            const removeBtn = laying ? '' : ` <button onclick="removePhoneLine(${idx})" style="background:#555;font-size:.7rem;">${actionLabel}</button>`;
+            const removeBtn = laying ? '' : ` <button onclick="removePhoneLine(${idx})" style="background:#4f5147;font-size:.7rem;">${actionLabel}</button>`;
             const repairTasks = hardMode.phoneLineRepairTasks || [];
             const repairPending = repairTasks.some(task => task && task.lineId === line.id);
             const canRepair = line.intact === false && !!line.cutHex;
@@ -42494,13 +42494,13 @@ function handlePhoneRouteDraftHex(hexKey) {
         return true;
     }
     if (typeof hexKey !== 'string' || !/^\d+,\d+$/.test(hexKey)) {
-        setPhoneRouteMessage('Кликните по центру гекса, чтобы выбрать телефонный маршрут.', '#e67e22');
+        setPhoneRouteMessage('Кликните по центру гекса, чтобы выбрать телефонный маршрут.', '#c77f35');
         return true;
     }
     const [col, row] = hexKey.split(',').map(Number);
     if (typeof isHexInPlayableArea === 'function' &&
         !isHexInPlayableArea(appData.campaign.scenario, col, row)) {
-        setPhoneRouteMessage('❌ Гекс вне поля сценария — выберите другой гекс.', '#e67e22');
+        setPhoneRouteMessage('❌ Гекс вне поля сценария — выберите другой гекс.', '#c77f35');
         return true;
     }
     const path = normalizePhoneRoutePoints(draft.path);
@@ -42525,11 +42525,11 @@ function handlePhoneRouteDraftHex(hexKey) {
         return true;
     }
     if (path.some(point => point.col === col && point.row === row)) {
-        setPhoneRouteMessage('❌ Можно вернуться только на предыдущий гекс; повторно проходить уже выбранный участок нельзя.', '#e67e22');
+        setPhoneRouteMessage('❌ Можно вернуться только на предыдущий гекс; повторно проходить уже выбранный участок нельзя.', '#c77f35');
         return true;
     }
     if (getOpHexDistance(current.col, current.row, col, row) !== 1) {
-        setPhoneRouteMessage('❌ Выберите соседний гекс — связисты прокладывают маршрут по одной клетке.', '#e67e22');
+        setPhoneRouteMessage('❌ Выберите соседний гекс — связисты прокладывают маршрут по одной клетке.', '#c77f35');
         return true;
     }
     // ⚡ v13.152 (п.5): после коммутатора штаба роты открывается второй участок
@@ -42540,16 +42540,16 @@ function handlePhoneRouteDraftHex(hexKey) {
     const prospectiveLimit = phoneRouteStepLimit(prospectiveSwitchIdx >= 0);
     if (path.length - 1 >= prospectiveLimit) {
         setPhoneRouteMessage(`❌ Достигнут предел в ${prospectiveLimit} гексов кабеля${pathSwitchIdx >= 0 ? ' от коммутатора' : ''}. ` +
-            `Вернитесь на шаг или завершите маршрут на получателе.`, '#e67e22');
+            `Вернитесь на шаг или завершите маршрут на получателе.`, '#c77f35');
         return true;
     }
     const blockers = enemiesBlockingSignalAt(col, row);
     if (blockers.length) {
-        setPhoneRouteMessage(`❌ Кабель нельзя прокладывать через гекс (${col},${row}): там ${blockers.map(e => `«${e.name}»`).join(', ')}.`, '#e67e22');
+        setPhoneRouteMessage(`❌ Кабель нельзя прокладывать через гекс (${col},${row}): там ${blockers.map(e => `«${e.name}»`).join(', ')}.`, '#c77f35');
         return true;
     }
     if (!Number.isFinite(getOpMoveCost(signalInfantryMover(), current.col, current.row, col, row))) {
-        setPhoneRouteMessage('❌ Этот гекс непроходим для пеших связистов.', '#e67e22');
+        setPhoneRouteMessage('❌ Этот гекс непроходим для пеших связистов.', '#c77f35');
         return true;
     }
     path.push({ col, row });
@@ -42559,7 +42559,7 @@ function handlePhoneRouteDraftHex(hexKey) {
         path.pop();
         draft.path = path;
         setPhoneRouteMessage(`❌ Участок кабеля длиннее ${SWITCHBOARD_SEGMENT_STEPS} гексов: ведите линию через коммутатор штаба роты, ` +
-            `тогда открывается вторая катушка (7 + 7 гексов).`, '#e67e22');
+            `тогда открывается вторая катушка (7 + 7 гексов).`, '#c77f35');
         return true;
     }
     const targetReached = col === draft.targetCol && row === draft.targetRow;
@@ -42701,7 +42701,7 @@ function updateOrderActionButtons() {
     if (btn) {
         if (plan.queued === 0) {
             btn.textContent = '✅ Отдать приказ';
-            btn.style.background = '#27ae60';
+            btn.style.background = '#4f8a3e';
         } else {
             btn.textContent = `✅ Выполнить серию (${plan.total})`;
             btn.style.background = '#8e44ad';
@@ -42745,7 +42745,7 @@ function updateShowOrderPanelButton() {
         opener.style.background = '#8e44ad';
     } else {
         opener.textContent = '🎯 Отдать приказ';
-        opener.style.background = '#f39c12';
+        opener.style.background = '#d9a441';
     }
 }
 
@@ -43106,7 +43106,7 @@ function onOrderTypeChange() {
 function pickTargetHex() {
     pickingTargetHex = true;
     document.getElementById('mapInfo').innerHTML = '📍 Кликните по гексу для выбора цели';
-    document.getElementById('mapInfo').style.color = '#f39c12';
+    document.getElementById('mapInfo').style.color = '#d9a441';
 
     // ⚡ МЕНЯЕМ РЕЖИМ КАРТЫ НА ВЫБОР ЦЕЛИ
     appData.campaign.opMapMode = 'view'; // временно переключаем в просмотр для кликов
@@ -43301,7 +43301,7 @@ function openRetreatDirectionChoice(unit, proceed) {
     });
     const auto = document.createElement('button');
     auto.textContent = '🎲 Авто — каждый отряд отойдёт от ближайшего врага';
-    auto.style.cssText = 'display:block;width:100%;margin:10px 0 0;padding:8px;background:#555;';
+    auto.style.cssText = 'display:block;width:100%;margin:10px 0 0;padding:8px;background:#4f5147;';
     auto.onclick = () => { overlay.remove(); retreatDirPromptSkipped = true; proceed(); };
     box.appendChild(auto);
     const cancel = document.createElement('button');
@@ -44091,10 +44091,10 @@ function renderOrderQueue() {
         }
 
         html += `
-            <div style="background:#1a1a2e; padding:4px; margin:2px 0; border-radius:4px;">
+            <div style="background:#1e2118; padding:4px; margin:2px 0; border-radius:4px;">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                     <span style="color:#3498db;">${i+1}. ${typeLabel} → ${unitName}${routeDisplay}</span>
-                    <button onclick="removeOrderFromQueue(${i})" style="background:#c0392b; border:none; border-radius:4px; color:#fff; cursor:pointer; padding:2px 8px; font-size:0.8rem;" title="Удалить из очереди">✕</button>
+                    <button onclick="removeOrderFromQueue(${i})" style="background:#9c3527; border:none; border-radius:4px; color:#fff; cursor:pointer; padding:2px 8px; font-size:0.8rem;" title="Удалить из очереди">✕</button>
                 </div>
                 ${seriesInfo}
             </div>
@@ -44607,8 +44607,8 @@ function renderActiveOrders() {
 
         // Кнопки приоритета
         const priorityBtns = (order.status === 'pending' || order.status === 'delivering')
-            ? `<button onclick="moveOrderPriority(${orderIdx}, -1)" style="background:#555; font-size:0.7rem; padding:2px 5px; cursor:pointer;" title="Выше">▲</button>
-               <button onclick="moveOrderPriority(${orderIdx}, 1)" style="background:#555; font-size:0.7rem; padding:2px 5px; cursor:pointer;" title="Ниже">▼</button>`
+            ? `<button onclick="moveOrderPriority(${orderIdx}, -1)" style="background:#4f5147; font-size:0.7rem; padding:2px 5px; cursor:pointer;" title="Выше">▲</button>
+               <button onclick="moveOrderPriority(${orderIdx}, 1)" style="background:#4f5147; font-size:0.7rem; padding:2px 5px; cursor:pointer;" title="Ниже">▼</button>`
             : '';
 
         // ⚡ v13.064: завершённый приказ удаляется крестиком сразу,
@@ -45022,7 +45022,7 @@ function autoPlaceUnplacedUnits(opts) {
     const mi = document.getElementById('mapInfo');
     const say = (msg, color) => { if (mi) { mi.innerHTML = msg; mi.style.color = color || '#f1c40f'; } log(msg); };
     if (typeof placementLocked !== 'undefined' && placementLocked) {
-        if (opts.manual) say('🔒 Размещение уже завершено — авторазмещение недоступно.', '#e67e22');
+        if (opts.manual) say('🔒 Размещение уже завершено — авторазмещение недоступно.', '#c77f35');
         return 0;
     }
     const scenario = camp.scenario;
@@ -45059,7 +45059,7 @@ function autoPlaceUnplacedUnits(opts) {
             if (camp.online && typeof onlinePushMyUnits === 'function') { try { onlinePushMyUnits(); } catch (e) {} }
             return configured;
         }
-        if (opts.manual) say('⚠️ Для этого сценария/фракции нет зоны расстановки — разместите юнитов вручную.', '#e67e22');
+        if (opts.manual) say('⚠️ Для этого сценария/фракции нет зоны расстановки — разместите юнитов вручную.', '#c77f35');
         return 0;
     }
     const unplaced = getUnplacedOpUnits().filter(u => !u.embarkedInBtr);
@@ -45068,10 +45068,10 @@ function autoPlaceUnplacedUnits(opts) {
             if (typeof redrawOperationalMap === 'function') redrawOperationalMap();
             if (typeof updateOpPlaceSelect === 'function') updateOpPlaceSelect();
             if (camp.online && typeof onlinePushMyUnits === 'function') { try { onlinePushMyUnits(); } catch (e) {} }
-            say(`📍 Стартовые позиции: расставлено ${configured} юнит(ов) по стартовым позициям сценария. Переставить любого: 📌 Размещение → выбрать юнита → кликнуть гекс. Затем «✅ Завершить размещение».`, '#27ae60');
+            say(`📍 Стартовые позиции: расставлено ${configured} юнит(ов) по стартовым позициям сценария. Переставить любого: 📌 Размещение → выбрать юнита → кликнуть гекс. Затем «✅ Завершить размещение».`, '#4f8a3e');
             return configured;
         }
-        if (opts.manual) say('✅ Все юниты уже размещены. Переставить: 📌 Размещение → выбрать юнита → кликнуть гекс.', '#27ae60');
+        if (opts.manual) say('✅ Все юниты уже размещены. Переставить: 📌 Размещение → выбрать юнита → кликнуть гекс.', '#4f8a3e');
         return 0;
     }
     const avg = (hs) => ({ col: hs.reduce((a, h) => a + h.col, 0) / hs.length, row: hs.reduce((a, h) => a + h.row, 0) / hs.length });
@@ -45132,7 +45132,7 @@ function autoPlaceUnplacedUnits(opts) {
     if (camp.online && typeof onlinePushMyUnits === 'function') { try { onlinePushMyUnits(); } catch (e) {} }
     const left = getUnplacedOpUnits().length;
     say(`📍 Авторазмещение: расставлено ${placed} юнит(ов) в зоне расстановки${configured ? ' (+' + configured + ' по стартовым позициям сценария)' : ''}${left ? ', не нашлось места для ' + left : ''}. ` +
-        'Переставить любого: 📌 Размещение → выбрать юнита в списке → кликнуть гекс. Затем «✅ Завершить размещение».', '#27ae60');
+        'Переставить любого: 📌 Размещение → выбрать юнита в списке → кликнуть гекс. Затем «✅ Завершить размещение».', '#4f8a3e');
     return placed + configured;
 }
 // ⚡ v13.051 (R36#7): при первом выходе на карту (новая кампания / новый матч)
@@ -45170,7 +45170,7 @@ function finishPlacement() {
             'остаётся указать на карте каждого гекса клетку, где будет стоять ДОТ.';
         try { alert(msg); } catch (e) {}
         const miFort = document.getElementById('mapInfo');
-        if (miFort) { miFort.innerHTML = msg; miFort.style.color = '#e67e22'; }
+        if (miFort) { miFort.innerHTML = msg; miFort.style.color = '#c77f35'; }
         try { renderInitialFortificationStatus(); } catch (e) {}
         return;
     }
@@ -45186,7 +45186,7 @@ function finishPlacement() {
             try { alert(msg); } catch (e) {}
             log(msg);
             const miW = document.getElementById('mapInfo');
-            if (miW) { miW.innerHTML = msg; miW.style.color = '#e67e22'; }
+            if (miW) { miW.innerHTML = msg; miW.style.color = '#c77f35'; }
             return;
         }
     }
@@ -45198,7 +45198,7 @@ function finishPlacement() {
     placementLocked = true;
     placementUnlockCount = 0;
     document.getElementById('mapInfo').innerHTML = '✅ Размещение завершено! Кнопки размещения и перемещения заблокированы.';
-    document.getElementById('mapInfo').style.color = '#27ae60';
+    document.getElementById('mapInfo').style.color = '#4f8a3e';
 
     // Переключаем в режим просмотра
     setOpMapMode('view');
@@ -46618,8 +46618,8 @@ function renderStandaloneSetupPanel() {
         <b style="color:#5dade2;">⚙️ Настройка боя</b>
         <div style="margin-top:6px; display:flex; gap:14px; flex-wrap:wrap; align-items:center;">
             <span>Кто атакует:</span>
-            <button onclick="standaloneSetAttacker('player')" style="background:${setup.attackerSide !== 'enemy' ? '#27ae60' : '#555'}; font-size:.78rem; padding:2px 8px;">⚔️ Я</button>
-            <button onclick="standaloneSetAttacker('enemy')" style="background:${setup.attackerSide === 'enemy' ? '#c0392b' : '#555'}; font-size:.78rem; padding:2px 8px;">⚔️ Противник</button>
+            <button onclick="standaloneSetAttacker('player')" style="background:${setup.attackerSide !== 'enemy' ? '#4f8a3e' : '#555'}; font-size:.78rem; padding:2px 8px;">⚔️ Я</button>
+            <button onclick="standaloneSetAttacker('enemy')" style="background:${setup.attackerSide === 'enemy' ? '#9c3527' : '#555'}; font-size:.78rem; padding:2px 8px;">⚔️ Противник</button>
         </div>
         <div style="margin-top:6px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
             <span>Стороны входа атакующего (можно несколько):</span>
@@ -46627,8 +46627,8 @@ function renderStandaloneSetupPanel() {
         </div>
         <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
             <button onclick="standaloneAutoPlaceEnemy()" style="background:#8e44ad;">🤖 Противника расставит ИИ</button>
-            <button onclick="standaloneAutoPlacePlayer()" style="background:#27ae60;">🤖 Мои неразмещённые — автоматически</button>
-            <button onclick="standaloneStartBattle()" style="background:#f39c12; font-weight:700;">⚔️ Начать бой</button>
+            <button onclick="standaloneAutoPlacePlayer()" style="background:#4f8a3e;">🤖 Мои неразмещённые — автоматически</button>
+            <button onclick="standaloneStartBattle()" style="background:#d9a441; font-weight:700;">⚔️ Начать бой</button>
         </div>
         <div id="standaloneEnemyRoster"></div>
         <div style="color:#aaa; font-size:.75rem; margin-top:4px;">Добавьте противника из шаблонов ниже, затем расставьте вручную или кнопкой ИИ. Атакующая сторона ходит первой.</div>`;
@@ -48032,7 +48032,7 @@ function showShootingConfirm(distance) {
     const btn = document.createElement('button');
     btn.id = 'confirmShootBtn';
     btn.textContent = `✅ Подтвердить обстрел (дист. ${distance} гексов, все ОД)`;
-    btn.style.cssText = 'background:#27ae60; color:#fff; padding:8px 16px; margin:8px 0; border:none; border-radius:6px; cursor:pointer;';
+    btn.style.cssText = 'background:#4f8a3e; color:#fff; padding:8px 16px; margin:8px 0; border:none; border-radius:6px; cursor:pointer;';
     btn.onclick = function() {
         executeOpShoot();
     };
@@ -48041,7 +48041,7 @@ function showShootingConfirm(distance) {
     // Добавляем кнопку отмены
     const cancelBtn = document.createElement('button');
     cancelBtn.textContent = '❌ Отмена';
-    cancelBtn.style.cssText = 'background:#555; color:#fff; padding:8px 16px; margin:8px 0 8px 8px; border:none; border-radius:6px; cursor:pointer;';
+    cancelBtn.style.cssText = 'background:#4f5147; color:#fff; padding:8px 16px; margin:8px 0 8px 8px; border:none; border-radius:6px; cursor:pointer;';
     cancelBtn.onclick = function() {
         cancelOpShooting();
     };
@@ -48453,7 +48453,7 @@ function executeOpShoot(targets, distance) {
 
     // ПОКАЗЫВАЕМ В ИНФОРМАЦИОННОЙ ПАНЕЛИ
     document.getElementById('mapInfo').innerHTML = logMessage;
-    document.getElementById('mapInfo').style.color = '#27ae60';
+    document.getElementById('mapInfo').style.color = '#4f8a3e';
 
     // ⚡ v13.100 (п.3): всплывающее уведомление и модальное окно результата —
     //    только по обнаруженным целям. Если видимых целей нет, игрок не должен
@@ -48509,7 +48509,7 @@ function showShootNotification(shooterName, targetNames, distance, damage, kille
             <button onclick="this.parentElement.parentElement.remove()" style="background:none; border:none; color:#aaa; cursor:pointer; font-size:16px;">✕</button>
         </div>
         <div style="border-top:1px solid #444; padding-top:8px; margin-top:4px;">
-            <div><strong style="color:#27ae60;">${shooterName}</strong> → ${targetNames}</div>
+            <div><strong style="color:#4f8a3e;">${shooterName}</strong> → ${targetNames}</div>
             <div style="margin-top:4px; color:#aaa; font-size:13px;">
                 📏 Дистанция: ${distance} гексов | 💥 Урон: ${damage} | 💀 Уничтожено: ${killed}
             </div>
@@ -48971,26 +48971,26 @@ function showWeaponChoiceDialog(targets, distance) {
 
     const modalHtml = `
         <div class="shoot-choice-modal" role="dialog" aria-modal="true" aria-label="Выбор типа обстрела" style="position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
-                    background:#2c2c2c; border:3px solid #f39c12; border-radius:16px;
+                    background:#2c2c2c; border:3px solid #d9a441; border-radius:16px;
                     padding:clamp(12px,4vw,25px); z-index:9999; width:min(440px,calc(100vw - 24px)); min-width:0;
                     max-height:calc(100dvh - 24px); overflow-y:auto; box-sizing:border-box; color:#ddd;">
-            <h2 style="color:#f39c12; margin-top:0;">🎯 Выберите тип обстрела</h2>
+            <h2 style="color:#d9a441; margin-top:0;">🎯 Выберите тип обстрела</h2>
             <hr style="border-color:#555;">
             <div style="margin:15px 0;">
                 ${armorUnits.length > 0 ? `
                 <button onclick="executeOpShootAtFromDialog(${distance})"
-                        style="display:block; width:100%; padding:12px; margin:8px 0; background:#c0392b; color:#fff; border:none; border-radius:8px; font-size:1rem; cursor:pointer;">
+                        style="display:block; width:100%; padding:12px; margin:8px 0; background:#9c3527; color:#fff; border:none; border-radius:8px; font-size:1rem; cursor:pointer;">
                     🔥 ПТО/Орудия по бронетехнике (${armorUnits.length} ед.)
                 </button>
                 ` : ''}
                 ${infantryUnits.length > 0 ? `
                 <button onclick="executeOpShootFromDialog(${distance})"
-                        style="display:block; width:100%; padding:12px; margin:8px 0; background:#27ae60; color:#fff; border:none; border-radius:8px; font-size:1rem; cursor:pointer;">
+                        style="display:block; width:100%; padding:12px; margin:8px 0; background:#4f8a3e; color:#fff; border:none; border-radius:8px; font-size:1rem; cursor:pointer;">
                     🔫 Пулемёты по пехоте (${infantryUnits.length} ед.)
                 </button>
                 ` : ''}
                 <button onclick="cancelOpShootingFromDialog()"
-                        style="display:block; width:100%; padding:10px; margin:8px 0; background:#555; color:#fff; border:none; border-radius:8px; font-size:0.9rem; cursor:pointer;">
+                        style="display:block; width:100%; padding:10px; margin:8px 0; background:#4f5147; color:#fff; border:none; border-radius:8px; font-size:0.9rem; cursor:pointer;">
                     ❌ Отмена
                 </button>
             </div>
@@ -50946,7 +50946,7 @@ function drawSelectedUnitOrdersOnMap(ctx, size) {
     const entries = collectOperationalOrdersForUnit(unitId);
     if (!entries.length) return;
 
-    const markerColor = (pending) => pending ? '#f39c12' : '#ffd54f';
+    const markerColor = (pending) => pending ? '#d9a441' : '#ffd54f';
     const routes = [];
     const markers = [];
     const seenRoute = new Set();
@@ -51144,10 +51144,10 @@ function drawOperationalUnits(ctx) {
         const br = Math.max(6, radius * 0.34);
         ctx.save();
         ctx.fillStyle = 'rgba(20,28,36,.95)';
-        ctx.strokeStyle = '#f39c12';
+        ctx.strokeStyle = '#d9a441';
         ctx.lineWidth = Math.max(1.5, radius * 0.08);
         ctx.beginPath(); ctx.arc(bx, by, br, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#f39c12';
+        ctx.fillStyle = '#d9a441';
         ctx.font = `bold ${Math.max(9, br * 1.25)}px Arial`;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(Number(unit.stuckTurns) > 0 ? '🪤' : '🔧', bx, by + 0.5);
@@ -51200,7 +51200,7 @@ function drawOperationalUnits(ctx) {
         const drawY = y + offsetY;
         const radius = layoutRadius;
 
-        ctx.fillStyle = isEnemy ? '#555' : '#c0392b';
+        ctx.fillStyle = isEnemy ? '#555' : '#9c3527';
         ctx.strokeStyle = isEnemy ? '#e74c3c' : '#fff';
         ctx.lineWidth = 2;
         ctx.font = '10px Arial';
@@ -51225,7 +51225,7 @@ function drawOperationalUnits(ctx) {
                     ctx.drawImage(img, drawX - iconSize/2, drawY - iconSize/2, iconSize, iconSize);
                 } else {
                     img.onload = () => redrawOperationalMap();
-                    ctx.fillStyle = '#c0392b';
+                    ctx.fillStyle = '#9c3527';
                     ctx.beginPath();
                     ctx.arc(drawX, drawY, radius, 0, 2 * Math.PI);
                     ctx.fill();
@@ -51236,7 +51236,7 @@ function drawOperationalUnits(ctx) {
                     ctx.fillText(`×${count}`, drawX, drawY);
                 }
             } else {
-                ctx.fillStyle = '#c0392b';
+                ctx.fillStyle = '#9c3527';
                 ctx.strokeStyle = '#fff';
                 ctx.lineWidth = 2;
                 ctx.beginPath();
@@ -51601,12 +51601,12 @@ function drawOperationalUnits(ctx) {
                 break;
             }
             if (!chosen) return; // не закрываем маркеры: переполненные подписи уступают место
-            const color = entry.unit === selected ? '#27ae60' : (entry.isEnemy ? '#8e3b36' : '#263746');
+            const color = entry.unit === selected ? '#4f8a3e' : (entry.isEnemy ? '#8e3b36' : '#263746');
             const stroke = entry.unit === selected ? '#d4efdf' : (entry.isEnemy ? '#e58f89' : '#8196a5');
             const dist = Math.hypot(chosen.x - entry.x, chosen.y - entry.y);
             if (dist > radius + h) {
                 ctx.beginPath(); ctx.moveTo(entry.x, entry.y); ctx.lineTo(chosen.x, chosen.y);
-                ctx.strokeStyle = entry.unit === selected ? 'rgba(39,174,96,.8)' : 'rgba(230,236,239,.45)';
+                ctx.strokeStyle = entry.unit === selected ? 'rgba(95,158,74,.8)' : 'rgba(230,236,239,.45)';
                 ctx.lineWidth = 1; ctx.stroke();
             }
             ctx.fillStyle = color; ctx.strokeStyle = stroke; ctx.lineWidth = 1;
@@ -52250,14 +52250,14 @@ function renderVehicleStatus(unit) {
 }
 
 function renderSingleVehicleStatus(vehicle, idx) {
-    let html = `<div style="background:#1e1e2e; border:1px solid #555; border-radius:8px; padding:10px; margin:6px 0;">
-        <strong style="color:#f39c12;">${vehicle.name}</strong>`;
+    let html = `<div style="background:#1e1e2e; border:1px solid #4f5147; border-radius:8px; padding:10px; margin:6px 0;">
+        <strong style="color:#d9a441;">${vehicle.name}</strong>`;
 
     // Статус машины
     if (vehicle.isDestroyed) {
         html += ` <span style="color:#e74c3c;">💀 УНИЧТОЖЕНА</span>`;
     } else if (vehicle.isImmobilized) {
-        html += ` <span style="color:#f39c12;">🚫 ОБЕЗДВИЖЕНА</span>`;
+        html += ` <span style="color:#d9a441;">🚫 ОБЕЗДВИЖЕНА</span>`;
     }
 
     html += `</div>`;
@@ -52269,7 +52269,7 @@ function renderSingleVehicleStatus(vehicle, idx) {
     // Башня
     if (vehicle.modules && vehicle.modules.turret) {
         const status = vehicle.modules.turret.status || 'ok';
-        const statusColor = status === 'ok' ? '#27ae60' : status === 'damaged' ? '#f39c12' : '#e74c3c';
+        const statusColor = status === 'ok' ? '#4f8a3e' : status === 'damaged' ? '#d9a441' : '#e74c3c';
         const statusText = status === 'ok' ? '✅ Исправна' : status === 'damaged' ? '⚠️ Повреждена' : '❌ Уничтожена';
 
         html += `<div style="display:flex; justify-content:space-between; align-items:center;">
@@ -52285,7 +52285,7 @@ function renderSingleVehicleStatus(vehicle, idx) {
     // Корпус
     if (vehicle.modules && vehicle.modules.hull) {
         const status = vehicle.modules.hull.status || 'ok';
-        const statusColor = status === 'ok' ? '#27ae60' : status === 'damaged' ? '#f39c12' : '#e74c3c';
+        const statusColor = status === 'ok' ? '#4f8a3e' : status === 'damaged' ? '#d9a441' : '#e74c3c';
         const statusText = status === 'ok' ? '✅ Исправен' : status === 'damaged' ? '⚠️ Повреждён' : '❌ Уничтожен';
 
         html += `<div style="display:flex; justify-content:space-between; align-items:center;">
@@ -52301,7 +52301,7 @@ function renderSingleVehicleStatus(vehicle, idx) {
     // Ходовая
     if (vehicle.modules && vehicle.modules.suspension) {
         const status = vehicle.modules.suspension.status || 'ok';
-        const statusColor = status === 'ok' ? '#27ae60' : status === 'damaged' ? '#f39c12' : '#e74c3c';
+        const statusColor = status === 'ok' ? '#4f8a3e' : status === 'damaged' ? '#d9a441' : '#e74c3c';
         const statusText = status === 'ok' ? '✅ Исправна' : status === 'damaged' ? '⚠️ Повреждена' : '❌ Уничтожена';
 
         html += `<div style="display:flex; justify-content:space-between; align-items:center;">
@@ -52324,11 +52324,11 @@ function renderSingleVehicleStatus(vehicle, idx) {
     // ======== ЭКИПАЖ ========
     if (vehicle.fighters && vehicle.fighters.length > 0) {
         html += `<div style="margin:6px 0; padding-left:10px;">`;
-        html += `<strong style="color:#27ae60;">Экипаж:</strong><br>`;
+        html += `<strong style="color:#4f8a3e;">Экипаж:</strong><br>`;
 
         vehicle.fighters.forEach((fighter, fIdx) => {
             const alive = fighter.hp > 0;
-            const color = alive ? '#27ae60' : '#e74c3c';
+            const color = alive ? '#4f8a3e' : '#e74c3c';
             const statusText = alive ? '✅ Жив' : '💀 Погиб';
 
             html += `<div style="display:flex; justify-content:space-between; align-items:center;">
@@ -53003,12 +53003,12 @@ function onOrderBehaviorChange() {
          из стрелкового оружия блокируется -->
     <div id="modalTargetRow" style="display:none; margin-bottom:6px;">
       <label>Цель на карте: <select id="modalTargetSelect" onchange="onModalTargetChange()" style="background:#444; color:#fff; max-width:280px;"></select></label>
-      <div id="modalTargetInfo" style="font-size:0.8rem; color:#f39c12; margin-top:4px;"></div>
+      <div id="modalTargetInfo" style="font-size:0.8rem; color:#d9a441; margin-top:4px;"></div>
     </div>
     <label>Дистанция (гексы): <input type="number" id="modalDistance" value="5" min="1" style="width:60px"></label><br><br>
     <label>Укрытие цели (d10 >= <input type="number" id="modalCover" value="6" min="2" max="10" style="width:50px">)</label><br><br>
     <button id="targetModalExecuteBtn" onclick="executeAttack()">🔥 Огонь</button>
-    <button onclick="closeTargetModal()" style="background:#555;">Отмена</button>
+    <button onclick="closeTargetModal()" style="background:#4f5147;">Отмена</button>
   </div>
 </div>
 <!-- ⚡ v13.099 (п.31): термитный заряд — выбор цели и части (дверь ДОТа или
@@ -53772,7 +53772,7 @@ function renderOnlineLobby() {
           <p style="color:#2ecc71;">🎖️ Кампания идёт! Ход ${m.turn || 1} — время ${(typeof formatTime === 'function') ? formatTime(m.time || 0) : m.time}. Вы ${ftMe.turnDone ? '✅ завершили ход' : '⏳ ещё не завершили ход'}, оппонент ${ftOpp.turnDone ? '✅ завершил' : '⏳ ещё не завершил'}. ${ftMe.turnDone && ftOpp.turnDone ? 'Следующий ход начнётся.' : ''}</p>
           <p style="color:#777; font-size:0.8rem;">Параллельные ходы: оба игрока выполняют один и тот же номер хода одновременно. Следующий ход начнётся, когда завершат его ОБА (придёт уведомление с номером хода и временем). Юниты и урон синхронизированы.</p>
           <button class="menu-btn" onclick="onlineGoToCampaign()">Перейти к кампании</button>
-          <button class="menu-btn" style="background:#555; font-size:0.8rem;" onclick="onlineShowBattleSyncReport()" title="Показать, какие бои оппонента дошли до этого устройства и что мешает их отобразить">🩺 Синхронизация боёв</button>
+          <button class="menu-btn" style="background:#4f5147; font-size:0.8rem;" onclick="onlineShowBattleSyncReport()" title="Показать, какие бои оппонента дошли до этого устройства и что мешает их отобразить">🩺 Синхронизация боёв</button>
           <div id="onlineBattleSyncBox" style="font-size:0.78rem; color:#ccc;"></div>
         `;
         return;
@@ -53796,7 +53796,7 @@ function onlineShowBattleSyncReport() {
     let html = `<div>Онлайн: ${report.online ? '✅' : '❌'} · роль ${report.role || '—'} · матч ${report.matchStatus || '—'}</div>`;
     html += `<div>Мои бои: ${(report.myBattles || []).length ? report.myBattles.map(b => `${b.hexKey}${b.mirror ? ' (зеркало)' : ''}`).join(', ') : '—'}</div>`;
     html += `<div>Бои оппонента: ${(report.oppEntries || []).length ? report.oppEntries.map(e => `${e.hexKey}${e.hasLocal ? ' ✅' : ' ⛔'}`).join(', ') : 'облако пусто'}</div>`;
-    if (reasons.length) html += `<div style="color:#e67e22;">Не отображены: ${reasons.join('; ')}</div>`;
+    if (reasons.length) html += `<div style="color:#c77f35;">Не отображены: ${reasons.join('; ')}</div>`;
     else if ((report.oppEntries || []).length) html += `<div style="color:#2ecc71;">Все бои оппонента отображены.</div>`;
     box.innerHTML = html;
 }
@@ -53911,7 +53911,7 @@ function onlineAutoEnterPlacement() {
         const mi = document.getElementById('mapInfo');
         if (mi) {
             mi.innerHTML = '📍 Онлайн-матч: режим расстановки. Разместите юнитов в своей зоне (зелёная), затем «✅ Завершить размещение» — это значит, что вы готовы.';
-            mi.style.color = '#27ae60';
+            mi.style.color = '#4f8a3e';
         }
     } catch (e) {
         console.error('onlineAutoEnterPlacement error:', e);
@@ -53945,7 +53945,7 @@ function onlineMarkPlaced() {    if (!ONLINE.docRef) return;
         .then(() => { if (ONLINE.match) onlineCheckMatchProgress(); })
         .catch(e => alert(e.message));
     const mi = document.getElementById('mapInfo');
-    if (mi) { mi.innerHTML = '✅ Ваше размещение отправлено. Ожидание оппонента…'; mi.style.color = '#27ae60'; }
+    if (mi) { mi.innerHTML = '✅ Ваше размещение отправлено. Ожидание оппонента…'; mi.style.color = '#4f8a3e'; }
 }
 
 // ============================================================
@@ -54427,7 +54427,7 @@ function onlineFinishTurn() {
         try { alert(msg); } catch (e) {}
         log(msg);
         const miW = document.getElementById('mapInfo');
-        if (miW) { miW.innerHTML = onlineWaitBanner(); miW.style.color = '#e67e22'; }
+        if (miW) { miW.innerHTML = onlineWaitBanner(); miW.style.color = '#c77f35'; }
         return;
     }
     // проверка обнаружения МОИХ юнитов — до отправки состояния
@@ -54649,7 +54649,7 @@ function onlineOnSnapshotSync() {
   <div id="campaignContent"></div>
   <div id="battalionRosterScreen" style="display:none; padding:20px;">
   <h2>👥 Личный состав батальона</h2>
-  <button onclick="backToOperationalMapFromRoster()" style="background:#555;">← Назад к карте</button>
+  <button onclick="backToOperationalMapFromRoster()" style="background:#4f5147;">← Назад к карте</button>
   <div id="battalionRosterSummary" style="margin:10px 0; font-weight:bold;"></div>
   <div id="battalionRosterList"></div>
   <div id="battalionUnitDetails" style="display:none; margin-top:10px; padding:10px; background:#2a2a2a; border-radius:6px;"></div>
@@ -54659,20 +54659,20 @@ function onlineOnSnapshotSync() {
   <h2>Карта операции</h2>
       <div id="opTimeDisplay" style="font-weight:bold; margin-bottom:10px;">
         <span id="opTimeText">Время: --:--</span>
-        <button id="opEndTurnBtn" onclick="endOperationalTurn()" style="background:#2980b9;">Завершить оперативный ход</button>
+        <button id="opEndTurnBtn" onclick="endOperationalTurn()" style="background:#8a6d1f;">Завершить оперативный ход</button>
       </div>
-  <div id="campaignObjectivesPanel" style="display:none; margin:8px 0 12px; padding:10px; background:#1a1a2e; border:1px solid #555; border-radius:8px; color:#ddd; font-size:.88rem;"></div>
+  <div id="campaignObjectivesPanel" style="display:none; margin:8px 0 12px; padding:10px; background:#1e2118; border:1px solid #4f5147; border-radius:8px; color:#ddd; font-size:.88rem;"></div>
   <div style="display:flex; gap:10px; margin-bottom:10px;">
-    <button onclick="backToBattalionAssembly()" style="background:#555;">← Назад к сбору</button>
+    <button onclick="backToBattalionAssembly()" style="background:#4f5147;">← Назад к сбору</button>
     <button onclick="showBattalionRoster()" style="background:#8e44ad;">👥 Батальон</button>
-    <button onclick="exportCampaignProgress()" style="background:#27ae60;">💾 Сохранить прогресс</button>
-    <button onclick="importCampaignProgress()" style="background:#2980b9;">📂 Загрузить прогресс</button>
+    <button onclick="exportCampaignProgress()" style="background:#4f8a3e;">💾 Сохранить прогресс</button>
+    <button onclick="importCampaignProgress()" style="background:#8a6d1f;">📂 Загрузить прогресс</button>
   </div>
       <!-- ⚡ Лог действий перенесён в правую боковую панель через initOperationalSidePanels(). -->
   <div id="opLogPanel" style="margin-top:15px; border-top:1px solid #444; padding-top:10px;">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
       <strong style="color:#f1c40f;">📋 Лог операций</strong>
-      <button onclick="clearOpLog()" style="background:#555; font-size:0.8rem; padding:3px 8px;">Очистить</button>
+      <button onclick="clearOpLog()" style="background:#4f5147; font-size:0.8rem; padding:3px 8px;">Очистить</button>
     </div>
     <div id="opLogContainer" style="background:#111; color:#aaa; font-family:monospace; font-size:0.8rem; padding:8px; border-radius:4px; max-height:150px; overflow-y:auto; border:1px solid #333;">
       <div style="color:#666;">Лог операций будет отображаться здесь...</div>
@@ -54682,14 +54682,14 @@ function onlineOnSnapshotSync() {
 <div style="margin-bottom:8px; padding:6px; background:#2a2a2a; border-radius:6px;">
   <strong>👤 Игрок</strong>
   <!-- ПАНЕЛЬ СВЯЗИ HARD MODE -->
-<div id="communicationPanel" style="display:none; margin-bottom:8px; padding:6px; background:#1a1a2e; border-radius:6px; border:1px solid #444;">
+<div id="communicationPanel" style="display:none; margin-bottom:8px; padding:6px; background:#1e2118; border-radius:6px; border:1px solid #444;">
   <!-- ⚡ v13.087 (пункт 14): панель связи сворачивается шапкой; состояние — toggleCommPanelBody() -->
   <div class="op-comm-head">
     <strong style="color:#3498db;">📡 Связь</strong>
-    <button type="button" id="commCollapseBtn" onclick="toggleCommPanelBody()" style="background:#555; font-size:0.75rem; padding:2px 8px;" title="Свернуть или развернуть панель связи">▴ Свернуть</button>
+    <button type="button" id="commCollapseBtn" onclick="toggleCommPanelBody()" style="background:#4f5147; font-size:0.75rem; padding:2px 8px;" title="Свернуть или развернуть панель связи">▴ Свернуть</button>
     <!-- ⚡ v13.249 (замечание 6): явная кнопка закрытия — на телефоне было неясно,
          как закрыть панель связи, закрывающую карту. -->
-    <button type="button" id="commCloseBtn" onclick="closeOperationalSidePanels()" aria-label="Закрыть панель связи" style="background:#555; font-size:0.85rem; padding:2px 7px;" title="Закрыть панель связи и освободить карту">✕</button>
+    <button type="button" id="commCloseBtn" onclick="closeOperationalSidePanels()" aria-label="Закрыть панель связи" style="background:#4f5147; font-size:0.85rem; padding:2px 7px;" title="Закрыть панель связи и освободить карту">✕</button>
   </div>
   <div id="commPanelBody">
 
@@ -54730,8 +54730,8 @@ function onlineOnSnapshotSync() {
 
   <!-- Кнопки -->
   <div class="op-comm-actions" style="margin-top:8px;">
-    <button onclick="assignRadioToSelected()" style="background:#2980b9;">📻 Выдать рацию выбранному</button>
-    <button onclick="assignPhoneToSelected()" style="background:#2980b9;">📞 Выдать телефон и вручную проложить кабель</button>
+    <button onclick="assignRadioToSelected()" style="background:#8a6d1f;">📻 Выдать рацию выбранному</button>
+    <button onclick="assignPhoneToSelected()" style="background:#8a6d1f;">📞 Выдать телефон и вручную проложить кабель</button>
   </div>
   <!-- ⚡ v13.087 (пункт 7): справка о распределении связи -->
   <details class="op-comm-help">
@@ -54748,14 +54748,14 @@ function onlineOnSnapshotSync() {
 <div id="reconPanel" style="display:none; margin-bottom:8px; padding:8px; background:#141a24; border-radius:6px; border:1px solid #3498db;"></div>
 
 <!-- ⚡ v13.068 (R47): ПАНЕЛЬ СНАБЖЕНИЯ -->
-<div id="supplyPanel" style="display:none; margin-bottom:8px; padding:8px; background:#1a1a2e; border-radius:6px; border:1px solid #444;"></div>
+<div id="supplyPanel" style="display:none; margin-bottom:8px; padding:8px; background:#1e2118; border-radius:6px; border:1px solid #444;"></div>
   <!-- ПАНЕЛЬ ПРИКАЗОВ HARD MODE -->
-<div id="hardModePanel" style="display:none; margin-bottom:8px; padding:6px; background:#1a1a2e; border-radius:6px; border:1px solid #444;">
+<div id="hardModePanel" style="display:none; margin-bottom:8px; padding:6px; background:#1e2118; border-radius:6px; border:1px solid #444;">
   <!-- ⚡ v13.063: шапка панели со свёртыванием. «✖ Свернуть» прячет панель,
        НЕ сбрасывая набранный приказ и маршрут (сброс — только «❌ Отмена»). -->
   <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
     <strong style="color:#f1c40f;">🎯 Hard Mode: Панель приказов</strong>
-    <button onclick="minimizeOrderPanel()" style="background:#555; font-size:0.75rem; padding:2px 7px;"
+    <button onclick="minimizeOrderPanel()" style="background:#4f5147; font-size:0.75rem; padding:2px 7px;"
             title="Свернуть панель. Приказ, маршрут и серия сохраняются — продолжить можно кнопкой «▶️ Продолжить приказ».">✖ Свернуть</button>
   </div>
   <br>
@@ -54768,7 +54768,7 @@ function onlineOnSnapshotSync() {
 </select>
   </div>
    <!-- Панель подчинённых взводов (для штаба роты) -->
-  <div id="subUnitsPanel" style="display:none; margin-top:8px; padding:6px; background:#1a1a2e; border-radius:6px; border:1px solid #3498db;">
+  <div id="subUnitsPanel" style="display:none; margin-top:8px; padding:6px; background:#1e2118; border-radius:6px; border:1px solid #3498db;">
     <strong style="color:#3498db;">Подчинённые взводы:</strong>
     <div id="subUnitsList" style="margin-top:4px;"></div>
   </div>
@@ -54797,7 +54797,7 @@ function onlineOnSnapshotSync() {
       <option value="ambush">🥷 Засада</option>
       <option value="artillery_strike">💣 Арт. обстрел (штаб, без отряда)</option>
     </select>
-    <span id="artilleryStrikeCount" style="color:#f39c12; font-size:0.8rem; margin-left:8px;"></span>
+    <span id="artilleryStrikeCount" style="color:#d9a441; font-size:0.8rem; margin-left:8px;"></span>
   </div>
 
   <!-- ⚡ v13.037: ПРИКАЗ НА ВРЕМЯ — юнит начнёт выполнять приказ, когда
@@ -54818,7 +54818,7 @@ function onlineOnSnapshotSync() {
     <label id="artilleryDurationWrap" style="display:none; margin-left:8px;">Длительность:
       <select id="artilleryDurationMin" style="background:#333;color:#fff;"><option value="20">20 минут</option><option value="30">30 минут</option><option value="40">40 минут</option><option value="50">50 минут</option></select>
     </label>
-    <button onclick="pickTargetHex()" style="background:#555; font-size:0.8rem;">📍 Выбрать на карте</button>
+    <button onclick="pickTargetHex()" style="background:#4f5147; font-size:0.8rem;">📍 Выбрать на карте</button>
   </div>
 
   <!-- Поведение при встрече с врагом -->
@@ -54840,11 +54840,11 @@ function onlineOnSnapshotSync() {
          варианты с обещанием в одну строку; скрытый select остаётся источником
          значения (подсказки, «Дополнительно», старая логика). -->
     <div id="orderBehaviorCards" style="display:flex; flex-direction:column; gap:3px; margin-top:4px;">
-      <button type="button" class="behavior-card" data-behavior="ignore" onclick="selectBehaviorPreset('ignore')" style="display:block; width:100%; text-align:left; background:#2f2f2f; border:1px solid #555; color:#ddd; border-radius:4px; padding:4px 7px; font-size:.8rem; cursor:pointer;">🚶 <b>Игнорировать</b> — пройти без ответа на огонь</button>
-      <button type="button" class="behavior-card" data-behavior="hold" onclick="selectBehaviorPreset('hold')" style="display:block; width:100%; text-align:left; background:#2f2f2f; border:1px solid #555; color:#ddd; border-radius:4px; padding:4px 7px; font-size:.8rem; cursor:pointer;">🛡️ <b>Закрепиться</b> — дойти и окопаться</button>
-      <button type="button" class="behavior-card" data-behavior="engage" onclick="selectBehaviorPreset('engage')" style="display:block; width:100%; text-align:left; background:#2f2f2f; border:1px solid #555; color:#ddd; border-radius:4px; padding:4px 7px; font-size:.8rem; cursor:pointer;">🔥 <b>Наступление</b> — обстрелять и взять гекс</button>
-      <button type="button" class="behavior-card" data-behavior="assault" onclick="selectBehaviorPreset('assault')" style="display:block; width:100%; text-align:left; background:#2f2f2f; border:1px solid #555; color:#ddd; border-radius:4px; padding:4px 7px; font-size:.8rem; cursor:pointer;">⚡ <b>Штурм</b> — войти в гекс и захватить</button>
-      <button type="button" class="behavior-card" data-behavior="avoid" onclick="selectBehaviorPreset('avoid')" style="display:block; width:100%; text-align:left; background:#2f2f2f; border:1px solid #555; color:#ddd; border-radius:4px; padding:4px 7px; font-size:.8rem; cursor:pointer;">🌀 <b>Обход</b> — мимо врага, у цели засада</button>
+      <button type="button" class="behavior-card" data-behavior="ignore" onclick="selectBehaviorPreset('ignore')" style="display:block; width:100%; text-align:left; background:#2f2f2f; border:1px solid #4f5147; color:#ddd; border-radius:4px; padding:4px 7px; font-size:.8rem; cursor:pointer;">🚶 <b>Игнорировать</b> — пройти без ответа на огонь</button>
+      <button type="button" class="behavior-card" data-behavior="hold" onclick="selectBehaviorPreset('hold')" style="display:block; width:100%; text-align:left; background:#2f2f2f; border:1px solid #4f5147; color:#ddd; border-radius:4px; padding:4px 7px; font-size:.8rem; cursor:pointer;">🛡️ <b>Закрепиться</b> — дойти и окопаться</button>
+      <button type="button" class="behavior-card" data-behavior="engage" onclick="selectBehaviorPreset('engage')" style="display:block; width:100%; text-align:left; background:#2f2f2f; border:1px solid #4f5147; color:#ddd; border-radius:4px; padding:4px 7px; font-size:.8rem; cursor:pointer;">🔥 <b>Наступление</b> — обстрелять и взять гекс</button>
+      <button type="button" class="behavior-card" data-behavior="assault" onclick="selectBehaviorPreset('assault')" style="display:block; width:100%; text-align:left; background:#2f2f2f; border:1px solid #4f5147; color:#ddd; border-radius:4px; padding:4px 7px; font-size:.8rem; cursor:pointer;">⚡ <b>Штурм</b> — войти в гекс и захватить</button>
+      <button type="button" class="behavior-card" data-behavior="avoid" onclick="selectBehaviorPreset('avoid')" style="display:block; width:100%; text-align:left; background:#2f2f2f; border:1px solid #4f5147; color:#ddd; border-radius:4px; padding:4px 7px; font-size:.8rem; cursor:pointer;">🌀 <b>Обход</b> — мимо врага, у цели засада</button>
     </div>
     <!-- ⚡ v13.212 (упрощение): одной строкой — что делает выбранный подприказ -->
     <div id="orderBehaviorHint" style="color:#8ecbff; font-size:.75rem; margin-top:3px; min-height:1em;"></div>
@@ -54897,7 +54897,7 @@ function onlineOnSnapshotSync() {
   <!-- Маршрут -->
   <div id="orderWaypointsBlock" style="margin-top:4px;">
     <label style="color:#aaa;">Маршрут (кликайте по гексам): </label>
-    <button onclick="clearOrderWaypoints()" style="background:#555; font-size:0.8rem;">🧹 Очистить маршрут</button>
+    <button onclick="clearOrderWaypoints()" style="background:#4f5147; font-size:0.8rem;">🧹 Очистить маршрут</button>
     <div id="orderWaypointsDisplay" style="color:#f1c40f; font-size:0.8rem; margin-top:2px;">
       Нет точек маршрута
     </div>
@@ -54910,9 +54910,9 @@ function onlineOnSnapshotSync() {
        если он адресован тому же отряду). Рядом всегда есть «📋 Добавить
        в серию», так что собрать серию и нажать одну кнопку — один сценарий. -->
   <div style="margin-top:8px;">
-    <button id="submitOrderMainBtn" onclick="submitOrderMain()" style="background:#27ae60;">✅ Отдать приказ</button>
-    <button onclick="addOrderToQueue()" style="background:#2980b9;">📋 Добавить в серию</button>
-    <button onclick="hideOrderPanel()" style="background:#555;" title="Отменить набор приказа и очистить маршрут">❌ Отмена</button>
+    <button id="submitOrderMainBtn" onclick="submitOrderMain()" style="background:#4f8a3e;">✅ Отдать приказ</button>
+    <button onclick="addOrderToQueue()" style="background:#8a6d1f;">📋 Добавить в серию</button>
+    <button onclick="hideOrderPanel()" style="background:#4f5147;" title="Отменить набор приказа и очистить маршрут">❌ Отмена</button>
   </div>
   <div id="orderSubmitHint" style="color:#aaa; font-size:0.75rem; margin-top:3px; min-height:1em;"></div>
 
@@ -54929,7 +54929,7 @@ function onlineOnSnapshotSync() {
      «✅ Отдать приказ» / «✅ Выполнить серию», и showOrderPanel() стирает
      уже выстроенный приказ и маршрут. -->
 <div style="margin-bottom:8px;">
-  <button onclick="showOrderPanel()" id="showOrderPanelBtn" style="background:#f39c12; display:none;">
+  <button onclick="showOrderPanel()" id="showOrderPanelBtn" style="background:#d9a441; display:none;">
     🎯 Отдать приказ
   </button>
   <!-- ⚡ v13.099 (п.29): история приказов — когда отдан, доставлен, выполнен -->
@@ -54937,12 +54937,12 @@ function onlineOnSnapshotSync() {
     📜 Журнал приказов
   </button>
   <!-- ⚡ v13.052 (R37#2): Hard Mode включается прямо с карты (раньше — только в главном меню) -->
-  <button id="opHardModeBtn" onclick="toggleHardMode()" hidden aria-hidden="true" style="display:none; background:#c0392b;">📡 Командный режим: ВКЛ</button>
+  <button id="opHardModeBtn" onclick="toggleHardMode()" hidden aria-hidden="true" style="display:none; background:#9c3527;">📡 Командный режим: ВКЛ</button>
   <div id="opHardModeHint" hidden style="display:none; color:#95a5a6; font-size:0.8rem; margin-top:2px;">Командный режим: юниты действуют по приказам (связь, посыльные). Без него — ручное перемещение и обстрел.</div>
 </div>
 
 <!-- Список активных приказов -->
-<div id="activeOrdersList" style="display:none; margin-bottom:8px; padding:6px; background:#1a1a2e; border-radius:6px; border:1px solid #444;">
+<div id="activeOrdersList" style="display:none; margin-bottom:8px; padding:6px; background:#1e2118; border-radius:6px; border:1px solid #444;">
   <strong style="color:#f1c40f;">📋 Активные приказы:</strong>
   <div id="ordersContainer" style="margin-top:4px;"></div>
 </div>
@@ -54965,14 +54965,14 @@ function onlineOnSnapshotSync() {
        Видимость управляется applyUxPhase(), она не меняет игровую логику. -->
   <div id="opPhaseDeploy" class="ux-phase-deploy" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
     <button id="winchBtn" onclick="showWinchInfo()" style="background:#8e6d47; display:none;" title="Талреп-якорь (один на батальон): описание и выдача">🏔️ Талреп-якорь</button>
-    <button onclick="setOpMapMode('placePlayer')" style="background:#27ae60;">📌 Размещение</button>
+    <button onclick="setOpMapMode('placePlayer')" style="background:#4f8a3e;">📌 Размещение</button>
     <button onclick="setOpMapMode('view')" style="background:#1abc9c;" title="Кликом по отряду выбирать его, не размещая">👆 Выбор отряда</button>
     <button onclick="undoLastAction()" style="background:#7f8c8d;" title="Отменить последнее размещение, приказ или выдачу связи">↩️ Отмена</button>
     <!-- ⚡ v13.092 (п.2): ДОТы стоят на гексах стартовых позиций; игрок выбирает только клетку на карте гекса -->
     <button id="btnInitialFortificationSetup" onclick="startInitialFortificationSetup()" style="background:#8e44ad; display:none;" title="ДОТы уже стоят на гексах из стартовых позиций (js/data.js). Откроется карта каждого такого гекса — укажите на ней клетку для ДОТа.">🪖 Расставить ДОТы</button>
     <div id="initialFortificationStatus" role="status" aria-live="polite" style="display:none; margin:4px 0; padding:8px; background:#1d1726; border:1px solid #8e44ad; border-radius:6px; color:#f1c40f; font-size:.88rem;"></div>
-    <button onclick="autoPlaceUnplacedUnits({ manual: true })" style="background:#16a085;" title="Расставить неразмещённые юниты в своей зоне автоматически">🎲 Авторазмещение</button>
-    <button onclick="finishPlacement()" style="background:#27ae60;" id="btnFinishPlacement">✅ Продолжить</button>
+    <button onclick="autoPlaceUnplacedUnits({ manual: true })" style="background:#4a7c59;" title="Расставить неразмещённые юниты в своей зоне автоматически">🎲 Авторазмещение</button>
+    <button onclick="finishPlacement()" style="background:#4f8a3e;" id="btnFinishPlacement">✅ Продолжить</button>
     <span id="opDeployDismountSlot"></span>
     <!-- ⚡ v13.071: панель врага и селектор юнита в фазе развёртывания
          показываются только в этой группе (в бою скрываются). -->
@@ -54984,20 +54984,20 @@ function onlineOnSnapshotSync() {
   <div id="opPhasePrep" class="ux-phase-prep" style="display:none; gap:6px; flex-wrap:wrap; margin-bottom:6px;"></div>
 
   <div id="opPhaseBattle" class="ux-phase-battle" style="display:none; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
-    <button onclick="setOpMapMode('move')" style="background:#2980b9;">🚶 Перемещение</button>
-    <button onclick="startOpShooting()" style="background:#c0392b;">🎯 Обстрел</button>
+    <button onclick="setOpMapMode('move')" style="background:#8a6d1f;">🚶 Перемещение</button>
+    <button onclick="startOpShooting()" style="background:#9c3527;">🎯 Обстрел</button>
     <div id="dismountPanel" data-ux-gate="dismount" style="display:none; margin-top:4px;">
-      <button onclick="toggleDismount()" id="dismountBtn" data-ux-gate="dismount" style="background:#f39c12;">🚲 Спешиться</button>
+      <button onclick="toggleDismount()" id="dismountBtn" data-ux-gate="dismount" style="background:#d9a441;">🚲 Спешиться</button>
     </div>
     <div id="btrPanel" data-ux-gate="btr" style="display:none; margin-top:4px;">
-      <button onclick="showBtrEmbarkDialog()" id="btrEmbarkBtn" data-ux-gate="btr" style="background:#2980b9;">🚌 Посадить в БТР</button>
-      <button onclick="showBtrDisembarkDialog()" id="btrDisembarkBtn" data-ux-gate="btr" style="background:#e67e22; display:none;">🚶 Высадить из БТР</button>
+      <button onclick="showBtrEmbarkDialog()" id="btrEmbarkBtn" data-ux-gate="btr" style="background:#8a6d1f;">🚌 Посадить в БТР</button>
+      <button onclick="showBtrDisembarkDialog()" id="btrDisembarkBtn" data-ux-gate="btr" style="background:#c77f35; display:none;">🚶 Высадить из БТР</button>
     </div>
     <button onclick="undoLastAction()" style="background:#7f8c8d;" title="Отменить последнее действие">↩️ Отмена</button>
   </div>
 
   <div id="opBtrSlot" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
-  <div id="opHexMenuStatus" role="status" aria-live="polite" style="display:none; margin:4px 0; padding:8px; background:#14231e; border:1px solid #16a085; border-radius:6px; color:#f1c40f; font-size:.88rem;"></div>
+  <div id="opHexMenuStatus" role="status" aria-live="polite" style="display:none; margin:4px 0; padding:8px; background:#14231e; border:1px solid #4a7c59; border-radius:6px; color:#f1c40f; font-size:.88rem;"></div>
      <!-- ⚡ v13.088 (пункт 6): кнопки «Объединить/Разбить/Переименовать/Состав» больше
           не дублируются здесь: «📦 Объединить технику» вынесена в закреплённую панель
           (#opQuickActions), остальные живут в «⚙️ Ещё» под картой (#uxMoreMenu).
@@ -55006,9 +55006,9 @@ function onlineOnSnapshotSync() {
     <strong>🚗 Техника</strong>
     <span id="vehiclePanelHint" style="color:#93a4b2; font-size:.82rem;"> — «📦 Объединить технику» в закреплённой панели внизу, «✂️ Разбить / ✏️ Переименовать / 📋 Состав» — в «⚙️ Ещё» под картой.</span>
 </div>
-    <div id="vehicleStatusPanel" style="display:none; margin-bottom:8px; padding:6px; background:#1a1a2e; border-radius:6px; border:1px solid #444;">
+    <div id="vehicleStatusPanel" style="display:none; margin-bottom:8px; padding:6px; background:#1e2118; border-radius:6px; border:1px solid #444;">
     <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="toggleVehicleStatusPanel()">
-        <strong style="color:#f39c12;">🔧 Состояние техники</strong>
+        <strong style="color:#d9a441;">🔧 Состояние техники</strong>
         <span id="vehicleStatusToggleIcon" style="color:#aaa; font-size:1.2rem;">▼</span>
     </div>
     <div id="vehicleStatusContent" style="margin-top:6px;"></div>
@@ -55019,11 +55019,11 @@ function onlineOnSnapshotSync() {
            для размещения (размещение было невозможно). -->
       <div id="opEnemyPanel" style="margin-bottom:8px; padding:6px; background:#2a2a2a; border-radius:6px;">
   <strong>☠️ Противник</strong>
-  <button onclick="setOpMapMode('placeEnemy')" style="background:#c0392b;">📌 Разместить</button>
-  <button onclick="setOpMapMode('moveEnemy')" style="background:#e67e22;">🚶 Переместить</button>
-  <button onclick="removeSelectedEnemyOpUnit()" style="background:#555;">🗑️ Удалить выбранного</button>
+  <button onclick="setOpMapMode('placeEnemy')" style="background:#9c3527;">📌 Разместить</button>
+  <button onclick="setOpMapMode('moveEnemy')" style="background:#c77f35;">🚶 Переместить</button>
+  <button onclick="removeSelectedEnemyOpUnit()" style="background:#4f5147;">🗑️ Удалить выбранного</button>
   <button onclick="showEnemyGroupDialog()" style="background:#8e44ad;">📦 Группировать технику</button>
-  <button onclick="showEnemySplitDialog()" style="background:#e67e22;">✂️ Разбить отряд</button>
+  <button onclick="showEnemySplitDialog()" style="background:#c77f35;">✂️ Разбить отряд</button>
   <label>Фракция врага:
     <select id="opEnemyFactionSelect" onchange="updateOpPlaceSelect()">
       <option value="BeVe">BeVe</option>
@@ -55043,9 +55043,9 @@ function onlineOnSnapshotSync() {
        в скрытой панели «Вид»); на телефоне работает и щипок двумя пальцами -->
   <div id="opZoomBar" style="display:flex; gap:4px; align-items:center; margin:4px 0; font-size:0.85rem; color:#aaa; flex-wrap:wrap;">
     <span>🔍 Масштаб:</span>
-    <button onclick="zoomOpMap(0.8)" style="background:#555; padding:3px 10px;">➖</button>
-    <button onclick="zoomOpMap(1.25)" style="background:#555; padding:3px 10px;">➕</button>
-    <button onclick="fitOpMapZoom()" style="background:#555; padding:3px 8px;">⤢ Вся карта</button>
+    <button onclick="zoomOpMap(0.8)" style="background:#4f5147; padding:3px 10px;">➖</button>
+    <button onclick="zoomOpMap(1.25)" style="background:#4f5147; padding:3px 10px;">➕</button>
+    <button onclick="fitOpMapZoom()" style="background:#4f5147; padding:3px 8px;">⤢ Вся карта</button>
     <span style="font-size:0.75rem; color:#777;">(на телефоне — щипок двумя пальцами)</span>
   </div>
   <!-- ⚡ v13.092 (п.1): панель карты выше (было 70vh) — карта больше и её удобнее листать -->
@@ -55060,16 +55060,16 @@ function onlineOnSnapshotSync() {
   <div class="op-bottom-title">Редкие действия</div>
   <div id="opPhaseRare" class="ux-phase-rare" style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
     <!-- ⚡ v13.087: редкие кнопки — перенесены вниз карты -->
-    <button onclick="removeSelectedOpUnit()" style="background:#555;" title="Удалить выбранного юнита со стартовой позиции">🗑️ Удалить</button>
-    <button id="opHexMapsBtn" onclick="showHexEditorsMenu()" style="background:#16a085;" title="Окопы / подготовка позиций на конкретном гексе">🛠️ Карта гекса</button>
+    <button onclick="removeSelectedOpUnit()" style="background:#4f5147;" title="Удалить выбранного юнита со стартовой позиции">🗑️ Удалить</button>
+    <button id="opHexMapsBtn" onclick="showHexEditorsMenu()" style="background:#4a7c59;" title="Окопы / подготовка позиций на конкретном гексе">🛠️ Карта гекса</button>
     <button id="uxMoreBtn" onclick="toggleUxMoreMenu()" style="background:#34495e;" title="Редкие действия: группировка, объединение и т.п.">⚙️ Ещё ▾</button>
   </div>
   <div id="uxMoreMenu" style="display:none; margin-bottom:6px; padding:6px; background:#1d252e; border:1px solid #34495e; border-radius:6px;">
     <div style="display:flex; gap:6px; flex-wrap:wrap;">
       <button onclick="showGroupDialog()" id="groupBtn" style="background:#8e44ad;">📦 Объединить в отряд</button>
-      <button onclick="showSplitDialog()" id="splitBtn" data-ux-gate="turn" style="display:none; background:#e67e22;">✂️ Разбить отряд</button>
-      <button onclick="renameGroup()" id="renameBtn" data-ux-gate="turn" style="display:none; background:#2980b9;">✏️ Переименовать</button>
-      <button onclick="showGroupDetails()" id="detailsBtn" data-ux-gate="turn" style="display:none; background:#27ae60;">📋 Состав</button>
+      <button onclick="showSplitDialog()" id="splitBtn" data-ux-gate="turn" style="display:none; background:#c77f35;">✂️ Разбить отряд</button>
+      <button onclick="renameGroup()" id="renameBtn" data-ux-gate="turn" style="display:none; background:#8a6d1f;">✏️ Переименовать</button>
+      <button onclick="showGroupDetails()" id="detailsBtn" data-ux-gate="turn" style="display:none; background:#4f8a3e;">📋 Состав</button>
     </div>
     <div style="font-size:.78rem; color:#7f8c8d; margin-top:6px;">Редкие действия для выбранного юнита/группы. Показываются здесь, чтобы не загромождать основной экран.</div>
   </div>
@@ -55087,17 +55087,17 @@ function onlineOnSnapshotSync() {
 <div id="opHexInfo" style="margin:4px 0; font-size:0.9rem; color:#aaa;"></div>
 <!-- ⚡ v13.053 (R38#3): гексы, где выполнены «Окопаться» / «Подготовка позиций» и
      ждут правок карты — постоянная панель с кнопками открытия карты гекса -->
-<div id="opHexEditsPanel" style="display:none; margin:6px 0; padding:8px; background:#12241a; border:1px solid #27ae60; border-radius:8px; font-size:0.9rem;"></div>
+<div id="opHexEditsPanel" style="display:none; margin:6px 0; padding:8px; background:#12241a; border:1px solid #4f8a3e; border-radius:8px; font-size:0.9rem;"></div>
       <!-- ⚡ v13.022: панель «Вид» + масштабирование карты — СВОРАЧИВАЕТСЯ (скрыта по умолчанию) -->
-      <button id="mapViewPanelToggle" onclick="toggleMapViewPanel()" style="margin:6px 0 2px 0; background:#555;">🗺️ Вид и настройки карты ▸</button>
+      <button id="mapViewPanelToggle" onclick="toggleMapViewPanel()" style="margin:6px 0 2px 0; background:#4f5147;">🗺️ Вид и настройки карты ▸</button>
       <div id="mapViewPanel" style="display:none;">
       <div style="margin-bottom:8px; padding:6px; background:#2a2a2a; border-radius:6px;">
   <strong>🗺️ Вид</strong>
-  <button onclick="setOpMapMode('view')" style="background:#555;">🖱️ Просмотр</button>
-  <button onclick="setOpMapMode('editTerrain')" style="background:#f39c12;">✏️ Местность</button>
+  <button onclick="setOpMapMode('view')" style="background:#4f5147;">🖱️ Просмотр</button>
+  <button onclick="setOpMapMode('editTerrain')" style="background:#d9a441;">✏️ Местность</button>
   <button onclick="setOpMapMode('marker')" style="background:#8e44ad;">📌 Метки</button>
   <!-- ⚡ v13.049 (R34): правки карт гексов (окопы, подготовка позиций) -->
-  <button onclick="showHexEditorsMenu()" style="background:#16a085;">🛠️ Карты гексов</button>
+  <button onclick="showHexEditorsMenu()" style="background:#4a7c59;">🛠️ Карты гексов</button>
   <select id="opMarkerTypeSelect" style="display:none; background:#444; color:#fff;">
     <option value="trenches">🕳️ Окопы</option>
     <option value="building">🏠 Здание</option>
@@ -55109,10 +55109,10 @@ function onlineOnSnapshotSync() {
   <button onclick="zoomOpMap(1.2)">➕</button>
   <button onclick="zoomOpMap(0.8)">➖</button>
   <button onclick="exportTerrainMap()" style="background:#8e44ad;">🗺️ Экспорт местности</button>
-  <button onclick="showMapCodeModal()" style="background:#16a085;">📋 Код карты</button>
+  <button onclick="showMapCodeModal()" style="background:#4a7c59;">📋 Код карты</button>
   <!-- ⚡ v13.053 (R38#1): текущая расстановка → код для js/data.js (SCENARIO_START_POSITIONS) -->
-  <button onclick="showStartPositionsCode()" style="background:#16a085;">📋 Код стартовых позиций</button>
-  <button onclick="importTerrainMap()" style="background:#2980b9;">📂 Загрузить местность</button>
+  <button onclick="showStartPositionsCode()" style="background:#4a7c59;">📋 Код стартовых позиций</button>
+  <button onclick="importTerrainMap()" style="background:#8a6d1f;">📂 Загрузить местность</button>
   <button onclick="resetOpMapZoom()">🔄</button>
 </div>
 <div style="margin:6px 0;">
@@ -55140,28 +55140,28 @@ function onlineOnSnapshotSync() {
   </label>
 </div>
       </div><!-- /mapViewPanel -->
-<div id="contactModal" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#2c2c2c; border:2px solid #c0392b; border-radius:12px; padding:20px; z-index:1000; width:400px; color:#ddd;">
+<div id="contactModal" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#2c2c2c; border:2px solid #9c3527; border-radius:12px; padding:20px; z-index:1000; width:400px; color:#ddd;">
   <h3>⚔️ Контакт с противником!</h3>
   <p>Ваш юнит <strong id="contactPlayerName"></strong> столкнулся с вражеским <strong id="contactEnemyName"></strong>.</p>
   <p>Начать тактический бой?</p>
   <div style="text-align:center; margin-top:15px;">
     <button onclick="confirmStartBattle()">✅ Начать бой</button>
-    <button onclick="cancelContact()" style="background:#555;">Отмена</button>
+    <button onclick="cancelContact()" style="background:#4f5147;">Отмена</button>
   </div>
  </div>
-      <div id="terrainEditorModal" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#2c2c2c; border:2px solid #f39c12; border-radius:12px; padding:20px; z-index:1000; width:min(92vw, 400px); color:#ddd;">
+      <div id="terrainEditorModal" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#2c2c2c; border:2px solid #d9a441; border-radius:12px; padding:20px; z-index:1000; width:min(92vw, 400px); color:#ddd;">
   <h3>Редактор местности</h3>
   <div id="terrainEditorContent"></div>
-  <button onclick="closeTerrainEditor()" style="background:#555;">Закрыть</button>
+  <button onclick="closeTerrainEditor()" style="background:#4f5147;">Закрыть</button>
 </div>
   <!-- ⚡ v13.021: КОД КАРТЫ — экспорт меток/местности в файл сценария -->
-  <div id="mapCodeModal" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#2c2c2c; border:2px solid #16a085; border-radius:12px; padding:20px; z-index:1001; width:min(92vw, 700px); color:#ddd;">
+  <div id="mapCodeModal" style="display:none; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); background:#2c2c2c; border:2px solid #4a7c59; border-radius:12px; padding:20px; z-index:1001; width:min(92vw, 700px); color:#ddd;">
     <h3 style="margin-top:0;">📋 Код карты сценария</h3>
     <p style="font-size:0.85rem; color:#aaa; margin:4px 0 8px 0;">Это текущая карта операции (местность + все метки). Вставьте этот код ВМЕСТО содержимого файла <b>maps/valencia_terrain.json</b> — и все метки будут зашиты в код сценария (будут подгружаться при выборе сценария).</p>
-    <textarea id="mapCodeTextarea" readonly style="width:100%; height:30vh; box-sizing:border-box; background:#1a1a1a; color:#9ccc65; font-family:monospace; font-size:11px; border:1px solid #555; border-radius:6px; padding:6px;"></textarea>
+    <textarea id="mapCodeTextarea" readonly style="width:100%; height:30vh; box-sizing:border-box; background:#1a1a1a; color:#9ccc65; font-family:monospace; font-size:11px; border:1px solid #4f5147; border-radius:6px; padding:6px;"></textarea>
     <div style="margin-top:8px; display:flex; gap:8px; align-items:center;">
-      <button onclick="copyMapCode()" style="background:#16a085;">📋 Копировать код</button>
-      <button onclick="document.getElementById('mapCodeModal').style.display='none'" style="background:#555;">Закрыть</button>
+      <button onclick="copyMapCode()" style="background:#4a7c59;">📋 Копировать код</button>
+      <button onclick="document.getElementById('mapCodeModal').style.display='none'" style="background:#4f5147;">Закрыть</button>
       <span id="mapCodeStatus" style="color:#9ccc65; font-size:0.85rem;"></span>
     </div>
   </div>

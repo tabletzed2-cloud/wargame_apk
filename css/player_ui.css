@@ -1,20 +1,20 @@
 /* Map-first player interface. Scoped overrides leave editors and other app screens intact. */
-.player-ui { --player-border: #344b5b; --player-panel: #17232d; --player-muted: #a6b8c5; }
+.player-ui { --player-border: #344b5b; --player-panel: #1c1f17; --player-muted: #a6b8c5; }
 .player-ui [hidden] { display: none !important; }
 .player-ui button:focus-visible, .player-ui summary:focus-visible, .player-ui input:focus-visible {
   outline: 3px solid #72c8ff; outline-offset: 2px;
 }
 .player-ui .player-button, .player-ui .player-nav button {
-  border: 1px solid var(--player-border); background: #243746; color: #edf5fa;
+  border: 1px solid var(--player-border); background: #243746; color: #e8e4d9;
   border-radius: 8px; min-height: 38px; padding: 7px 12px; margin: 0; font-size: .88rem;
 }
-.player-ui button[aria-expanded="true"] { border-color: #61baf5; background: #1d4965; }
+.player-ui button[aria-expanded="true"] { border-color: #dcb43c; background: #1d4965; }
 /* ⚡ v13.252: кнопки «Бои»/«События» подсвечиваются красным, когда есть
    талктический бой, ещё не отыгранный в этом оперативном ходу, или новые
    уведомления, ещё не просмотренные игроком. */
 .player-ui .player-nav button.player-panel-alert {
-  border-color: #e74c3c; background: #4a1d1d; color: #ffd9d3;
-  box-shadow: 0 0 0 1px #e74c3c, 0 0 10px rgba(231, 76, 60, 0.5);
+  border-color: #b3402f; background: #4a1d1d; color: #ffd9d3;
+  box-shadow: 0 0 0 1px #b3402f, 0 0 10px rgba(231, 76, 60, 0.5);
 }
 .player-ui:not(.player-sandbox) .player-editor-only { display: none !important; }
 /* Selecting the opposing army is legitimate during an explicitly configured standalone battle. */
@@ -30,7 +30,7 @@
 .player-op #opTimeDisplay {
   position: static !important; transform: none !important; width: auto !important;
   flex: 0 0 auto; margin: 0 !important; padding: 8px 12px; border: 1px solid var(--player-border);
-  border-left: 3px solid #50b4f0; border-radius: 9px; background: #17232d; box-shadow: none;
+  border-left: 3px solid #50b4f0; border-radius: 9px; background: #1c1f17; box-shadow: none;
   display: flex; align-items: center; gap: 8px; min-height: 42px; box-sizing: border-box;
 }
 .player-op #opTimeDisplay #opEndTurnBtn { margin-left: auto; min-height: 36px; }
@@ -42,7 +42,7 @@
 .player-op #opMapWorkspace > #opMapContainer {
   order: 0; width: 100% !important; height: 100% !important; max-height: none;
   min-height: 0; flex: 1 1 0; margin: 0 !important; border-radius: 10px; box-sizing: border-box;
-  border: 1px solid #496173; background: #1e3040; overscroll-behavior: contain;
+  border: 1px solid #4a4f40; background: #1e3040; overscroll-behavior: contain;
 }
 .player-op .op-side-panel {
   order: 1 !important; flex: 0 0 350px; max-width: 38vw; min-width: 0; width: auto;
@@ -80,7 +80,7 @@
 .player-drawer {
   position: absolute; z-index: 1950; top: 108px; bottom: 12px; right: 12px;
   display: flex; flex-direction: column; width: min(430px, calc(100% - 24px)); box-sizing: border-box;
-  color: #edf5fa; background: #16232dfc; border: 1px solid #638094; border-radius: 12px;
+  color: #e8e4d9; background: #16232dfc; border: 1px solid #638094; border-radius: 12px;
   box-shadow: 0 12px 40px #0009; overflow: hidden;
 }
 .player-drawer-head { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 12px; border-bottom: 1px solid var(--player-border); }
@@ -225,7 +225,7 @@
 /* Consequences are shown before the existing attack dispatcher is invoked. */
 #attackPreviewDialog {
   box-sizing: border-box; width: min(540px, calc(100vw - 20px)); max-height: 88vh; max-height: 88dvh;
-  overflow: auto; padding: 20px; color: #edf5fa; background: #17232d;
+  overflow: auto; padding: 20px; color: #e8e4d9; background: #1c1f17;
   border: 2px solid #638094; border-radius: 12px; box-shadow: 0 12px 50px #000b;
 }
 #attackPreviewDialog::backdrop { background: #050c14bb; }
@@ -303,21 +303,21 @@
 /* Initial roster entry must scroll even before the first tab switch. */
 #battleApp > .tabcontent:not(#mapTab) { box-sizing: border-box; }
 .player-ui #battleApp:not([style*="display: none"]) #battleTab { overflow: visible; }
-#battleBuilder { border: 1px solid #496173; border-radius: 8px; padding: 10px; }
+#battleBuilder { border: 1px solid #4a4f40; border-radius: 8px; padding: 10px; }
 .battle-builder-controls { display: flex; flex-wrap: wrap; gap: 8px; }
 .battle-builder-controls input { min-width: 150px; flex: 1; }
 .battle-builder-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
 .battle-builder-columns > section { min-width: 0; max-height: 52dvh; overflow: auto; overscroll-behavior: contain; }
-.battle-builder-columns article { border: 1px solid #496173; border-radius: 7px; padding: 10px; margin-bottom: 8px; }
+.battle-builder-columns article { border: 1px solid #4a4f40; border-radius: 7px; padding: 10px; margin-bottom: 8px; }
 .battle-builder-columns p { margin: 5px 0; }
 .battle-builder-columns button { min-height: 38px; }
-.battle-builder-dialog { width: min(680px,90vw); max-height: 80dvh; overflow: auto; box-sizing: border-box; background:#17232d; color:#edf5fa; }
+.battle-builder-dialog { width: min(680px,90vw); max-height: 80dvh; overflow: auto; box-sizing: border-box; background:#1c1f17; color:#e8e4d9; }
 .battle-builder-dialog label { display:block; margin: 10px 0; }
 @media (max-width: 640px) { .battle-builder-columns { grid-template-columns:1fr; } .battle-builder-columns > section { max-height: 40dvh; } }
 .battle-builder-pane-buttons { display:none; }
 @media (max-width: 640px) {
   .battle-builder-pane-buttons { display:flex; gap:8px; margin-top:8px; }
-  .battle-builder-pane-buttons button[aria-pressed="true"] { background:#1d4965; border-color:#61baf5; }
+  .battle-builder-pane-buttons button[aria-pressed="true"] { background:#1d4965; border-color:#dcb43c; }
   #battleBuilder[data-pane="catalog"] #battleBuilderForce,
   #battleBuilder[data-pane="force"] #battleBuilderCatalog { display:none; }
   .battle-builder-columns > section { max-height: 55dvh; }
@@ -327,11 +327,11 @@
 .squad-status-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; }
 .squad-status-chip {
   display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 3px; border-radius: 999px;
-  font-size: .8rem; line-height: 1.25; background: #23313d; border: 1px solid #4b5f6e; color: #edf5fa;
+  font-size: .8rem; line-height: 1.25; background: #23313d; border: 1px solid #4b5f6e; color: #e8e4d9;
 }
 .squad-status-chip img { width: 20px; height: 20px; flex: 0 0 auto; }
 .squad-status-chip.status-ammo_low { border-color: #c99a17; color: #ffe08a; }
-.squad-status-chip.status-ammo_out, .squad-status-chip.status-routing, .squad-status-chip.status-immobilized, .squad-status-chip.status-dot_damaged { border-color: #c0392b; color: #ffb3aa; }
+.squad-status-chip.status-ammo_out, .squad-status-chip.status-routing, .squad-status-chip.status-immobilized, .squad-status-chip.status-dot_damaged { border-color: #9c3527; color: #ffb3aa; }
 .squad-status-chip.status-suppressed { border-color: #b9770e; color: #f8c471; }
 .squad-status-chip.status-withdrawing { border-color: #2e86c1; color: #aed6f1; }
 
@@ -341,7 +341,7 @@
 .stat-label { color: #aeb9bf; white-space: nowrap; }
 .stat-track { position: relative; height: 10px; border-radius: 5px; background: #10181f; overflow: hidden; border: 1px solid #2c3e4a; }
 .stat-fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; min-width: 2px; transition: width .15s linear; }
-.stat-val { text-align: right; color: #edf5fa; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat-val { text-align: right; color: #e8e4d9; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* v13.244: нижняя панель действий (§2.1). */
 .tactical-action-bar-grid { display: flex; flex-wrap: wrap; gap: 4px; align-items: stretch; }
@@ -396,17 +396,17 @@
 #trainingGuidePanel {
   position: fixed; top: 10px; left: 10px; z-index: 3400;
   width: min(340px, 92vw); max-height: 60vh; overflow: auto;
-  background: #17212b; color: #ecf0f1; border: 1px solid #27ae60;
+  background: #17212b; color: #e8e4d9; border: 1px solid #4f8a3e;
   border-radius: 10px; padding: 12px 14px; box-shadow: 0 10px 30px #000;
   font-size: .88rem;
 }
 .training-guide-head { display: flex; align-items: center; gap: 8px; }
-.training-guide-head b { color: #2ecc71; font-size: .85rem; }
+.training-guide-head b { color: #5f9e4a; font-size: .85rem; }
 .training-guide-dots { display: flex; gap: 4px; flex: 1; }
 .training-dot { width: 10px; height: 10px; border-radius: 50%; background: #4a5560; }
-.training-dot.is-done { background: #27ae60; }
+.training-dot.is-done { background: #4f8a3e; }
 .training-dot.is-current { background: #f1c40f; box-shadow: 0 0 0 3px rgba(241,196,15,.25); }
-.training-guide-collapse { background: #2c3e50; color: #fff; border: 0; border-radius: 4px; cursor: pointer; padding: 1px 7px; }
+.training-guide-collapse { background: #23271d; color: #fff; border: 0; border-radius: 4px; cursor: pointer; padding: 1px 7px; }
 .training-guide-body h3 { margin: 10px 0 6px; color: #f1c40f; font-size: 1rem; }
 .training-guide-task { margin: 0 0 10px; padding: 8px 10px; background: rgba(241,196,15,.12); border-left: 3px solid #f1c40f; border-radius: 4px; color: #f1c40f; font-size: .86rem; line-height: 1.4; }
 .training-guide-body p { margin: 0 0 12px; line-height: 1.5; color: #c7d3dd; }
@@ -438,14 +438,14 @@
 }
 .training-guide-fab {
   width: 42px; height: 42px; border-radius: 50%;
-  background: #27ae60; border: 2px solid #2ecc71; color: #fff;
+  background: #4f8a3e; border: 2px solid #5f9e4a; color: #fff;
   font-size: 1.25rem; line-height: 1; cursor: pointer;
   display: flex; align-items: center; justify-content: center;
   box-shadow: 0 4px 14px rgba(0,0,0,.5);
 }
 @keyframes trainingGuideGlow {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(46,204,113,.55), 0 10px 30px #000; }
-  50% { box-shadow: 0 0 0 10px rgba(46,204,113,0), 0 10px 30px #000; }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(95,158,74,.55), 0 10px 30px #000; }
+  50% { box-shadow: 0 0 0 10px rgba(95,158,74,0), 0 10px 30px #000; }
 }
 /* ⚡ v13.249 (замечание 2): на телефоне панель обучения не должна выдавливать
    и перекрывать панель «Отряд и размещение» — уже узкая и короткая, без фиксированной
@@ -462,11 +462,11 @@
    z-index 9000), поэтому выше него и с диммированным фоном за текстом. */
 #campaignCardTrainingHintOverlay {
   position: fixed; inset: 0; z-index: 9100; overflow-y: auto; -webkit-overflow-scrolling: touch;
-  background: rgba(8, 10, 14, .82); padding: 12px; box-sizing: border-box;
+  background: rgba(12, 14, 9, .82); padding: 12px; box-sizing: border-box;
 }
 #campaignCardTrainingHintOverlay .training-hint-panel {
-  max-width: 760px; margin: 24px auto; background: #17212b; color: #ecf0f1;
-  border: 1px solid #27ae60; border-radius: 10px; padding: 16px 18px;
+  max-width: 760px; margin: 24px auto; background: #17212b; color: #e8e4d9;
+  border: 1px solid #4f8a3e; border-radius: 10px; padding: 16px 18px;
   box-shadow: 0 10px 36px #000; font-size: .92rem;
 }
 #campaignCardTrainingHintOverlay .training-hint-panel h2 {
@@ -483,7 +483,7 @@
   position: fixed; bottom: 10px; left: 10px; z-index: 3400;
   width: min(360px, 92vw); max-height: 60vh; overflow: auto;
   overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y;
-  background: #17212b; color: #ecf0f1; border: 1px solid #27ae60;
+  background: #17212b; color: #e8e4d9; border: 1px solid #4f8a3e;
   border-radius: 10px; padding: 12px 14px; box-shadow: 0 10px 30px #000;
   font-size: .88rem;
 }
@@ -527,7 +527,7 @@
    неактивная кнопка лишь занимала строку шапки. «Завершить бой» видна всегда (подсказка объясняет почему недоступна). */
 .player-tactical:not(.player-sandbox) #tacticalRoundBar #btnFinishBattleBySuperiority:disabled { display: none !important; }
 /* Отступление всем боем — необратимое решение: не самая яркая кнопка экрана. */
-.player-tactical #tacticalRoundBar #btnRetreatBattle { background: transparent !important; border: 1px solid #c0392b; color: #ff9f94; }
+.player-tactical #tacticalRoundBar #btnRetreatBattle { background: transparent !important; border: 1px solid #9c3527; color: #ff9f94; }
 /* В бою одно всплывающее сообщение за раз: карта важнее, история — в «Сводке». */
 .player-tactical #toastContainer > .ux-toast:not(:last-child) { display: none; }
 
@@ -555,37 +555,37 @@
 /* v13.226: главное меню — «Продолжить» + два входа «с нуля» + онлайн, остальное в «Ещё». */
 #mainMenu .main-menu-stack { display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 360px; margin: 0 auto; }
 #mainMenu .main-menu-stack > .menu-btn { width: 100%; max-width: 320px; margin: 6px auto; }
-#mainMenu .menu-btn-continue { background: linear-gradient(145deg, #27ae60, #1e8449); font-size: 1.55rem; padding: 18px 0; }
-#mainMenu .menu-btn-continue:hover { background: linear-gradient(145deg, #2ecc71, #27ae60); }
+#mainMenu .menu-btn-continue { background: linear-gradient(145deg, #4f8a3e, #1e8449); font-size: 1.55rem; padding: 18px 0; }
+#mainMenu .menu-btn-continue:hover { background: linear-gradient(145deg, #5f9e4a, #4f8a3e); }
 #mainMenu .menu-continue-hint { margin: -2px 0 8px; color: #b8d8c4; font-size: .85rem; max-width: 320px; }
 #mainMenu .main-menu-more { width: 100%; max-width: 320px; margin-top: 12px; }
-#mainMenu .main-menu-more > summary { cursor: pointer; list-style: none; padding: 10px 0; border-radius: 10px; background: #2c3e50; color: #ecf0f1; font-weight: 700; letter-spacing: 1px; }
+#mainMenu .main-menu-more > summary { cursor: pointer; list-style: none; padding: 10px 0; border-radius: 10px; background: #23271d; color: #e8e4d9; font-weight: 700; letter-spacing: 1px; }
 #mainMenu .main-menu-more > summary::-webkit-details-marker { display: none; }
-#mainMenu .main-menu-more[open] > summary { background: #34495e; }
+#mainMenu .main-menu-more[open] > summary { background: #2a2f24; }
 #mainMenu .main-menu-more-body { display: flex; flex-direction: column; align-items: center; }
 #mainMenu .main-menu-more-body .menu-btn { width: 100%; font-size: 1rem; padding: 10px 0; margin: 5px auto; }
 #mainMenu .menu-more-note { color: #aaa; font-size: .8rem; margin: 6px 0 0; }
 /* v13.226: подтверждение сброса вводом слова. */
 .reset-confirm-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.72); z-index: 6000; display: flex; align-items: center; justify-content: center; padding: 16px; }
-.reset-confirm-box { background: #1c2833; border: 2px solid #e67e22; border-radius: 12px; padding: 18px; max-width: 420px; width: 100%; color: #ecf0f1; text-align: left; }
+.reset-confirm-box { background: #1c2833; border: 2px solid #c77f35; border-radius: 12px; padding: 18px; max-width: 420px; width: 100%; color: #e8e4d9; text-align: left; }
 .reset-confirm-box input { width: 100%; box-sizing: border-box; font-size: 1.05rem; padding: 8px; margin: 8px 0; }
 .reset-confirm-box .reset-confirm-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .reset-confirm-box button:disabled { opacity: .45; cursor: not-allowed; }
 /* v13.226: карточки взвода в одиночном бою — как в кампании (картинка + золотая подсветка выбора). */
 .battle-builder-card-dialog { width: min(760px, 94vw); }
 .battle-builder-card-dialog .battle-builder-card-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
-.battle-builder-card-dialog label.card-item { display: flex; position: relative; margin: 0; padding: 8px 30px 8px 8px; cursor: pointer; color: #edf5fa; }
+.battle-builder-card-dialog label.card-item { display: flex; position: relative; margin: 0; padding: 8px 30px 8px 8px; cursor: pointer; color: #e8e4d9; }
 .battle-builder-card-dialog .card-item img { width: 72px; max-width: 72px; max-height: 108px; object-fit: contain; flex: 0 0 auto; }
 .battle-builder-card-dialog .card-item.not-selectable { opacity: .5; cursor: not-allowed; }
 .battle-builder-card-dialog .battle-builder-card-check { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
-.battle-builder-card-dialog .card-item:focus-within { outline: 2px solid #61baf5; outline-offset: 2px; }
-.battle-builder-card-dialog .battle-builder-card-mark { position: absolute; top: 6px; right: 8px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #6b7f8e; color: transparent; font-weight: 900; font-size: .8rem; display: flex; align-items: center; justify-content: center; }
+.battle-builder-card-dialog .card-item:focus-within { outline: 2px solid #dcb43c; outline-offset: 2px; }
+.battle-builder-card-dialog .battle-builder-card-mark { position: absolute; top: 6px; right: 8px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #7a7466; color: transparent; font-weight: 900; font-size: .8rem; display: flex; align-items: center; justify-content: center; }
 .battle-builder-card-dialog .card-item.selected .battle-builder-card-mark { background: #f1c40f; border-color: #f1c40f; color: #1b1b1b; }
 .battle-builder-card-dialog .battle-builder-card-counter { font-weight: 700; color: #f1c40f; margin: 4px 0 8px; }
 .battle-builder-card-dialog .battle-builder-card-error { color: #ff9b8f; min-height: 1.2em; }
-.battle-builder-card-dialog .battle-builder-card-note { color: #e67e22; font-size: .78rem; }
-.battle-builder-card-dialog .battle-builder-card-actions { display: flex; gap: 8px; position: sticky; bottom: -1px; background: #17232d; padding: 8px 0 2px; }
-.battle-builder-card-dialog .battle-builder-card-apply { background: #27ae60; font-weight: 700; }
+.battle-builder-card-dialog .battle-builder-card-note { color: #c77f35; font-size: .78rem; }
+.battle-builder-card-dialog .battle-builder-card-actions { display: flex; gap: 8px; position: sticky; bottom: -1px; background: #1c1f17; padding: 8px 0 2px; }
+.battle-builder-card-dialog .battle-builder-card-apply { background: #4f8a3e; font-weight: 700; }
 @media (max-width: 640px) { .battle-builder-card-dialog .battle-builder-card-list { grid-template-columns: 1fr; } }
 /* v13.226: вкладка «Бой» без дублей. Полоса «Раунд / ОД / Завершить ход» повторяет верхнюю
    панель карты — в идущем бою скрыта; «🏅 Награды» — инструмент песочницы (награды выдаются в итогах боя). */
@@ -595,7 +595,7 @@
 /* v13.227: победа в одиночном бою */
 #standaloneVictoryDialog {
   box-sizing: border-box; width: min(480px, calc(100vw - 20px)); max-height: 88vh; max-height: 88dvh;
-  overflow: auto; padding: 20px; color: #edf5fa; background: #17232d;
+  overflow: auto; padding: 20px; color: #e8e4d9; background: #1c1f17;
   border: 2px solid #d4af37; border-radius: 12px; box-shadow: 0 12px 50px #000b;
 }
 #standaloneVictoryDialog::backdrop { background: #050c14bb; }
@@ -609,7 +609,7 @@
 #standaloneEnemyRoster .standalone-enemy-row span { flex: 1 1 200px; overflow-wrap: anywhere; }
 #standaloneEnemyRoster .standalone-enemy-row button { min-height: 36px; margin: 0; touch-action: none; }
 #standaloneEnemyRoster [data-battle-place-enemy] { background: #8e2b22; }
-#standaloneEnemyRoster [data-battle-place-enemy][aria-pressed="true"] { background: #c0392b; outline: 2px solid #f1c40f; }
+#standaloneEnemyRoster [data-battle-place-enemy][aria-pressed="true"] { background: #9c3527; outline: 2px solid #f1c40f; }
 #standaloneEnemyRoster .standalone-enemy-place-hint, #standaloneEnemyPlaceStatus { color: #bbb; font-size: .8rem; margin: 4px 0; }
 #standaloneEnemyRoster select { max-width: 100%; min-width: 0; }
 #standaloneVictoryStay { background: #455a64; }
@@ -626,10 +626,10 @@ body.standalone-setup:not(.player-sandbox) #tacticalRoundSide { display: none !i
 body.standalone-live:not(.player-sandbox) #battleApp .tablinks:not([onclick*="'battleTab'"]):not([onclick*="'mapTab'"]) { display: none !important; }
 .standalone-stepper { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; padding: 0; counter-reset: none; }
 .standalone-stepper li { flex: 1 1 0; min-width: 72px; }
-.standalone-stepper button { overflow: hidden; text-overflow: ellipsis; width: 100%; min-height: 40px; padding: 6px 8px; border-radius: 999px; border: 1px solid #496173; background: #1b2731; color: #9fb3c2; font-weight: 700; font-size: .82rem; white-space: nowrap !important; }
-.standalone-stepper li.is-done button { background: #1e3b2b; border-color: #2ecc71; color: #b9f3cf; cursor: pointer; }
+.standalone-stepper button { overflow: hidden; text-overflow: ellipsis; width: 100%; min-height: 40px; padding: 6px 8px; border-radius: 999px; border: 1px solid #4a4f40; background: #1b2731; color: #9fb3c2; font-weight: 700; font-size: .82rem; white-space: nowrap !important; }
+.standalone-stepper li.is-done button { background: #1e3b2b; border-color: #5f9e4a; color: #b9f3cf; cursor: pointer; }
 .standalone-stepper li.is-current button { background: #f1c40f !important; border-color: #f1c40f; color: #1b1b1b !important; opacity: 1 !important; }
-.standalone-stepper li.is-todo button:not(:disabled) { border-style: dashed; color: #edf5fa; cursor: pointer; }
+.standalone-stepper li.is-todo button:not(:disabled) { border-style: dashed; color: #e8e4d9; cursor: pointer; }
 .standalone-stepper button:disabled { cursor: default; }
 .standalone-stepper li.is-todo button:disabled { opacity: .55; }
 .standalone-step-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
@@ -638,12 +638,12 @@ body.standalone-live:not(.player-sandbox) #battleApp .tablinks:not([onclick*="'b
 #standaloneWizardNavPrep { position: sticky; bottom: 0; z-index: 5; margin-top: 8px; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, #1d2731 30%); }
 .standalone-wizard-nav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
 .standalone-wizard-nav button { min-height: 44px; }
-.standalone-wizard-nav .standalone-wizard-next { background: #27ae60; color: #fff; font-weight: 800; font-size: 1rem; border: 0; border-radius: 8px; }
-.standalone-wizard-nav .standalone-wizard-next[data-wizard-next="battle"] { background: #f39c12; color: #1b1b1b; }
+.standalone-wizard-nav .standalone-wizard-next { background: #4f8a3e; color: #fff; font-weight: 800; font-size: 1rem; border: 0; border-radius: 8px; }
+.standalone-wizard-nav .standalone-wizard-next[data-wizard-next="battle"] { background: #d9a441; color: #1b1b1b; }
 .standalone-wizard-nav .standalone-wizard-next:disabled { background: #4a5560; color: #c9d1d8; }
-.standalone-wizard-nav .standalone-wizard-back { background: transparent; border: 1px solid #7f8c8d; color: #dfe6eb; border-radius: 8px; }
+.standalone-wizard-nav .standalone-wizard-back { background: transparent; border: 1px solid #6f6b5e; color: #dfe6eb; border-radius: 8px; }
 .standalone-wizard-note { flex-basis: 100%; color: #c9d6df; font-size: .8rem; }
-.standalone-wizard-section { border-top: 1px solid #34495e; padding-top: 8px; margin-top: 8px; }
+.standalone-wizard-section { border-top: 1px solid #2a2f24; padding-top: 8px; margin-top: 8px; }
 .standalone-wizard-section h4 { margin: 0 0 6px; color: #5dade2; }
 /* v13.242: сектора амбразур ДОТов в одиночном бою */
 .standalone-dot-card { background: rgba(0,0,0,.18); border-radius: 6px; padding: 6px 8px; margin: 6px 0; }
@@ -653,34 +653,34 @@ body.standalone-live:not(.player-sandbox) #battleApp .tablinks:not([onclick*="'b
 .standalone-dot-row.is-highlighted { background: rgba(230,126,34,.12); }
 .standalone-dot-label { flex: 1 1 100%; color: #ddd; font-size: .82rem; }
 .standalone-dot-select { min-height: 36px; max-width: 100%; }
-.standalone-dot-pick[aria-pressed="true"] { background: #e67e22; border-color: #f5b041; }
+.standalone-dot-pick[aria-pressed="true"] { background: #c77f35; border-color: #f5b041; }
 .standalone-wizard-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .standalone-wizard-row button, .standalone-map-edit { min-height: 40px; }
 .standalone-choice { background: #3b4752; }
-.standalone-choice[aria-pressed="true"] { background: #2980b9; color: #fff; box-shadow: 0 0 0 2px #85c1e9 inset; }
+.standalone-choice[aria-pressed="true"] { background: #a9871d; color: #fff; box-shadow: 0 0 0 2px #85c1e9 inset; }
 .standalone-choice.small { font-size: .78rem; padding: 4px 9px; }
 .standalone-wizard-muted { color: #aab7c4; font-size: .8rem; margin: 4px 0; }
-.standalone-map-current { font-weight: 700; color: #edf5fa; }
-.standalone-map-edit[aria-pressed="true"] { background: #f39c12; color: #1b1b1b; }
+.standalone-map-current { font-weight: 700; color: #e8e4d9; }
+.standalone-map-edit[aria-pressed="true"] { background: #d9a441; color: #1b1b1b; }
 #standaloneWizardMapSlot #repoMapLoadPanel { margin-top: 6px !important; border-top: 0 !important; padding-top: 0 !important; }
 .standalone-wizard-tray .battle-placement-chip.is-selected { outline: 3px solid #f1c40f; outline-offset: 1px; }
 .standalone-wizard-enemy #standaloneEnemyRoster .standalone-enemy-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
 .standalone-wizard-enemy #standaloneEnemyRoster .standalone-enemy-row > span { flex: 1 1 160px; font-size: .84rem; }
 .standalone-wizard-enemy #standaloneEnemyRoster button[aria-pressed="true"] { background: #f1c40f; color: #1b1b1b; }
-.standalone-place-next-enemy { background: #c0392b; color: #fff; font-weight: 700; }
-#battleBuilderStatus { margin: 8px 0 0; padding: 6px 10px; border-radius: 6px; background: #1e3b2b; border: 1px solid #2ecc71; color: #b9f3cf; font-weight: 700; }
+.standalone-place-next-enemy { background: #9c3527; color: #fff; font-weight: 700; }
+#battleBuilderStatus { margin: 8px 0 0; padding: 6px 10px; border-radius: 6px; background: #1e3b2b; border: 1px solid #5f9e4a; color: #b9f3cf; font-weight: 700; }
 .battle-builder-row-head { display: flex; gap: 10px; align-items: flex-start; }
 .battle-builder-row-title { min-width: 0; flex: 1; }
-.battle-builder-icon { flex: 0 0 56px; width: 56px; height: 56px; border-radius: 8px; overflow: hidden; background: #10181f; border: 1px solid #496173; display: inline-flex; align-items: center; justify-content: center; font-size: 1.8rem; }
+.battle-builder-icon { flex: 0 0 56px; width: 56px; height: 56px; border-radius: 8px; overflow: hidden; background: #10181f; border: 1px solid #4a4f40; display: inline-flex; align-items: center; justify-content: center; font-size: 1.8rem; }
 .battle-builder-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .battle-builder-squad-line { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
 .battle-builder-squad-line img { width: 28px; height: 28px; object-fit: cover; border-radius: 4px; flex: 0 0 auto; }
-.battle-builder-added-badge { display: inline-block; margin-top: 2px; padding: 1px 8px; border-radius: 999px; background: #1e3b2b; border: 1px solid #2ecc71; color: #b9f3cf; font-size: .76rem; font-weight: 700; }
+.battle-builder-added-badge { display: inline-block; margin-top: 2px; padding: 1px 8px; border-radius: 999px; background: #1e3b2b; border: 1px solid #5f9e4a; color: #b9f3cf; font-size: .76rem; font-weight: 700; }
 .battle-builder-columns article.is-in-force { border-color: #2e8b57; }
 .battle-builder-columns button.battle-builder-add { transition: transform .08s ease, background-color .2s ease, box-shadow .2s ease; }
 .battle-builder-columns button.battle-builder-add:active, .battle-builder-columns button.battle-builder-add.is-pressed { transform: scale(.95); filter: brightness(1.2); }
-.battle-builder-columns button.battle-builder-add.is-added { background: #27ae60 !important; color: #fff; box-shadow: 0 0 0 3px rgba(46,204,113,.45); animation: battle-builder-added .6s ease-out; }
-@keyframes battle-builder-added { 0% { transform: scale(.92); box-shadow: 0 0 0 0 rgba(46,204,113,.8); } 100% { transform: scale(1); box-shadow: 0 0 0 3px rgba(46,204,113,.45); } }
+.battle-builder-columns button.battle-builder-add.is-added { background: #4f8a3e !important; color: #fff; box-shadow: 0 0 0 3px rgba(95,158,74,.45); animation: battle-builder-added .6s ease-out; }
+@keyframes battle-builder-added { 0% { transform: scale(.92); box-shadow: 0 0 0 0 rgba(95,158,74,.8); } 100% { transform: scale(1); box-shadow: 0 0 0 3px rgba(95,158,74,.45); } }
 @media (prefers-reduced-motion: reduce) { .battle-builder-columns button.battle-builder-add.is-added { animation: none; } }
 .battle-builder-cards-btn { background: #8e44ad; color: #fff; }
 .map-card-ready { color: #7fe3a2; font-weight: 700; }
