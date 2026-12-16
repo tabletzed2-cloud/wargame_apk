@@ -11,7 +11,7 @@ let sandboxPrelude = ''; // explicit, test-local sandbox setup (no shared tempor
 
 const fs = require('fs');
 const path = require('path');
-const { sliceFunction, HTML, ROOT } = require('./extract');
+const { sliceFunction, HTML, SRC, ROOT } = require('./extract');
 const { createSandbox, freshAppData } = require('./sandbox');
 
 let pass = 0, fail = 0;
@@ -276,11 +276,11 @@ console.log('== v13.143 playtest fixes ==');
         'п.7: 6 фаз — окно ещё не закрыто');
     ok(s.evalCtx('tacticalBattleBlockingOperationalTurn()') !== null,
         'п.7: действительно недоигранный бой по-прежнему блокирует ход');
-    ok(/nearComplete/.test(HTML) && /tacticalWindowNearlyComplete\(battle\)/.test(HTML),
+    ok(/nearComplete/.test(SRC) && /tacticalWindowNearlyComplete\(battle\)/.test(SRC),
         'п.7: пауза 5/5 ставится и за одну фазу до конца окна');
-    ok(/Раунд \$\{Math\.min\(progress\.roundsPerTurn, progress\.roundsDone \+ 1\)\}\//.test(HTML),
+    ok(/Раунд \$\{Math\.min\(progress\.roundsPerTurn, progress\.roundsDone \+ 1\)\}\//.test(SRC),
         'п.7: в панели боя номер раунда не выходит за 5/5');
-    ok(/Сыграно \$\{playedRoundsLabel\}\/\$\{progress\.roundsPerTurn\} раундов/.test(HTML),
+    ok(/Сыграно \$\{playedRoundsLabel\}\/\$\{progress\.roundsPerTurn\} раундов/.test(SRC),
         'п.7: рядом с раундом видно, сколько раундов уже сыграно (9 фаз → 4/5)');
 }
 

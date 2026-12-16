@@ -961,12 +961,23 @@ function renderMapActionPanel() {
 //    ОД всегда под боком у выбранного отряда. Редкие (бинокль, ракета, карточки) остаются
 //    в развёрнутой панели выше. Переиспользует те же правила дозволения и стоимость.
 var TACTICAL_ACTION_BAR_CORE = ['smallArms','ordnance','vehicle','suppressiveFire','grenades','satchel','molotovThrow','melee'];
+// P0-2: панель действий фиксирована у нижнего края экрана, поэтому нужно
+// резервировать её высоту в #mapTab — иначе нижние панели (боевой лог) уезжали
+// бы под панель и их нельзя было бы прокрутить. При скрытии резерв снимается,
+// а у скрытой вкладки #mapTab padding на документ не влияет.
+function syncTacticalActionBarSpacer(bar) {
+    if (typeof document === 'undefined') return;
+    const tab = document.getElementById('mapTab');
+    if (!tab) return;
+    const visible = !!bar && bar.style.display !== 'none';
+    tab.style.paddingBottom = visible ? (bar.offsetHeight + 'px') : '';
+}
 function renderTacticalActionBar() {
     const bar = (typeof document !== 'undefined') ? document.getElementById('tacticalActionBar') : null;
     if (!bar) return;
-    if (!appData || !appData.map || typeof hexEditorState !== 'undefined' && hexEditorState) { bar.style.display = 'none'; return; }
+    if (!appData || !appData.map || typeof hexEditorState !== 'undefined' && hexEditorState) { bar.style.display = 'none'; syncTacticalActionBarSpacer(bar); return; }
     const idx = mapActionSelectedIdx();
-    if (idx < 0) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
+    if (idx < 0) { bar.style.display = 'none'; bar.innerHTML = ''; syncTacticalActionBarSpacer(bar); return; }
     const squad = appData.squads[idx];
     const pos = getBattleSquadHex(appData.map.grid, idx, false);
     const ap = (typeof getAP === 'function') ? getAP(idx) : 0;
@@ -1038,6 +1049,7 @@ function renderTacticalActionBar() {
     html += '</div>';
     bar.innerHTML = html;
     bar.style.display = 'block';
+    syncTacticalActionBarSpacer(bar);
 }
 
 var mapQuickMenuOutsideHandler = null;

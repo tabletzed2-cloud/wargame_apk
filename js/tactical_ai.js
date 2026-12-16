@@ -20,16 +20,14 @@
   //    на смене хода, смене строя и вместе с планом фазы.
   let activeDoctrine = null;
   function tacticalDoctrineCacheKey() {
-    return `${Number(typeof currentTurn !== 'undefined' ? currentTurn : 0) || 0}|${battleIsAttacker() ? 'a' : 'd'}`;
+    return `${tacticalEngineCurrentTurn() || 0}|${battleIsAttacker() ? 'a' : 'd'}`;
   }
   function forgetDoctrineCache() {
     activeDoctrine = null;
   }
 
   function liveSquads(side) {
-    return side === 'enemy'
-      ? ((appData && appData.map && appData.map.enemySquads) || [])
-      : ((appData && appData.squads) || []);
+    return side === 'enemy' ? tacticalEngineEnemySquads() : tacticalEnginePlayerSquads();
   }
   function alive(squad) {
     return !!(squad && !squad.isDestroyed && !squad.isSurrendered && !squad.isRetreated &&
@@ -37,10 +35,12 @@
       (squad.fighters || []).some(f => f && Number(f.hp) > 0));
   }
   function position(squad, side) {
-    if (!squad || !appData || !appData.map || !appData.map.grid) return null;
+    if (!squad) return null;
     const index = liveSquads(side).indexOf(squad);
     if (index < 0) return null;
-    return getBattleSquadHex(appData.map.grid, index, side === 'enemy');
+    const grid = tacticalEngineGrid();
+    if (!grid || typeof getBattleSquadHex !== 'function') return null;
+    try { return getBattleSquadHex(grid, index, side === 'enemy'); } catch (e) { return null; }
   }
   function targetVisible(squad) {
     return !!(squad && squad.detected && squad.hidden !== true && !squad.camouflaged && alive(squad));
@@ -60,16 +60,16 @@
   let tacticalContactRegistry = null;
   function resetTacticalContactMemory() {
     tacticalContactRegistry = null;
-    if (appData && appData.map) delete appData.map.tacticalAIKnownContacts;
+    if (appData && tacticalEngineMap()) delete tacticalEngineMap().tacticalAIKnownContacts;
   }
 
   function tacticalContactKey(squad, index) {
-    const idx = Number.isInteger(index) ? index : (appData.squads || []).indexOf(squad);
+    const idx = Number.isInteger(index) ? index : tacticalEnginePlayerSquads().indexOf(squad);
     const name = String((squad && squad.name) || '').trim();
     return name ? `n:${name}` : (idx >= 0 ? `i:${idx}` : null);
   }
   function tacticalContactRegistryRef() {
-    const map = appData && appData.map;
+    const map = tacticalEngineMap();
     if (!map) return null;
     if (tacticalContactRegistry
         && tacticalContactRegistry.map === map
@@ -86,17 +86,11 @@
   //    Считается от номера раунда так же, как журнал контактов, чтобы отметки
   //    не совпадали между фазами.
   function tacticalRunningPhase() {
-    const round = typeof tacticalRoundNumber === 'function' ? Number(tacticalRoundNumber())
-      : (typeof currentTurn !== 'undefined' ? Number(currentTurn) || 1 : 1);
+    const round = tacticalEngineRoundNumber();
     return (Number.isFinite(round) ? round : 1) * 4 + 1;
   }
   function tacticalAIPhaseClock() {
-    let round = 1;
-    try {
-      round = typeof tacticalRoundNumber === 'function' ? Number(tacticalRoundNumber())
-        : (typeof currentTurn !== 'undefined' ? Number(currentTurn) : 1);
-    } catch (e) { round = 1; }
-    round = Math.max(1, Number(round) || 1);
+    const round = Math.max(1, Number(tacticalEngineRoundNumber()) || 1);
     return round * 4 + (round >= 1 ? 1 : 0);
   }
   function tacticalContactSnapshot(squad, index, phase) {
@@ -122,7 +116,7 @@
     const registry = tacticalContactRegistryRef();
     if (!registry) return null;
     const phase = tacticalAIPhaseClock();
-    const players = appData.squads || [];
+    const players = tacticalEnginePlayerSquads();
     const seen = new Set();
     players.forEach((squad, index) => {
       if (!targetVisible(squad)) return;
@@ -169,18 +163,18 @@
   // если там стоят свои или проход закрыт. Доступность пути и цену шага
   // считает штатный movementPlan — здесь только выбор гекса.
   function tacticalSweepGoalHex(squad, index, record) {
-    if (!record || !appData || !appData.map || !appData.map.grid) return null;
+    if (!record || !appData || !tacticalEngineMap() || !tacticalEngineGrid()) return null;
     const key = record.key;
-    if (!appData.map.grid[key]) return null;
+    if (!tacticalEngineGrid()[key]) return null;
     const blocked = (cellKey) => {
-      const cell = appData.map.grid[cellKey] || {};
-      if ((cell.squadIds || []).some(i => i !== index && alive((appData.squads || [])[i]))) return true;
-      if ((cell.enemySquadIds || []).some(i => i !== index && alive((appData.map.enemySquads || [])[i]))) return true;
+      const cell = tacticalEngineGrid()[cellKey] || {};
+      if ((cell.squadIds || []).some(i => i !== index && alive(tacticalEnginePlayerSquads()[i]))) return true;
+      if ((cell.enemySquadIds || []).some(i => i !== index && alive(tacticalEngineEnemySquads()[i]))) return true;
       return false;
     };
     if (!blocked(key)) return { key, col: record.col, row: record.row, neighbor: false };
     const neighbors = typeof getHexNeighbors === 'function' ? (getHexNeighbors(key) || []) : [];
-    const free = neighbors.filter(cellKey => appData.map.grid[cellKey] && !blocked(cellKey))
+    const free = neighbors.filter(cellKey => tacticalEngineGrid()[cellKey] && !blocked(cellKey))
       .map(cellKey => {
         const [col, row] = cellKey.split(',').map(Number);
         return { key: cellKey, col, row, neighbor: true };
@@ -201,7 +195,7 @@
   function transportShouldDismount(carrier, pos, options) {
     options = options || {};
     if (options.force) return true;
-    const visible = (appData.squads || []).map(target => targetVisible(target) && position(target, 'player')).filter(Boolean);
+    const visible = tacticalEnginePlayerSquads().map(target => targetVisible(target) && position(target, 'player')).filter(Boolean);
     if (visible.some(t => hexGridDistance(pos.col, pos.row, t.col, t.row) <= 2)) return true;
     if (carrier.isImmobilized) return true;
     const round = typeof tacticalRoundNumber === 'function' ? Number(tacticalRoundNumber()) || 1
@@ -215,7 +209,7 @@
   }
   function disembarkBtrPassengerWhenUseful(carrier, options) {
     if (!carrier || !/БТР|BTR/i.test(String(carrier.name || '')) || carrier.embarkedSquadIndex == null) return false;
-    const map = appData && appData.map;
+    const map = appData && tacticalEngineMap();
     const carrierIndex = (map && map.enemySquads || []).indexOf(carrier);
     const passengerIndex = Number(carrier.embarkedSquadIndex);
     const passenger = (map && map.enemySquads || [])[passengerIndex];
@@ -234,7 +228,7 @@
     //    Правило то же, что у выбора гекса подхода: свои и чужие не считаются свободными.
     let landingKey = pos.key;
     if (typeof getHexNeighbors === 'function') {
-      const targets = (appData.squads || []).map(target => targetVisible(target) ? position(target, 'player') : null).filter(Boolean);
+      const targets = tacticalEnginePlayerSquads().map(target => targetVisible(target) ? position(target, 'player') : null).filter(Boolean);
       const nearestTo = key => {
         const [col, row] = String(key).split(',').map(Number);
         return targets.length ? Math.min(...targets.map(t => hexGridDistance(col, row, t.col, t.row))) : Infinity;
@@ -243,7 +237,7 @@
         const hex = map.grid[key];
         if (!hex) return true;
         const mates = (hex.enemySquadIds || []).some(i => alive((map.enemySquads || [])[i]));
-        const foes = (hex.squadIds || []).some(i => alive((appData.squads || [])[i]));
+        const foes = (hex.squadIds || []).some(i => alive(tacticalEnginePlayerSquads()[i]));
         return mates || foes;
       };
       const current = nearestTo(pos.key);
@@ -286,10 +280,10 @@
     return true;
   }
   function canEnterMeleeHex(key) {
-    const grid = appData && appData.map && appData.map.grid;
+    const grid = appData && tacticalEngineMap() && tacticalEngineGrid();
     const cell = grid && grid[key];
     if (!cell) return false;
-    const occupants = (cell.squadIds || []).map(i => (appData.squads || [])[i]).filter(alive);
+    const occupants = (cell.squadIds || []).map(i => tacticalEnginePlayerSquads()[i]).filter(alive);
     return occupants.length === 1 && targetVisible(occupants[0]) && !occupants[0].armor && !occupants[0].isVehicle;
   }
   // ⚡ v13.231: гусеничная машина ИИ утюжит окоп с видимой пехотой игрока
@@ -298,15 +292,15 @@
   //    связка гранат в упор уничтожает лёгкий танк.
   function overrunBonus(squad, key) {
     if (!squad || !squad.armor || typeof armorMobilityClass !== 'function' || armorMobilityClass(squad) !== 'tracked') return 0;
-    const grid = appData && appData.map && appData.map.grid;
+    const grid = appData && tacticalEngineMap() && tacticalEngineGrid();
     const cell = grid && grid[key];
     if (!cell || cell.type !== 'trenches' || !canEnterMeleeHex(key)) return 0;
-    const occupant = (cell.squadIds || []).map(i => (appData.squads || [])[i]).find(alive);
+    const occupant = (cell.squadIds || []).map(i => tacticalEnginePlayerSquads()[i]).find(alive);
     const scale = occupant && typeof tacticalMoraleScale === 'function' ? Number(tacticalMoraleScale(occupant)) || 0 : 0;
     const morale = occupant ? Number(occupant.currentMorale) : NaN;
     if (!(scale > 0) || !Number.isFinite(morale) || morale / scale > 0.5) return 0;
     const [col, row] = key.split(',').map(Number);
-    const antiTankNear = (appData.squads || []).some(s => {
+    const antiTankNear = tacticalEnginePlayerSquads().some(s => {
       if (!alive(s) || !targetVisible(s)) return false;
       const pos = position(s, 'player');
       if (!pos || hexGridDistance(col, row, pos.col, pos.row) > 1) return false;
@@ -323,7 +317,7 @@
     // БТР с десантом обязан довезти пехоту до рубежа (высадка в 2 гексах от цели).
     if (typeof tacticalBtrPassengerIndices === 'function' && tacticalBtrPassengerIndices(squad).length) return 99;
     let nearest = 99;
-    (appData.squads || []).forEach(s => {
+    tacticalEnginePlayerSquads().forEach(s => {
       if (!alive(s) || !targetVisible(s) || s.armor || s.isVehicle) return;
       if (typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(s)) return;
       const closeAT = Number(s.grenades) > 0 || Number(s.atRifleGrenades) > 0 || Number(s.panzerblindeCharges) > 0 ||
@@ -333,6 +327,59 @@
       if (pos) nearest = Math.min(nearest, hexGridDistance(col, row, pos.col, pos.row));
     });
     return nearest;
+  }
+  // ⚡ v13.267 (доктрина бронетехники ИИ): что из ЗАМЕЧЕННОГО противника чем
+  //    угрожает. atGuns — ПТО/пушки (at_gun, tank_gun); armor — бронетехника;
+  //    closeAT — пехота с гранатами/кумулятивными/бутылками (дистанция броска);
+  //    infantry — пехота без ПТ-средств. Считаются только видимые цели: броня
+  //    без пехоты слепа и должна сначала засечь противника наведением.
+  function aiVisibleEnemyThreat(shooter) {
+    const out = { atGuns: false, armor: false, closeAT: false, infantry: false, any: false, atGunDist: Infinity };
+    const map = appData && appData.map;
+    const grid = map && map.grid;
+    const ownIdx = shooter && map && Array.isArray(map.enemySquads) ? map.enemySquads.indexOf(shooter) : -1;
+    const ownHex = ownIdx >= 0 && typeof getBattleSquadHex === 'function'
+      ? getBattleSquadHex(grid, ownIdx, true) : null;
+    tacticalEnginePlayerSquads().forEach(t => {
+      if (!alive(t) || !targetVisible(t)) return;
+      out.any = true;
+      if (weaponCrewEntries(t, ['at_gun', 'tank_gun']).length) {
+        out.atGuns = true;
+        // ⚡ v13.267: дистанция до ближайшего ПТО — нужна для решения «штурмовать
+        //    или обстреливать»: вблизи орудие быстрее и надёжнее раздавить.
+        if (ownHex && typeof getBattleSquadHex === 'function' && map && Array.isArray(map.squads)) {
+          const tIdx = map.squads.indexOf(t);
+          const tHex = tIdx >= 0 ? getBattleSquadHex(grid, tIdx, false) : null;
+          if (tHex && typeof hexGridDistance === 'function') {
+            out.atGunDist = Math.min(out.atGunDist, hexGridDistance(ownHex.col, ownHex.row, tHex.col, tHex.row));
+          }
+        }
+      }
+      if (t.armor || t.isVehicle) { out.armor = true; return; }
+      out.infantry = true;
+      const close = Number(t.grenades) > 0 || Number(t.atRifleGrenades) > 0 ||
+        Number(t.panzerblindeCharges) > 0 || Number(t.thermiteCharges) > 0 ||
+        /молотов|бутыл|КС/i.test(JSON.stringify(t.appliedCards || [])) ||
+        (t.squads || []).some(s => s && (Number(s.grenades) > 0 || Number(s.atRifleGrenades) > 0));
+      if (close) out.closeAT = true;
+    });
+    return out;
+  }
+  // ⚡ v13.267: хватает ли пробития моего орудия на этой дистанции, чтобы
+  //    пробить лоб/башню цели (таблица penetration, мм).
+  function aiArmorPenetrationEnough(shooter, target, dist) {
+    if (!shooter || !target) return false;
+    const guns = weaponCrewEntries(shooter, ['at_gun', 'tank_gun']);
+    if (!guns.length) return false;
+    if (typeof tacticalPenetrationAtDistance !== 'function') return false;
+    const armorData = target.armor || ((target.squads || []).find(s => s && s.armor) || {}).armor;
+    const armorValue = Number(armorData && (armorData.front || armorData.turret)) || 0;
+    if (!(armorValue > 0)) return true; // данных о броне нет — считаем пробиваемым
+    const d = Math.max(0, Math.min(30, Math.round(Number(dist) || 0)));
+    return guns.some(x => {
+      const pen = Number(tacticalPenetrationAtDistance(x.weapon, d)) || 0;
+      return pen >= armorValue;
+    });
   }
   function weaponCrewEntries(squad, types) {
     const lib = (typeof getFactionCrewWeapons === 'function') ? getFactionCrewWeapons(squad.faction) || [] : [];
@@ -357,17 +404,12 @@
     if (weapons.some(x => x.weapon.type === 'mg') || /пулем[её]т|отделение поддержки/i.test(name)) return 'machineGun';
     return 'rifle';
   }
-  function battleIsAttacker() {
-    const map = appData && appData.map;
-    const battle = typeof getTacticalBattleRecord === 'function' ? getTacticalBattleRecord() : null;
-    const side = (battle && battle.placement && battle.placement.attackerSide) || (map && map.attackerSide) || 'player';
-    return !!(battle && battle.placement && battle.placement.battleMode === 'meeting' || map && map.battleMode === 'meeting') || side === 'enemy';
-  }
+  function battleIsAttacker() { return tacticalEngineIsAttacker(); }
   function camouflageCost() {
     return typeof TACTICAL_CAMOUFLAGE_AP !== 'undefined' ? Number(TACTICAL_CAMOUFLAGE_AP) || 2 : 2;
   }
   function stealthPreparationAvailable(squad) {
-    const map = appData && appData.map;
+    const map = appData && tacticalEngineMap();
     const pos = position(squad, 'enemy');
     const role = squadRole(squad);
     const round = typeof tacticalRoundNumber === 'function' ? Number(tacticalRoundNumber())
@@ -377,7 +419,7 @@
         (squad.actionsThisTurn && (Number(squad.actionsThisTurn.shots) > 0 || squad.actionsThisTurn.attacks))) return false;
     const terrain = String((map.grid[pos.key] || {}).type || '').toLowerCase();
     if (!['forest', 'shelled_forest', 'rocks', 'bushes', 'rock', 'bush'].includes(terrain)) return false;
-    const visibleTargets = (appData.squads || []).some(target => targetVisible(target));
+    const visibleTargets = tacticalEnginePlayerSquads().some(target => targetVisible(target));
     // ⚡ v13.241: маскировка — 1 ОД, как у игрока; после движения/стрельбы в фазе — нельзя.
     return !visibleTargets && getTacticalSideAP(squad, 'enemy') >= camouflageCost();
   }
@@ -398,7 +440,7 @@
   //    раскрытия — обычный шаг назад в укрытие, а не телепорт.
   function aiReconProbeAvailable(squad) {
     if (!squad || squad.tacticalAIProbeDoneTurn === (Number(currentTurn) || 1)) return false;
-    const visible = (appData.squads || []).some(target => targetVisible(target));
+    const visible = tacticalEnginePlayerSquads().some(target => targetVisible(target));
     if (visible) return false;
     return getTacticalSideAP(squad, 'enemy') >= AI_PROBE_MIN_AP;
   }
@@ -411,7 +453,7 @@
     const registry = tacticalContactRegistryRef();
     if (!registry) return null;
     // Есть что стрелять прямо сейчас — прочёсывать нечего.
-    if ((appData.squads || []).some(targetVisible)) return null;
+    if (tacticalEnginePlayerSquads().some(targetVisible)) return null;
     if (getTacticalSideAP(squad, 'enemy') < 1) return null;
     const records = tacticalRememberedContacts();
     if (!records.length) return null;
@@ -474,11 +516,11 @@
       const pos = position(other, side);
       return !!pos && hexGridDistance(own.col, own.row, pos.col, pos.row) <= 6;
     };
-    const oursUnits = ((appData.map && appData.map.enemySquads) || [])
+    const oursUnits = (tacticalEngineEnemySquads())
       .filter(other => other && inRadius(other, 'enemy'));
     // Обнаруженное иначе не цель: невидимую силу в баланс не заносим — это
     // оценка того, что ИИ РЕАЛЬНО видит, а не подглядывание за игроком.
-    const theirsUnits = (appData.squads || []).filter(other => targetVisible(other) && inRadius(other, 'player'));
+    const theirsUnits = tacticalEnginePlayerSquads().filter(other => targetVisible(other) && inRadius(other, 'player'));
     const ours = oursUnits.reduce((sum, other) => sum + aiUnitCombatPower(other), 0);
     const theirs = theirsUnits.reduce((sum, other) => sum + aiUnitCombatPower(other), 0);
     return { ours, theirs, oursUnits: oursUnits.length, theirsUnits: theirsUnits.length };
@@ -707,7 +749,7 @@
   }
   function chooseDoctrineNow(squad) {
     const role = squadRole(squad);
-    const enemy = (appData && appData.squads || []).filter(alive).map(target => ({ target, pos: position(target, 'player') }))
+    const enemy = tacticalEnginePlayerSquads().filter(alive).map(target => ({ target, pos: position(target, 'player') }))
       .filter(x => x.pos);
     const own = position(squad, 'enemy');
     const nearest = own && enemy.length ? Math.min(...enemy.map(x => hexGridDistance(own.col, own.row, x.pos.col, x.pos.row))) : Infinity;
@@ -742,7 +784,7 @@
     }
     if (battleIsAttacker() && !pinnedByStubbornness && role !== 'headquarters' && role !== 'fortification' &&
         (squadStrength(squad) <= 0.25 || moraleAllowsWithdrawal) && threatened) return 'breakthrough';
-    if (role === 'sapper' && (appData.squads || []).some(t => targetVisible(t) && tacticalFortifiedTarget(t))) return 'assault';
+    if (role === 'sapper' && tacticalEnginePlayerSquads().some(t => targetVisible(t) && tacticalFortifiedTarget(t))) return 'assault';
     if (role === 'transport') return 'assault';
     // ⚡ v13.257 (п.7): ВЫБОР ДОКТРИНЫ ПО СЧЁТУ, А НЕ ПЕРВЫМ СОВПАВШИМ УСЛОВИЕМ.
     //    Что было: цепочка if-ов, где порядок веток и был скрытой
@@ -751,9 +793,9 @@
     //    превосходство, наличие боеприпасов), а варианты сравниваются
     //    по счёту. Жёсткие охранники выше (окружение, выход из боя, разведка с отходом)
     //    остаются охранниками: это выживание, а не замысел.
-    const attackersNear = ((appData && appData.map && appData.map.enemySquads) || []).filter(other => other !== squad && alive(other))
+    const attackersNear = (tacticalEngineEnemySquads()).filter(other => other !== squad && alive(other))
       .some(other => { const pos = position(other, 'enemy'); return pos && enemy.some(x => hexGridDistance(pos.col, pos.row, x.pos.col, x.pos.row) <= 2); });
-    const visibleTargets = (appData.squads || []).some(targetVisible);
+    const visibleTargets = tacticalEnginePlayerSquads().some(targetVisible);
     const round = typeof tacticalRoundNumber === 'function' ? Number(tacticalRoundNumber())
       : (typeof currentTurn !== 'undefined' ? Number(currentTurn) || 1 : 1);
     // Маскировка — короткая пауза перед манёвром (до 2-го раунда), а не
@@ -1081,7 +1123,7 @@
     return candidates[0] || null;
   }
   function phasePlanApproachCells(target, radius, side) {
-    const map = appData && appData.map;
+    const map = appData && tacticalEngineMap();
     const targetPos = position(target, side);
     if (!map || !map.grid || !targetPos || typeof getHexNeighbors !== 'function') return [];
     const seen = new Set([targetPos.key]);
@@ -1094,14 +1136,14 @@
       frontier = nextFrontier;
     }
     const enemy = (map.enemySquads || []).map(s => ({ squad: s, pos: position(s, 'enemy') })).filter(x => alive(x.squad) && x.pos);
-    const players = (appData.squads || []).map(s => ({ squad: s, pos: position(s, 'player') })).filter(x => alive(x.squad) && x.pos);
+    const players = tacticalEnginePlayerSquads().map(s => ({ squad: s, pos: position(s, 'player') })).filter(x => alive(x.squad) && x.pos);
     return Array.from(seen).filter(key => key !== targetPos.key).filter(key => {
       const [col, row] = key.split(',').map(Number);
       return hexGridDistance(col, row, targetPos.col, targetPos.row) === radius;
     }).map(key => {
       const cell = map.grid[key] || {};
       const occupiedByEnemy = (cell.enemySquadIds || []).some(i => alive((map.enemySquads || [])[i]));
-      const occupiedByPlayer = (cell.squadIds || []).some(i => alive((appData.squads || [])[i]));
+      const occupiedByPlayer = (cell.squadIds || []).some(i => alive(tacticalEnginePlayerSquads()[i]));
       const [col, row] = key.split(',').map(Number);
       const defenders = players.filter(x => x.squad !== target && hexGridDistance(col, row, x.pos.col, x.pos.row) <= 2).length;
       const allies = enemy.filter(x => hexGridDistance(col, row, x.pos.col, x.pos.row) <= 1).length;
@@ -1112,13 +1154,13 @@
     }).filter(x => !x.blocked);
   }
   function buildPhasePlan(squads) {
-    const rawUnits = (squads || (appData && appData.map && appData.map.enemySquads) || []).map((squad, index) => ({ squad, index, pos: position(squad, 'enemy'), role: squadRole(squad) }));
+    const rawUnits = (squads || tacticalEngineEnemySquads()).map((squad, index) => ({ squad, index, pos: position(squad, 'enemy'), role: squadRole(squad) }));
     // ⚡ v13.257 (итерация 13): десант в машинах — тоже участники фазы.
     //    Гекса у них нет (едут в БТР), и раньше они выпадали из
     //    плана: высадившись, отряд не знал задачи и брал стойку по общему счёту
     //    — в осторожном режиме это значило отход сразу после высадки.
     //    Задача у них та же, что у машины-носителя (или перешибка пехоты).
-    const raw = squads || (appData && appData.map && appData.map.enemySquads) || [];
+    const raw = squads || tacticalEngineEnemySquads();
     const riderGoal = (squad) => {
       if (!squad || squad.hexPos || typeof tacticalBtrPassengerIndices !== 'function') return null;
       const host = raw.find(carrier => carrier && carrier.hexPos &&
@@ -1132,7 +1174,7 @@
       return goal ? { ...unit, pos: goal.pos, role: goal.role, rider: true } : unit;
     })
       .filter(x => alive(x.squad) && x.pos && !x.squad.retreatToHQ);
-    const targets = (appData && appData.squads || []).map((squad, index) => ({ squad, index, pos: position(squad, 'player') }))
+    const targets = tacticalEnginePlayerSquads().map((squad, index) => ({ squad, index, pos: position(squad, 'player') }))
       .filter(x => targetVisible(x.squad) && x.pos);
     const attacking = battleIsAttacker();
     const assignments = {};
@@ -1250,7 +1292,7 @@
         // Зоны определяем локально: тактика не должна зависеть от порядка
         // загрузки index.html и от глобальных помощников.
         const zones = [{ id: 'north' }, { id: 'east' }, { id: 'south' }, { id: 'west' }];
-        const mapSize = Number(appData.map && appData.map.mapSize) || 20;
+        const mapSize = Number(tacticalEngineMap() && tacticalEngineMap().mapSize) || 20;
         const edgeLimit = Math.max(1, mapSize - 1);
         const siegeZoneOf = (key) => {
           const [col, row] = String(key).split(',').map(Number);
@@ -1264,7 +1306,7 @@
           return vertical ? (row < edgeLimit / 2 ? 'north' : 'south') : (col < edgeLimit / 2 ? 'west' : 'east');
         };
         const zoneKeys = {};
-        Object.keys((appData.map && appData.map.grid) || {}).forEach(key => {
+        Object.keys((tacticalEngineMap() && tacticalEngineGrid()) || {}).forEach(key => {
           const zone = siegeZoneOf(key);
           if (!zone) return;
           (zoneKeys[zone] = zoneKeys[zone] || []).push(key);
@@ -1277,11 +1319,11 @@
           // Берём зоны, где уже стоит хотя бы один наш взвод (его выход) или
           // которые ещё никем не заняты. Уже перекрытая зона не в счёт.
           .filter(entry => !(entry.keys.every(key => {
-            const cell = (appData.map.grid[key] || {});
-            return (cell.enemySquadIds || []).some(i => alive((appData.map.enemySquads || [])[i]));
+            const cell = (tacticalEngineGrid()[key] || {});
+            return (cell.enemySquadIds || []).some(i => alive(tacticalEngineEnemySquads()[i]));
           })));
-        if (targetZones.length && appData.map.tacticalSiegeNoticeTurn !== currentTurn) {
-          appData.map.tacticalSiegeNoticeTurn = currentTurn;
+        if (targetZones.length && tacticalEngineMap().tacticalSiegeNoticeTurn !== currentTurn) {
+          tacticalEngineMap().tacticalSiegeNoticeTurn = currentTurn;
           try { log('🚧 Противник перекрывает зоны отхода: игрок затаился — его выходы занимают.'); } catch (e) {}
         }
         mobileToSiege.forEach((unit, position) => {
@@ -1290,10 +1332,10 @@
           const goal = entry.keys
             .map(key => {
               const [col, row] = key.split(',').map(Number);
-              const cell = appData.map.grid[key] || {};
+              const cell = tacticalEngineGrid()[key] || {};
               const cover = typeof getTacticalCoverMod === 'function' ? getTacticalCoverMod(cell.type) : 0;
-              const blocked = (cell.squadIds || []).some(i => alive((appData.squads || [])[i])) ||
-                (cell.enemySquadIds || []).some(i => alive((appData.map.enemySquads || [])[i]));
+              const blocked = (cell.squadIds || []).some(i => alive(tacticalEnginePlayerSquads()[i])) ||
+                (cell.enemySquadIds || []).some(i => alive(tacticalEngineEnemySquads()[i]));
               return { key, col, row, score: (blocked ? -20 : 0) + cover * 0.4 - hexGridDistance(unit.pos.col, unit.pos.row, col, row) * 0.3 };
             }).sort((a, b) => b.score - a.score)[0];
           if (!goal) return;
@@ -1362,9 +1404,9 @@
   }
   function ensurePhasePlan(squads) {
     const focusIndex = activePhasePlan && activePhasePlan.focusTargetIndex;
-    const focusTarget = Number.isInteger(focusIndex) ? (appData.squads || [])[focusIndex] : null;
+    const focusTarget = Number.isInteger(focusIndex) ? tacticalEnginePlayerSquads()[focusIndex] : null;
     const staleAssignment = activePhasePlan && Object.values(activePhasePlan.assignments || {}).some(assignment =>
-      Number.isInteger(assignment && assignment.targetIndex) && !targetVisible((appData.squads || [])[assignment.targetIndex]));
+      Number.isInteger(assignment && assignment.targetIndex) && !targetVisible(tacticalEnginePlayerSquads()[assignment.targetIndex]));
     if (!activePhasePlan || activePhasePlan.attacking !== battleIsAttacker() || staleAssignment ||
         (Number.isInteger(focusIndex) && (!focusTarget || !targetVisible(focusTarget)))) return buildPhasePlan(squads);
     return activePhasePlan;
@@ -1374,7 +1416,7 @@
         !mapActionCanUseCoordinatedBarrage(squad) || (typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(firstTarget))) return false;
     const firstPos = position(firstTarget, 'player');
     if (!firstPos) return false;
-    const second = (appData.squads || []).map((target, idx) => ({ target, idx, pos: position(target, 'player') }))
+    const second = tacticalEnginePlayerSquads().map((target, idx) => ({ target, idx, pos: position(target, 'player') }))
       .filter(x => x.target !== firstTarget && targetVisible(x.target) && !x.target.suppressed && !x.target.armor && !x.target.isVehicle &&
         !(typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(x.target)) && x.pos &&
         hexGridDistance(firstPos.col, firstPos.row, x.pos.col, x.pos.row) <= 1)
@@ -1406,13 +1448,13 @@
   //    (артобстрел бьёт плотно), а не запретом войти. Противник по-прежнему
   //    блокирует гекс: туда входят только через атаку вблизи.
   function aiAllyCountOnCell(key, selfIndex) {
-    const cell = appData.map.grid[key] || {};
-    return (cell.enemySquadIds || []).filter(i => i !== selfIndex && alive((appData.map.enemySquads || [])[i])).length;
+    const cell = tacticalEngineGrid()[key] || {};
+    return (cell.enemySquadIds || []).filter(i => i !== selfIndex && alive(tacticalEngineEnemySquads()[i])).length;
   }
   function aiCellOccupied(key, selfIndex) {
-    const cell = appData.map.grid[key] || {};
-    return (cell.squadIds || []).some(i => alive((appData.squads || [])[i])) ||
-      (cell.enemySquadIds || []).some(i => i !== selfIndex && alive((appData.map.enemySquads || [])[i]));
+    const cell = tacticalEngineGrid()[key] || {};
+    return (cell.squadIds || []).some(i => alive(tacticalEnginePlayerSquads()[i])) ||
+      (cell.enemySquadIds || []).some(i => i !== selfIndex && alive(tacticalEngineEnemySquads()[i]));
   }
   function aiCanStand(squad, key) {
     try {
@@ -1422,19 +1464,19 @@
   }
   function aiReservedGoals(selfIndex) {
     const reserved = new Set();
-    (appData.map.enemySquads || []).forEach((other, i) => {
+    tacticalEngineEnemySquads().forEach((other, i) => {
       if (i !== selfIndex && alive(other) && other.tacticalAIPositionGoal) reserved.add(other.tacticalAIPositionGoal);
     });
     return reserved;
   }
   // Лучшая оборонительная позиция в радиусе 6 гексов: окопы > здания > лес > камни/кусты, плюс высота.
   function aiDefensiveGoal(squad, selfIndex, start) {
-    const map = appData.map;
+    const map = tacticalEngineMap();
     const startCover = aiCoverScore(map.grid[start.key]);
     if (squad.tacticalAIPositionGoal === start.key) return null; // уже на месте
     if (startCover >= 6) return null; // окоп — лучше не бывает
     const reserved = aiReservedGoals(selfIndex);
-    const threats = (appData.squads || []).filter(targetVisible).map(t => position(t, 'player')).filter(Boolean);
+    const threats = tacticalEnginePlayerSquads().filter(targetVisible).map(t => position(t, 'player')).filter(Boolean);
     const keep = squad.tacticalAIPositionGoal && map.grid[squad.tacticalAIPositionGoal] && !reserved.has(squad.tacticalAIPositionGoal) &&
       !aiCellOccupied(squad.tacticalAIPositionGoal, selfIndex) ? squad.tacticalAIPositionGoal : null;
     const candidates = (keep ? [keep] : Object.keys(map.grid)).map(key => {
@@ -1456,7 +1498,7 @@
   // Куда наступает атакующий: к ближайшей видимой цели, иначе через центр карты
   // на противоположную сторону от исходного построения ИИ.
   function aiAdvanceObjective(visibleTargets, start) {
-    const map = appData.map;
+    const map = tacticalEngineMap();
     if (visibleTargets && visibleTargets.length) {
       const nearest = visibleTargets.map(x => ({ x, d: hexGridDistance(start.col, start.row, x.pos.col, x.pos.row) })).sort((a, b) => a.d - b.d)[0];
       return { key: nearest.x.pos.key, col: nearest.x.pos.col, row: nearest.x.pos.row };
@@ -1487,30 +1529,30 @@
     }
     const progress = startGoal - goalDist;
     if (progress < 1) return null;
-    const threats = (appData.squads || []).filter(targetVisible).map(t => position(t, 'player')).filter(Boolean);
+    const threats = tacticalEnginePlayerSquads().filter(targetVisible).map(t => position(t, 'player')).filter(Boolean);
     const nearThreat = threats.length ? Math.min(...threats.map(t => hexGridDistance(col, row, t.col, t.row))) : 99;
     if (mode === 'transport') {
       if (nearThreat < 2) return null;
-      const exposedToGuns = (appData.squads || []).filter(t => targetVisible(t) &&
+      const exposedToGuns = tacticalEnginePlayerSquads().filter(t => targetVisible(t) &&
         (weaponCrewEntries(t, ['at_gun', 'tank_gun']).length || t.armor)).map(t => position(t, 'player')).filter(Boolean)
         .filter(t => hexGridDistance(col, row, t.col, t.row) <= 4).length;
       return progress * 1.0 + cover * 0.35 - exposedToGuns * 0.8 - spent * 0.02;
     }
     if (mode === 'advance-support') {
       // огневая поддержка идёт за стрелками и останавливается на дистанции огня
-      const riflemen = (appData.map.enemySquads || []).filter((s, i) => i !== selfIndex && alive(s) && ['rifle', 'sapper', 'recon'].includes(squadRole(s)))
+      const riflemen = tacticalEngineEnemySquads().filter((s, i) => i !== selfIndex && alive(s) && ['rifle', 'sapper', 'recon'].includes(squadRole(s)))
         .map(s => position(s, 'enemy')).filter(Boolean);
       const lead = riflemen.length ? Math.min(...riflemen.map(p => hexGridDistance(p.col, p.row, goal.col, goal.row))) : 0;
       if (role === 'vehicle' ? goalDist < lead - 1 : goalDist < lead + 1) return null; // техника — вровень со стрелками, не в одиночку
       if (nearThreat < 3) return null;
     }
-    const allies = (appData.map.enemySquads || []).filter((s, i) => i !== selfIndex && alive(s)).map(s => position(s, 'enemy')).filter(Boolean);
+    const allies = tacticalEngineEnemySquads().filter((s, i) => i !== selfIndex && alive(s)).map(s => position(s, 'enemy')).filter(Boolean);
     const crowd = allies.filter(p => hexGridDistance(col, row, p.col, p.row) <= 0).length;
     // от укрытия к укрытию: укрытие ценится почти как гекс продвижения
     return progress * 1.0 + cover * 0.45 + height * 0.25 - crowd * 2 - spent * 0.04 - (nearThreat <= 1 ? 1.5 : 0);
   }
   function movementPlan(squad, shooterIndex, forced) {
-    const map = appData && appData.map;
+    const map = appData && tacticalEngineMap();
     const start = position(squad, 'enemy');
     if (!map || !map.grid || !start || typeof getMovementCost !== 'function' || typeof getHexNeighbors !== 'function') return null;
     const ap = getTacticalSideAP(squad, 'enemy');
@@ -1523,7 +1565,7 @@
     const assignment = activePhasePlan && activePhasePlan.assignments[shooterIndex];
     let doctrine = ['fallback', 'breakthrough', 'delay'].includes(localDoctrine)
       ? localDoctrine : ((assignment && assignment.doctrine) || localDoctrine);
-    const allVisibleTargets = (appData.squads || []).map((target, idx) => ({ target, idx, pos: position(target, 'player') }))
+    const allVisibleTargets = tacticalEnginePlayerSquads().map((target, idx) => ({ target, idx, pos: position(target, 'player') }))
       .filter(x => targetVisible(x.target) && x.pos);
     const assignedTarget = assignment && Number.isInteger(assignment.targetIndex)
       ? allVisibleTargets.find(x => x.idx === assignment.targetIndex) : null;
@@ -1556,7 +1598,7 @@
       //    в строю), а связку бросает уже с рубежа.
       if (!planGoal) return null;
     }
-    const allThreats = (appData.squads || []).map(target => ({ target, pos: position(target, 'player') }))
+    const allThreats = tacticalEnginePlayerSquads().map(target => ({ target, pos: position(target, 'player') }))
       .filter(x => alive(x.target) && x.pos);
     // ⚡ v13.231: машина, к которой вплотную подошла пехота со связками гранат,
     //    отъезжает подальше (пехота за фазу проходит 2–3 гекса и бросает связку) (огонь она уже открыла — стрельба в фазе идёт до хода).
@@ -1595,7 +1637,7 @@
       //    но остаётся в списке. Противник по-прежнему делает гекс непригодным.
       const exitScores = exits.filter(key => {
         const cell = map.grid[key] || {};
-        return !(cell.squadIds || []).some(i => alive((appData.squads || [])[i]));
+        return !(cell.squadIds || []).some(i => alive(tacticalEnginePlayerSquads()[i]));
       }).map(key => {
         const [col, row] = key.split(',').map(Number);
         const clearance = allThreats.length ? Math.min(...allThreats.map(x => hexGridDistance(col, row, x.pos.col, x.pos.row))) : 99;
@@ -1650,7 +1692,7 @@
     const enemyIds = new Set();
     Object.keys(map.grid).forEach(key => (map.grid[key].enemySquadIds || []).forEach(i => { if (i !== shooterIndex && alive((map.enemySquads || [])[i])) enemyIds.add(key); }));
     const playerIds = new Set();
-    Object.keys(map.grid).forEach(key => (map.grid[key].squadIds || []).forEach(i => { if (alive((appData.squads || [])[i])) playerIds.add(key); }));
+    Object.keys(map.grid).forEach(key => (map.grid[key].squadIds || []).forEach(i => { if (alive(tacticalEnginePlayerSquads()[i])) playerIds.add(key); }));
     const best = new Map([[start.key, 0]]), previous = new Map(), queue = [{ key: start.key, cost: 0 }];
     while (queue.length) {
       queue.sort((a, b) => a.cost - b.cost);
@@ -1792,7 +1834,7 @@
   // Видимые орудия игрока (ПТО, танковые пушки, ДОТ) и их досягаемость.
   // ⚡ v13.232: досягаемость — дальность орудия, но не дальше 10 гексов (раньше 5).
   function visibleGunThreats() {
-    return (appData.squads || []).filter(target => alive(target) && targetVisible(target)).map(target => {
+    return tacticalEnginePlayerSquads().filter(target => alive(target) && targetVisible(target)).map(target => {
       const guns = weaponCrewEntries(target, ['at_gun', 'tank_gun']);
       const pos = position(target, 'player');
       if (!guns.length || !pos) return null;
@@ -1810,7 +1852,7 @@
   }
   // ⚡ v13.257: сдерживающий огонь не отходит, пока противник дальше 3 гексов.
   function threatenedEnoughForHarassHold(start) {
-    return (appData.squads || []).some(target => {
+    return tacticalEnginePlayerSquads().some(target => {
       if (!targetVisible(target)) return false;
       const pos = position(target, 'player');
       return pos && hexGridDistance(start.col, start.row, pos.col, pos.row) <= 2;
@@ -1822,7 +1864,7 @@
   //    что у игрока: 3 гранаты, 1 ОД, ветер).
   function deployAssaultSmoke(squad, index) {
     const pos = position(squad, 'enemy');
-    const map = appData && appData.map;
+    const map = appData && tacticalEngineMap();
     const turn = typeof currentTurn !== 'undefined' ? Number(currentTurn) || 1 : 1;
     if (!pos || !map || squad.armor || (Number(squad.smokeGrenades) || 0) < 3 ||
         squad.tacticalAIAssaultSmokeTurn === turn ||
@@ -1831,7 +1873,7 @@
     const cell = map.grid[pos.key] || {};
     const cover = typeof getTacticalCoverMod === 'function' ? getTacticalCoverMod(cell.type) : 0;
     if (cover >= 3) return false;                       // в лесу/окопах дым не нужен
-    const shooters = (appData.squads || []).filter(target => {
+    const shooters = tacticalEnginePlayerSquads().filter(target => {
       if (!targetVisible(target)) return false;
       const targetPos = position(target, 'player');
       if (!targetPos) return false;
@@ -1857,12 +1899,12 @@
   }
   function deployDefensiveSmoke(squad, index) {
     const pos = position(squad, 'enemy');
-    const map = appData && appData.map;
+    const map = appData && tacticalEngineMap();
     const turn = typeof currentTurn !== 'undefined' ? Number(currentTurn) || 1 : 1;
     if (!pos || !map || squad.armor || (Number(squad.smokeGrenades) || 0) < 3 || squad.tacticalAISmokeTurn === turn ||
         typeof tacticalCreateSmokeCloud !== 'function' || typeof tacticalSmokeWindDestination !== 'function' ||
         typeof rollD12 !== 'function' || getTacticalSideAP(squad, 'enemy') < 3) return false;
-    const danger = (appData.squads || []).some(target => {
+    const danger = tacticalEnginePlayerSquads().some(target => {
       if (!targetVisible(target)) return false;
       const targetPos = position(target, 'player');
       return targetPos && hexGridDistance(pos.col, pos.row, targetPos.col, targetPos.row) <= 3;
@@ -1885,7 +1927,7 @@
   }
   function moveSquad(squad, shooterIndex, plan) {
     if (!plan || !plan.path.length) return false;
-    const map = appData.map;
+    const map = tacticalEngineMap();
     const field = 'enemySquadIds';
     const context = { side: 'enemy', ai: true, squad, index: shooterIndex };
     let moved = 0;
@@ -1893,7 +1935,7 @@
       const from = position(squad, 'enemy');
       if (!from || !getHexNeighbors(from.key).includes(next)) break;
       const cell = map.grid[next];
-      if (!cell || ((cell.squadIds || []).some(i => alive((appData.squads || [])[i])) && !canEnterMeleeHex(next)) ||
+      if (!cell || ((cell.squadIds || []).some(i => alive(tacticalEnginePlayerSquads()[i])) && !canEnterMeleeHex(next)) ||
           (cell.enemySquadIds || []).some(i => i !== shooterIndex && alive((map.enemySquads || [])[i]))) break;
       if (disembarkBtrPassengerWhenUseful(squad)) break;
       const cost = getMovementCost(squad, from.key, next, false, getTacticalSideAP(squad, 'enemy'));
@@ -1959,13 +2001,13 @@
     if (!tacticalAdrenalineAvailable(squad) || tacticalIsMeleeEngaged(squad)) return false;
     const origin=position(squad,'enemy'), ap=getTacticalSideAP(squad,'enemy');
     if (!origin || !tacticalActionAllowed(squad,'move',true,{side:'enemy',ai:true,squad,index})) return false;
-    const threats=(appData.squads || []).filter(targetVisible).map(s=>({s,pos:position(s,'player')})).filter(x=>x.pos);
+    const threats=tacticalEnginePlayerSquads().filter(targetVisible).map(s=>({s,pos:position(s,'player')})).filter(x=>x.pos);
     if (!threats.length) return false;
     const nearest=pos=>Math.min(...threats.map(x=>hexGridDistance(pos.col,pos.row,x.pos.col,x.pos.row)));
     const before=nearest(origin), fallback=chooseDoctrine(squad)==='fallback';
     const choices=getHexNeighbors(origin.key).filter(key=>{
-      const cell=appData.map.grid[key];
-      if (!cell || (cell.enemySquadIds || []).some(i=>i!==index && alive(appData.map.enemySquads[i])) || (cell.squadIds || []).some(i=>alive(appData.squads[i]))) return false;
+      const cell=tacticalEngineGrid()[key];
+      if (!cell || (cell.enemySquadIds || []).some(i=>i!==index && alive(tacticalEngineMap().enemySquads[i])) || (cell.squadIds || []).some(i=>alive(tacticalEnginePlayerSquads()[i]))) return false;
       const cost=getMovementCost(squad,origin.key,key,false,ap);
       return Number.isFinite(cost) && cost>ap;
     }).map(key=>{const [col,row]=key.split(',').map(Number);return {key,distance:nearest({col,row})};})
@@ -1979,7 +2021,7 @@
     const squadPos = position(squad, 'enemy');
     if (!alive(squad) || squad.hidden || !squadPos) return;
     disembarkBtrPassengerWhenUseful(squad);
-    ensurePhasePlan(appData.map.enemySquads || []);
+    ensurePhasePlan(tacticalEngineEnemySquads());
     // ⚡ v13.257 (п.4): с этого места и до конца хода отряда действует ОДНА
     //    доктрина — та, что выбрана в начале хода, а не пересчитанная после
     //    расхода ОД и БК (см. chooseDoctrine).
@@ -1999,11 +2041,11 @@
       if (benefit>=2 && getTacticalSideAP(squad,'enemy')>=4 && tacticalUseIPPSquad(squad,cardContext)) stats.heals=(stats.heals||0)+1;
     }
     if (typeof tacticalGeenDuibreedStatus==='function' && tacticalGeenDuibreedStatus(squad).ok &&
-        (appData.map.enemySquads || []).some(ally=>alive(ally) && !ally.hidden && Number(ally.currentMorale)<80)) {
+        tacticalEngineEnemySquads().some(ally=>alive(ally) && !ally.hidden && Number(ally.currentMorale)<80)) {
       if (tacticalGeenDuibreedUse(squad,cardContext)) stats.morale=(stats.morale||0)+1;
     }
     if (chooseDoctrine(squad) === 'breakthrough' && typeof tacticalMapEdgeHexKeys === 'function' &&
-        tacticalMapEdgeHexKeys(appData.map).includes(squadPos.key)) {
+        tacticalMapEdgeHexKeys(tacticalEngineMap()).includes(squadPos.key)) {
       const exited = typeof tacticalRetreatUnit === 'function'
         ? !!tacticalRetreatUnit(squad, 'enemy', index, 'breakthrough') : false;
       if (exited) {
@@ -2016,7 +2058,11 @@
     //    остались) — наведение для разведки: зона наведения расширяется
     //    (tacticalRevealVehicleAimZone), башня +1, вместо бесполезной пальбы.
     const reconGun = squad.armor && weaponCrewEntries(squad, ['at_gun', 'tank_gun']).length > 0;
-    if (reconGun && Number(squad.ammoOrdnance || 0) <= 0 && Number(squad.ammoSmall || 0) > 0) {
+    // ⚡ v13.267 (доктрина): броня без пехоты слепа — наводимся не только когда
+    //    кончились снаряды, но и когда противник вообще не виден: зона наведения
+    //    расширяет обзор (tacticalRevealVehicleAimZone) и «засекает» юниты.
+    const blindArmor = squad.armor && !tacticalEnginePlayerSquads().some(t => alive(t) && targetVisible(t));
+    if (reconGun && ((Number(squad.ammoOrdnance || 0) <= 0 && Number(squad.ammoSmall || 0) > 0) || blindArmor)) {
       if (aiVehicleAimRecon(squad, index)) stats.recon = (stats.recon || 0) + 1;
     }
     if (typeof tacticalAISupplyAction==='function' && tacticalAISupplyAction(squad,index)) stats.supply++;
@@ -2072,7 +2118,26 @@
           const targetPos = shot.target ? position(shot.target, 'player') : null;
           const dist = from && targetPos ? hexGridDistance(from.col, from.row, targetPos.col, targetPos.row) : 0;
           if (squad.armor && dist >= 4) {
-            if (distantArmorShots >= 1) break; // уже выстрелил издали — хватит, идём сближаться
+            // ⚡ v13.267 (доктрина бронетехники ИИ):
+            //    • у противника не замечено ПТО/брони/гранат — держим дистанцию
+            //      и обстреливаем пехоту издали, НЕ подпуская её на дистанцию
+            //      броска гранат и кумулятивных ракет;
+            //    • есть бронетехника — сближаемся ТОЛЬКО если пробития не хватает,
+            //      иначе маневрируем/занимаем укрытие, оставаясь на дистанции;
+            //    • замечено ПТО — при снарядах бьём расчёт издали (вариант 1),
+            //      без снарядов — штурмуем орудие (вариант 2).
+            const threat = aiVisibleEnemyThreat(squad);
+            let maxDistant = 3;
+            if (threat.armor && !aiArmorPenetrationEnough(squad, shot.target, dist)) maxDistant = 1;
+            else if (threat.atGuns) {
+              // Вблизи орудие быстрее и надёжнее раздавить, чем обстреливать его
+              // на дистанции с переменным успехом — иногда идём на штурм, даже
+              // когда снаряды есть (дистанция до ПТО невелика).
+              const closeGun = Number.isFinite(threat.atGunDist) && threat.atGunDist <= 2;
+              const stormChance = closeGun ? 0.35 : 0;
+              if (Number(squad.ammoOrdnance || 0) <= 0 || (closeGun && Math.random() < stormChance)) maxDistant = 1;
+            }
+            if (distantArmorShots >= maxDistant) break; // хватит — манёвр/сближение
             distantArmorShots++;
           } else if (getTacticalSideAP(squad,'enemy') - shotCost < step) break;
         }
@@ -2112,8 +2177,8 @@
         //    следующий шаг планируется как отход, а не как продолжение атаки.
         if (movedNow && plan.probe) {
           squad.tacticalAIProbeDoneTurn = Number(currentTurn) || 1;
-          const revealed = (appData.squads || []).some(target => targetVisible(target)) ||
-            (appData.map.enemySquads || []).some(other => other && other !== squad && other.detected === true);
+          const revealed = tacticalEnginePlayerSquads().some(target => targetVisible(target)) ||
+            tacticalEngineEnemySquads().some(other => other && other !== squad && other.detected === true);
           if (revealed) {
             squad.tacticalAIProbeRevealed = true;
             stats.recon = (stats.recon || 0) + 1;
@@ -2156,7 +2221,7 @@
     const aim = squad.vehicleAim;
     if (aim && aim.fromKey === own.key && typeof tacticalAimZoneKeys === 'function') {
       const night = typeof isNightTime === 'function' && isNightTime();
-      if (tacticalAimZoneKeys(squad, own.key, night, appData.map.grid, typeof TACTICAL_MAP_SIZE === 'number' ? TACTICAL_MAP_SIZE : 20).includes(target.key)) return false;
+      if (tacticalAimZoneKeys(squad, own.key, night, tacticalEngineGrid(), typeof TACTICAL_MAP_SIZE === 'number' ? TACTICAL_MAP_SIZE : 20).includes(target.key)) return false;
     }
     const context = { side: 'enemy', ai: true, squad, index };
     if (!tacticalActionAllowed(squad, 'utility', true, context)) return false;
@@ -2174,7 +2239,7 @@
     if (!own) return false;
     // Цель наведения: ближайший видимый противник, иначе ближайший свежий контакт.
     let hexKey = null;
-    const visible = (appData.squads || []).filter(alive).map(t => ({ t, pos: position(t, 'player') })).filter(x => x.pos);
+    const visible = tacticalEnginePlayerSquads().filter(alive).map(t => ({ t, pos: position(t, 'player') })).filter(x => x.pos);
     if (visible.length) {
       visible.sort((a, b) => hexGridDistance(own.col, own.row, a.pos.col, a.pos.row) - hexGridDistance(own.col, own.row, b.pos.col, b.pos.row));
       hexKey = visible[0].pos.key;
@@ -2185,13 +2250,21 @@
         hexKey = records[0].key;
       }
     }
+    if (!hexKey) {
+      // ⚡ v13.267 (доктрина): совсем слепая машина наводится вперёд — к рубежу
+      //    фазы, чтобы зоной наведения прочесать туман войны и засечь противника.
+      const goalKey = activePhasePlan && activePhasePlan.assignments &&
+        activePhasePlan.assignments[index] && activePhasePlan.assignments[index].goalKey;
+      const grid = typeof tacticalEngineGrid === 'function' ? tacticalEngineGrid() : null;
+      if (goalKey && goalKey !== own.key && (!grid || grid[goalKey])) hexKey = goalKey;
+    }
     if (!hexKey) return false;
     // Наведение уже стоит на этом гексе — не тратим ОД повторно.
     const aim = squad.vehicleAim;
     if (aim && aim.fromKey === own.key && aim.hexKey === String(hexKey)) return false;
     if (aim && aim.fromKey === own.key && typeof tacticalAimZoneKeys === 'function') {
       const night = typeof isNightTime === 'function' && isNightTime();
-      const zone = tacticalAimZoneKeys(squad, own.key, night, appData.map.grid, typeof TACTICAL_MAP_SIZE === 'number' ? TACTICAL_MAP_SIZE : 20);
+      const zone = tacticalAimZoneKeys(squad, own.key, night, tacticalEngineGrid(), typeof TACTICAL_MAP_SIZE === 'number' ? TACTICAL_MAP_SIZE : 20);
       if (zone.includes(hexKey)) return false; // цель уже в зоне наведения — разведка состоялась
     }
     const context = { side: 'enemy', ai: true, squad, index };
@@ -2210,7 +2283,7 @@
     if (!pos) return false;
     const cost = typeof getActionCost === 'function' ? getActionCost(squad, 'turn') : 2;
     if (getTacticalSideAP(squad, 'enemy') < cost) return false;
-    const threat = (appData.squads || []).map(t => ({ t, pos: targetVisible(t) && position(t, 'player') }))
+    const threat = tacticalEnginePlayerSquads().map(t => ({ t, pos: targetVisible(t) && position(t, 'player') }))
       .filter(x => x.pos && weaponCrewEntries(x.t, ['at_gun', 'tank_gun']).length)
       .map(x => ({ ...x, d: hexGridDistance(pos.col, pos.row, x.pos.col, x.pos.row) }))
       .filter(x => x.d >= 1 && x.d <= 10).sort((a, b) => a.d - b.d)[0];
@@ -2230,18 +2303,18 @@
     if (!appData || !appData.enemyFlareAvailable || Number(appData.enemyFlareTurn) !== (Number(currentTurn) || 1) ||
         typeof enemyFlare !== 'function') return false;
     const night = (typeof isNightTime==='function' && isNightTime()) || (appData.modifiers || []).some(m => m && m.active && /ночь/i.test(String(m.name || '')));
-    const hasHeadquarters = ((appData.map && appData.map.enemySquads) || []).some(s => alive(s) && squadRole(s) === 'headquarters');
+    const hasHeadquarters = (tacticalEngineEnemySquads()).some(s => alive(s) && squadRole(s) === 'headquarters');
     if (!night || !hasHeadquarters) return false;
-    const stealthImportant = ((appData.map && appData.map.enemySquads) || []).some(s => alive(s) && (s.hidden || s.camouflaged));
+    const stealthImportant = (tacticalEngineEnemySquads()).some(s => alive(s) && (s.hidden || s.camouflaged));
     if (stealthImportant) return false;
-    const enemyPositions = ((appData.map && appData.map.enemySquads) || []).filter(alive).map(s => position(s, 'enemy')).filter(Boolean);
-    const evidence=(appData.map.tacticalNoiseMarkers || []).some(m=>m && m.viewerSide==='enemy' && Number(m.expiresTurn)>=Number(currentTurn));
-    const searchNeeded=!(appData.squads || []).some(targetVisible) && enemyPositions.length>0;
+    const enemyPositions = (tacticalEngineEnemySquads()).filter(alive).map(s => position(s, 'enemy')).filter(Boolean);
+    const evidence=(tacticalEngineMap().tacticalNoiseMarkers || []).some(m=>m && m.viewerSide==='enemy' && Number(m.expiresTurn)>=Number(currentTurn));
+    const searchNeeded=!tacticalEnginePlayerSquads().some(targetVisible) && enemyPositions.length>0;
     if (!evidence && !searchNeeded) return false;
     try { enemyFlare(); return true; } catch (e) { return false; }
   }
   function runEnemyPhase() {
-    if (!appData || !appData.map || !appData.map.grid || (appData.campaign && appData.campaign.online) ||
+    if (!appData || !tacticalEngineMap() || !tacticalEngineGrid() || (appData.campaign && appData.campaign.online) ||
         getTacticalActiveSide() !== 'enemy') return { skipped: true };
     if (appData.currentBattleId && typeof placementPendingReason === 'function' && placementPendingReason()) {
       log('📍 Тактический ИИ ждёт завершения расстановки.');
@@ -2257,7 +2330,7 @@
     } catch (e) { console.warn('Tactical AI contacts:', e && e.message); }
     if (considerEnemyFlare()) stats.flares++;
     if (typeof syncLiveMapSupplyPoints==='function') syncLiveMapSupplyPoints();
-    const squads = (appData.map.enemySquads || []).slice();
+    const squads = tacticalEngineEnemySquads().slice();
     // ⚡ v13.231: ДОТ ночью пускает свою осветительную ракету (до бинокля — свет помогает обзору).
     if (!stats.flares) squads.some((s,i)=>alive(s) && typeof tacticalDotAIFlare==='function' && tacticalDotAIFlare(s,i) && ++stats.flares);
     // Reconnaissance benefits the whole side, even rifle squads processed before HQ.
@@ -2266,8 +2339,8 @@
     try {
       const mode = tacticalBattleMode();
       const battleId = appData.currentBattleId || 'single';
-      if (mode !== 'normal' && appData.map && appData.map.tacticalDoctrineModeNotice !== battleId) {
-        appData.map.tacticalDoctrineModeNotice = battleId;
+      if (mode !== 'normal' && tacticalEngineMap() && tacticalEngineMap().tacticalDoctrineModeNotice !== battleId) {
+        tacticalEngineMap().tacticalDoctrineModeNotice = battleId;
         log(mode === 'decisive'
           ? '🎯 Противник атакует решительно: давление без пауз и разведки боем.'
           : '🎯 Противник атакует осторожно: держит дистанцию и отходит при угрозе.');
@@ -2294,7 +2367,7 @@
     return stats;
   }
   function scheduleEnemyPhase() {
-    if (phaseRunning || !appData || !appData.map || (appData.campaign && appData.campaign.online) ||
+    if (phaseRunning || !appData || !tacticalEngineMap() || (appData.campaign && appData.campaign.online) ||
         getTacticalActiveSide() !== 'enemy') return false;
     phaseRunning = true;
     const token = ++phaseToken;
@@ -2302,7 +2375,7 @@
     const turn = Number(currentTurn) || 1;
     setTimeout(() => {
       if (token !== phaseToken) return;
-      if (!appData || !appData.map || appData.currentBattleId !== battleId ||
+      if (!appData || !tacticalEngineMap() || appData.currentBattleId !== battleId ||
           getTacticalActiveSide() !== 'enemy' || Number(currentTurn) !== turn ||
           (appData.campaign && appData.campaign.online)) {
         phaseRunning = false;
@@ -2310,7 +2383,7 @@
       }
       runEnemyPhase();
       phaseRunning = false;
-      if (appData && appData.map && getTacticalActiveSide() === 'enemy' &&
+      if (appData && tacticalEngineMap() && getTacticalActiveSide() === 'enemy' &&
           !(getTacticalBattleRecord() || {}).pausedForOrders) {
         nextTurn();
       }

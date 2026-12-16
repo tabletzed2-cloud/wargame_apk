@@ -21,7 +21,7 @@ function test(name, fn) {
   catch (e) { failed.push(name + ': ' + e.message); console.log('✗', name, e.message); }
 }
 
-const TACTICAL_AI = fs.readFileSync(path.join(ROOT, 'js', 'tactical_ai.js'), 'utf8');
+const TACTICAL_AI = fs.readFileSync(path.join(ROOT, 'js', 'tactical_engine.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT, 'js', 'tactical_ai.js'), 'utf8');
 const TACTICAL_RULES = fs.readFileSync(path.join(ROOT, 'js', 'tactical_rules.js'), 'utf8');
 const PLAYTEST_RULES = fs.readFileSync(path.join(ROOT, 'js', 'playtest_rules.js'), 'utf8');
 

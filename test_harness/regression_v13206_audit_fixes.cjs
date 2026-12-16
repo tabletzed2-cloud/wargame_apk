@@ -57,7 +57,7 @@ assert(HTML.includes("/tacticalRegroupSquadAtHQ/.test(handler) ? 'regroup'"));
  const c=context({getFactionCrewWeapons:()=>[{name:'gun',type:'at_gun',effectiveRange:8}],
   mapActionHasSniper:()=>false,mapActionAvailableTargetsForSide:(_i,id)=>id==='ordnance'?[{squad:c.target,idx:0,evaluation:{ok:true,dist:3}}]:[],
   tacticalSquadsDistance:()=>3,getWeaponShotCount:()=>0,getWeaponMaxShots:()=>1,getTacticalCrewWeaponRange:()=>8});
- c.run(source('js/tactical_rules.js'));c.run(source('js/tactical_ai.js'));
+ c.run(source('js/tactical_rules.js'));c.run(source('js/tactical_engine.js') + '\n' + source('js/tactical_ai.js'));
  c.target={name:'target',detected:true,hidden:false,fighters:[{hp:3}]};
  c.s={name:'gun',faction:'A.I.R.F.',ammoSmall:0,ammoOrdnance:3,grenades:0,fighters:[{hp:3,isAway:true},{hp:0}],crewInstances:[{weaponName:'gun',active:true,deployed:true,fighterIndices:[0,1]}]};
  c.appData.squads=[c.target];c.appData.map.enemySquads=[c.s];

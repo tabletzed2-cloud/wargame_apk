@@ -11,7 +11,7 @@ const vm = require('node:vm');
 const {HTML, ROOT, sliceFunction} = require('./extract');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const ACTIONS = read('js/map_actions.js');
-const AI = read('js/tactical_ai.js');
+const AI = read('js/tactical_engine.js') + '\n' + read('js/tactical_ai.js');
 let passed = 0;
 function ok(name, fn) { fn(); passed++; console.log('PASS', name); }
 

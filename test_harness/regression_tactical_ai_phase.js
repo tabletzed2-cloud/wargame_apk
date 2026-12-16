@@ -49,7 +49,7 @@ const context = {
 };
 vm.createContext(context);
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/tactical_rules.js'), 'utf8'), context);
-vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'tactical_ai.js'), 'utf8'), context);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'tactical_engine.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '..', 'js', 'tactical_ai.js'), 'utf8'), context);
 
 const stats = vm.runInContext('tacticalEnemyAI.runPhase()', context);
 assert.equal(stats.attacks, 2, 'AI uses available AP for two legal shared attacks');

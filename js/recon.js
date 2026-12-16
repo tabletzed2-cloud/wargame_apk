@@ -542,9 +542,13 @@ function observeInRange(observer, mission, range, opts) {
         const detected = rolls.filter(r => r.total !== null && r.total !== undefined && r.total >= RECON_DETECT_THRESHOLD).length;
         const noisy = rolls.filter(r => r.total !== null && r.total !== undefined &&
             r.total >= RECON_NOISE_THRESHOLD && r.total < RECON_DETECT_THRESHOLD).length;
-        if (typeof log === 'function') {
-            log(`👁️ Наблюдение (${limit} гекс.): проверено ${rolls.length} целей — обнаружено ${detected}, шум ${noisy}.`);
-        }
+        // ⚡ v13.267 (замечание ◐): результат наблюдения показываем не только в
+        //    журнале, но и на карте — с гексами обнаруженных целей.
+        const foundHexes = found.map(e => `(${e.col},${e.row})`).join(' ');
+        const summary = `👁️ Наблюдение с (${observerHex.col},${observerHex.row}): проверено ${rolls.length} — обнаружено ${detected}` +
+            (foundHexes ? ` [${foundHexes}]` : '') + `, шум ${noisy}.`;
+        if (typeof log === 'function') log(summary);
+        if (typeof setMapMessage === 'function') { try { setMapMessage(summary, '#f1c40f'); } catch (e) {} }
     }
     // «Шум» — обезличенные маркеры в гексе цели и соседних
     noise.forEach(enemy => {
@@ -639,6 +643,10 @@ function reportFindings(mission, enemies, opts) {
             const hex = (mission && mission.currentHex) ? `(${mission.currentHex.col},${mission.currentHex.row})`
                 : 'позиции';
             log(`📡 [${label}]: на ${hex} обнаружено ${enemies.length} отр. Доклад в этом же ходу — враг раскрыт до конца следующего хода.`);
+            // ⚡ v13.267 (замечание ◐): доклад и на карте, а не только в журнале.
+            if (typeof setMapMessage === 'function') {
+                try { setMapMessage(`📡 [${label}]: ${hex} — обнаружено ${enemies.length} отр.`, '#2ecc71'); } catch (e) {}
+            }
         }
     } else {
         enemies.forEach(enemy => scheduleReveal(enemy, turn + delay));
@@ -646,6 +654,9 @@ function reportFindings(mission, enemies, opts) {
             const hex = (mission && mission.currentHex) ? `(${mission.currentHex.col},${mission.currentHex.row})`
                 : 'позиции';
             log(`📡 [${label}]: на ${hex} обнаружено ${enemies.length} отр. Доклад через ${delay} ход(ов).`);
+            if (typeof setMapMessage === 'function') {
+                try { setMapMessage(`📡 [${label}]: ${hex} — обнаружено ${enemies.length} отр. через ${delay} ход.`, '#2ecc71'); } catch (e) {}
+            }
         }
     }
     if (mission) {

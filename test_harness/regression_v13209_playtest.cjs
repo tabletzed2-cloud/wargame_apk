@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { HTML, sliceFunction, ROOT } = require('./extract.js');
+const { HTML, SRC, sliceFunction, ROOT } = require('./extract.js');
 
 const OPERATIONAL_AI = fs.readFileSync(ROOT + '/js/operational_ai.js', 'utf8');
 
@@ -96,11 +96,11 @@ const ok = (cond, label) => { assert.ok(cond, label); passed++; console.log(`✓
   const byMembership = ctx.run(`tacticalApproxEnemyStrength()`);
   ok(byMembership.known === true && byMembership.exact === 4 && byMembership.approx === 5,
     'п.9: отряды без opUnitName привязываются к обнаруженному подразделению по имени отряда');
-  const idxTitle = HTML.indexOf('superiorityBtn.title');
-  const idxMsg = HTML.indexOf('const message = `У всех оставшихся');
+  const idxTitle = SRC.indexOf('superiorityBtn.title');
+  const idxMsg = SRC.indexOf('const message = `У всех оставшихся');
   ok(idxTitle > 0 && idxMsg > 0 &&
-     HTML.slice(idxTitle, idxTitle + 300).includes('tacticalEnemyStrengthHint()') &&
-     HTML.slice(idxMsg, idxMsg + 400).includes('tacticalEnemyStrengthHint()'),
+     SRC.slice(idxTitle, idxTitle + 300).includes('tacticalEnemyStrengthHint()') &&
+     SRC.slice(idxMsg, idxMsg + 400).includes('tacticalEnemyStrengthHint()'),
     'п.9: подсказка кнопки капитуляции и confirm используют приблизительную оценку');
 }
 
@@ -130,7 +130,7 @@ const ok = (cond, label) => { assert.ok(cond, label); passed++; console.log(`✓
 
 // ───────────── п.6: ИИ охраняет ПТО/миномёты и ДОТы ─────────────
 {
-  const TAI = fs.readFileSync(ROOT + '/js/tactical_ai.js', 'utf8');
+  const TAI = fs.readFileSync(ROOT + '/js/tactical_engine.js', 'utf8') + '\n' + fs.readFileSync(ROOT + '/js/tactical_ai.js', 'utf8');
   const N = 8;
   const aiUnit = (name, coords, extra = {}) => ({ name, hexPos: coords, detected: true, tacticalAP: 2,
     fighters: [{ hp: 1 }, { hp: 1 }, { hp: 1 }, { hp: 1 }], ...extra });

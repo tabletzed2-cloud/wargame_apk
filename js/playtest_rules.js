@@ -296,9 +296,79 @@ function tacticalResolveMeleePair(a,b) {
     return true;
 }
 
+// ⚡ v13.267 (доктрина, п.6): пехота у своих позиций бросает гранаты/бутылки КС
+//    в проезжающую мимо бронетехнику — кататься через оборону безнаказанно нельзя.
+//    Срабатывает при движении броны: на гексе отряда или на соседнем гексе.
+//    • бутылки КС (effects.molotov) —90 %, расход1 из grenades;
+//    • связка гранат —70 %, нужно ≥7 шт, расход7;
+//    • подавленный (suppressed) или сломленный духом (<45 %) отряд не бросает;
+//    • расчёты (пехота на броне/в машине) не бросают.
+function tacticalVehiclePassGrenadeCheck(vehicle) {
+    try {
+        if (!vehicle || !(vehicle.armor || vehicle.isVehicle)) return false;
+        if (vehicle.isDestroyed || vehicle.isRetreated || vehicle.isSurrendered) return false;
+        const map = appData && appData.map;
+        if (!map || !map.grid || typeof getBattleSquadHex !== 'function' || typeof hexGridDistance !== 'function') return false;
+        const enemySide = (map.enemySquads || []).includes(vehicle);
+        const ownList = enemySide ? (map.enemySquads || []) : (appData.squads || []);
+        const foeList = enemySide ? (appData.squads || []) : (map.enemySquads || []);
+        const vIdx = ownList.indexOf(vehicle);
+        if (vIdx < 0) return false;
+        const vHex = getBattleSquadHex(map.grid, vIdx, enemySide);
+        if (!vHex) return false;
+        let hit = null;
+        foeList.forEach((inf, i) => {
+            if (hit) return;
+            if (!inf || inf.isDestroyed || inf.isRetreated || inf.isSurrendered) return;
+            if (inf.armor || inf.isVehicle) return; // расчёты пулемётов/миномётов/орудий не бросают
+            if (!(inf.fighters || []).some(f => f && f.hp > 0 && !f.isAway)) return;
+            if (inf.suppressed) return; // подавлен — тихо
+            const morale = typeof squadMoraleRatio === 'function' ? squadMoraleRatio(inf)
+                : (Number.isFinite(Number(inf.currentMorale)) ? Number(inf.currentMorale) / 100 : 1);
+            if (!(morale >= 0.45)) return; // дух сломлен — не бросает
+            const iHex = getBattleSquadHex(map.grid, i, !enemySide);
+            if (!iHex) return;
+            if (hexGridDistance(vHex.col, vHex.row, iHex.col, iHex.row) > 1) return; // свой или соседний гекс
+            const grenades = Number(inf.grenades || 0);
+            const hasBottle = !!(inf.effects && inf.effects.molotov) && grenades > 0;
+            if (hasBottle) {
+                if (Math.random() < 0.9) hit = { inf, kind: 'molotov', cost: 1 };
+            } else if (grenades >= 7) {
+                if (Math.random() < 0.7) hit = { inf, kind: 'grenades', cost: 7 };
+            }
+        });
+        if (!hit) return false;
+        // Расход: бутылка или связка из7 гранат; не хватает — не бросили.
+        const left = Number(hit.inf.grenades || 0);
+        if (left < hit.cost) return false;
+        hit.inf.grenades = left - hit.cost;
+        const res = { notes: [] };
+        const source = hit.kind === 'molotov' ? 'molotov' : 'grenades';
+        const openTop = typeof armorIsOpenTop === 'function' && armorIsOpenTop(vehicle);
+        if (typeof mapActionOpenTopStrike === 'function') mapActionOpenTopStrike(vehicle, source, 1, res);
+        else if (openTop && typeof armorOpenTopCabinStrike === 'function') armorOpenTopCabinStrike(vehicle, source, 1, res);
+        // Закрытая машина: связка рвётся об броню — шанс повредить ходовую.
+        if (!openTop && hit.kind === 'grenades' && !vehicle.isImmobilized && Math.random() < 0.25) {
+            vehicle.isImmobilized = true;
+            try { log(`🛞 «${vehicle.name}»: связка гранат повредила ходовую — машина обездвижена.`); } catch (e) {}
+        }
+        try {
+            log(hit.kind === 'molotov'
+                ? `🍾 «${hit.inf.name || 'Пехота'}»: бутылка КС прилетела в проезжающую «${vehicle.name}»!`
+                : `💣 «${hit.inf.name || 'Пехота'}»: связка гранат прилетела в проезжающую «${vehicle.name}»!`);
+            if (res.notes && res.notes.length) log(`   ${res.notes.join('; ')}`);
+        } catch (e) {}
+        return true;
+    } catch (e) { return false; }
+}
+
 // A movement event is local intelligence: only this observer and opposing
 // infantry within two actual hexes may participate. Never rescan distant units.
 function tacticalMovementContactChecks(observer) {
+    // ⚡ v13.267 (доктрина, п.6): проезд бронетехники мимо пехоты — броски
+    //    гранат/бутылок КС по движущейся машине (все пути движения проходят
+    //    через эту функцию).
+    if (typeof tacticalVehiclePassGrenadeCheck === 'function') tacticalVehiclePassGrenadeCheck(observer);
     const map=appData && appData.map;
     const alive=s=>s && !s.isDestroyed && !s.isRetreated && !s.isSurrendered &&
         !['destroyed','retreated','surrendered'].includes(s.status) &&

@@ -19,7 +19,7 @@ function ok(fn, name) {
   catch (e) { fail++; console.error('✗ ' + name + ' — ' + e.message); }
 }
 
-const SRC = fs.readFileSync(path.join(ROOT, 'js/tactical_ai.js'), 'utf8');
+const SRC = fs.readFileSync(path.join(ROOT, 'js/tactical_engine.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT, 'js/tactical_ai.js'), 'utf8');
 
 
 const unit = (name, hex, extra) => Object.assign({

@@ -14,7 +14,7 @@ const placementJs = read('js/placement.js');
 const previewJs = read('js/action_preview.js');
 const mapActionsJs = read('js/map_actions.js');
 const rulesJs = read('js/tactical_rules.js');
-const TAI = read('js/tactical_ai.js');
+const TAI = read('js/tactical_engine.js') + '\n' + read('js/tactical_ai.js');
 let passed = 0;
 function ok(name, fn) { fn(); passed++; console.log('PASS', name); }
 const json = value => JSON.parse(JSON.stringify(value));

@@ -387,7 +387,7 @@ console.log('== v13.144 playtest fixes (A–D) ==');
     ok(/map\.tacticalChains\.player/.test(HTML) || /\(map\.tacticalChains\.player \|\| \[\]\)/.test(HTML),
         'D3: на карте рисуются только кольца игрока (окружённый видит лишь уведомление)');
     ok(/function tacticalEncirclementNotice/.test(HTML), 'D3: окружённому показывается уведомление');
-    ok(/updateTacticalEncirclement\(\{[^}]*phaseSide: completedSide/.test(HTML),
+    ok(/updateTacticalEncirclement\(\{[^}]*phaseSide: completedSide/.test(sliceFunction(HTML,'nextTurn')),
         'D3: пересчёт на границе тактических фаз передаёт завершившую фазу сторону');
     ok(/drawTacticalEncirclementMark/.test(HTML), 'D3: окружённый отряд помечен на тактической карте');
     ok(/tacticalSurrenderUnit\(squad, side, index, 'encircled'\)/.test(HTML),

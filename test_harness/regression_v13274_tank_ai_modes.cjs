@@ -1,6 +1,6 @@
 'use strict';
 // ⚡ v13.264 (п.4): 4 явных режима тактического ИИ танков:
-//   R1 — один выстрел издали (≥4) за ход, дальше сближение;
+//   R1 — дистанция ≥4: держим дистанцию или сближаемся по доктрине (v13.267);
 //   R2 — без БП (сухой) — отступать (fallback);
 //   R3 — пушка без снарядов — наведение для разведки;
 //   R4 — прорыв — огонь без остановок (без «короткой остановки»).
@@ -56,7 +56,7 @@ function context() {
   };
   ctx.window = ctx;
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', 'tactical_ai.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', 'tactical_engine.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT, 'js', 'tactical_ai.js'), 'utf8'), ctx);
   return ctx;
 }
 
@@ -99,20 +99,29 @@ test('R2: снаряды есть — танк НЕ уходит (режим н�
 });
 
 // ─── R1/R3/R4: поведенческие вставки в ходе отряда ─────────────────────────
-const src = fs.readFileSync(path.join(ROOT, 'js', 'tactical_ai.js'), 'utf8');
+const src = fs.readFileSync(path.join(ROOT, 'js', 'tactical_engine.js'), 'utf8') + '\n' + fs.readFileSync(path.join(ROOT, 'js', 'tactical_ai.js'), 'utf8');
 
-test('R1: один дальний выстрел (≥4) — лимит сближения для брони', () => {
+test('R1: дистанция ≥4 — доктрина дистанции/сближения для брони', () => {
   assert.ok(/let distantArmorShots = 0;/.test(src), 'счётчик дальних выстрелов объявлен');
   assert.ok(/if \(squad\.armor && dist >= 4\) \{/.test(src), 'проверка дистанции ≥4 у брони');
-  assert.ok(/if \(distantArmorShots >= 1\) break;/.test(src), 'после одного дальнего выстрела — сближение');
+  assert.ok(/let maxDistant = 3;/.test(src), 'по умолчанию держим дистанцию (не подпускаем к гранатам)');
+  assert.ok(/threat\.armor && !aiArmorPenetrationEnough/.test(src),
+    'к броне сближаемся ТОЛЬКО если пробития не хватает');
+  assert.ok(/else if \(threat\.atGuns\) \{/.test(src), 'ветка решения по замеченному ПТО');
+  assert.ok(/const closeGun = Number\.isFinite\(threat\.atGunDist\) && threat\.atGunDist <= 2;/.test(src),
+    'дистанция до ближайшего ПТО считается — вблизи орудие можно раздавить');
+  assert.ok(/Number\(squad\.ammoOrdnance \|\| 0\) <= 0 \|\| \(closeGun && Math\.random\(\) < stormChance\)/.test(src),
+    'штурм: без снарядов всегда, со снарядами — с вероятностью, когда ПТО близко');
+  assert.ok(/if \(distantArmorShots >= maxDistant\) break;/.test(src),
+    'лимит дальних выстрелов считается по доктрине');
 });
 
 test('R3: пушка без снарядов — наведение для разведки', () => {
   assert.ok(/function aiVehicleAimRecon\(/.test(src), 'хелпер наведения-разведки существует');
   assert.ok(/weaponCrewEntries\(squad, \['at_gun', 'tank_gun'\]\)\.length > 0/.test(src),
     'наведение-разведка — только у НАСТОЯЩЕЙ пушки (не у БТР/ПКТ)');
-  assert.ok(/reconGun && Number\(squad\.ammoOrdnance \|\| 0\) <= 0 && Number\(squad\.ammoSmall \|\| 0\) > 0/.test(src),
-    'вызов включается при пустой пушке и наличии пуль');
+  assert.ok(/reconGun && \(\(Number\(squad\.ammoOrdnance \|\| 0\) <= 0 && Number\(squad\.ammoSmall \|\| 0\) > 0\) \|\| blindArmor\)/.test(src),
+    'вызов при пустой пушке с патронами ИЛИ когда противник не виден (слепая броня, v13.267)');
   assert.ok(/tacticalVehicleHaltAt\(squad, hexKey, context\)/.test(src), 'наведение идёт через штатное «Остановка/наведение»');
 });
 

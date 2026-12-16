@@ -352,6 +352,39 @@
 }
 .map-deselect-bar { flex: 0 0 auto; }
 
+/* P0-2: панель действий закреплена у нижнего края экрана (thumb-zone), чтобы
+   ключевые действия были под большим пальцем без прокрутки. Контент под ней
+   получает резерв через #mapTab padding-bottom (см. renderTacticalActionBar),
+   иначе последние панели (лог) уезжали бы под панель. */
+#tacticalActionBar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1500;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+  padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+  box-shadow: 0 -6px 16px rgba(0, 0, 0, .55);
+}
+/* Сетка действий прокручивается внутри панели, а не растёт на весь экран. */
+#tacticalActionBar .tactical-action-bar-grid {
+  max-height: 38vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+/* Тач-цели ≥ 46px (рекомендация Android/iOS 44–48). */
+#tacticalActionBar .tactical-action-bar-grid button {
+  min-height: 46px;
+  font-size: .82rem;
+}
+@media (max-width: 760px) {
+  #tacticalActionBar .tactical-action-bar-grid button { font-size: .76rem; padding: 6px 6px; }
+}
+
 /* v13.244: глоссарий по механикам. */
 .mechanics-glossary { margin: 10px 0 0; border: 1px solid var(--player-border); border-radius: 8px; padding: 0; }
 .mechanics-glossary > summary { cursor: pointer; padding: 8px 12px; font-weight: 700; background: #1b2731; border-radius: 8px; }

@@ -4,14 +4,14 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { HTML, sliceFunction, sliceConst, ROOT } = require('./extract.js');
+const { HTML, SRC, sliceFunction, sliceConst, ROOT } = require('./extract.js');
 
 let passed = 0;
 const ok = (cond, label) => { assert.ok(cond, label); passed++; console.log(`✓ ${label}`); };
 
 // ───────────── статические проверки ─────────────
 {
-  ok(/function tacticalSquadIsAnarchist/.test(HTML) && /function anarchistPlatoonTookCommissar/.test(HTML),
+  ok(/function tacticalSquadIsAnarchist/.test(SRC) && /function anarchistPlatoonTookCommissar/.test(SRC),
     'анархисты: определены проверка эффекта и проверка «Комиссара» во взводе');
   ok(/const count = Math\.min\(candidates\.length, 1 \+ \(candidates\.length > 1 && Math\.random\(\) < 0\.5 \? 1 : 0\)\);/.test(HTML) &&
      /const count = Math\.min\(allAIRF\.length, 1 \+ \(allAIRF\.length > 1 && Math\.random\(\) < 0\.5 \? 1 : 0\)\);/.test(HTML),
@@ -31,10 +31,10 @@ const ok = (cond, label) => { assert.ok(cond, label); passed++; console.log(`✓
     'анархисты: игроку запрещены движение/стрельба/рукопашная (и орудие бронетехники)');
   ok(/Доступны только спецдействия \(гранаты, дымы\)\./.test(HTML),
     'анархисты: в отказе объяснено, что доступны спецдействия');
-  ok(/if \(appData && appData\.campaign && appData\.campaign\.online\) return; \/\/ сетевой бой: без автономии/.test(HTML),
+  ok(/if \(appData && appData\.campaign && appData\.campaign\.online\) return; \/\/ сетевой бой: без автономии/.test(SRC),
     'анархисты: в сетевом бою автономия отключена');
-  ok(/function runAnarchistAction/.test(HTML) && /function runAnarchistMovement/.test(HTML) &&
-     /function runAnarchistSquadTurn/.test(HTML) && /function anarchistActionOptions/.test(HTML),
+  ok(/function runAnarchistAction/.test(SRC) && /function runAnarchistMovement/.test(SRC) &&
+     /function runAnarchistSquadTurn/.test(SRC) && /function anarchistActionOptions/.test(SRC),
     'анархисты: автономный ход (огонь → движение → огонь) реализован');
 }
 
@@ -230,7 +230,7 @@ const ok = (cond, label) => { assert.ok(cond, label); passed++; console.log(`✓
     vm.runInContext('var battleSquadHexIndexCache = new WeakMap();', ctx);
     ['battleSquadHexGridSignature', 'battleSquadHexIndex', 'getBattleSquadHex']
       .forEach(name => vm.runInContext(sliceFunction(HEXSRC, name), ctx));
-    vm.runInContext(fs.readFileSync(ROOT + '/js/tactical_ai.js', 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync(ROOT + '/js/tactical_engine.js', 'utf8') + '\n' + fs.readFileSync(ROOT + '/js/tactical_ai.js', 'utf8'), ctx);
     return ctx;
   };
   const run = (ctx, expr) => vm.runInContext(expr, ctx);

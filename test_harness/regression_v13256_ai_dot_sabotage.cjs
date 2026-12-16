@@ -20,7 +20,7 @@ function ok(fn, name) {
 }
 
 const ACTIONS = read('js/map_actions.js');
-const TAI = read('js/tactical_ai.js');
+const TAI = read('js/tactical_engine.js') + '\n' + read('js/tactical_ai.js');
 
 function actionContext() {
   const ctx = { console, Math, Number, String };

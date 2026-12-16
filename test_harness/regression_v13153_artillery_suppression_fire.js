@@ -256,7 +256,7 @@ const MORALE_CONSTS = ['ARTY_AREA_MORALE_MIN', 'ARTY_AREA_MORALE_MAX', 'TACTICAL
         'бутылкомёт поджигает технику через tacticalIgniteVehicle');
     ok(/reportAttackOutcome\('molotovCrew'/.test(HTML),
         'бросок бутылки применяет поджог к выбранной машине');
-    ok(/processBurningVehicles\(\);/.test(HTML), 'пожар обрабатывается на границе фаз');
+    ok(/processBurningVehicles\(\);/.test(sliceFunction(HTML,'nextTurn')), 'пожар обрабатывается на границе фаз');
 }
 
 console.log(`\nИтог v13.153 (артиллерия, подавление, пожар): PASS ${pass} · FAIL ${fail}\n`);

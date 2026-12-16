@@ -10,7 +10,7 @@ const vm = require('node:vm');
 const {ROOT, sliceFunction} = require('./extract');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const ARMOR = read('js/armor_rules.js');
-const TAI = read('js/tactical_ai.js');
+const TAI = read('js/tactical_engine.js') + '\n' + read('js/tactical_ai.js');
 const ACTIONS = read('js/map_actions.js');
 const ONLINE = read('js/online_battles.js');
 const HTML = read('index.html');

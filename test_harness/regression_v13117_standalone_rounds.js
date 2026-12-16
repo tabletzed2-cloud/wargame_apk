@@ -1,11 +1,19 @@
 const fs = require('fs');
 const vm = require('vm');
-const src = fs.readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8');
+const path = require('path');
+// Функции тактического счётчика раундов вынесены в js/tactical_run.js, остальные
+// остались в index.html — ищем объявление в обоих источниках.
+const sources = ['index.html', 'js/tactical_run.js'].map(rel => {
+  try { return fs.readFileSync(path.join(__dirname, '..', rel), 'utf8'); } catch (e) { return ''; }
+});
 function functionSource(name) {
-  const start = src.indexOf(`function ${name}(`);
-  if (start < 0) throw new Error(`missing ${name}`);
-  const next = src.indexOf('\nfunction ', start + 10);
-  return src.slice(start, next < 0 ? src.length : next);
+  for (const src of sources) {
+    const start = src.indexOf(`function ${name}(`);
+    if (start < 0) continue;
+    const next = src.indexOf('\nfunction ', start + 10);
+    return src.slice(start, next < 0 ? src.length : next);
+  }
+  throw new Error(`missing ${name}`);
 }
 const context = { appData: { _standaloneTacticalPhasesCompleted: 0 }, inStandaloneBattle: true, getTacticalBattleRecord: () => null };
 vm.createContext(context);

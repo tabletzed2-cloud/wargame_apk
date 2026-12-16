@@ -58,14 +58,45 @@ function candidates(source, name, type) {
     const shallowest = Math.min(...nested.map(d => d.depth));
     return nested.filter(d => d.depth === shallowest);
 }
+// Модули, в которые вынесены функции/константы из index.html. Если нужного
+// объявления нет в переданном источнике (в разметке), ищем здесь — иначе нарезка
+// после выноса не находила бы функцию и падала бы с «found 0». Имена глобальные
+// и уникальные, поэтому безусловный фолбэк не может перепутать источники.
+const EXTRACTED_SOURCES = ['js/tactical_run.js'].map(rel => {
+    try { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); } catch (e) { return null; }
+}).filter(Boolean);
+
+function findExtracted(name, type, filter) {
+    for (const src of EXTRACTED_SOURCES) {
+        const found = candidates(src, name, type).filter(filter || (() => true));
+        if (found.length) return { src, found };
+    }
+    return null;
+}
+
 function sliceFunction(source, name) {
-    const found = candidates(source, name, 'FunctionDeclaration');
+    let found = candidates(source, name, 'FunctionDeclaration');
+    let src = source;
+    if (found.length === 0) {
+        const alt = findExtracted(name, 'FunctionDeclaration');
+        if (alt) { found = alt.found; src = alt.src; }
+    }
     if (found.length !== 1) throw new Error(`Expected one function ${name}, found ${found.length}`);
-    return source.slice(found[0].start, found[0].end);
+    return src.slice(found[0].start, found[0].end);
 }
 function sliceConst(source, name) {
-    const found = candidates(source, name, 'VariableDeclaration').filter(d => d.node.kind === 'const');
+    const isConst = d => d.node.kind === 'const';
+    let found = candidates(source, name, 'VariableDeclaration').filter(isConst);
+    let src = source;
+    if (found.length === 0) {
+        const alt = findExtracted(name, 'VariableDeclaration', isConst);
+        if (alt) { found = alt.found; src = alt.src; }
+    }
     if (found.length !== 1) throw new Error(`Expected one const ${name}, found ${found.length}`);
-    return source.slice(found[0].start, found[0].end);
+    return src.slice(found[0].start, found[0].end);
 }
-module.exports = {HTML, sliceFunction, sliceConst, ROOT, declarations};
+// Combined source: markup + every extracted module. Guards that verify "this
+// pattern exists somewhere in the game's code" should test SRC rather than HTML,
+// so they keep passing as functions move out of index.html into js/*.js modules.
+const SRC = [HTML, ...EXTRACTED_SOURCES].join('\n');
+module.exports = {HTML, SRC, sliceFunction, sliceConst, ROOT, declarations};

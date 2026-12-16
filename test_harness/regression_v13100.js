@@ -4,7 +4,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { sliceFunction, sliceConst, HTML, ROOT } = require('./extract');
+const { sliceFunction, sliceConst, HTML, SRC, ROOT } = require('./extract');
 const { createSandbox, freshAppData, sliceFunction: sliceFromSrc } = require('./sandbox');
 
 const read = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -91,7 +91,7 @@ console.log('== v13.100: пункты 1–11 ==');
   ok(opUnit === 2, 'п.4: на оперативной карте у Van Hees тоже 2 амбразуры (расчёты в squads[].crewInstances)', opUnit);
   const def = s.evalCtx(`dotEmbrasureHp({ name: 'ДОТ без данных' })`);
   ok(def === 3, 'п.4: без данных о расчётах — исторические 3 (страховка старых сохранений)', def);
-  ok(/dotEmbrasureShots\(squad\)/.test(HTML) && /dotEmbrasureCount\(t\.unit\)/.test(HTML),
+  ok(/dotEmbrasureShots\(squad\)/.test(SRC) && /dotEmbrasureCount\(t\.unit\)/.test(SRC),
     'п.4: лимит выстрелов и подписи «осталось X/N» берут число амбразур из расчётов');
 }
 
@@ -158,9 +158,9 @@ console.log('== v13.100: пункты 1–11 ==');
     'п.7: 2 фазы = раунд; 5 раундов = 10 фаз = конец оперативного окна', JSON.stringify(rows));
   ok(/фаза атакующего \+ фаза обороняющегося/.test(HTML) && /turnCounterMax/.test(HTML),
     'п.7: в шапке боя раунды подписаны как «фаза атакующего + фаза обороняющегося»');
-  ok(/pausedForOrders/.test(HTML) && /pauseCampaignTacticalBattlesForOrders/.test(HTML),
+  ok(/pausedForOrders/.test(SRC) && /pauseCampaignTacticalBattlesForOrders/.test(SRC),
     'п.7: после 5 раундов бой приостанавливается до приказов');
-  ok(/windowComplete/.test(HTML) || /RPTX_PHASES_PER_WINDOW/.test(HTML),
+  ok(/windowComplete/.test(SRC) || /RPTX_PHASES_PER_WINDOW/.test(SRC),
     'п.7: окно оперативного хода — произведение фаз и раундов, а не жёсткое 5 фаз');
 }
 
