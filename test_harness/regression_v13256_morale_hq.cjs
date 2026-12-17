@@ -1,7 +1,7 @@
 'use strict';
 // ⚡ v13.257 (тактика п.8–10): боевой дух.
 //   п.8 — дух падал «шкалой отряда»: потеря 1 бойца из 5 снимала 20 очков, и один
-//         залп срывал взвод в бегство. Теперь фиксированные −4 (командир −7),
+//         залп срывал взвод в бегство. Теперь фиксированные −6 (командир −10),
 //         потолок −20 за фазу, гибель соседа −5, потеря штаба −10.
 //   п.9 — при духе выше 5 доступна кнопка «отступить к штабу», в том числе
 //         бегущему отряду (раньше флаг «бежит» запрещал любые действия).
@@ -84,23 +84,23 @@ function squad(opts) {
   const run = code => vm.runInContext(code, ctx);
 
   ok(() => {
-    assert.equal(run('TACTICAL_MORALE_CASUALTY_LOSS'), 4);
-    assert.equal(run('TACTICAL_MORALE_COMMANDER_LOSS'), 7);
-    assert.equal(run('TACTICAL_MORALE_CASUALTY_CAP'), 20);
+    assert.equal(run('TACTICAL_MORALE_CASUALTY_LOSS'), 6);
+    assert.equal(run('TACTICAL_MORALE_COMMANDER_LOSS'), 10);
+    assert.equal(run('TACTICAL_MORALE_CASUALTY_CAP'), 36);
     // Отряд из 5 человек больше не теряет 20 очков за одного бойца.
     run(`var s = ${JSON.stringify(squad())};`);
     run(`tacticalApplyCasualtyMoraleLoss(s, TACTICAL_MORALE_CASUALTY_LOSS);`);
-    assert.equal(run('s.currentMorale'), 96, 'один погибший — −4 очка, а не −20');
+    assert.equal(run('s.currentMorale'), 94, 'один погибший — −6 очков, а не −20');
     run(`tacticalApplyCasualtyMoraleLoss(s, TACTICAL_MORALE_COMMANDER_LOSS);`);
-    assert.equal(run('s.currentMorale'), 89, 'командир — ещё −7');
-  }, 'п.8: дух падает фиксированными очками (−4 боец, −7 командир), а не долей отряда');
+    assert.equal(run('s.currentMorale'), 84, 'командир — ещё −10');
+  }, 'п.8: дух падает фиксированными очками (−6 боец, −10 командир), а не долей отряда');
 
   ok(() => {
     run(`var z = ${JSON.stringify(squad())};`);
     for (let i = 0; i < 10; i++) run(`tacticalApplyCasualtyMoraleLoss(z, TACTICAL_MORALE_CASUALTY_LOSS);`);
-    assert.equal(run('z.currentMorale'), 80, 'за фазу не больше 20 очков');
-    assert.equal(run('z.tacticalMoraleCasualtySpent'), 20);
-  }, 'п.8: потолок потерь духа за фазу — 20 очков (залп не срывает отряд в бегство)');
+    assert.equal(run('z.currentMorale'), 64, 'за фазу не больше 36 очков');
+    assert.equal(run('z.tacticalMoraleCasualtySpent'), 36);
+  }, 'п.8: потолок потерь духа за фазу — 36 очков (залп не срывает отряд в бегство)');
 
   ok(() => {
     run(`var n = ${JSON.stringify(squad())};`);
