@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.270
+// ⚡ BUILD-МАРКЕР: v13.271
 // Shared rule helpers: placement geometry, meeting entries, directional sight.
 function tacticalRuleNeighbors(key, size) {
   const [c,r] = String(key).split(',').map(Number);
@@ -58,7 +58,7 @@ function tacticalAimZoneKeys(squad, fromKey, night, grid, size) {
   }).filter(Boolean);
   return [...new Set([aim.hexKey,...wings])];
 }
-// ⚡ v13.270: главный калибр (at_gun/tank_gun) и спаренный пулемёт (coax)
+// ⚡ v13.271: главный калибр (at_gun/tank_gun) и спаренный пулемёт (coax)
 //    бронемашины стреляют ТОЛЬКО по зоне наведения (см. tacticalAimZoneKeys).
 function tacticalWeaponNeedsAimZone(weaponType, spec) {
   return weaponType === 'at_gun' || weaponType === 'tank_gun' ||
@@ -77,7 +77,7 @@ function tacticalVehicleAimZoneCovers(squad, targetKey) {
     typeof TACTICAL_MAP_SIZE === 'number' ? TACTICAL_MAP_SIZE : 20);
   return keys.includes(String(targetKey));
 }
-// ⚡ v13.270: навести машину на гекс цели — зона = гекс+соседи (день) или веер (ночь).
+// ⚡ v13.271: навести машину на гекс цели — зона = гекс+соседи (день) или веер (ночь).
 function tacticalAimVehicleAtTarget(squad, targetKey) {
   if (!squad || !targetKey) return false;
   const pos = typeof tacticalSquadHexPosition === 'function' ? tacticalSquadHexPosition(squad) : null;
@@ -85,7 +85,7 @@ function tacticalAimVehicleAtTarget(squad, targetKey) {
   squad.vehicleAim = { hexKey: String(targetKey), fromKey: String(pos.key), bonus: 1 };
   return true;
 }
-// ⚡ v13.270: расчёты орудий/миномётов/ПТО в укрытии (лес, кусты, окоп)
+// ⚡ v13.271: расчёты орудий/миномётов/ПТО в укрытии (лес, кусты, окоп)
 //    автоматически маскируются, пока не сдвинутся и не откроют огонь.
 //    Станковые пулемёты и другое стрелковое оружие — не считаются.
 function tacticalEmplacedGunCrew(squad) {
@@ -120,7 +120,7 @@ function tacticalRefreshEmplacedCamouflage() {
   }
   return placed;
 }
-// ⚡ v13.270: зона бинокля — та же схема, что и зона наведения техники:
+// ⚡ v13.271: зона бинокля — та же схема, что и зона наведения техники:
 //    день — гекс прицеливания + 6 соседей (7 гексов), ночь — веер из двух
 //    крыльев относительно оси «наблюдатель → выбранный гекс» (3 гекса).
 function binocularAimZoneKeys(fromKey, aimKey, night, grid, size) {
@@ -202,7 +202,7 @@ function tacticalAimOverlayZones() {
     const keys=pos?tacticalAimZoneKeys(squad,pos.key,night,map.grid,typeof TACTICAL_MAP_SIZE==='number'?TACTICAL_MAP_SIZE:20):[];
     if(keys.length)zones.push({squad,keys,selected:squad===selected});
   });
-  // ⚡ v13.270: подсветка зоны бинокля — та же схема, что и зона наведения.
+  // ⚡ v13.271: подсветка зоны бинокля — та же схема, что и зона наведения.
   const __bz = map.binocularZone;
   if (__bz && Array.isArray(__bz.keys) && Number(__bz.expiresTurn) >= ((typeof currentTurn === 'number' && currentTurn) || 1)) {
     const __bKeys = __bz.keys.filter(k => map.grid[k]);

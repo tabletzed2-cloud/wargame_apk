@@ -23,7 +23,7 @@ ok('п.4: ампуломёт АМ-1 — 68px (+100% к базе 34) в LIBRARY_W
 });
 
 ok('п.1: у «Стрелкового» и «Снайперского» действий есть картинки-эмблемы', () => {
-  assert.match(ACTIONS, /id: 'smallArms',[\s\S]{0,200}?icon: 'images\/btn_small_arms\.png'/);
+  assert.match(ACTIONS, /id: 'smallArms',[\s\S]{0,200}?icon: 'images\/btn_attack_smallarms\.png'/);
   assert.match(ACTIONS, /id: 'sniper',[\s\S]{0,200}?icon: 'images\/btn_sniper_aim\.png'/);
   assert.match(ACTIONS, /id: 'sniperDriver',[\s\S]{0,200}?icon: 'images\/btn_sniper_aim\.png'/);
   assert.match(ACTIONS, /function mapActionEmblemText\(/, 'хелпер текста без emoji');
@@ -32,7 +32,7 @@ ok('п.1: у «Стрелкового» и «Снайперского» дейс
 
 ok('п.1: картинка в панели действий, в меню цели (без innerHTML) и в окне «Перед атакой»', () => {
   assert.match(ACTIONS, /\$\{mapActionLabelHtml\(def, squad\)\}/, 'панель действий');
-  assert.match(ACTIONS, /btn_small_arms\.png[^>]*>Стрелковое — нет патронов/, 'disabled-кнопка «нет патронов»');
+  assert.match(ACTIONS, /btn_attack_smallarms\.png[^>]*>Стрелковое — нет патронов/, 'disabled-кнопка «нет патронов»');
   const menu = sliceFunction(ACTIONS, 'mapShowTargetFirstMenu');
   assert.doesNotMatch(menu, /innerHTML/, 'меню по-прежнему без innerHTML (безопасность)');
   assert.match(menu, /mapActionEmblemText\(opt\.def\.label\)/, 'эмблема картинкой текстовым узлом');
