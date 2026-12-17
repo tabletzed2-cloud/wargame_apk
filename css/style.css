@@ -791,3 +791,12 @@ dialog::backdrop { background: rgba(8, 10, 6, 0.66); }
     visibility: hidden;
   }
 }
+/* ⚡ v13.268: при системном «убрать анимации» (.player-ui * даёт
+   animation: none !important) fade заставки не запускается и элемент висит
+   вечно — гасим её явно и сразу. Страховка от зависания есть и в JS (таймер). */
+@media (prefers-reduced-motion: reduce) {
+  #bootSplash {
+    animation: none !important;
+    display: none !important;
+  }
+}
