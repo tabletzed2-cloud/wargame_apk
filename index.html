@@ -23373,6 +23373,13 @@ function resolveTacticalArtilleryCalls() {
     tacticalArtilleryResolveCall(call, battle);
     // ⚡ v13.257 (тактика п.7): гекс вспыхивает — видно, куда пришёл залп.
     try { tacticalRegisterArtyFlash(call.targetHex, 'player', call.shells); } catch (e) {}
+    // ⚡ v13.267 (полировка): полноценный взрыв залпа — огненное ядро, осколки,
+    //    дым и ударная волна поверх существующей вспышки гекса.
+    try {
+      if (typeof spawnTacticalCombatFx === 'function') {
+        spawnTacticalCombatFx(call.targetHex, call.targetHex, { kind: 'artillery', side: 'player', label: '', tone: 'hit' });
+      }
+    } catch (e) {}
     call.resolved = true;
     resolved++;
   });
@@ -26230,6 +26237,7 @@ function spawnTacticalCombatFx(fromKey, toKey, opts) {
       from: String(fromKey),
       to: String(toKey),
       side: opts.side === 'enemy' ? 'enemy' : 'player',
+      kind: String(opts.kind || ''),
       label: String(opts.label || ''),
       tone: opts.tone === 'miss' ? 'miss' : (opts.tone === 'crit' ? 'crit' : 'hit')
     });
@@ -26254,6 +26262,18 @@ function tacticalCombatFxAnimate() {
   };
   __tacticalFxRaf = requestAnimationFrame(step);
 }
+// Профиль взрыва по типу оружия: масштаб вспышки/ядра/кольца, число осколков,
+// плотность дым, языки пламени и вторая волна ударной волны.
+function tacticalFxProfile(kind) {
+  const k = String(kind || '');
+  if (k === 'artillery') return { flash: 1.8, fire: 2.2, ring: 2.3, debris: 16, dark: 1, smoke: 2.0, flame: 0, shock: 1 };
+  if (k === 'satchel' || k === 'vehicle') return { flash: 1.4, fire: 1.9, ring: 1.9, debris: 12, dark: 1, smoke: 1.4, flame: 0, shock: 1 };
+  if (k === 'grenades' || k === 'atGrenade') return { flash: 1.2, fire: 1.5, ring: 1.5, debris: 8, dark: 1, smoke: 1.0, flame: 0, shock: 0 };
+  if (k === 'molotovThrow' || k === 'molotovCrew' || k === 'ampulomet') return { flash: 0.8, fire: 1.3, ring: 0.9, debris: 0, dark: 0, smoke: 0.7, flame: 1, shock: 0 };
+  if (k === 'ordnance' || k === 'panzerblinde') return { flash: 1.3, fire: 1.6, ring: 1.5, debris: 9, dark: 1, smoke: 1.1, flame: 0, shock: 0 };
+  if (k === 'melee') return { flash: 0.5, fire: 0, ring: 0.7, debris: 2, dark: 1, smoke: 0.6, flame: 0, shock: 0 };
+  return { flash: 1, fire: 0, ring: 1, debris: 6, dark: 0, smoke: 0.4, flame: 0, shock: 0 }; // стрелковое/снайпер/ДОТ
+}
 function drawTacticalCombatFx(ctx, size) {
   const map = appData && appData.map;
   const fx = map && map.tacticalCombatFx;
@@ -26264,13 +26284,14 @@ function drawTacticalCombatFx(ctx, size) {
     const age = now - e.born;
     if (!(age >= 0) || age > 1000) continue;
     const p = age / 1000;
+    const pr = tacticalFxProfile(e.kind);
     const from = centers.find(c => c.key === e.from);
     const to = centers.find(c => c.key === e.to);
     ctx.save();
-    // 1) вспышка выстрела — быстро гаснет (первые ~350 мс)
+    // 1) вспышка выстрела/старта — гаснет за ~350 мс, масштаб профиля
     if (from && p < 0.35) {
       const a = 1 - p / 0.35;
-      const r = size * (0.30 + p * 1.4);
+      const r = size * (0.30 + p * 1.4) * pr.flash;
       ctx.globalAlpha = a;
       const g = ctx.createRadialGradient(from.x, from.y, 0, from.x, from.y, r);
       g.addColorStop(0, 'rgba(255,238,178,0.95)');
@@ -26279,37 +26300,125 @@ function drawTacticalCombatFx(ctx, size) {
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(from.x, from.y, r, 0, Math.PI * 2); ctx.fill();
     }
-    // 2) попадание: расходящееся кольцо + искры (у промаха — бледное, без искр)
-    if (to && p >= 0.10 && p < 0.85) {
-      const q = (p - 0.10) / 0.75;
-      ctx.globalAlpha = 1 - q;
-      ctx.strokeStyle = e.tone === 'miss' ? 'rgba(200,196,180,0.75)' : 'rgba(240,150,60,0.95)';
-      ctx.lineWidth = Math.max(2, size * 0.07 * (1 - q));
-      ctx.beginPath(); ctx.arc(to.x, to.y, size * (0.15 + q * 0.55), 0, Math.PI * 2); ctx.stroke();
-      if (e.tone !== 'miss') {
-        ctx.fillStyle = 'rgba(255,214,120,0.9)';
-        for (let i = 0; i < 6; i++) {
-          const ang = i * Math.PI / 3 + q;
-          const d = size * (0.18 + q * 0.5);
+    if (to) {
+      // 2) копоть/вспышка грунта у взрывных (dark) — короткий тёмный всплеск под ядром
+      if (pr.dark && p >= 0.05 && p < 0.40) {
+        const dp = (p - 0.05) / 0.35;
+        const r = size * (0.35 + dp * 0.9) * pr.ring;
+        ctx.globalAlpha = (1 - dp) * 0.45;
+        const g = ctx.createRadialGradient(to.x, to.y, r * 0.3, to.x, to.y, r);
+        g.addColorStop(0, 'rgba(25,22,18,0.75)');
+        g.addColorStop(1, 'rgba(25,22,18,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(to.x, to.y, r, 0, Math.PI * 2); ctx.fill();
+      }
+      // 2b) огненное ядро — только у взрывных/зажигательных (fire >= 1)
+      if (p >= 0.06 && p < 0.60 && pr.fire >= 1) {
+        const fp = (p - 0.06) / 0.54;
+        const r = size * (0.26 + fp * 0.75) * pr.fire;
+        ctx.globalAlpha = Math.min(1, (1 - fp) * 1.5);
+        const g = ctx.createRadialGradient(to.x, to.y, 0, to.x, to.y, r);
+        if (pr.flame) {
+          g.addColorStop(0, 'rgba(255,252,220,1)');
+          g.addColorStop(0.4, 'rgba(255,180,70,0.9)');
+          g.addColorStop(1, 'rgba(210,70,25,0)');
+        } else {
+          g.addColorStop(0, 'rgba(255,252,230,1)');
+          g.addColorStop(0.3, 'rgba(255,196,90,0.95)');
+          g.addColorStop(0.62, 'rgba(240,120,45,0.75)');
+          g.addColorStop(0.85, 'rgba(80,62,46,0.5)');
+          g.addColorStop(1, 'rgba(40,36,30,0)');
+        }
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(to.x, to.y, r, 0, Math.PI * 2); ctx.fill();
+      }
+      // 3) ударная волна: основное кольцо + вторая волна (связка/арта/техника)
+      if (p >= 0.10 && p < 0.85) {
+        const q = (p - 0.10) / 0.75;
+        const rr = size * (0.15 + q * 0.55) * pr.ring;
+        ctx.globalAlpha = (1 - q) * (pr.flame ? 0.8 : 1);
+        ctx.strokeStyle = (e.tone === 'miss' && !pr.flame) ? 'rgba(200,196,180,0.75)' : 'rgba(240,150,60,0.95)';
+        ctx.lineWidth = Math.max(2, size * 0.06 * Math.min(pr.ring, 1.8) * (1 - q));
+        ctx.beginPath(); ctx.arc(to.x, to.y, rr, 0, Math.PI * 2); ctx.stroke();
+        if (pr.shock && p >= 0.30 && p < 0.95) {
+          const s = (p - 0.30) / 0.65;
+          ctx.globalAlpha = (1 - s) * 0.7;
+          ctx.lineWidth = Math.max(1.5, size * 0.045 * (1 - s));
+          ctx.strokeStyle = 'rgba(232,228,217,0.85)';
+          ctx.beginPath(); ctx.arc(to.x, to.y, size * (0.45 + s * 1.15) * pr.ring, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+      // 4) осколки/щепки (или искры у стрелковых): направления детерминированы,
+      //    кадры не мерцают; у взрывных — тёмные, у стрелковых — янтарные
+      if (pr.debris > 0 && p >= 0.12 && p < 0.8) {
+        const q = (p - 0.12) / 0.68;
+        ctx.globalAlpha = 1 - q;
+        ctx.fillStyle = pr.dark ? 'rgba(58,52,42,0.95)' : 'rgba(255,214,120,0.9)';
+        for (let i = 0; i < pr.debris; i++) {
+          const ang = i * 2.39996 + (i % 5) * 0.7;
+          const dist = size * (0.20 + q * (0.55 + (i % 4) * 0.16)) * Math.min(pr.ring, 1.8);
+          const x = to.x + Math.cos(ang) * dist;
+          const y = to.y + Math.sin(ang) * dist - q * q * size * 0.35;
           ctx.beginPath();
-          ctx.arc(to.x + Math.cos(ang) * d, to.y + Math.sin(ang) * d,
-            Math.max(1.5, size * 0.05 * (1 - q)), 0, Math.PI * 2);
+          ctx.arc(x, y, Math.max(1.2, size * 0.045 * (1 - q * 0.6)), 0, Math.PI * 2);
           ctx.fill();
         }
       }
-    }
-    // 3) всплывающий результат: поднимается и растворяется
-    if (to && e.label) {
-      ctx.globalAlpha = p < 0.15 ? p / 0.15 : (p > 0.7 ? (1 - p) / 0.3 : 1);
-      ctx.font = 'bold ' + Math.max(11, Math.round(size * 0.30)) + 'px Georgia, serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.lineWidth = Math.max(2, size * 0.06);
-      ctx.strokeStyle = 'rgba(10,12,8,0.85)';
-      const ty = to.y - size * (0.20 + p * 0.9);
-      ctx.strokeText(e.label, to.x, ty);
-      ctx.fillStyle = e.tone === 'miss' ? '#c8c4b4' : (e.tone === 'crit' ? '#ffb54d' : '#ffe6b0');
-      ctx.fillText(e.label, to.x, ty);
+      // 5) дым: поднимается и растворяется к концу жизни
+      if (pr.smoke > 0 && p >= 0.12 && p < 0.98) {
+        const q = (p - 0.12) / 0.86;
+        const puffs = pr.smoke >= 1.5 ? 3 : (pr.smoke >= 1 ? 2 : 1);
+        for (let i = 0; i < puffs; i++) {
+          const drift = (i - (puffs - 1) / 2) * size * (0.34 + q * 0.2);
+          const cy = to.y - q * size * 1.05 - i * size * 0.08;
+          const r = size * (0.34 + q * 0.85) * pr.smoke * (0.7 + i * 0.22);
+          ctx.globalAlpha = (1 - q) * (1 - q * 0.3) * 0.42;
+          const g = ctx.createRadialGradient(to.x + drift, cy, 0, to.x + drift, cy, r);
+          g.addColorStop(0, 'rgba(120,116,104,0.9)');
+          g.addColorStop(1, 'rgba(90,88,80,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(to.x + drift, cy, r, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      // 6) языки пламени (КС/бутылкомёт/ампуломёт): мерцают до конца жизни
+      if (pr.flame && p >= 0.12 && p < 0.95) {
+        const q = (p - 0.12) / 0.83;
+        // зарево у земли — держится всю жизнь эффекта
+        ctx.globalAlpha = (1 - q) * 0.55;
+        const glowR = size * (0.55 + q * 0.35);
+        const gg = ctx.createRadialGradient(to.x, to.y, 0, to.x, to.y, glowR);
+        gg.addColorStop(0, 'rgba(255,140,45,0.85)');
+        gg.addColorStop(1, 'rgba(200,60,20,0)');
+        ctx.fillStyle = gg;
+        ctx.beginPath(); ctx.arc(to.x, to.y, glowR, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = (1 - q) * 0.95;
+        for (let i = 0; i < 6; i++) {
+          const ang = i * Math.PI * 2 / 6 + 0.3;
+          const wob = Math.sin(p * 20 + i * 2.1);
+          const x = to.x + Math.cos(ang) * size * (0.16 + 0.1 * ((i % 3) / 2));
+          const y = to.y + Math.sin(ang) * size * 0.12 - size * (0.14 + q * 0.62) * (0.7 + 0.3 * wob);
+          const r = size * (0.19 + 0.07 * wob) * (1 - q * 0.42);
+          const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+          g.addColorStop(0, 'rgba(255,220,120,0.95)');
+          g.addColorStop(0.6, 'rgba(255,130,40,0.7)');
+          g.addColorStop(1, 'rgba(180,50,20,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      // 7) всплывающий результат: поднимается и растворяется
+      if (e.label) {
+        ctx.globalAlpha = p < 0.15 ? p / 0.15 : (p > 0.7 ? (1 - p) / 0.3 : 1);
+        ctx.font = 'bold ' + Math.max(11, Math.round(size * 0.30)) + 'px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = Math.max(2, size * 0.06);
+        ctx.strokeStyle = 'rgba(10,12,8,0.85)';
+        const ty = to.y - size * (0.20 + p * 0.9);
+        ctx.strokeText(e.label, to.x, ty);
+        ctx.fillStyle = e.tone === 'miss' ? '#c8c4b4' : (e.tone === 'crit' ? '#ffb54d' : '#ffe6b0');
+        ctx.fillText(e.label, to.x, ty);
+      }
     }
     ctx.restore();
   }
