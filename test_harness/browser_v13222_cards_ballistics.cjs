@@ -48,7 +48,7 @@ const root = path.resolve(__dirname,'..');
           const distance=shooter.armor?17:7,action=againstArmor&&!shooter.armor?'vehicle':'ordnance';setup([shooter],[target],'player',{player:['1,5'],enemy:[(1+distance)+',5']});shooter.facing='e';
           const gun=shooter.crewInstances.find(ci=>getFactionCrewWeapons(shooter.faction).some(w=>w.name===ci.weaponName && ['at_gun','tank_gun'].includes(w.type)));
           const weapon=getFactionCrewWeapons(shooter.faction).find(w=>w.name===gun.weaponName),expected=tacticalPenetrationAtDistance(weapon,distance);
-          if(shooter.armor)prepareTacticalVehicleWeaponAndFire(gun.uniqueKey,weapon.type);else {appData.map.selectedMoveSquadIdx=0;mapAction(action);}
+          if(shooter.armor){tacticalAimVehicleAtTarget(shooter,getBattleSquadHex(appData.map.grid,0,true).key);prepareTacticalVehicleWeaponAndFire(gun.uniqueKey,weapon.type);}else {appData.map.selectedMoveSquadIdx=0;mapAction(action);}
           const preview=buildMapAttackPreview(0,0,action,{vehicleWeaponKey:gun.uniqueKey});check(preview.ok && (!againstArmor || preview.facts.join(' ').includes(expected+' мм')),'preview pen mismatch '+template.name+JSON.stringify(preview.reasons));
           const old10=rollD10,old6=rollD6,oldRandom=Math.random;let before=target.fighters.reduce((n,f)=>n+f.hp,0);try{rollD10=()=>10;rollD6=()=>6;Math.random=()=>0.1;mapPickTarget(0);}finally{rollD10=old10;rollD6=old6;Math.random=oldRandom;}
           check((tacticalFreeStationFire(shooter)?getAP(0)===20:getAP(0)<20) && shooter.ammoOrdnance<100,'shot did not spend resources'); // v13.229: орудие машины стреляет без ОД

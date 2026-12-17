@@ -66,7 +66,7 @@ const root = path.resolve(__dirname,'..');
             for(const index of [2,3]){
               currentSquad=players[index];currentSquadIndex=index;actionPoints[index].ap=20;appData.map.selectedMoveSquadIdx=index;
               const ci=currentSquad.crewInstances.find(ci=>getFactionCrewWeapons(currentSquad.faction).some(w=>w.name===ci.weaponName && w.type!=='mg'));
-              if(currentSquad.armor)prepareTacticalVehicleWeaponAndFire(ci.uniqueKey,'at_gun');else mapAction('ordnance');
+              if(currentSquad.armor){tacticalAimVehicleAtTarget(currentSquad,'4,5');prepareTacticalVehicleWeaponAndFire(ci.uniqueKey,'at_gun');}else mapAction('ordnance'); // ⚡ v13.269
               const before=currentSquad.ammoOrdnance;mapPickTarget(0);check(currentSquad.ammoOrdnance<before,'mixed-force shot failed '+index);attacks++;
             }
           }finally{rollD10=old10;rollD6=old6;Math.random=oldRandom;}

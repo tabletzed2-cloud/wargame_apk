@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.268
+// ⚡ BUILD-МАРКЕР: v13.270
 // TACTICAL RUN — СЧЁТ РАУНДОВ И ФАЗ ТАКТИЧЕСКОГО БОЯ (вынесено из index.html).
 //
 // Зачем: логика счётчика раундов (1/5 … 5/5), окна оперативного хода и
@@ -262,6 +262,9 @@ checkNightTime();
   appData.squads.forEach(s => { s.movedThisTurn = false; });
 // ⚡ v13.069 (R48#4): у вражеских отрядов флаг «двигался» тоже сбрасывается на новом ходу
 (appData.map && appData.map.enemySquads || []).forEach(s => { s.movedThisTurn = false; });
+// ⚡ v13.270: расчёты орудий в укрытии снова замаскированы на новом ходу
+//    (движение и стрельба в течение хода снимают маскировку — см. tacticalBreakCamouflage).
+try { if (typeof tacticalRefreshEmplacedCamouflage === 'function') tacticalRefreshEmplacedCamouflage(); } catch (e) {}
   appData.squads.forEach(s => {
   if (s.noiseMarker) {
     s.noiseMarker = false;

@@ -218,6 +218,7 @@ const root = path.resolve(__dirname, '..');
         const foe = appData.map.enemySquads[tank];
         foe.detected = false; foe.hidden = false; foe.facing = 'w'; foe.actionsThisTurn = {}; foe.tacticalAP = 8; foe.movedThisTurn = false;
         const tankKey = '15,12';
+        tacticalAimVehicleAtTarget(foe, '8,12'); // ⚡ v13.269: орудие — только по зоне наведения
         const before = window.tacticalEnemyHexVisibleNow(tankKey);
         appData.map.activeSide = 'enemy';
         let shot = null, result = null;

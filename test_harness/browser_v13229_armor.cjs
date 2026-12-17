@@ -60,6 +60,7 @@ const root = path.resolve(__dirname, '..');
       const fire = await page.evaluate(() => {
         const car = appData.squads[0];
         const gun = car.crewInstances.find(ci => /Bofors/.test(ci.weaponName));
+        tacticalAimVehicleAtTarget(car, getBattleSquadHex(appData.map.grid, 0, true).key); // ⚡ v13.269
         prepareTacticalVehicleWeaponAndFire(gun.uniqueKey, 'at_gun');
         const before = {ap: getAP(0), shells: car.ammoOrdnance};
         mapPickTarget(0);

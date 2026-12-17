@@ -130,6 +130,7 @@ const root = path.resolve(__dirname,'..');
         appData.squads=[tank];appData.map={grid:{},centers:[],mode:'move',zoomLevel:1,baseHexSize:20,enemySquads:[target],selectedMoveSquadIdx:0,activeSide:'player',mapSize:20};
         for(let r=0;r<20;r++)for(let c=0;c<20;c++)appData.map.grid[c+','+r]={type:'grass',level:0,squadIds:[],enemySquadIds:[],markers:[]};
         appData.map.grid['1,5'].squadIds=[0];appData.map.grid['18,5'].enemySquadIds=[0];currentSquad=tank;currentSquadIndex=0;actionPoints={0:{ap:40,maxAp:40}};appData.modifiers=[];
+        tacticalAimVehicleAtTarget(tank,'18,5'); // ⚡ v13.269: орудие стреляет только по зоне наведения
         document.getElementById('standaloneSetupPanel').style.display='none';showHexEditorMapTab();initMap();selectSquad(0);updateUI();renderMapActionPanel();redrawMap();refreshPlayerInterface();
       });
       const gun=page.locator('#battleMapActionPanel button[onclick*="prepareTacticalVehicleWeaponAndFire"]').filter({hasText:'Bofors'}).first();
@@ -158,6 +159,7 @@ const root = path.resolve(__dirname,'..');
       assert.equal(los.blocked,false);assert.match(los.reason,/линии/);assert.equal(los.ridge,false);assert.equal(los.resolved,'vehicle');
       const armoredShot=await page.evaluate(()=>{
         currentSquad.actionsThisTurn={}; const gun=currentSquad.crewInstances.find(ci=>/Bofors/.test(ci.weaponName));
+        tacticalAimVehicleAtTarget(currentSquad, getBattleSquadHex(appData.map.grid, 0, true).key); // ⚡ v13.269
         prepareTacticalVehicleWeaponAndFire(gun.uniqueKey,'at_gun');
         const cost=buildMapAttackPreview(0,0,'ordnance',{vehicleWeaponKey:gun.uniqueKey}).cost;
         const before={ap:getAP(0),shells:currentSquad.ammoOrdnance};mapPickTarget(0);

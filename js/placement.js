@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.268
+// ⚡ BUILD-МАРКЕР: v13.270
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
@@ -1329,6 +1329,8 @@ function placementFinish() {
     if (!battle.cardsChosen && typeof openCardsTabForBattleStart === 'function') openCardsTabForBattleStart();
     else if (p.phase === 'done' && typeof activateBattleTab === 'function') { try { activateBattleTab(); } catch (e) {} }
     try { if (typeof updateTacticalTurnUI === 'function') updateTacticalTurnUI(); else if (typeof updateTacticalRoundUI === 'function') updateTacticalRoundUI(battle); } catch (e) {}
+    // ⚡ v13.270: расчёты орудий в укрытии (лес/кусты/окоп) маскируются при старте боя.
+    try { if (typeof tacticalRefreshEmplacedCamouflage === 'function') tacticalRefreshEmplacedCamouflage(); } catch (e) {}
     return true;
 }
 

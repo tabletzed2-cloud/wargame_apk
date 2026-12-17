@@ -64,6 +64,7 @@ const root = path.resolve(__dirname, '..');
           const logs = []; const ol = window.log; window.log = function (m) { logs.push(String(m)); return ol.apply(this, arguments); };
           try {
             const gun = car.crewInstances.find(ci => /Bofors/.test(ci.weaponName));
+            tacticalAimVehicleAtTarget(car, getBattleSquadHex(appData.map.grid, 0, true).key); // ⚡ v13.269
             prepareTacticalVehicleWeaponAndFire(gun.uniqueKey, 'at_gun');
             const preview = buildMapAttackPreview(0, 0, 'ordnance', {vehicleWeaponKey: gun.uniqueKey}).facts.join(' | ');
             mapPickTarget(0);
