@@ -239,11 +239,15 @@ const SHOTS_DIR = path.join(__dirname, 'shots_v13272');
         diag.afterKey2 = after2 && after2.key;
         moved = !!(after2 && after2.key === spot.dest);
       }
-      // короткий тап — выбор отряда
-      cc.dispatchEvent(mk('pointerdown', a));
-      cc.dispatchEvent(mk('pointerup', a));
+      // короткий тап по ТЕКУЩЕМУ гексу отряда (после дропа он уже на dest) —
+      // тумблер: выбор уже стоит → тап снимает, второй ставит
+      cc.dispatchEvent(mk('pointerdown', b));
+      cc.dispatchEvent(mk('pointerup', b));
+      const deselectWorked = appData.map.selectedMoveSquadIdx !== idx;
+      cc.dispatchEvent(mk('pointerdown', b));
+      cc.dispatchEvent(mk('pointerup', b));
       const selected = appData.map.selectedMoveSquadIdx === idx;
-      return { dragging, moved, selected, fromKey: uk.key, destKey: dest.key, afterKey: after && after.key,
+      return { dragging, moved, selected, deselectWorked, fromKey: uk.key, destKey: dest.key, afterKey: after && after.key,
                dragActive: typeof standalonePlacementDragActive === 'function' ? standalonePlacementDragActive() : null,
                refusal: (typeof __tacticalActionRefusal !== 'undefined' && __tacticalActionRefusal) || null, diag,
                info: (document.getElementById('mapInfo') || {}).textContent || '' };

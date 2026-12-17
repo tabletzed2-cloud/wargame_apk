@@ -22144,7 +22144,7 @@ function renderActiveCardButtons() {
         shootHtml += `<button id="throwGrenades" onclick="throwGrenades()"><img src="images/btn_grenades.png" alt="" style="width:14px;height:14px;vertical-align:-2px;object-fit:contain;"> Бросок гранат${Number(currentSquad.grenades) > 0 ? ` (${Number(currentSquad.grenades)})` : ''}</button> `;
       }
       // ⚡ v13.272: бутылки КС — ОТДЕЛЬНЫЙ запас и отдельная кнопка (дополняют гранаты)
-      if (currentSquad.effects && currentSquad.effects.molotov && Number(currentSquad.molotovBottles || 0) > 0) {
+      if (typeof molotovBottlesStock === 'function' && molotovBottlesStock(currentSquad) > 0) {
         shootHtml += `<button id="throwMolotovBottles" onclick="throwMolotovBottles()" title="Бутылки с зажигательной смесью: отдельный запас (${Number(currentSquad.molotovBottles)} шт.), дополняют обычные гранаты"><img src="images/cards/Бутылки с зажигательной смесью.png" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;object-fit:contain;" onerror="this.style.display='none'"> Бросок бутылок (${Number(currentSquad.molotovBottles)})</button> `;
       }
       // ⚡ v13.132 (п.7): фосфорные гранаты — отдельный запас и отдельная кнопка;
@@ -28098,6 +28098,17 @@ function throwGrenades() {
   updateUI();
 }
 
+// ⚡ v13.272: отдельный запас бутылок КС. Миграция сейва выставляет его при
+//    загрузке, но рантайм-конструируемые отряды (ИИ-фикстуры, карточные
+//    выдачи в тестах) поля могут не иметь — инициализируем лениво по живым
+//    бойцам, чтобы бросок и кнопка работали одинаково везде.
+function molotovBottlesStock(squad) {
+  if (!squad || !squad.effects || !squad.effects.molotov) return 0;
+  if (squad.molotovBottles === undefined || squad.molotovBottles === null) {
+    squad.molotovBottles = Math.max(0, (squad.fighters || []).filter(f => f && Number(f.hp) > 0).length);
+  }
+  return Math.max(0, Number(squad.molotovBottles) || 0);
+}
 // ===================== ⚡ v13.272: БУТЫЛКИ С ЗАЖИГАТЕЛЬНОЙ СМЕСЬЮ =====================
 // Отдельный запас (molotovBottles) — ДОПОЛНЯЕТ обычные гранаты, а не заменяет их.
 // Порог попадания и дальность — как у обычных гранат (≤1 гекс), урон 3.
@@ -28105,6 +28116,7 @@ function throwMolotovBottles() {
   if (!currentSquad) { log('Сначала выберите отряд.'); return; }
   if (!tacticalActionAllowed(currentSquad, 'attack')) return;
   if (currentSquad.armor) { log('Техника не бросает бутылки.'); return; }
+  if (currentSquad.molotovBottles === undefined || currentSquad.molotovBottles === null) currentSquad.molotovBottles = molotovBottlesStock(currentSquad);
   if (Number(currentSquad.molotovBottles || 0) <= 0) { log('Нет бутылок с зажигательной смесью!'); return; }
   if (getTacticalTargetDistance(1) > 1) { log('Бутылки применяются не далее 1 гекса.'); return; }
   if (!spendAP(currentSquadIndex, getActionCost(currentSquad, 'special'))) {
@@ -28666,7 +28678,8 @@ function throwMolotovAtVehicle() {
   // ⚡ v13.227: сначала проверка бутылок, потом списание ОД (раньше ОД сгорали впустую)
   if (currentSquad.armor) { log('Техника не бросает бутылки.'); return; }
   if (!currentSquad.effects?.molotov) { log('У отряда нет бутылок с зажигательной смесью.'); return; }
-  if (Number(currentSquad.molotovBottles || 0) <= 0) { log('Нет бутылок!'); return; } // ⚡ v13.272: отдельный запас
+  if (currentSquad.molotovBottles === undefined || currentSquad.molotovBottles === null) currentSquad.molotovBottles = molotovBottlesStock(currentSquad); // ⚡ v13.272: рантайм-фикстуры без поля
+  if (currentSquad.molotovBottles <= 0) { log('Нет бутылок!'); return; } // ⚡ v13.272: отдельный запас
   if (!spendAP(currentSquadIndex, getActionCost(currentSquad, 'special'))) {
   log('Недостаточно ОД для действия.');
   return;

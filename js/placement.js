@@ -904,8 +904,12 @@ function installBattlePlacementTray() {
             const curKey = typeof getBattleSquadHex === 'function'
                 ? getBattleSquadHex(appData.map.grid, d.idx, false) : null;
             if (!d.moved) {
-                window.__battlePlacementSuppressUntil = Date.now() + 350; // не дать click повторить выбор
-                if (typeof mapSelectSquadOnMap === 'function') mapSelectSquadOnMap(d.idx, (curKey && curKey.key) || keyD);
+                // ⚡ v13.272: тап по своему отряду — выбор, повторный тап по
+                //    ВЫБРАННОМУ — снятие выбора (v13.243), как при обычном клике.
+                window.__battlePlacementSuppressUntil = Date.now() + 350; // не дать click продублировать
+                const already = appData.map.selectedMoveSquadIdx === d.idx;
+                if (already && typeof mapDeselectSquad === 'function') mapDeselectSquad();
+                else if (typeof mapSelectSquadOnMap === 'function') mapSelectSquadOnMap(d.idx, (curKey && curKey.key) || keyD);
                 return;
             }
             if (!keyD) return;

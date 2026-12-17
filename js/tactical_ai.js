@@ -875,7 +875,14 @@
         out.push({ id: 'satchel', reserve: Number(squad.grenades) });
       }
       // ⚡ v13.227: бутылки КС (карта «Коктейль Молотова») — против техники до 2 гексов.
-      if (!squad.armor && Number(squad.molotovBottles || 0) > 0 && squad.effects && squad.effects.molotov) out.push({ id: 'molotovThrow', reserve: Number(squad.molotovBottles) }); // ⚡ v13.272: бутылки — отдельный запас
+      // ⚡ v13.272: бутылки — отдельный запас; в рантайм-фикстурах поля нет —
+      //    инициализируем лениво (vm-контексты теста не видят хеллер из index.html).
+      if (!squad.armor && squad.effects && squad.effects.molotov) {
+        if (squad.molotovBottles === undefined || squad.molotovBottles === null) {
+          squad.molotovBottles = Math.max(0, (squad.fighters || []).filter(f => f && Number(f.hp) > 0).length);
+        }
+        if (Number(squad.molotovBottles) > 0) out.push({ id: 'molotovThrow', reserve: Number(squad.molotovBottles) });
+      }
       if (!squad.armor && Number(squad.atRifleGrenades) > 0) out.push({ id: 'atGrenade', reserve: Number(squad.atRifleGrenades) });
       if (!squad.armor) out.push({ id: 'melee', reserve: 0 });
       if (squad.armor && Number(squad.ammoSmall)>0 && tacticalBtrCanFire(squad)) {
