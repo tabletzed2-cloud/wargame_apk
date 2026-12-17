@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.268
+// ⚡ BUILD-МАРКЕР: v13.269
 // Shared rule helpers: placement geometry, meeting entries, directional sight.
 function tacticalRuleNeighbors(key, size) {
   const [c,r] = String(key).split(',').map(Number);
@@ -57,6 +57,50 @@ function tacticalAimZoneKeys(squad, fromKey, night, grid, size) {
     return neighbors.slice().sort((a,b) => angleError(tacticalRuleAngle(aim.hexKey,a),wanted)-angleError(tacticalRuleAngle(aim.hexKey,b),wanted))[0];
   }).filter(Boolean);
   return [...new Set([aim.hexKey,...wings])];
+}
+// ⚡ v13.269: главный калибр (at_gun/tank_gun) и спаренный пулемёт (coax)
+//    бронемашины стреляют ТОЛЬКО по зоне наведения (см. tacticalAimZoneKeys).
+function tacticalWeaponNeedsAimZone(weaponType, spec) {
+  return weaponType === 'at_gun' || weaponType === 'tank_gun' ||
+    !!(weaponType === 'mg' && spec && spec.role === 'coax');
+}
+function tacticalVehicleAimZoneCovers(squad, targetKey) {
+  if (!squad || !targetKey) return true;
+  if (typeof vehicleIsArmored === 'function' && !vehicleIsArmored(squad)) return true;
+  if (typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(squad)) return true;
+  if (squad.fixedTacticalPosition) return true;
+  const pos = typeof tacticalSquadHexPosition === 'function' ? tacticalSquadHexPosition(squad) : null;
+  if (!pos || !pos.key) return true;
+  const night = typeof isNightTime === 'function' && isNightTime() &&
+    !(typeof tacticalIlluminationActive === 'function' && tacticalIlluminationActive());
+  const keys = tacticalAimZoneKeys(squad, pos.key, night, appData.map.grid,
+    typeof TACTICAL_MAP_SIZE === 'number' ? TACTICAL_MAP_SIZE : 20);
+  return keys.includes(String(targetKey));
+}
+// ⚡ v13.269: навести машину на гекс цели — зона = гекс+соседи (день) или веер (ночь).
+function tacticalAimVehicleAtTarget(squad, targetKey) {
+  if (!squad || !targetKey) return false;
+  const pos = typeof tacticalSquadHexPosition === 'function' ? tacticalSquadHexPosition(squad) : null;
+  if (!pos || !pos.key) return false;
+  squad.vehicleAim = { hexKey: String(targetKey), fromKey: String(pos.key), bonus: 1 };
+  return true;
+}
+// ⚡ v13.269: зона бинокля — та же схема, что и зона наведения техники:
+//    день — гекс прицеливания + 6 соседей (7 гексов), ночь — веер из двух
+//    крыльев относительно оси «наблюдатель → выбранный гекс» (3 гекса).
+function binocularAimZoneKeys(fromKey, aimKey, night, grid, size) {
+  if (!grid || !grid[aimKey]) return [];
+  const neighbors = tacticalRuleNeighbors(aimKey, size).filter(key => grid[key]);
+  if (!night) return [aimKey, ...neighbors];
+  const axis = tacticalRuleAngle(fromKey, aimKey);
+  const direction = Math.round(axis / (Math.PI / 3));
+  const angleError = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  const wings = [direction - 1, direction + 1].map(d => {
+    const wanted = d * Math.PI / 3;
+    return neighbors.slice().sort((a, b) =>
+      angleError(tacticalRuleAngle(aimKey, a), wanted) - angleError(tacticalRuleAngle(aimKey, b), wanted))[0];
+  }).filter(Boolean);
+  return [...new Set([aimKey, ...wings])];
 }
 function tacticalVehicleHasRearMG(squad) {
   const weapons=typeof getFactionCrewWeapons==='function'?getFactionCrewWeapons(squad.faction)||[]:[];
@@ -123,6 +167,12 @@ function tacticalAimOverlayZones() {
     const keys=pos?tacticalAimZoneKeys(squad,pos.key,night,map.grid,typeof TACTICAL_MAP_SIZE==='number'?TACTICAL_MAP_SIZE:20):[];
     if(keys.length)zones.push({squad,keys,selected:squad===selected});
   });
+  // ⚡ v13.269: подсветка зоны бинокля — та же схема, что и зона наведения.
+  const __bz = map.binocularZone;
+  if (__bz && Array.isArray(__bz.keys) && Number(__bz.expiresTurn) >= ((typeof currentTurn === 'number' && currentTurn) || 1)) {
+    const __bKeys = __bz.keys.filter(k => map.grid[k]);
+    if (__bKeys.length) zones.push({ squad: null, keys: __bKeys, selected: true });
+  }
   return zones.sort((a,b)=>Number(a.selected)-Number(b.selected));
 }
 function drawTacticalAimOverlay(ctx,size) {

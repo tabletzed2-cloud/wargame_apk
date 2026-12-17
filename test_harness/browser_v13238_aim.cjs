@@ -51,6 +51,7 @@ const root = path.resolve(__dirname, '..');
         const target = __clone('Бронеавтомобиль Landsverk 183 №1');
         Object.assign(target, {hexPos: [3, 8], detected: true, hidden: false, camouflaged: false, armor: {front: 1, side: 1, rear: 1, turret: 1}});
         __setupMap([tank], [target]);
+        tacticalAimVehicleAtTarget(tank, '3,8'); // ⚡ v13.269: орудие стреляет только по зоне наведения
         const btn = document.querySelector('#battleMapActionPanel button[data-aim-kind="gun"]');
         return {hasBtn: !!btn, title: btn ? btn.title : ''};
       });

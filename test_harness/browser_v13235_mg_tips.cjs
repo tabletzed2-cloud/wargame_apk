@@ -62,6 +62,7 @@ const root = path.resolve(__dirname, '..');
         Object.assign(mgTarget, {hexPos: [4, 8], detected: true, hidden: false, camouflaged: false});
         mgTarget.fighters.forEach(f => { f.hp = 1000; f.maxHp = 1000; }); mgTarget.currentMorale = mgTarget.baseMorale = 1000;
         setupMap([mgTank], [mgTarget]);
+        tacticalAimVehicleAtTarget(mgTank, '4,8'); // ⚡ v13.269: спаренный стреляет только по зоне наведения
         const coax = mgTank.crewInstances.find(ci => ci.sectorRole === 'coax');
         const mgHp = () => mgTarget.fighters.reduce((a, f) => a + Math.max(0, f.hp), 0);
         const mgBurst = d10 => { newPhase(mgTank); const before = mgHp();

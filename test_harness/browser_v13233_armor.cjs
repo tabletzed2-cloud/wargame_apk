@@ -62,6 +62,7 @@ const root = path.resolve(__dirname, '..');
         Object.assign(tank, {hexPos: [1, 5], ammoOrdnance: 100, ammoSmall: 300, facing: 'e', turretFacing: 'e', currentMorale: 14, baseMorale: 14});
         const inf = hard(clone('Пехотное отделение №1 Бельгийцы')); inf.hexPos = [5, 5];
         setupMap([tank], [inf]);
+        tacticalAimVehicleAtTarget(tank, '5,5'); // ⚡ v13.269: орудие/спаренный — только по зоне наведения
         const coax = tank.crewInstances.find(ci => ci.sectorRole === 'coax');
         const gun = tank.crewInstances.find(ci => /53К/.test(ci.weaponName));
         newPhase(tank);

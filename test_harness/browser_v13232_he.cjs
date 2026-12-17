@@ -60,12 +60,12 @@ const root = path.resolve(__dirname, '..');
         };
         const newPhase = () => { tank.actionsThisTurn = {}; tank.weaponShotCounts = {}; tank.weaponShots = {}; resetAP(); tank.movedThisTurn = false; };
         const gunKey = tank.crewInstances.find(ci => /53К/.test(ci.weaponName)).uniqueKey;
-        const fireGun = idx => { prepareTacticalVehicleWeaponAndFire(gunKey, 'at_gun'); mapPickTarget(idx); };
+        const fireGun = idx => { tacticalAimVehicleAtTarget(tank, getBattleSquadHex(appData.map.grid, idx, true).key); prepareTacticalVehicleWeaponAndFire(gunKey, 'at_gun'); mapPickTarget(idx); };
 
         // 1) Пулемёт машины: очередь d10 = 1 → 1 выстрел (v13.233; в v13.232 было 1d6+2); d10 = 1 — мимо.
         newPhase();
         const mg = tank.crewInstances.find(ci => /Hotchkiss/.test(ci.weaponName) && tacticalVehicleWeaponCanTarget(tank, ci.weaponName, 'mg', '5,4', ci));
-        const mgLogs = withDice(1, 1, () => { prepareTacticalVehicleWeaponAndFire(mg.uniqueKey, 'mg'); mapPickTarget(2); });
+        const mgLogs = withDice(1, 1, () => { tacticalAimVehicleAtTarget(tank, getBattleSquadHex(appData.map.grid, 2, true).key); prepareTacticalVehicleWeaponAndFire(mg.uniqueKey, 'mg'); mapPickTarget(2); });
         const mgShots = mgLogs.filter(l => /Hotchkiss танковый: d10=1 ->/.test(l)).length;
 
         // 2) Осколочный по ПТО: d10 = 10 — попадание и орудие выведено из строя.

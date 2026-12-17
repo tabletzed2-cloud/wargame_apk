@@ -1,6 +1,6 @@
 {
   "name": "wargame_apk",
-  "version": "13.268.0",
+  "version": "13.269.0",
   "description": "Browser/PWA tactical and operational wargame",
   "scripts": {
     "check": "node tools/check.cjs",
