@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.270
+// ⚡ BUILD-МАРКЕР: v13.271
 // Метки состояния над иконками отрядов на тактической карте.
 // Модуль только ЧИТАЕТ состояние отряда: никаких записей в appData, бросков и
 // побочных эффектов (вместимость БК считается без supplySquadCapacity(), которая
@@ -228,8 +228,8 @@
     const bars = [
       statBar('Дух', '🫡', mNow, mMax, statColor(mPct / 100, suppressed)),
       statBar('В строю', '👥', alive, total, statColor(total > 0 ? alive / total : 0, false)),
-      statBar('Патроны', '🔫', Number(squad.ammoSmall) || 0, ammoFull, statColor(ammoFull > 0 ? (Number(squad.ammoSmall) || 0) / ammoFull : 0, false)),
-      statBar('Гранаты', '💣', Number(squad.grenades) || 0, grenFull, statColor(grenFull > 0 ? (Number(squad.grenades) || 0) / grenFull : 0, false))
+      statBar('Патроны', '<img src="images/btn_small_arms.png" alt="" style="width:13px;height:13px;vertical-align:-2px;object-fit:contain;">', Number(squad.ammoSmall) || 0, ammoFull, statColor(ammoFull > 0 ? (Number(squad.ammoSmall) || 0) / ammoFull : 0, false)),
+      statBar('Гранаты', '<img src="images/btn_grenades.png" alt="" style="width:13px;height:13px;vertical-align:-2px;object-fit:contain;">', Number(squad.grenades) || 0, grenFull, statColor(grenFull > 0 ? (Number(squad.grenades) || 0) / grenFull : 0, false))
     ];
     if (ordFull > 0) bars.push(statBar('Снаряды', '🚀', Number(squad.ammoOrdnance) || 0, ordFull, statColor((Number(squad.ammoOrdnance) || 0) / ordFull, false)));
     return `<div class="squad-stat-bars">${bars.join('')}</div>`;

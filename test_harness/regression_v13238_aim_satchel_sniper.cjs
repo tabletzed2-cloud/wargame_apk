@@ -231,10 +231,10 @@ ok('лес: велосипеды и мотоциклы верхом не зах�
 
 ok('иконки кнопок стрельбы: прицел — снайперский, пуля — стрелковое/пулемёты', () => {
   // Обычная кнопка и её disabled-вариант (обычные кавычки в шаблоне).
-  assert.match(HTML, /openTargetModal\('smallArms'\)"><img src="images\/btn_small_arms\.png"[^>]*>Стрелковое \/ Пулемёты<\/button>/,
-    'пуля у «Стрелковое / Пулемёты»');
-  assert.match(HTML, /style="opacity:0\.5;"><img src="images\/btn_small_arms\.png"[^>]*>Стрелковое \/ Пулемёты — недоступно/,
-    'пуля и у недоступной кнопки');
+  assert.match(HTML, /openTargetModal\('smallArms'\)"><img src="images\/btn_attack_smallarms\.png"[^>]*>Стрелковое \/ Пулемёты<\/button>/,
+    'иконка атаки у «Стрелковое / Пулемёты» (v13.271)');
+  assert.match(HTML, /style="opacity:0\.5;"><img src="images\/btn_attack_smallarms\.png"[^>]*>Стрелковое \/ Пулемёты — недоступно/,
+    'и у недоступной кнопки');
   // Снайперская кнопка — атрибуты в её фирменном экранировании \".
   assert.match(HTML, /<img src=\\"images\/btn_sniper_aim\.png\\"[^>]*>Снайперский выстрел<\/button>/,
     'прицел у «Снайперский выстрел»');

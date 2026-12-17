@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.270
+// ⚡ BUILD-МАРКЕР: v13.271
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -69,7 +69,7 @@ var MAP_ACTION_DEFS = [
     {id:'panzerblinde', label:'💥 Ослепляющая граната', targets:'vehicle', maxDist:1, show:s => !s.armor && Number(s.panzerblindeCharges)>0},
     {id:'thermite', aiOnly:true, label:'🧨 Термитный заряд', targets:'any', maxDist:1, show:s => Number(s.thermiteCharges)>0},
     {id:'flamethrower', aiOnly:true, label:'🔥 Огнемёт РОКС', targets:'infantry', maxDist:1, show:s => !!(s.effects && s.effects.flamethrower && s.effects.flamethrower.charges>0)},
-    { id: 'smallArms',       label: '🔫 Стрелковое / пулемёты', targets: 'infantry',      small: true, icon: 'images/btn_small_arms.png',
+    { id: 'smallArms',       label: '🔫 Стрелковое / пулемёты', targets: 'infantry',      small: true, icon: 'images/btn_attack_smallarms.png',
       // ⚡ v13.137 (п.3): без патронов кнопка стрельбы недоступна.
       show: s => !(s.name || '').includes('ДОТ') && (s.ammoSmall || 0) > 0 },
     { id: 'ordnance',        label: '💥 Орудия / миномёты',     targets: 'any',
@@ -105,7 +105,7 @@ var MAP_ACTION_DEFS = [
       show: s => (s.atRifleGrenades || 0) > 0 }
 ];
 
-// ⚡ v13.270: без снарядов расчёт орудий/миномётов/ПТО стреляет из личного оружия.
+// ⚡ v13.271: без снарядов расчёт орудий/миномётов/ПТО стреляет из личного оружия.
 function mapActionOrdnanceSmallFallback(squad) {
   return !!(squad && !squad.armor && !(squad.name || '').includes('ДОТ') &&
     !(Number(squad.ammoOrdnance) > 0) && (Number(squad.ammoSmall) || 0) > 0);
@@ -817,7 +817,7 @@ function renderMapActionPanel() {
             const isMeleeAction = def.id === 'melee';
             const actionAllowed = typeof tacticalActionAllowed !== 'function' || tacticalActionAllowed(squad, isMeleeAction ? 'melee' : 'attack', true);
             const cost = typeof attackPreviewCost === 'function' ? attackPreviewCost(squad,def.id) : null;
-            const noAmmo = ['ordnance','vehicle','molotovCrew','ampulomet'].includes(def.id) && !(Number(squad.ammoOrdnance)>0) && !(def.id === 'ordnance' && typeof mapActionOrdnanceSmallFallback === 'function' && mapActionOrdnanceSmallFallback(squad)); // ⚡ v13.270
+            const noAmmo = ['ordnance','vehicle','molotovCrew','ampulomet'].includes(def.id) && !(Number(squad.ammoOrdnance)>0) && !(def.id === 'ordnance' && typeof mapActionOrdnanceSmallFallback === 'function' && mapActionOrdnanceSmallFallback(squad)); // ⚡ v13.271
             const noGrenades = ['grenades','satchel'].includes(def.id) && !(Number(squad.grenades)>0);
             const reason = !pos ? 'Сначала разместите отряд' : phaseLocked ? 'Фаза противника' : routed ? 'Отряд бежит' :
                 meleeEngaged && !isMeleeAction ? 'Отряд связан рукопашной' : !actionAllowed ? (__tacticalActionRefusal || 'Действие запрещено') :
@@ -833,7 +833,7 @@ function renderMapActionPanel() {
         if (!squad.armor && !squad.isVehicle && !(squad.name || '').includes('ДОТ') && (squad.fighters || []).length &&
             !(Number(squad.ammoSmall) > 0) &&
             (Number(squad.ammoSmallFull) > 0 || (typeof infantryAmmoEligible === 'function' && infantryAmmoEligible(squad)))) {
-            html += `<button disabled title="Патроны кончились: отправьте бойца за боеприпасами"><img src="images/btn_small_arms.png" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;object-fit:contain;">Стрелковое — нет патронов (📦 за боеприпасами)</button>`;
+            html += `<button disabled title="Патроны кончились: отправьте бойца за боеприпасами"><img src="images/btn_attack_smallarms.png" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;object-fit:contain;">Стрелковое — нет патронов (📦 за боеприпасами)</button>`;
         }
         const utilityAllowed = typeof tacticalActionAllowed !== 'function' || tacticalActionAllowed(squad, 'utility', true);
         const utilityDisabled = (ap < 2 || routed || !pos || phaseLocked || meleeEngaged || !utilityAllowed) ? 'disabled' : '';
@@ -1013,7 +1013,7 @@ function renderTacticalActionBar() {
             if (def.id === 'satchel' && !mapActionArmorTargetNearby(pos, 3)) return;
             if (def.id === 'molotovThrow' && !mapActionArmorTargetNearby(pos, 3)) return;
             const cost = typeof attackPreviewCost === 'function' ? attackPreviewCost(squad,def.id) : null;
-            const noAmmo = ['ordnance','vehicle','molotovCrew','ampulomet'].includes(def.id) && !(Number(squad.ammoOrdnance)>0) && !(def.id === 'ordnance' && typeof mapActionOrdnanceSmallFallback === 'function' && mapActionOrdnanceSmallFallback(squad)); // ⚡ v13.270
+            const noAmmo = ['ordnance','vehicle','molotovCrew','ampulomet'].includes(def.id) && !(Number(squad.ammoOrdnance)>0) && !(def.id === 'ordnance' && typeof mapActionOrdnanceSmallFallback === 'function' && mapActionOrdnanceSmallFallback(squad)); // ⚡ v13.271
             const actionAllowed = typeof tacticalActionAllowed !== 'function' || tacticalActionAllowed(squad, def.id, true);
             const reason = !pos ? 'не размещён' : phaseLocked ? 'фаза противника' : routed ? 'бежит' :
                 meleeEngaged ? 'связан рукопашной' : !actionAllowed ? (__tacticalActionRefusal || 'запрещено') :
@@ -1629,7 +1629,7 @@ function mapHexClickDuringBinoculars(key) {
         mapActionInfo('⛰️ Лес или возвышенность закрывают обзор бинокля — цель не обнаружена.');
         return true;
     }
-    // ⚡ v13.270: зона бинокля по схеме зоны наведения техники — день: гекс+6
+    // ⚡ v13.271: зона бинокля по схеме зоны наведения техники — день: гекс+6
     //    соседей (7), ночь: веер из двух крыльев (3). Число гексов — от времени суток.
     const daylight = typeof tacticalDaylightNow === 'function' ? tacticalDaylightNow() : true;
     const zoneKeys = (typeof binocularAimZoneKeys === 'function')
@@ -1660,7 +1660,7 @@ function mapHexClickDuringBinoculars(key) {
     const reconTurn = (typeof currentTurn !== 'undefined' ? Number(currentTurn) : 1) || 1;
     appData.map.reconRevealedHexes = appData.map.reconRevealedHexes.filter(item => item && Number(item.expiresTurn) >= reconTurn && !zoneKeys.includes(String(item.key)));
     zoneKeys.forEach(zk => appData.map.reconRevealedHexes.push({ key: String(zk), expiresTurn: reconTurn + 1 }));
-    // ⚡ v13.270: подсветка зоны бинокля тем же cyan-стилем, что и зона наведения.
+    // ⚡ v13.271: подсветка зоны бинокля тем же cyan-стилем, что и зона наведения.
     appData.map.binocularZone = { keys: zoneKeys.slice(), expiresTurn: reconTurn + 1 };
     appData.map.pendingMapBinoculars = null;
     if (found.length) {
@@ -1907,7 +1907,7 @@ function mapRunAttack(type, extra) {
 }
 function mapRunAttackResolve(type, extra) {
     if (currentSquad && currentSquad.armor && extra && extra.vehicleWeaponKey) appData.map.selectedVehicleFireWeaponKey = extra.vehicleWeaponKey;
-    // ⚡ v13.270: главный калибр (at_gun/tank_gun) и спаренный пулемёт (coax) стреляют
+    // ⚡ v13.271: главный калибр (at_gun/tank_gun) и спаренный пулемёт (coax) стреляют
     //    ТОЛЬКО по зоне наведения — проверка в точке выстрела, когда цель уже выбрана.
     if (currentSquad && currentSquad.armor && typeof tacticalWeaponNeedsAimZone === 'function' && typeof tacticalVehicleAimZoneCovers === 'function') {
         const __rk = (extra && extra.vehicleWeaponKey) || appData.map.selectedVehicleFireWeaponKey;
@@ -1948,7 +1948,7 @@ function mapRunAttackResolve(type, extra) {
         case 'panzerblinde': return tacticalPanzerblindeAttack();
         case 'smallArms': return attackSmallArms();
         case 'ordnance':
-            // ⚡ v13.270: снаряды кончились — расчёт стреляет из личного оружия.
+            // ⚡ v13.271: снаряды кончились — расчёт стреляет из личного оружия.
             if (typeof mapActionOrdnanceSmallFallback === 'function' && mapActionOrdnanceSmallFallback(currentSquad)) {
                 log('🧨 Снаряды кончились — расчёт открывает огонь из личного оружия.');
                 return attackSmallArms();
@@ -2237,7 +2237,7 @@ function reportAttackOutcome(kind, data) {
             let label = '';
             if (dmg > 0) label = '-' + dmg;           // урон
             else if (kills > 0) label = 'x' + kills;  // убито
-            else if (hits > 0) label = '+' + hits;    // попадания (без явного урона)
+            else if (hits > 0) label = '-' + hits;    // ⚡ v13.271: всегда «−» — цифра над целью это урон, а не лечение
             spawnTacticalCombatFx(shooter, enemy, {
                 kind: String(kind || ''),
                 side: shooterSide === 'enemy' ? 'enemy' : 'player',
