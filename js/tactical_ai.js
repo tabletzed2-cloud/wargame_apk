@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.271
+// ⚡ BUILD-МАРКЕР: v13.272
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -875,7 +875,7 @@
         out.push({ id: 'satchel', reserve: Number(squad.grenades) });
       }
       // ⚡ v13.227: бутылки КС (карта «Коктейль Молотова») — против техники до 2 гексов.
-      if (!squad.armor && Number(squad.grenades) > 0 && squad.effects && squad.effects.molotov) out.push({ id: 'molotovThrow', reserve: Number(squad.grenades) });
+      if (!squad.armor && Number(squad.molotovBottles || 0) > 0 && squad.effects && squad.effects.molotov) out.push({ id: 'molotovThrow', reserve: Number(squad.molotovBottles) }); // ⚡ v13.272: бутылки — отдельный запас
       if (!squad.armor && Number(squad.atRifleGrenades) > 0) out.push({ id: 'atGrenade', reserve: Number(squad.atRifleGrenades) });
       if (!squad.armor) out.push({ id: 'melee', reserve: 0 });
       if (squad.armor && Number(squad.ammoSmall)>0 && tacticalBtrCanFire(squad)) {

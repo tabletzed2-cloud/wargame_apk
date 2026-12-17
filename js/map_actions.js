@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.271
+// ⚡ BUILD-МАРКЕР: v13.272
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -99,7 +99,7 @@ var MAP_ACTION_DEFS = [
       show: s => !s.armor },
     { id: 'molotovCrew',     label: '🍾 Бутылкомёт по технике', targets: 'vehicle',  small: true,
       show: s => mapActionHasCrewFlag(s, 'isMolotov') },
-    { id: 'ampulomet',       label: '🔥 Ампуломёт по технике',  targets: 'vehicle',  small: true,
+    { id: 'ampulomet',       label: '🔥 Ампуломёт по технике',  targets: 'vehicle',  small: true, maxDist: 8, // ⚡ v13.272: не дальше очерченной дальности (effectiveRange 8)
       show: s => mapActionHasCrewFlag(s, 'isAmpulomet') },
     { id: 'atGrenade',       label: '💥 Кумулятивная винт. граната', targets: 'vehicle', maxDist: 2,
       show: s => (s.atRifleGrenades || 0) > 0 }
@@ -2242,7 +2242,8 @@ function reportAttackOutcome(kind, data) {
                 kind: String(kind || ''),
                 side: shooterSide === 'enemy' ? 'enemy' : 'player',
                 label: label,
-                tone: label ? 'hit' : 'miss'
+                tone: label ? 'hit' : 'miss',
+                phosphorus: d.phosphorusBurn === true // ⚡ v13.272: белая вспышка с шариками
             });
         }
     } catch (e) {}

@@ -180,7 +180,7 @@ ok('«охота на танки»: пехота с гранатами сбли�
   assert.ok(hexGridDistance(c, r, 5, 4) < 3, 'ближе к танку');
 });
 ok('бутылки КС — действие ИИ и карты; связка/бутылка в приоритете против техники', () => {
-  const squad = unit('Стрелки', [0, 0], {grenades: 3, effects: {molotov: true}, ammoSmall: 10});
+  const squad = unit('Стрелки', [0, 0], {grenades: 3, molotovBottles: 3, effects: {molotov: true}, ammoSmall: 10});
   const ctx = aiCtx({enemy: [squad], players: [], grid: makeGrid({})});
   const ids = json(run(ctx, 'tacticalEnemyAI.actionOptions ? tacticalEnemyAI.actionOptions(appData.map.enemySquads[0]).map(o=>o.id) : null'));
   if (ids) assert.ok(ids.includes('molotovThrow') && ids.includes('satchel'), String(ids));
@@ -192,7 +192,7 @@ ok('бутылки КС — действие ИИ и карты; связка/б
   assert.match(sliceFunction(HTML, 'runTacticalAIAction'), /'molotovThrow'/);
   // ОД не списываются, если бутылок нет
   const throwFn = sliceFunction(HTML, 'throwMolotovAtVehicle');
-  assert.ok(throwFn.indexOf("currentSquad.grenades <= 0") < throwFn.indexOf('spendAP('), 'проверка бутылок до списания ОД');
+  assert.ok(throwFn.indexOf("currentSquad.molotovBottles <= 0") < throwFn.indexOf('spendAP('), 'проверка бутылок до списания ОД (v13.272: отдельный запас)');
 });
 
 // ───────────── 4. Атака без подтверждения ─────────────
