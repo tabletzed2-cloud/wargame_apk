@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.269
+// ⚡ BUILD-МАРКЕР: v13.270
 /* Single-player campaign AI. This script intentionally does nothing in online games. */
 function isOfflineCampaignAIEnabled() {
     const campaign = (typeof appData !== 'undefined' && appData) ? appData.campaign : null;

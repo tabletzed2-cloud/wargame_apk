@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.269
+// ⚡ BUILD-МАРКЕР: v13.270
 // Shared rule helpers: placement geometry, meeting entries, directional sight.
 function tacticalRuleNeighbors(key, size) {
   const [c,r] = String(key).split(',').map(Number);
@@ -58,7 +58,7 @@ function tacticalAimZoneKeys(squad, fromKey, night, grid, size) {
   }).filter(Boolean);
   return [...new Set([aim.hexKey,...wings])];
 }
-// ⚡ v13.269: главный калибр (at_gun/tank_gun) и спаренный пулемёт (coax)
+// ⚡ v13.270: главный калибр (at_gun/tank_gun) и спаренный пулемёт (coax)
 //    бронемашины стреляют ТОЛЬКО по зоне наведения (см. tacticalAimZoneKeys).
 function tacticalWeaponNeedsAimZone(weaponType, spec) {
   return weaponType === 'at_gun' || weaponType === 'tank_gun' ||
@@ -77,7 +77,7 @@ function tacticalVehicleAimZoneCovers(squad, targetKey) {
     typeof TACTICAL_MAP_SIZE === 'number' ? TACTICAL_MAP_SIZE : 20);
   return keys.includes(String(targetKey));
 }
-// ⚡ v13.269: навести машину на гекс цели — зона = гекс+соседи (день) или веер (ночь).
+// ⚡ v13.270: навести машину на гекс цели — зона = гекс+соседи (день) или веер (ночь).
 function tacticalAimVehicleAtTarget(squad, targetKey) {
   if (!squad || !targetKey) return false;
   const pos = typeof tacticalSquadHexPosition === 'function' ? tacticalSquadHexPosition(squad) : null;
@@ -85,7 +85,42 @@ function tacticalAimVehicleAtTarget(squad, targetKey) {
   squad.vehicleAim = { hexKey: String(targetKey), fromKey: String(pos.key), bonus: 1 };
   return true;
 }
-// ⚡ v13.269: зона бинокля — та же схема, что и зона наведения техники:
+// ⚡ v13.270: расчёты орудий/миномётов/ПТО в укрытии (лес, кусты, окоп)
+//    автоматически маскируются, пока не сдвинутся и не откроют огонь.
+//    Станковые пулемёты и другое стрелковое оружие — не считаются.
+function tacticalEmplacedGunCrew(squad) {
+  if (!squad || squad.armor) return false;
+  if (typeof mapActionHasCrewType !== 'function') return false;
+  try { return !!mapActionHasCrewType(squad, ['at_gun', 'mortar', 'tank_gun']); }
+  catch (e) { return false; }
+}
+function tacticalEmplacedCoverCell(cell) {
+  if (!cell) return false;
+  const hay = [String(cell.type || ''), ...(Array.isArray(cell.markers) ? cell.markers : [])].join(' ').toLowerCase();
+  return /forest|bush|trench/.test(hay);
+}
+function tacticalRefreshEmplacedCamouflage() {
+  const map = appData && appData.map;
+  if (!map || !map.grid) return 0;
+  let placed = 0;
+  [(appData.squads || []), (map.enemySquads || [])].forEach(list => list.forEach(s => {
+    if (!s || s.camouflaged || s.isDestroyed || s.isRetreated || s.isSurrendered) return;
+    if (!tacticalEmplacedGunCrew(s)) return;
+    if (s.movedThisTurn) return;
+    if (typeof tacticalSquadHasFired === 'function' && tacticalSquadHasFired(s)) return;
+    const pos = typeof tacticalSquadHexPosition === 'function' ? tacticalSquadHexPosition(s) : null;
+    if (!pos || !tacticalEmplacedCoverCell(map.grid[pos.key])) return;
+    s.camouflaged = true;
+    s.detected = false;
+    s.camouflagedAt = { turn: Number(currentTurn) || 1, hex: pos.key, emplaced: true };
+    placed++;
+  }));
+  if (placed && typeof log === 'function') {
+    try { log(`🎭 Расчёты орудий в укрытии (лес/кусты/окоп) замаскированы: ${placed}. Маскировка снимается при движении или стрельбе.`); } catch (e) {}
+  }
+  return placed;
+}
+// ⚡ v13.270: зона бинокля — та же схема, что и зона наведения техники:
 //    день — гекс прицеливания + 6 соседей (7 гексов), ночь — веер из двух
 //    крыльев относительно оси «наблюдатель → выбранный гекс» (3 гекса).
 function binocularAimZoneKeys(fromKey, aimKey, night, grid, size) {
@@ -167,7 +202,7 @@ function tacticalAimOverlayZones() {
     const keys=pos?tacticalAimZoneKeys(squad,pos.key,night,map.grid,typeof TACTICAL_MAP_SIZE==='number'?TACTICAL_MAP_SIZE:20):[];
     if(keys.length)zones.push({squad,keys,selected:squad===selected});
   });
-  // ⚡ v13.269: подсветка зоны бинокля — та же схема, что и зона наведения.
+  // ⚡ v13.270: подсветка зоны бинокля — та же схема, что и зона наведения.
   const __bz = map.binocularZone;
   if (__bz && Array.isArray(__bz.keys) && Number(__bz.expiresTurn) >= ((typeof currentTurn === 'number' && currentTurn) || 1)) {
     const __bKeys = __bz.keys.filter(k => map.grid[k]);

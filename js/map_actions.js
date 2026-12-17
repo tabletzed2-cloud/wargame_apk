@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.269
+// ⚡ BUILD-МАРКЕР: v13.270
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -104,6 +104,12 @@ var MAP_ACTION_DEFS = [
     { id: 'atGrenade',       label: '💥 Кумулятивная винт. граната', targets: 'vehicle', maxDist: 2,
       show: s => (s.atRifleGrenades || 0) > 0 }
 ];
+
+// ⚡ v13.270: без снарядов расчёт орудий/миномётов/ПТО стреляет из личного оружия.
+function mapActionOrdnanceSmallFallback(squad) {
+  return !!(squad && !squad.armor && !(squad.name || '').includes('ДОТ') &&
+    !(Number(squad.ammoOrdnance) > 0) && (Number(squad.ammoSmall) || 0) > 0);
+}
 
 // Отряд выбран на карте (клик) → он же становится активным во вкладке «Отряды»
 //    (действия с карты выполняются функциями этой вкладки для currentSquad)
@@ -811,7 +817,7 @@ function renderMapActionPanel() {
             const isMeleeAction = def.id === 'melee';
             const actionAllowed = typeof tacticalActionAllowed !== 'function' || tacticalActionAllowed(squad, isMeleeAction ? 'melee' : 'attack', true);
             const cost = typeof attackPreviewCost === 'function' ? attackPreviewCost(squad,def.id) : null;
-            const noAmmo = ['ordnance','vehicle','molotovCrew','ampulomet'].includes(def.id) && !(Number(squad.ammoOrdnance)>0);
+            const noAmmo = ['ordnance','vehicle','molotovCrew','ampulomet'].includes(def.id) && !(Number(squad.ammoOrdnance)>0) && !(def.id === 'ordnance' && typeof mapActionOrdnanceSmallFallback === 'function' && mapActionOrdnanceSmallFallback(squad)); // ⚡ v13.270
             const noGrenades = ['grenades','satchel'].includes(def.id) && !(Number(squad.grenades)>0);
             const reason = !pos ? 'Сначала разместите отряд' : phaseLocked ? 'Фаза противника' : routed ? 'Отряд бежит' :
                 meleeEngaged && !isMeleeAction ? 'Отряд связан рукопашной' : !actionAllowed ? (__tacticalActionRefusal || 'Действие запрещено') :
@@ -1007,7 +1013,7 @@ function renderTacticalActionBar() {
             if (def.id === 'satchel' && !mapActionArmorTargetNearby(pos, 3)) return;
             if (def.id === 'molotovThrow' && !mapActionArmorTargetNearby(pos, 3)) return;
             const cost = typeof attackPreviewCost === 'function' ? attackPreviewCost(squad,def.id) : null;
-            const noAmmo = ['ordnance','vehicle','molotovCrew','ampulomet'].includes(def.id) && !(Number(squad.ammoOrdnance)>0);
+            const noAmmo = ['ordnance','vehicle','molotovCrew','ampulomet'].includes(def.id) && !(Number(squad.ammoOrdnance)>0) && !(def.id === 'ordnance' && typeof mapActionOrdnanceSmallFallback === 'function' && mapActionOrdnanceSmallFallback(squad)); // ⚡ v13.270
             const actionAllowed = typeof tacticalActionAllowed !== 'function' || tacticalActionAllowed(squad, def.id, true);
             const reason = !pos ? 'не размещён' : phaseLocked ? 'фаза противника' : routed ? 'бежит' :
                 meleeEngaged ? 'связан рукопашной' : !actionAllowed ? (__tacticalActionRefusal || 'запрещено') :
@@ -1623,7 +1629,7 @@ function mapHexClickDuringBinoculars(key) {
         mapActionInfo('⛰️ Лес или возвышенность закрывают обзор бинокля — цель не обнаружена.');
         return true;
     }
-    // ⚡ v13.269: зона бинокля по схеме зоны наведения техники — день: гекс+6
+    // ⚡ v13.270: зона бинокля по схеме зоны наведения техники — день: гекс+6
     //    соседей (7), ночь: веер из двух крыльев (3). Число гексов — от времени суток.
     const daylight = typeof tacticalDaylightNow === 'function' ? tacticalDaylightNow() : true;
     const zoneKeys = (typeof binocularAimZoneKeys === 'function')
@@ -1654,7 +1660,7 @@ function mapHexClickDuringBinoculars(key) {
     const reconTurn = (typeof currentTurn !== 'undefined' ? Number(currentTurn) : 1) || 1;
     appData.map.reconRevealedHexes = appData.map.reconRevealedHexes.filter(item => item && Number(item.expiresTurn) >= reconTurn && !zoneKeys.includes(String(item.key)));
     zoneKeys.forEach(zk => appData.map.reconRevealedHexes.push({ key: String(zk), expiresTurn: reconTurn + 1 }));
-    // ⚡ v13.269: подсветка зоны бинокля тем же cyan-стилем, что и зона наведения.
+    // ⚡ v13.270: подсветка зоны бинокля тем же cyan-стилем, что и зона наведения.
     appData.map.binocularZone = { keys: zoneKeys.slice(), expiresTurn: reconTurn + 1 };
     appData.map.pendingMapBinoculars = null;
     if (found.length) {
@@ -1901,7 +1907,7 @@ function mapRunAttack(type, extra) {
 }
 function mapRunAttackResolve(type, extra) {
     if (currentSquad && currentSquad.armor && extra && extra.vehicleWeaponKey) appData.map.selectedVehicleFireWeaponKey = extra.vehicleWeaponKey;
-    // ⚡ v13.269: главный калибр (at_gun/tank_gun) и спаренный пулемёт (coax) стреляют
+    // ⚡ v13.270: главный калибр (at_gun/tank_gun) и спаренный пулемёт (coax) стреляют
     //    ТОЛЬКО по зоне наведения — проверка в точке выстрела, когда цель уже выбрана.
     if (currentSquad && currentSquad.armor && typeof tacticalWeaponNeedsAimZone === 'function' && typeof tacticalVehicleAimZoneCovers === 'function') {
         const __rk = (extra && extra.vehicleWeaponKey) || appData.map.selectedVehicleFireWeaponKey;
@@ -1941,7 +1947,13 @@ function mapRunAttackResolve(type, extra) {
         }
         case 'panzerblinde': return tacticalPanzerblindeAttack();
         case 'smallArms': return attackSmallArms();
-        case 'ordnance': return attackOrdnance();
+        case 'ordnance':
+            // ⚡ v13.270: снаряды кончились — расчёт стреляет из личного оружия.
+            if (typeof mapActionOrdnanceSmallFallback === 'function' && mapActionOrdnanceSmallFallback(currentSquad)) {
+                log('🧨 Снаряды кончились — расчёт открывает огонь из личного оружия.');
+                return attackSmallArms();
+            }
+            return attackOrdnance();
         case 'vehicle': return attackVehicle(extra);
         case 'sniper': return sniperShot();
         case 'sniperDriver': return sniperDriverShot();

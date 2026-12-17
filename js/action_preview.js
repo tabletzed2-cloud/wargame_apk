@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.269
+// ⚡ BUILD-МАРКЕР: v13.270
 // Read-only presentation of known consequences. Never roll dice or simulate combat.
 function attackPreviewCost(squad, type) {
     // ⚡ v13.229: оружие машины и амбразуры ДОТа стреляют без ОД — у каждого свой расчёт.
@@ -107,7 +107,12 @@ function buildMapAttackPreview(shooterIdx, enemyIdx, type, extra) {
     if (smallAmmo || ordnanceAmmo) {
         const available = Number(squad[smallAmmo ? 'ammoSmall' : 'ammoOrdnance']) || 0;
         model.facts.push(`Запас: ${available} ${smallAmmo ? 'патронов' : 'снарядов'}; ${['sniper', 'sniperDriver'].includes(type) ? 'базовый расход 1 патрон (до карточной экономии)' : 'расход зависит от действующего оружия и бросков'}.`);
-        if (available <= 0 && !(type === 'smallArms' && squad.effects && squad.effects.desperateSalvo)) model.reasons.push('Нет боеприпасов.');
+        // ⚡ v13.270: у расчёта орудий без снарядов — огонь из личного оружия.
+        const ordnanceFallback = type === 'ordnance' && available <= 0 &&
+            typeof mapActionOrdnanceSmallFallback === 'function' && mapActionOrdnanceSmallFallback(squad);
+        if (ordnanceFallback) {
+            model.facts.push(`Снаряды кончились — расчёт стреляет из личного оружия (патронов: ${Number(squad.ammoSmall) || 0}).`);
+        } else if (available <= 0 && !(type === 'smallArms' && squad.effects && squad.effects.desperateSalvo)) model.reasons.push('Нет боеприпасов.');
     }
     if (type === 'grenades') {
         const count = Math.min(Number(squad.grenades) || 0, (squad.fighters || []).filter(f => f && f.hp !== 0).length);
