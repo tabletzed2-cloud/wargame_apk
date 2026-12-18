@@ -66,9 +66,9 @@ const root = path.resolve(__dirname, '..');
         Object.assign(btr, {hexPos: [2, 5], detected: true, hidden: false, embarkedSquadIndex: 1, facing: 'w'});
         Object.assign(desant, {hidden: true, hexPos: null});
         const thrower = clone('Пехотное отделение №1 Бельгийцы');
-        Object.assign(thrower, {hexPos: [1, 5], grenades: 30, effects: {molotov: true}});
+        Object.assign(thrower, {hexPos: [1, 5], grenades: 30, molotovBottles: 30, effects: {molotov: true}}); // ⚡ v13.272: бутылки — отдельный запас
         setupMap([thrower], [btr, desant]);
-        const step = (d10, fn) => { bigCabin(btr, desant); btr.isDestroyed = false; desant.isDestroyed = false; thrower.grenades = 30; newPhase(thrower);
+        const step = (d10, fn) => { bigCabin(btr, desant); btr.isDestroyed = false; desant.isDestroyed = false; thrower.grenades = 30; thrower.molotovBottles = 30; newPhase(thrower); // ⚡ v13.272: пополнение отдельного стока
           const logs = withDice(d10, 1, fn).filter(l => /Открытая рубка/.test(l));
           // урон рубки — по строке лога: при уничтожении машины гибнут все, это другое правило
           return {lost: logs.reduce((a, l) => a + (Number((l.match(/— урон (\d+)/) || [])[1]) || 0), 0), logs}; };

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.271
+// ⚡ BUILD-МАРКЕР: v13.272
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
@@ -781,7 +781,7 @@ function installBattlePlacementTray() {
     document.addEventListener('pointerdown', event => {
         const btn = event.target && event.target.closest ? event.target.closest('[data-battle-place-unit]') : null;
         if (!event.target || (event.button || 0) > 0) return;
-        let idx, ambush=false, enemy=false, fromButton=false;
+        let idx, ambush=false, enemy=false, fromButton=false, placementDone=false;
         // ⚡ v13.242: выбор оси сектора ДОТа — нажатие по карте уходит в handleHexAction, не в перетаскивание.
         if (event.target.id === 'gameMap' && typeof standaloneDotSectorPickActive === 'function' && standaloneDotSectorPickActive()) return;
         // ⚡ v13.257 (оп.п.7): противник взят кнопкой «Разместить» — тап по гексу
@@ -814,6 +814,16 @@ function installBattlePlacementTray() {
                 const pick = standalonePlacementPickAt(key);
                 if (!pick) return;
                 idx = pick.idx; enemy = pick.side === 'enemy';
+            } else if ((typeof inStandaloneBattle !== 'undefined' && inStandaloneBattle) || (p && p.phase === 'done')) {
+                // ⚡ v13.272 (п.1): расстановка завершена (панель скрыта) — раньше
+                //    пустой return отдавал жест пан-хенлеру и карта ездила вместо отряда.
+                //    Теперь тап выбирает своего отряда, перетаскивание двигает его.
+                const ids = key && appData.map.grid[key] && Array.isArray(appData.map.grid[key].squadIds)
+                    ? appData.map.grid[key].squadIds : [];
+                const own = ids.filter(i => Number.isInteger(i) && (appData.squads || [])[i]);
+                if (!own.length) return;
+                idx = own.includes(appData.map.placementSquadIdx) ? appData.map.placementSquadIdx : own[own.length - 1];
+                placementDone = true;
             } else return;
         }
         if (!Number.isInteger(idx)) return;
@@ -824,6 +834,7 @@ function installBattlePlacementTray() {
         //    гексу ставит ВЫБРАННЫЙ отряд туда же (несколько отрядов в одном гексе), а не
         //    перехватывает стоящий там отряд. Перетаскивание стоящего отряда работает как раньше.
         let pendingPlace = !btn && !ambush && event.target.id === 'gameMap' ? placementPendingSelection(idx, enemy) : null;
+        if (placementDone) pendingPlace = null; // ⚡ v13.272: боевой дроп — без отложенной укладки
         // ⚡ v13.266 (п.2): выбранный в списке/лотке отряд ЕЩЁ НЕ стоит на этом
         //    гексе (неразмещённый либо стоящий в другом) — тап по занятому гексу
         //    ИМЕННО мимо иконок укладывает его стопкой (в т.ч. в расстановке
@@ -858,7 +869,7 @@ function installBattlePlacementTray() {
         }
         window.__battlePlacementDragging = true;
         event.stopPropagation();
-        drag = { idx, ambush, enemy, fromChip, x: event.clientX, y: event.clientY, moved: false, pendingPlace,
+        drag = { idx, ambush, enemy, fromChip, placementDone, x: event.clientX, y: event.clientY, moved: false, pendingPlace,
             key: pendingPlace ? tacticalCanvasHexAt(event.clientX, event.clientY, event.target) : null };
         try { event.preventDefault(); } catch (e) {}
     }, { passive: false, capture:true });
@@ -884,6 +895,28 @@ function installBattlePlacementTray() {
         removeGhost();
         if (!d) return;
         if (d.moved) window.__battlePlacementSuppressUntil=Date.now()+350;
+        if (d.placementDone) {
+            // ⚡ v13.272 (п.1): бой — тап выбирает отряд, перетаскивание двигает
+            //    его по гексам (штатный click-move с ОД), карта НЕ двигается.
+            const canvasD = document.getElementById('gameMap');
+            const keyD = canvasD && typeof tacticalCanvasHexAt === 'function'
+                ? tacticalCanvasHexAt(event.clientX, event.clientY, canvasD) : null;
+            const curKey = typeof getBattleSquadHex === 'function'
+                ? getBattleSquadHex(appData.map.grid, d.idx, false) : null;
+            if (!d.moved) {
+                // ⚡ v13.272: тап по своему отряду — выбор, повторный тап по
+                //    ВЫБРАННОМУ — снятие выбора (v13.243), как при обычном клике.
+                window.__battlePlacementSuppressUntil = Date.now() + 350; // не дать click продублировать
+                const already = appData.map.selectedMoveSquadIdx === d.idx;
+                if (already && typeof mapDeselectSquad === 'function') mapDeselectSquad();
+                else if (typeof mapSelectSquadOnMap === 'function') mapSelectSquadOnMap(d.idx, (curKey && curKey.key) || keyD);
+                return;
+            }
+            if (!keyD) return;
+            if (typeof mapSelectSquadOnMap === 'function') mapSelectSquadOnMap(d.idx, (curKey && curKey.key) || keyD);
+            try { if (typeof handleHexAction === 'function') handleHexAction(keyD, null); } catch (e) { console.warn('battle drag-move:', e && e.message); }
+            return;
+        }
         if (!d.moved && d.pendingPlace && d.key) {
             // Отложенный click карты (220 мс) не должен поставить сюда же ещё и следующий отряд.
             window.__battlePlacementSuppressUntil = Date.now() + 450;

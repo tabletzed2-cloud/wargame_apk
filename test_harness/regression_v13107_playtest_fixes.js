@@ -277,10 +277,8 @@ test('6: Кнопка гранат показывает иконку замен�
     var plainSquad = { name: 'Пехотное отделение №2', faction: 'BeVe', grenades: 6, effects: {}, appliedCards: [] };
   `);
 
-  const mInfo = s.evalCtx('getSquadGrenadeReplacementInfo(molotovSquad)');
-  assert.equal(mInfo.cardName, 'Бутылки с зажигательной смесью');
-  assert.match(mInfo.icon, /Бутылки с зажигательной смесью\.png$/);
-  assert.match(mInfo.buttonLabel, /Бутылки с зажигательной смесью/);
+  assert.equal(s.evalCtx('getSquadGrenadeReplacementInfo(molotovSquad)'), null,
+    'бутылки КС — отдельный запас (v13.272), не заменяют обычные гранаты');
 
   assert.equal(s.evalCtx('getSquadGrenadeReplacementInfo(phosSquad)'), null,
     'фосфорные гранаты остаются отдельным боеприпасом, не заменяют обычные');
@@ -296,8 +294,11 @@ test('6: Кнопка гранат показывает иконку замен�
   assert.equal(s.evalCtx('getSquadGrenadeReplacementInfo(plainSquad)'), null);
 
   const mapBtnHtml = s.evalCtx("mapActionFormatActionLabel(mapActionDefById('grenades'), molotovSquad)");
-  assert.match(mapBtnHtml, /grenade-card-btn-icon/, 'кнопка гранат на карте содержит иконку карточки');
-  assert.match(mapBtnHtml, /Бутылки с зажигательной смесью/, 'кнопка гранат на карте содержит название карточки');
+  assert.ok(!/grenade-card-btn-icon/.test(mapBtnHtml), 'бутылки КС не подменяют кнопку гранат (v13.272)');
+  assert.ok(!/Бутылки с зажигательной смесью/.test(mapBtnHtml), 'кнопка гранат без названия карточки бутылок');
+  const dynBtnHtml = s.evalCtx("mapActionFormatActionLabel(mapActionDefById('grenades'), dynSquad)");
+  assert.match(dynBtnHtml, /grenade-card-btn-icon/, 'кнопка гранат на карте содержит иконку карточки');
+  assert.match(dynBtnHtml, /Шахтерский динамит/, 'кнопка гранат на карте содержит название карточки');
 });
 
 console.log(`\nИтог v13.107: PASS ${passed} · FAIL 0`);

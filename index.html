@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.271 — операция</title>
+  <title>Боевой модуль v13.272 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -27,7 +27,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.271</h1>
+    <h1>⚔️ Боевой модуль v13.272</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -47,7 +47,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#c77f35;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.271</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.272</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -121,7 +121,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.271 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.272 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -793,7 +793,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.271';
+var APP_VERSION = 'v13.272';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -9742,6 +9742,31 @@ appData.templates.forEach(t => {
     fixList(b.enemySquads);
     if (b.tacticalMap) fixList(b.tacticalMap.enemySquads);
   });
+})();
+// ⚡ v13.272: бутылки с зажигательной смесью — отдельный запас ДОПОЛНЯЕТ гранаты.
+//    В старых сейвах бутылки шли «вместо» гранат — выдаём отдельный стак,
+//    гранаты не трогаем.
+(function migrateMolotovBottleStacks() {
+  try {
+    const fixSquad = (s) => {
+      if (!s || !s.effects || !s.effects.molotov) return;
+      if (s.molotovBottles !== undefined) return;
+      const alive = (s.fighters || []).filter(f => f && Number(f.hp) > 0).length;
+      s.molotovBottles = Math.max(0, alive || Math.round(Number(s.grenades) || 0));
+    };
+    const fixList = (list) => (list || []).forEach(fixSquad);
+    fixList(appData.squads);
+    fixList(appData.templates);
+    const fixUnit = (u) => { if (!u) return; fixList(u.squads); (u.vehicleList || []).forEach(v => { if (v) fixList(v.squads); }); };
+    ((appData.campaign && appData.campaign.opUnits) || []).forEach(fixUnit);
+    ((appData.campaign && appData.campaign.enemyOpUnits) || []).forEach(fixUnit);
+    ((appData.campaign && appData.campaign.activeBattles) || []).forEach(b => {
+      if (!b) return;
+      fixList(b.playerSquads);
+      fixList(b.enemySquads);
+      if (b.tacticalMap) fixList(b.tacticalMap.enemySquads);
+    });
+  } catch (e) {}
 })();
 (function migrateSniperAndMortarMorale() {
   try {
@@ -22118,6 +22143,10 @@ function renderActiveCardButtons() {
       } else {
         shootHtml += `<button id="throwGrenades" onclick="throwGrenades()"><img src="images/btn_grenades.png" alt="" style="width:14px;height:14px;vertical-align:-2px;object-fit:contain;"> Бросок гранат${Number(currentSquad.grenades) > 0 ? ` (${Number(currentSquad.grenades)})` : ''}</button> `;
       }
+      // ⚡ v13.272: бутылки КС — ОТДЕЛЬНЫЙ запас и отдельная кнопка (дополняют гранаты)
+      if (typeof molotovBottlesStock === 'function' && molotovBottlesStock(currentSquad) > 0) {
+        shootHtml += `<button id="throwMolotovBottles" onclick="throwMolotovBottles()" title="Бутылки с зажигательной смесью: отдельный запас (${Number(currentSquad.molotovBottles)} шт.), дополняют обычные гранаты"><img src="images/cards/Бутылки с зажигательной смесью.png" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;object-fit:contain;" onerror="this.style.display='none'"> Бросок бутылок (${Number(currentSquad.molotovBottles)})</button> `;
+      }
       // ⚡ v13.132 (п.7): фосфорные гранаты — отдельный запас и отдельная кнопка;
       //    в связках не участвуют (связка тратит только обычные гранаты).
       if (Number(currentSquad.phosphorusGrenades) > 0) {
@@ -23439,16 +23468,13 @@ function getSquadGrenadeReplacementInfo(squad) {
   const effects = squad.effects || {};
   const applied = Array.isArray(squad.appliedCards) ? squad.appliedCards : [];
   let cardName = null;
-  if (effects.molotov) {
-    cardName = 'Бутылки с зажигательной смесью';
-  } else if (effects.dynamic && (effects.dynamic === true || effects.dynamic.active !== false)) {
+  // ⚡ v13.272: бутылки КС больше НЕ заменяют обычные гранаты — отдельный запас.
+  if (effects.dynamic && (effects.dynamic === true || effects.dynamic.active !== false)) {
     // ⚡ v13.132 (п.7): фосфорные гранаты больше НЕ заменяют обычные —
     //    они отдельный запас с отдельной кнопкой броска.
     cardName = 'Шахтерский динамит';
   } else if (effects.unstableGrenades) {
     cardName = 'Нестабильные гранаты';
-  } else if (applied.includes('Бутылки с зажигательной смесью')) {
-    cardName = 'Бутылки с зажигательной смесью';
   } else if (applied.includes('Шахтерский динамит')) {
     const siblingHasDynamic = !!(squad.opUnitName && appData && Array.isArray(appData.squads) &&
       appData.squads.some(other => other && other !== squad && other.opUnitName === squad.opUnitName &&
@@ -26275,13 +26301,14 @@ function spawnTacticalCombatFx(fromKey, toKey, opts) {
     if (!fromKeyResolved || !toKeyResolved) return;
     if (!Array.isArray(map.tacticalCombatFx)) map.tacticalCombatFx = [];
     map.tacticalCombatFx.push({
-      born: Date.now(),
+      born: Number.isFinite(opts.born) ? opts.born : Date.now(), // ⚡ v13.272: тесты могут задавать возраст эффекта
       from: String(fromKeyResolved),
       to: String(toKeyResolved),
       side: opts.side === 'enemy' ? 'enemy' : 'player',
       kind: String(opts.kind || ''),
       label: String(opts.label || ''),
-      tone: opts.tone === 'miss' ? 'miss' : (opts.tone === 'crit' ? 'crit' : 'hit')
+      tone: opts.tone === 'miss' ? 'miss' : (opts.tone === 'crit' ? 'crit' : 'hit'),
+      phosphorus: !!opts.phosphorus
     });
     if (map.tacticalCombatFx.length > 24) map.tacticalCombatFx.splice(0, map.tacticalCombatFx.length - 24);
     tacticalCombatFxAnimate();
@@ -26313,14 +26340,16 @@ function tacticalFxProfile(kind) {
   if (k === 'artillery') return { family: 'blast', flash: 1.8, fire: 2.2, ring: 2.3, debris: 16, dark: 1, smoke: 2.0, flame: 0, shock: 1 };
   if (k === 'satchel' || k === 'vehicle') return { family: 'blast', flash: 1.4, fire: 1.9, ring: 1.9, debris: 12, dark: 1, smoke: 1.4, flame: 0, shock: 1 };
   if (k === 'grenades' || k === 'atGrenade') return { family: 'blast', flash: 1.2, fire: 1.5, ring: 1.5, debris: 8, dark: 1, smoke: 1.0, flame: 0, shock: 0 };
-  if (k === 'molotovThrow' || k === 'molotovCrew' || k === 'ampulomet') return { family: 'flame', flash: 0.9, fire: 0, ring: 0, debris: 0, dark: 0, smoke: 0.8, flame: 1, shock: 0 };
+  if (k === 'ampulomet') return { family: 'shot', shape: 'ball', flash: 0.8, fire: 0, ring: 0, debris: 0, dark: 0, smoke: 0.7, flame: 1, shock: 0 }; // шарик → пламя
+  if (k === 'molotovThrow' || k === 'molotovCrew') return { family: 'shot', shape: 'bottle', flash: 0.8, fire: 0, ring: 0, debris: 0, dark: 0, smoke: 0.7, flame: 1, shock: 0 }; // бутылочка → пламя
+  if (k === 'flamethrower') return { family: 'flame', flash: 0.9, fire: 0, ring: 0, debris: 0, dark: 0, smoke: 0.7, flame: 1, shock: 0 }; // огненная струя
   if (k === 'ordnance' || k === 'panzerblinde') return { family: 'blast', flash: 1.3, fire: 1.6, ring: 1.5, debris: 9, dark: 1, smoke: 1.1, flame: 0, shock: 0 };
   if (k === 'melee') return { family: 'melee', flash: 0.5, fire: 0, ring: 0, debris: 0, dark: 0, smoke: 0.4, flame: 0, shock: 0 };
   if (k === 'smoke') return { family: 'smoke', flash: 0.4, fire: 0, ring: 0, debris: 0, dark: 0, smoke: 1.6, flame: 0, shock: 0 };
   return { family: 'bullet', flash: 0.9, fire: 0, ring: 0, debris: 0, dark: 0, smoke: 0, flame: 0, shock: 0 }; // стрелковое/снайпер/ДОТ/подавление ⚡ v13.271
 }
 function drawTacticalCombatFx(ctx, size) {
-  size = Math.max(Number(size) || 0, 24); // ⚡ v13.271: радиус эффектов не меньше24px — выше иконок отрядов
+  size = Math.max(Number(size) || 0, 24); // ⚡ v13.270: радиус эффектов не меньше24px — выше иконок отрядов
   const map = appData && appData.map;
   const fx = map && map.tacticalCombatFx;
   if (!ctx || !Array.isArray(fx) || !fx.length) return;
@@ -26331,7 +26360,7 @@ function drawTacticalCombatFx(ctx, size) {
     if (!(age >= 0) || age > 1600) continue;
     const p = age / 1600;
     const pr = tacticalFxProfile(e.kind);
-    const fam = pr.family || 'blast'; // ⚡ v13.271: семейство визуала — bullet/flame/blast/melee/smoke
+    const fam = pr.family || 'blast'; // bullet/tracer, shot (снаряд→пламя), flame (струя), blast, melee, smoke
     const from = centers.find(c => c.key === e.from);
     const to = centers.find(c => c.key === e.to);
     ctx.save();
@@ -26356,8 +26385,25 @@ function drawTacticalCombatFx(ctx, size) {
     }
     if (to) {
       if (fam === 'bullet' || fam === 'melee') {
-        // ⚡ v13.271: стрелковое/рукопашная — пыль попадания и искры. Ядро взрыва,
-        //    кольцо и осколки НЕ рисуются: от пули не бывает «взрывной» вспышки.
+        // ⚡ v13.272: трассеры — три стержня вдоль линии выстрела со сдвигом старта
+        if (fam === 'bullet' && from && p < 0.30) {
+          for (let i = 0; i < 3; i++) {
+            const qi = (p - i * 0.055) / 0.17;
+            if (qi <= 0 || qi >= 1) continue;
+            const at = q => ({ x: from.x + (to.x - from.x) * q, y: from.y + (to.y - from.y) * q });
+            const h = at(qi), t = at(Math.max(0, qi - 0.32));
+            const a = qi < 0.5 ? qi * 2 : (1 - qi) * 2;
+            ctx.globalAlpha = a * 0.5;
+            ctx.strokeStyle = 'rgba(255,168,60,0.95)';
+            ctx.lineWidth = Math.max(2.5, size * 0.06);
+            ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(h.x, h.y); ctx.stroke();
+            ctx.globalAlpha = a;
+            ctx.strokeStyle = 'rgba(255,244,200,0.98)';
+            ctx.lineWidth = Math.max(1.2, size * 0.025);
+            ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(h.x, h.y); ctx.stroke();
+          }
+        }
+        // ⚡ v13.271: пыль попадания и искры. Ядро взрыва, кольцо и осколки НЕ рисуются.
         const life = fam === 'melee' ? 0.35 : 0.5;
         if (p < life) {
           const q = p / life;
@@ -26389,11 +26435,84 @@ function drawTacticalCombatFx(ctx, size) {
           ctx.fillStyle = 'rgba(255,255,245,0.95)';
           ctx.beginPath(); ctx.arc(to.x, to.y, Math.max(2, size * 0.10), 0, Math.PI * 2); ctx.fill();
         }
+      } else if (fam === 'shot') {
+        // ⚡ v13.272: СНАРЯД ЛЕТИТ В ЦЕЛЬ — шарик ампуломёта или бутылочка
+        //    бутылкомёта/КС; после попадания гекс охватывает пламя и гаснет.
+        const flightEnd = 0.30;
+        if (from && p < flightEnd) {
+          const q = p / flightEnd;
+          const px = from.x + (to.x - from.x) * q;
+          const py = from.y + (to.y - from.y) * q - Math.sin(Math.PI * q) * size * 0.22;
+          if (pr.shape === 'bottle') {
+            ctx.globalAlpha = Math.min(1, (1 - q) * 1.4 + 0.45);
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.rotate(q * Math.PI * 1.6);
+            const bw = Math.max(4, size * 0.10), bh = Math.max(6, size * 0.16);
+            ctx.fillStyle = 'rgba(96,78,44,0.95)';
+            ctx.strokeStyle = 'rgba(236,230,208,0.95)';
+            ctx.lineWidth = Math.max(1, size * 0.028);
+            ctx.beginPath(); ctx.ellipse(0, bh * 0.2, bw, bh * 0.68, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = 'rgba(74,60,34,0.95)';
+            ctx.fillRect(-bw * 0.32, -bh * 0.95, bw * 0.64, bh * 0.5);
+            ctx.restore();
+          } else {
+            const r = Math.max(3, size * 0.12);
+            ctx.globalAlpha = Math.min(1, (1 - q) * 1.4 + 0.5);
+            const g = ctx.createRadialGradient(px, py, 0, px, py, r * 2);
+            g.addColorStop(0, 'rgba(255,253,240,1)');
+            g.addColorStop(0.4, 'rgba(255,205,110,0.95)');
+            g.addColorStop(1, 'rgba(240,130,50,0)');
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(px, py, r * 2, 0, Math.PI * 2); ctx.fill();
+            const tq = Math.max(0, q - 0.16);
+            const tx = from.x + (to.x - from.x) * tq;
+            const ty = from.y + (to.y - from.y) * tq - Math.sin(Math.PI * tq) * size * 0.22;
+            ctx.globalAlpha = (1 - q) * 0.5;
+            ctx.strokeStyle = 'rgba(255,190,90,0.9)';
+            ctx.lineWidth = Math.max(1.5, size * 0.05);
+            ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(px, py); ctx.stroke();
+          }
+        }
+        // гекс охватывает пламя после попадания — зарево и языки, потом гаснет
+        if (p >= 0.28 && p < 0.98) {
+          const q = (p - 0.28) / 0.70;
+          ctx.globalAlpha = (1 - q) * 0.6;
+          const glowR = size * (0.55 + q * 0.35);
+          const gg = ctx.createRadialGradient(to.x, to.y, 0, to.x, to.y, glowR);
+          gg.addColorStop(0, 'rgba(255,140,45,0.9)');
+          gg.addColorStop(1, 'rgba(200,60,20,0)');
+          ctx.fillStyle = gg;
+          ctx.beginPath(); ctx.arc(to.x, to.y, glowR, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = (1 - q) * 0.95;
+          for (let i = 0; i < 7; i++) {
+            const ang = i * Math.PI * 2 / 7 + 0.3;
+            const wob = Math.sin(p * 22 + i * 2.1);
+            const x = to.x + Math.cos(ang) * size * (0.14 + 0.1 * ((i % 3) / 2));
+            const y = to.y + Math.sin(ang) * size * 0.1 - size * (0.16 + q * 0.66) * (0.7 + 0.3 * wob);
+            const r = Math.max(2, size * (0.2 + 0.07 * wob) * (1 - q * 0.4));
+            const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+            g.addColorStop(0, 'rgba(255,224,130,0.95)');
+            g.addColorStop(0.6, 'rgba(255,130,40,0.75)');
+            g.addColorStop(1, 'rgba(180,50,20,0)');
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+          }
+          if (pr.smoke > 0) {
+            const sq = Math.max(0, (p - 0.42) / 0.56);
+            const sr = size * (0.3 + sq * 0.7) * pr.smoke;
+            ctx.globalAlpha = (1 - sq) * 0.32;
+            const g = ctx.createRadialGradient(to.x, to.y - sq * size * 0.7, 0, to.x, to.y - sq * size * 0.7, sr);
+            g.addColorStop(0, 'rgba(120,116,104,0.85)');
+            g.addColorStop(1, 'rgba(90,88,80,0)');
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(to.x, to.y - sq * size * 0.7, sr, 0, Math.PI * 2); ctx.fill();
+          }
+        }
       } else if (fam === 'flame') {
-        // ⚡ v13.271: зажигательные (бутылкомёт/ампуломёт/КС) — струя из оружия,
-        //    разбрызг горящей смеси и языки пламени. Ядра взрыва и волны нет.
-        if (from && p < 0.35) {
-          const q = p / 0.35;
+        // ⚡ v13.272: ОГНЕМЁТ — при пуске по атакуемому гексу пускается огненная струя
+        if (from && p < 0.40) {
+          const q = p / 0.40;
           ctx.globalAlpha = (1 - q) * 0.9;
           const grad = ctx.createLinearGradient(from.x, from.y, to.x, to.y);
           grad.addColorStop(0, 'rgba(255,200,90,0.9)');
@@ -26407,20 +26526,8 @@ function drawTacticalCombatFx(ctx, size) {
           ctx.quadraticCurveTo((from.x + to.x) / 2, (from.y + to.y) / 2 - size * 0.18, to.x, to.y);
           ctx.stroke();
         }
-        if (p >= 0.06 && p < 0.6) { // капли смеси — низко и недалеко, с гравитацией
-          const q = (p - 0.06) / 0.54;
-          ctx.globalAlpha = 1 - q;
-          ctx.fillStyle = 'rgba(255,150,50,0.95)';
-          for (let i = 0; i < 6; i++) {
-            const ang = i * Math.PI / 3 + 0.4;
-            const dist = size * (0.16 + q * 0.55);
-            const x = to.x + Math.cos(ang) * dist;
-            const y = to.y + Math.sin(ang) * dist * 0.55 + q * q * size * 0.22;
-            ctx.beginPath(); ctx.arc(x, y, Math.max(1.2, size * 0.05 * (1 - q * 0.55)), 0, Math.PI * 2); ctx.fill();
-          }
-        }
-        if (p >= 0.1 && p < 0.95) { // зарево у земли + мерцающие языки пламени
-          const q = (p - 0.1) / 0.85;
+        if (p >= 0.10 && p < 0.95) { // зарево у земли + мерцающие языки пламени
+          const q = (p - 0.10) / 0.85;
           ctx.globalAlpha = (1 - q) * 0.6;
           const glowR = size * (0.55 + q * 0.35);
           const gg = ctx.createRadialGradient(to.x, to.y, 0, to.x, to.y, glowR);
@@ -26469,6 +26576,48 @@ function drawTacticalCombatFx(ctx, size) {
             ctx.fillStyle = g;
             ctx.beginPath(); ctx.arc(to.x + drift, cy, r, 0, Math.PI * 2); ctx.fill();
           }
+        }
+      } else if (e.phosphorus) {
+        // ⚡ v13.272: ФОСФОРНАЯ ГРАНАТА — вспышка с белыми шариками;
+        //    дымовая завеса включается отдельно по правилу ≥4 (см. tacticalCreateSmokeCloud).
+        if (p < 0.38) {
+          const q = p / 0.38;
+          const r = size * (0.3 + q * 0.85) * 1.4;
+          ctx.globalAlpha = (1 - q) * 0.95;
+          const g = ctx.createRadialGradient(to.x, to.y, 0, to.x, to.y, r);
+          g.addColorStop(0, 'rgba(255,255,255,1)');
+          g.addColorStop(0.4, 'rgba(250,250,246,0.9)');
+          g.addColorStop(0.75, 'rgba(226,226,220,0.55)');
+          g.addColorStop(1, 'rgba(210,210,205,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(to.x, to.y, r, 0, Math.PI * 2); ctx.fill();
+        }
+        if (p >= 0.04 && p < 0.70) { // белые шарики разлетаются и гаснут
+          const q = (p - 0.04) / 0.66;
+          ctx.globalAlpha = 1 - q;
+          for (let i = 0; i < 10; i++) {
+            const ang = i * 2.39996 + 0.4;
+            const dist = size * (0.18 + q * (0.75 + (i % 4) * 0.14));
+            const x = to.x + Math.cos(ang) * dist;
+            const y = to.y + Math.sin(ang) * dist - q * q * size * 0.3;
+            const r = Math.max(1.5, size * 0.055 * (1 - q * 0.55));
+            const g = ctx.createRadialGradient(x, y, 0, x, y, r * 1.8);
+            g.addColorStop(0, 'rgba(255,255,255,1)');
+            g.addColorStop(0.5, 'rgba(248,248,244,0.9)');
+            g.addColorStop(1, 'rgba(230,230,226,0)');
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(x, y, r * 1.8, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        if (p >= 0.30 && p < 0.98) { // белый дымок
+          const q = (p - 0.30) / 0.68;
+          const r = size * (0.35 + q * 0.75);
+          ctx.globalAlpha = (1 - q) * 0.4;
+          const g = ctx.createRadialGradient(to.x, to.y - q * size * 0.5, 0, to.x, to.y - q * size * 0.5, r);
+          g.addColorStop(0, 'rgba(240,240,236,0.95)');
+          g.addColorStop(1, 'rgba(220,220,216,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(to.x, to.y - q * size * 0.5, r, 0, Math.PI * 2); ctx.fill();
         }
       } else {
         // blast — полноценный взрыв: копоть, огненное ядро, волна, осколки
@@ -27894,7 +28043,6 @@ function throwGrenades() {
   const isSuppressed = tacticalMoraleIsSuppressed(currentSquad);
 
   const hasDynamic = currentSquad.effects?.dynamic?.active;
-  const hasMolotov = currentSquad.effects?.molotov;
 
   log('=== БРОСОК ГРАНАТ ===');
   let totalHits = 0, totalDamage = 0;
@@ -27919,10 +28067,6 @@ function throwGrenades() {
         }
         totalDamage += dmg;
         log(`${f.name}: бросок гранаты d10=${roll} -> попадание, урон ${dmg} (динамит)`);
-      } else if (hasMolotov) {
-        dmg = 3;
-        totalDamage += dmg;
-        log(`${f.name}: бросок бутылки d10=${roll} -> попадание, урон ${dmg} (зажигательная смесь)`);
       } else {
         dmg = rollD6();
         // нестабильные гранаты – половинный урон с округлением вверх (только для обычных гранат)
@@ -27950,6 +28094,70 @@ function throwGrenades() {
   // Площадной бросок по занятому несколькими отделениями гексу распределяет
   // урон между ними; одиночная цель сохраняет обычное распределение.
   if (typeof reportAttackOutcome === 'function') reportAttackOutcome('grenades', { hits: totalHits, damage: totalDamage, areaFire: grenadeArea });
+  saveData();
+  updateUI();
+}
+
+// ⚡ v13.272: отдельный запас бутылок КС. Миграция сейва выставляет его при
+//    загрузке, но рантайм-конструируемые отряды (ИИ-фикстуры, карточные
+//    выдачи в тестах) поля могут не иметь — инициализируем лениво по живым
+//    бойцам, чтобы бросок и кнопка работали одинаково везде.
+function molotovBottlesStock(squad) {
+  if (!squad || !squad.effects || !squad.effects.molotov) return 0;
+  if (squad.molotovBottles === undefined || squad.molotovBottles === null) {
+    squad.molotovBottles = Math.max(0, (squad.fighters || []).filter(f => f && Number(f.hp) > 0).length);
+  }
+  return Math.max(0, Number(squad.molotovBottles) || 0);
+}
+// ===================== ⚡ v13.272: БУТЫЛКИ С ЗАЖИГАТЕЛЬНОЙ СМЕСЬЮ =====================
+// Отдельный запас (molotovBottles) — ДОПОЛНЯЕТ обычные гранаты, а не заменяет их.
+// Порог попадания и дальность — как у обычных гранат (≤1 гекс), урон 3.
+function throwMolotovBottles() {
+  if (!currentSquad) { log('Сначала выберите отряд.'); return; }
+  if (!tacticalActionAllowed(currentSquad, 'attack')) return;
+  if (currentSquad.armor) { log('Техника не бросает бутылки.'); return; }
+  if (currentSquad.molotovBottles === undefined || currentSquad.molotovBottles === null) currentSquad.molotovBottles = molotovBottlesStock(currentSquad);
+  if (Number(currentSquad.molotovBottles || 0) <= 0) { log('Нет бутылок с зажигательной смесью!'); return; }
+  if (getTacticalTargetDistance(1) > 1) { log('Бутылки применяются не далее 1 гекса.'); return; }
+  if (!spendAP(currentSquadIndex, getActionCost(currentSquad, 'special'))) {
+    log('Недостаточно ОД для броска бутылок.');
+    return;
+  }
+  const activeMods = getScopedActiveModifiersForSquad(currentSquad);
+  let accMod = activeMods.reduce((s, m) => s + (m.accuracyMod || 0), 0);
+  if (tacticalIlluminationActive(currentTurn)) {
+    const nightMod = (appData.modifiers || []).find(m => m.name === 'Ночь' && m.active);
+    if (nightMod) accMod -= nightMod.accuracyMod;
+  }
+  if (currentSquad.suppressed) accMod -= 2;
+  if (accMod) log(`🎯 Модификаторы: точность ${accMod > 0 ? '+' + accMod : accMod}`);
+  const isSuppressed = tacticalMoraleIsSuppressed(currentSquad);
+  log('=== БРОСОК БУТЫЛОК КС ===');
+  let totalHits = 0, totalDamage = 0;
+  currentSquad.fighters.forEach(f => {
+    if (f.hp === 0 || Number(currentSquad.molotovBottles || 0) <= 0) return;
+    currentSquad.molotovBottles = Math.max(0, Number(currentSquad.molotovBottles || 0) - 1);
+    const roll = rollD10();
+    const effRoll = roll + accMod - (isSuppressed ? 1 : 0);
+    if (effRoll >= 6) {
+      totalHits++;
+      const dmg = 3;
+      totalDamage += dmg;
+      log(`${f.name}: бросок бутылки d10=${roll} -> попадание, урон ${dmg} (зажигательная смесь)`);
+    } else {
+      log(`${f.name}: бросок бутылки d10=${roll} -> мимо`);
+    }
+  });
+  const idx = appData.map && appData.map.attackTargetEnemyIdx;
+  const areaTargets = Number.isInteger(idx) && idx >= 0 ? tacticalAreaOccupantsAtTarget(currentSquad, idx) : [];
+  const areaFire = areaTargets.length > 1;
+  if (areaFire) {
+    const densityBonus = Math.min(0.60, (areaTargets.length - 1) * 0.15);
+    totalDamage = Math.ceil(totalDamage * (1 + densityBonus));
+    log('🎯 Бутылки легли по площади: плотность подразделений повысила суммарный урон.');
+  }
+  log(`Всего попаданий: ${totalHits}, суммарный урон: ${totalDamage}.`);
+  if (typeof reportAttackOutcome === 'function') reportAttackOutcome('molotovThrow', { hits: totalHits, damage: totalDamage, areaFire: areaFire, source: 'molotov' });
   saveData();
   updateUI();
 }
@@ -28127,6 +28335,7 @@ function flamethrowerStrikeAtHex(hexKey) {
   //    • отряд в гексе теряет 20 очков боевого духа, отряды на соседних гексах — 10.
   const FLAME_MORALE_HIT = 20;
   const FLAME_MORALE_ADJACENT = 10;
+  let flameTotal = 0; // ⚡ v13.272: суммарный урон для всплывающей цифры
   const enemies = side === 'enemy' ? appData.squads || [] : appData.map.enemySquads || [];
   const hexOf = (enemy, enemyIdx) => {
     const enemyPos = (typeof getBattleSquadHex === 'function') ? getBattleSquadHex(appData.map.grid, enemyIdx, side !== 'enemy') : null;
@@ -28163,6 +28372,7 @@ function flamethrowerStrikeAtHex(hexKey) {
         }
         applyMoralePoints(enemy, -FLAME_MORALE_HIT);
         log(`💔 «${enemy.name}»: боевой дух −${FLAME_MORALE_HIT}.`);
+        flameTotal += Number(flameRes.damage) || 0;
         try { if (typeof handleFighterDeath === 'function') handleFighterDeath(enemy); } catch (e) {}
         return;
       }
@@ -28186,11 +28396,22 @@ function flamethrowerStrikeAtHex(hexKey) {
       });
       log(`🔥 «${enemy.name}»: поражено ${wounded} из ${aliveFighters.length} бойцов ` +
           `(${Math.round(coverage * 100)} %), урон ${totalDamage}${killed ? `, выбыло ${killed}` : ''}.`);
+      flameTotal += totalDamage;
       applyMoralePoints(enemy, -FLAME_MORALE_HIT);
       log(`💔 «${enemy.name}»: боевой дух −${FLAME_MORALE_HIT}.`);
       try { if (typeof handleFighterDeath === 'function') handleFighterDeath(enemy); } catch (e) {}
     });
   }
+  // ⚡ v13.272: анимация огненной струи + всплывающая цифра урона по гексу
+  try {
+    if (typeof spawnTacticalCombatFx === 'function' && origin) {
+      spawnTacticalCombatFx(origin.key, key, {
+        kind: 'flamethrower', side: side,
+        label: flameTotal > 0 ? '-' + flameTotal : '',
+        tone: flameTotal > 0 ? 'hit' : 'miss'
+      });
+    }
+  } catch (e) {}
   // Соседние гексы: −10 духа всем вражеским отрядам рядом (сам гекс не считаем).
   {
     const [tc, tr] = key.split(',').map(Number);
@@ -28457,7 +28678,8 @@ function throwMolotovAtVehicle() {
   // ⚡ v13.227: сначала проверка бутылок, потом списание ОД (раньше ОД сгорали впустую)
   if (currentSquad.armor) { log('Техника не бросает бутылки.'); return; }
   if (!currentSquad.effects?.molotov) { log('У отряда нет бутылок с зажигательной смесью.'); return; }
-  if (currentSquad.grenades <= 0) { log('Нет бутылок!'); return; }
+  if (currentSquad.molotovBottles === undefined || currentSquad.molotovBottles === null) currentSquad.molotovBottles = molotovBottlesStock(currentSquad); // ⚡ v13.272: рантайм-фикстуры без поля
+  if (currentSquad.molotovBottles <= 0) { log('Нет бутылок!'); return; } // ⚡ v13.272: отдельный запас
   if (!spendAP(currentSquadIndex, getActionCost(currentSquad, 'special'))) {
   log('Недостаточно ОД для действия.');
   return;
@@ -28477,7 +28699,7 @@ function throwMolotovAtVehicle() {
 if (!thrower) { log('Нет живых бойцов.'); return; }
   log('=== БРОСОК БУТЫЛКИ ПО БРОНЕТЕХНИКЕ ===');
 
-  currentSquad.grenades--; // тратим бутылку
+  currentSquad.molotovBottles = Math.max(0, Number(currentSquad.molotovBottles || 0) - 1); // ⚡ v13.272: тратим отдельный запас бутылок
 
   let roll = rollD10();
   let effRoll = roll + accMod - (isSuppressed ? 1 : 0);
@@ -30413,7 +30635,7 @@ function applyCardToPlatoon(card, faction, unit, squads, targetNames, options) {
         });
     } else if (card.name === 'Бутылки с зажигательной смесью') {
         // ⚡ v13.108 (п.1): бутылки получают ВСЕ живые небронированные отряды взвода
-        living.filter(s => !s.armor && (!s.faction || s.faction === 'A.I.R.F.')).forEach(s => { s.grenades = (s.fighters || []).filter(f => f.hp > 0).length; s.effects = s.effects || {}; s.effects.molotov = true; if (!Array.isArray(s.appliedCards)) s.appliedCards = []; if (!s.appliedCards.includes(card.name)) s.appliedCards.push(card.name); });
+        living.filter(s => !s.armor && (!s.faction || s.faction === 'A.I.R.F.')).forEach(s => { s.grenades = (s.fighters || []).filter(f => f.hp > 0).length; s.effects = s.effects || {}; s.effects.molotov = true; s.molotovBottles = (s.fighters || []).filter(f => f.hp > 0).length; if (!Array.isArray(s.appliedCards)) s.appliedCards = []; if (!s.appliedCards.includes(card.name)) s.appliedCards.push(card.name); });
     } else if (card.name === 'Термитный заряд') {
         // ⚡ v13.094 (п.11): термитные заряды — ВСЕМ сапёрным отделениям взвода
         const thermiteTargets = hasExplicitTargets ? targeted.filter(s => isAirfSapperSquad(s)) : living.filter(s => isAirfSapperSquad(s));
@@ -31414,6 +31636,7 @@ case 'Оружие солидарности': {
           squad3.grenades = fighters3;
           if (!squad3.effects) squad3.effects = {};
           squad3.effects.molotov = true;
+          squad3.molotovBottles = fighters3; // ⚡ v13.272: отдельный запас — дополняет гранаты
           if (!squad3.appliedCards) squad3.appliedCards = [];
           if (!squad3.appliedCards.includes(card.name)) squad3.appliedCards.push(card.name);
           log(`Отряд "${squad3.name}" получил бутылки с зажигательной смесью (${fighters3} шт.).`);
