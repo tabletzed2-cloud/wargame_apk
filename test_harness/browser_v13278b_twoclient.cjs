@@ -219,6 +219,148 @@ const UNIT = name => ({
       assert(html.includes('Шаг 4 из 5'), tag + ': степпер расстановки «Шаг 4 из 5»');
     }
 
+    // ══════ Расстановка: оба ставят отряд и жмут «✅ Размещение завершено» ══════
+    console.log('STAGE: placement finish');
+
+    const placeOne = (page, side) => page.evaluate(s => {
+      const battle = getCurrentBattleRecord();
+      const p = battle && battle.placement;
+      if (!p) return {err: 'no battle/placement'};
+      const grid = appData.map && appData.map.grid;
+      if (!grid) return {err: 'no grid'};
+      const pos = placementPositions(grid, 'squadIds');
+      const alive = (appData.squads || []).map((x, i) => ({x, i}))
+        .filter(o => o.x && !o.x.hidden && !o.x.isDestroyed && !o.x.isRetreated &&
+          (o.x.fighters || []).some(f => f && Number(f.hp) > 0));
+      if (!alive.length) return {err: 'no alive squads'};
+      const already = alive.find(o => pos[o.i]);
+      if (already) return {ok: true, already: pos[already.i]};
+      const size = placementMapSize(battle);
+      const keys = s === 'attacker'
+        ? placementZoneKeys(p.entryDir, size)
+        : tacticalDefenderZoneKeys(size);
+      const used = new Set(Object.keys(grid).filter(k => grid[k] && Array.isArray(grid[k].squadIds) && grid[k].squadIds.length));
+      const key = keys.find(k => grid[k] && !used.has(k));
+      if (!key) return {err: 'free key not found', total: keys.length};
+      if (!Array.isArray(grid[key].squadIds)) grid[key].squadIds = [];
+      grid[key].squadIds.push(alive[0].i);
+      try { redrawMap(); } catch (e) {}
+      return {ok: true, key, idx: alive[0].i};
+    }, side);
+
+    const attackerRole = await pageA.evaluate(() => ONLINE.match.battleSetup && ONLINE.match.battleSetup.attackerRole);
+    const sideA = attackerRole === 'p1' ? 'attacker' : 'defender';
+    const sideB = attackerRole === 'p2' ? 'attacker' : 'defender';
+    const placedA = await placeOne(pageA, sideA);
+    assert(placedA.ok, 'A разместил отряд в своей зоне: ' + JSON.stringify(placedA));
+    const placedB = await placeOne(pageB, sideB);
+    assert(placedB.ok, 'B разместил отряд в своей зоне: ' + JSON.stringify(placedB));
+
+    // Хост (п1) завершает первым — реальный обработчик кнопки.
+    await pageA.evaluate(() => placementFinish());
+    await pageA.waitForFunction(() => {
+      const b = getCurrentBattleRecord();
+      return !!(b && b.placement && b.placement.playerReady);
+    }, null, {timeout: 8000});
+
+    // Гость (п2) завершает — его фаза должна стать done после прихода флага хоста.
+    await pageB.evaluate(() => placementFinish());
+
+    for (const [page, tag] of [[pageA, 'A'], [pageB, 'B']]) {
+      let done = true;
+      try {
+        await page.waitForFunction(() => {
+          const b = getCurrentBattleRecord();
+          return !!(b && b.placement && b.placement.phase === 'done');
+        }, null, {timeout: 12000});
+      } catch (e) { done = false; }
+      if (!done) {
+        const diag = await page.evaluate(() => {
+          const b = getCurrentBattleRecord();
+          const p = b && b.placement;
+          const entry = ONLINE.match && ONLINE.match.state && ONLINE.match.state[ONLINE.role === 'p1' ? 'p2' : 'p1'];
+          return {
+            phase: p && p.phase, playerReady: p && p.playerReady, enemyReady: p && p.enemyReady,
+            announced: p && p.announced, battleId: b && b.id, roomBattleId: ONLINE.match && ONLINE.match.battleId,
+            lastOppJson: !!(appData.onlineStandalone && appData.onlineStandalone.lastOppJson),
+            oppEntry: !!(entry && entry.battles && entry.battles['0,0']),
+            oppEntryId: entry && entry.battles && entry.battles['0,0'] && entry.battles['0,0'].id,
+            oppPlaced: entry && entry.battles && entry.battles['0,0'] && entry.battles['0,0'].placed
+          };
+        });
+        console.error('ДИАГНОСТИКА расстановки ' + tag + ':', JSON.stringify(diag));
+        console.error('ДИАЛОГИ:', dialogs.join(' | ') || '(нет)');
+      }
+      assert(done, tag + ': фаза расстановки стала «done» после завершения обоих');
+    }
+
+    // Комната переведена в 'playing' (задуманный переход) и UI перешёл в боевой режим.
+    for (const [page, tag] of [[pageA, 'A'], [pageB, 'B']]) {
+      await page.waitForFunction(() => ONLINE.match && ONLINE.match.status === 'playing', null, {timeout: 10000});
+      await page.waitForFunction(() => document.body.classList.contains('standalone-live'), null, {timeout: 10000});
+      const stepHtml = await page.evaluate(() => {
+        const el = document.getElementById('onlineStandalonePanel');
+        return el ? el.innerHTML : '';
+      });
+      assert(stepHtml.includes('Шаг 5 из 5'), tag + ': панель показывает «Шаг 5 из 5» (бой), а не расстановку');
+    }
+
+    // ══════ Ход: атакующий завершает фазу → ход переходит к обороняющемуся ══════
+    console.log('STAGE: attacker ends phase');
+    const attackerPage = sideA === 'attacker' ? pageA : pageB;
+    const defenderPage = sideA === 'attacker' ? pageB : pageA;
+    await attackerPage.waitForFunction(() => {
+      const b = getCurrentBattleRecord();
+      return !!(b && b.placement && b.placement.phase === 'done' && getTacticalActiveSide(b) === 'player');
+    }, null, {timeout: 8000});
+    const attBtns = await attackerPage.evaluate(() => [...document.querySelectorAll('button[onclick^="nextTurn"]')]
+      .filter(b => b.offsetParent !== null)
+      .map(b => ({disabled: b.disabled, text: b.textContent.slice(0, 60)})));
+    assert(attBtns.some(b => !b.disabled && b.text.includes('Завершить фазу')),
+      'A-атакующий: видимая активная кнопка «Завершить фазу»: ' + JSON.stringify(attBtns));
+    await attackerPage.locator('button[onclick^="nextTurn"]:visible').first().click();
+    await attackerPage.waitForFunction(() => getTacticalActiveSide(getCurrentBattleRecord()) === 'enemy', null, {timeout: 8000});
+    const attAfter = await attackerPage.evaluate(() => [...document.querySelectorAll('button[onclick^="nextTurn"]')]
+      .filter(b => b.offsetParent !== null).map(b => ({disabled: b.disabled, text: b.textContent.slice(0, 60)})));
+    assert(attAfter.every(b => b.disabled), 'атакующий: после передачи хода его кнопка заблокирована: ' + JSON.stringify(attAfter));
+
+    // Обороняющийся получает ход.
+    let defenderGotTurn = true;
+    try {
+      await defenderPage.waitForFunction(() => {
+        const b = getCurrentBattleRecord();
+        return !!(b && getTacticalActiveSide(b) === 'player');
+      }, null, {timeout: 12000});
+    } catch (e) { defenderGotTurn = false; }
+    if (!defenderGotTurn) {
+      const diag = await defenderPage.evaluate(() => {
+        const b = getCurrentBattleRecord();
+        const entry = ONLINE.match && ONLINE.match.state && ONLINE.match.state[ONLINE.role === 'p1' ? 'p2' : 'p1'];
+        const e = entry && entry.battles && entry.battles['0,0'];
+        return {
+          activeSide: b && b.activeSide, phaseRevision: b && b.phaseRevision, lastAccepted: b && b.lastAcceptedOppPhase,
+          localTurn: b && b.currentTurn, localPhases: b && b.tacticalPhasesCompleted,
+          entryTurn: e && e.turn, entryRev: e && e.phaseRevision, entryActive: e && e.activeSide,
+          entryPhases: e && e.tacticalPhasesCompleted, status: ONLINE.match && ONLINE.match.status
+        };
+      });
+      console.error('ДИАГНОСТИКА передачи хода (обороняющийся):', JSON.stringify(diag));
+      console.error('ДИАЛОГИ:', dialogs.join(' | ') || '(нет)');
+    }
+    assert(defenderGotTurn, 'обороняющийся получил ход после завершения фазы атакующим');
+    const defBtns = await defenderPage.evaluate(() => [...document.querySelectorAll('button[onclick^="nextTurn"]')]
+      .filter(b => b.offsetParent !== null).map(b => ({disabled: b.disabled, text: b.textContent.slice(0, 60)})));
+    assert(defBtns.some(b => !b.disabled && b.text.includes('Завершить фазу')),
+      'обороняющийся: активная кнопка «Завершить фазу»: ' + JSON.stringify(defBtns));
+
+    // Обороняющийся завершает свою фазу → ход возвращается атакующему.
+    await defenderPage.locator('button[onclick^="nextTurn"]:visible').first().click();
+    let attackerBack = true;
+    try {
+      await attackerPage.waitForFunction(() => getTacticalActiveSide(getCurrentBattleRecord()) === 'player', null, {timeout: 12000});
+    } catch (e) { attackerBack = false; }
+    assert(attackerBack, 'ход вернулся атакующему после фазы обороняющегося');
+
     // ══════ Перезагрузка хоста посреди сессии (реальный путь юзера) ══════
     //    Раньше: сейв с standalone-сессией + hardMode.enabled=true → крах
     //    buildOperationalUnits при загрузке → аборт скрипта → волна TDZ.
@@ -229,7 +371,7 @@ const UNIT = name => ({
     await pageA.evaluate(FAKE_DB);
     await pageA.evaluate(() => { ONLINE.db = window.__fakeDb; });
     await pageA.evaluate(() => onlineStandaloneResume());
-    await pageA.waitForFunction(() => ONLINE.match && ONLINE.match.status === 'placing', null, {timeout: 15000});
+    await pageA.waitForFunction(() => ONLINE.match && ONLINE.match.status === 'playing', null, {timeout: 15000});
     assert.equal(await pageA.evaluate(() => document.getElementById('battleApp').style.display !== 'none'), true,
       'A: после перезагрузки сессия восстановлена (бой открыт)');
     assert.equal(errors.length, errBefore, 'перезагрузка посреди сессии: 0 новых pageerrors (было ' + errBefore + ', стало ' + errors.length + ')');
@@ -237,7 +379,7 @@ const UNIT = name => ({
     assert.deepEqual(errors, [], 'pageerrors: ' + errors.join(' | '));
     const badDialogs = dialogs.filter(d => /ошиб|не удалось|нельзя|✕|❌/i.test(d));
     assert.deepEqual(badDialogs, [], 'ошибочные диалоги: ' + badDialogs.join(' | '));
-    console.log('v13.278b two-client online: PASS 20/20 · 0 ошибок · диалоги: ' + (dialogs.length ? dialogs.join(' || ') : '(нет)'));
+    console.log('v13.278b two-client online: PASS · 0 ошибок · диалоги: ' + (dialogs.length ? dialogs.join(' || ') : '(нет)'));
   } finally {
     if (browser) await browser.close();
     server.close();
