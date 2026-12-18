@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.277
+// ⚡ BUILD-МАРКЕР: v13.278
 // Separate online battle: lobby transactions + the existing tactical merge/damage engine.
 // Client role checks are UX/concurrency guarantees, not a replacement for server authentication.
 function onlineStandaloneRoom(room) {
@@ -37,9 +37,9 @@ async function onlineSetGameMode(mode) {
     return onlineStandaloneAttempt(()=>onlineStandaloneTransaction((room,role,update)=>{
         if (role!=='p1' || room.status!=='lobby') throw Error('Тип игры меняет только хост до начала матча');
         if ((room.gameMode || 'campaign')===mode) return true;
-        const patch={gameMode:mode,'players.p1.ready':false,'players.p1.battleDraft':null,'players.p1.draftReady':false};
-        if (room.players.p2) Object.assign(patch,{'players.p2.ready':false,'players.p2.battleDraft':null,'players.p2.draftReady':false});
-        if (mode==='battle') patch.battleSetup={revision:1,attackerRole:'p1',entryDir:'W',terrainJson:null};
+        const patch={gameMode:mode,'players.p1.ready':false,'players.p1.battleDraft':null,'players.p1.draftReady':false,'players.p1.mapReady':false,draftStage:null};
+        if (room.players.p2) Object.assign(patch,{'players.p2.ready':false,'players.p2.battleDraft':null,'players.p2.draftReady':false,'players.p2.mapReady':false});
+        if (mode==='battle') patch.battleSetup={revision:1,attackerRole:'p1',entryDir:'W',terrainJson:null,terrainRevision:0};
         update(patch); return true;
     }));
 }
@@ -68,7 +68,7 @@ async function onlineStandaloneSetFaction(faction) {
         if (!onlineStandaloneRoom(room) || room.status!=='lobby') throw Error('Фракция уже закреплена');
         const opp=role==='p1'?'p2':'p1';
         if(room.players[opp]?.faction===faction)throw Error('У игроков должны быть разные фракции');
-        update({['players.'+role+'.faction']:faction,['players.'+role+'.ready']:false,['players.'+role+'.battleDraft']:null,['players.'+role+'.draftReady']:false});return true;
+        update({['players.'+role+'.faction']:faction,['players.'+role+'.ready']:false,['players.'+role+'.battleDraft']:null,['players.'+role+'.draftReady']:false,['players.'+role+'.mapReady']:false});return true;
     }));
 }
 async function onlineStandaloneSetConfig(field,value) {
@@ -98,9 +98,24 @@ async function onlineStandalonePublishTerrain() {
     const payload=onlineStandaloneTerrainPayload(appData.map),terrainJson=JSON.stringify(payload);
     if(new TextEncoder().encode(terrainJson).length>210000){alert('Карта превышает доступный размер сетевой комнаты. Уменьшите карту или число меток.');return false;}
     const accepted=await onlineStandaloneAttempt(()=>onlineStandaloneTransaction((room,role,update)=>{
-        if(role!=='p1'||!onlineStandaloneRoom(room)||room.status!=='lobby'||room.players.p1.ready)throw Error('Карту редактирует только неготовый хост до боя');
-        const patch={battleSetup:{...room.battleSetup,terrainJson,revision:(room.battleSetup?.revision || 0)+1},'players.p1.ready':false};
-        if(room.players.p2)patch['players.p2.ready']=false;
+        if(role!=='p1'||!onlineStandaloneRoom(room))throw Error('Карту редактирует только хост');
+        // ⚡ v13.278: карта публикуется в лобби (до готовности) и на этапе карты
+        //    ПОСЛЕ отправки составов. На этапе карты ревизия обстановки НЕ
+        //    меняется — отправленные составы остаются действительными.
+        const atMapStage=room.status==='selecting'&&room.draftStage==='map';
+        if(!(room.status==='lobby'||atMapStage))throw Error('Карту меняют только до начала боя');
+        if(room.status==='lobby'&&room.players.p1.ready)throw Error('Карту редактирует только неготовый хост до боя');
+        const setup={...room.battleSetup,terrainJson,terrainRevision:(room.battleSetup?.terrainRevision||0)+1};
+        const patch={battleSetup:setup};
+        if(room.status==='lobby'){
+            setup.revision=(room.battleSetup?.revision||0)+1;
+            patch['players.p1.ready']=false;
+            if(room.players.p2)patch['players.p2.ready']=false;
+        }else{
+            // Изменение карты на этапе карты сбрасывает готовность обеих сторон.
+            patch['players.p1.mapReady']=false;
+            if(room.players.p2)patch['players.p2.mapReady']=false;
+        }
         update(patch);return true;
     }));
     if(accepted){appData.onlineStandalone.terrainDirty=false;appData.onlineStandalone.localTerrainJson=terrainJson;saveData();onlineStandaloneRenderPanel();}
@@ -109,44 +124,55 @@ async function onlineStandalonePublishTerrain() {
 function onlineStandaloneTerrainChanged() {
     if(onlineStandaloneSession() && !appData.currentBattleId && ONLINE.role==='p1'){
         appData.onlineStandalone.terrainDirty=true;onlineStandaloneRenderPanel();
+        onlineStandaloneScheduleTerrainPublish();
     }
 }
+let __onlineTerrainPublishTimer=null;
+// ⚡ v13.278: гость видит карту хоста на своём экране — правки публикуются
+//    с небольшой задержкой (и всегда — при выходе из режима правки и по «Готов»).
+function onlineStandaloneScheduleTerrainPublish(){
+    try{
+        if(!onlineStandaloneSession()||ONLINE.role!=='p1')return;
+        if(ONLINE.match?.status!=='selecting'||ONLINE.match?.draftStage!=='map')return;
+        if(__onlineTerrainPublishTimer)clearTimeout(__onlineTerrainPublishTimer);
+        __onlineTerrainPublishTimer=setTimeout(()=>{__onlineTerrainPublishTimer=null;onlineStandalonePublishTerrain();},1200);
+    }catch(e){}
+}
 async function onlineStandaloneSetReady(ready) {
-    // ⚡ v13.277 (п.2): готовность = подтверждение НАСТРОЕК (режим, карта, фракции,
-    //    сторона атаки). Меню выбора юнитов и карточки — СЛЕДУЮЩИЙ этап
-    //    (статус 'selecting'), состав отправляется onlineStandaloneSubmitDraft().
-    if(!onlineStandaloneSession()) {alert('Сначала откройте конструктор и выберите состав.');return false;}
-    if(ready){
-        if(!onlineStandaloneCanDraft())return false;
-        if(ONLINE.role==='p1' && JSON.stringify(onlineStandaloneTerrainPayload(appData.map))!==ONLINE.match.battleSetup?.terrainJson){alert('Сначала отправьте текущую карту гостю.');return false;}
-    }
+    // ⚡ v13.278: готовность = подтверждение НАСТРОЕК (режим, фракции, сторона
+    //    атаки). После готовности обеих — этап выбора юнитов ('selecting'),
+    //    затем этап карты (draftStage='map'), затем расстановка.
+    if(!onlineStandaloneSession() && !onlineStandaloneEnsureSession()){alert('Сначала выберите свою фракцию.');return false;}
+    if(ready && !onlineStandaloneCanDraft())return false;
     const expectedRevision=ONLINE.match.battleSetup?.revision;
     return onlineStandaloneAttempt(()=>onlineStandaloneTransaction((room,role,update)=>{
         if(!onlineStandaloneRoom(room)||!['lobby','selecting'].includes(room.status))throw Error('Подготовка уже закончена');
         const patch={['players.'+role+'.ready']:!!ready};
         if(!ready){
-            // Снятие готовности на этапе выбора юнитов возвращает в лобби и
-            // стирает отправленные составы — обстановка меняется заново.
+            // Снятие готовности возвращает в лобби и стирает этапы подготовки.
             if(room.status==='selecting'){
                 patch.status='lobby';
+                patch.draftStage=null;
                 patch['players.p1.ready']=false;patch['players.p2.ready']=false;
                 patch['players.p1.battleDraft']=null;patch['players.p2.battleDraft']=null;
                 patch['players.p1.draftReady']=false;patch['players.p2.draftReady']=false;
+                patch['players.p1.mapReady']=false;patch['players.p2.mapReady']=false;
             }
             update(patch);return true;
         }
         if(room.status==='lobby'){
-            if(room.battleSetup?.revision!==expectedRevision || !room.battleSetup.terrainJson)throw Error('Карта / обстановка изменилась. Отправьте карту и повторите готовность');
+            if(room.battleSetup?.revision!==expectedRevision)throw Error('Обстановка изменилась. Проверьте настройки и повторите готовность');
             const me=room.players[role],opp=room.players[role==='p1'?'p2':'p1'];
             if(!me.faction || (opp && me.faction===opp.faction))throw Error('У игроков должны быть разные фракции');
-            if(opp?.ready)patch.status='selecting';
+            if(opp?.ready){patch.status='selecting';patch.draftStage='units';}
         }
         update(patch);return true;
     }));
 }
-// ⚡ v13.277 (п.2): этап «меню выбора юнитов» — после готовности обеих сторон
+// ⚡ v13.278: этап «меню выбора юнитов» — после готовности обеих сторон
 //    каждый игрок собирает взводы и распределяет карточки, затем отправляет
-//    состав. Когда оба отправили — комната переходит в 'placing' (расстановка).
+//    состав. Когда оба отправили — комната переходит к этапу КАРТЫ
+//    (draftStage='map'): хост выбирает и правит карту, гость её видит.
 async function onlineStandaloneSubmitDraft() {
     if(!onlineStandaloneSession()) {alert('Сначала откройте конструктор и выберите состав.');return false;}
     if(!onlineStandaloneCanDraft())return false;
@@ -159,7 +185,7 @@ async function onlineStandaloneSubmitDraft() {
     }catch(error){alert(error.message);return false;}
     const expectedRevision=ONLINE.match.battleSetup?.revision;
     return onlineStandaloneAttempt(()=>onlineStandaloneTransaction((room,role,update)=>{
-        if(!onlineStandaloneRoom(room)||room.status!=='selecting')throw Error('Отправлять состав можно только после готовности (этап выбора юнитов)');
+        if(!onlineStandaloneRoom(room)||room.status!=='selecting'||room.draftStage!=='units')throw Error('Отправлять состав можно только на этапе выбора юнитов');
         if(room.battleSetup?.revision!==expectedRevision)throw Error('Обстановка изменилась — снимите готовность и настройте заново');
         const me=room.players[role],opp=room.players[role==='p1'?'p2':'p1'];
         onlineStandaloneValidateDraft(JSON.parse(draftJson),me.faction);
@@ -168,9 +194,65 @@ async function onlineStandaloneSubmitDraft() {
             const other=JSON.parse(opp.battleDraft);
             onlineStandaloneValidateDraft(other,opp.faction);
             if(other.revision!==expectedRevision)throw Error('Противнику нужно подтвердить новую обстановку');
+            // Оба собрали отряды → этап карты (выбор и правка карты — у хоста).
+            patch.draftStage='map';
+        }
+        update(patch);return true;
+    }));
+}
+// ⚡ v13.278: этап карты. Хост подтверждает готовность вместе с публикацией
+//    текущей карты; когда оба подтвердили — комната переходит в 'placing'.
+async function onlineStandaloneSetMapReady() {
+    if(!onlineStandaloneSession())return false;
+    let payloadJson=null;
+    if(ONLINE.role==='p1'){
+        try{
+            payloadJson=JSON.stringify(onlineStandaloneTerrainPayload(appData.map));
+        }catch(error){alert(error.message);return false;}
+        if(new TextEncoder().encode(payloadJson).length>210000){alert('Карта превышает доступный размер сетевой комнаты. Уменьшите карту или число меток.');return false;}
+    }
+    return onlineStandaloneAttempt(()=>onlineStandaloneTransaction((room,role,update)=>{
+        if(!onlineStandaloneRoom(room)||room.status!=='selecting'||room.draftStage!=='map')throw Error('Этап карты уже закончен');
+        const me=room.players[role],opp=room.players[role==='p1'?'p2':'p1'];
+        if(!me.draftReady||!me.battleDraft)throw Error('Сначала отправьте свой состав');
+        if(!opp?.draftReady||!opp.battleDraft)throw Error('Ждём, пока противник отправит состав');
+        const patch={['players.'+role+'.mapReady']:true};
+        if(role==='p1'){
+            if(!room.battleSetup?.terrainJson && !payloadJson)throw Error('Выберите карту');
+            if(payloadJson && payloadJson!==room.battleSetup?.terrainJson){
+                // Новая карта: ревизия обстановки не меняется (составы в силе),
+                // но готовность обеих сторон сбрасывается — карта увидена заново.
+                patch.battleSetup={...room.battleSetup,terrainJson:payloadJson,terrainRevision:(room.battleSetup?.terrainRevision||0)+1};
+                patch['players.p1.mapReady']=false;
+                if(room.players.p2)patch['players.p2.mapReady']=false;
+                patch['players.'+role+'.mapReady']=true;
+            }
+        }else if(!room.battleSetup?.terrainJson)throw Error('Хост ещё не выбрал карту');
+        const p1Ready=patch['players.p1.mapReady']!==undefined?patch['players.p1.mapReady']:!!room.players.p1.mapReady;
+        const p2Ready=patch['players.p2.mapReady']!==undefined?patch['players.p2.mapReady']:!!room.players.p2?.mapReady;
+        if(p1Ready&&p2Ready){
+            const expectedRevision=room.battleSetup?.revision;
+            ['p1','p2'].forEach(r=>{
+                const draft=JSON.parse(room.players[r].battleDraft);
+                onlineStandaloneValidateDraft(draft,room.players[r].faction);
+                if(draft.revision!==expectedRevision)throw Error('Противнику нужно подтвердить новую обстановку');
+            });
+            if(!(room.battleSetup?.terrainJson||payloadJson))throw Error('Выберите карту');
             patch.status='placing';patch.battleId=Date.now();
         }
         update(patch);return true;
+    }));
+}
+// ⚡ v13.278: «← Юниты» — оба игрока возвращаются к составу; готовности
+//    этапов юнитов и карты сбрасываются, отправленные копии сохраняются.
+async function onlineStandaloneBackToUnits() {
+    if(!onlineStandaloneSession())return false;
+    return onlineStandaloneAttempt(()=>onlineStandaloneTransaction((room,role,update)=>{
+        if(!onlineStandaloneRoom(room)||room.status!=='selecting'||room.draftStage!=='map')throw Error('Возврат возможен только с этапа карты');
+        update({draftStage:'units',
+            'players.p1.draftReady':false,'players.p2.draftReady':false,
+            'players.p1.mapReady':false,'players.p2.mapReady':false});
+        return true;
     }));
 }
 function onlineStandaloneRestoreOffline() {
@@ -205,15 +287,20 @@ function onlineStandaloneApplySetup() {
         state.faction=me.faction;appData.squads=[];appData._battleBuilder={player:[],enemy:[],serial:0};appData.activeCards=[];actionPoints={};
         Object.values(appData.map.grid).forEach(cell=>{cell.squadIds=[];});selectedFaction=me.faction;
     }
-    if(setup.terrainJson && state.terrainRevision!==setup.revision){
-        // A host's unsubmitted edits are not overwritten by a harmless lobby snapshot.
-        if(ONLINE.role!=='p1' || !state.terrainDirty){
+    // ⚡ v13.278: карта на этапе карты публикуется отдельной ревизией
+    //    (terrainRevision) — ревизия обстановки (revision) отвечает только за
+    //    фракции/сторону атаки и не сбрасывает отправленные составы.
+    const terrainRevision=setup.terrainRevision??setup.revision;
+    if(setup.terrainJson && state.terrainRevision!==terrainRevision){
+        // A host's unsubmitted edits / own published map / active edit session
+        // are not overwritten by a harmless snapshot.
+        if(ONLINE.role!=='p1' || (!state.terrainDirty && state.localTerrainJson!==setup.terrainJson && appData.map?.mode!=='edit')){
             const map=JSON.parse(setup.terrainJson);onlineStandaloneTerrainPayload(map);
             appData.map={...map,grid:deepCloneGameData(map.grid),enemySquads:[],centers:[],mode:'view'};
             TACTICAL_MAP_SIZE=Math.max(...Object.keys(map.grid).flatMap(k=>k.split(',').map(Number)))+1;
             appData.squads.forEach(s=>{delete s.hexPos;});initMap();state.localTerrainJson=setup.terrainJson;
         }
-        state.terrainRevision=setup.revision;
+        state.terrainRevision=terrainRevision;
     }
 }
 function onlineStandaloneOpenPreparation() {
@@ -224,6 +311,7 @@ function onlineStandaloneOpenPreparation() {
     onlineStandaloneApplySetup();document.getElementById('onlineModal').style.display='none';showOnlyAppScreen('battleApp');
     inStandaloneBattle=true;appData.currentBattleId=null;
     document.getElementById('standaloneSetupPanel').style.display='none';document.getElementById('legacyBattleRoster').hidden=true;
+    document.getElementById('standalonePrepPanel').style.display='';
     openTab(null,'battleTab');renderBattleBuilder();renderSquadSelector();updateUI();onlineStandaloneRenderPanel();saveData();return true;
 }
 function onlineStandaloneShowLobby() {
@@ -233,7 +321,10 @@ function onlineStandaloneShowLobby() {
 function onlineStandaloneResume() {
     if(!onlineEnsureSubscribed())return false;
     if(!ONLINE.match){onlineStandaloneShowLobby();return true;}
-    return ['lobby','selecting'].includes(ONLINE.match.status)?onlineStandaloneOpenPreparation():onlineStandaloneOpenBattle();
+    // ⚡ v13.278: лобби — экран комнаты (настройки + готовность); конструктор
+    //    состава открывается только на этапе выбора юнитов.
+    if(ONLINE.match.status==='lobby'){onlineStandaloneShowLobby();return true;}
+    return ONLINE.match.status==='selecting'?onlineStandaloneOpenPreparation():onlineStandaloneOpenBattle();
 }
 function onlineStandaloneRenderLobby() {
     if(!onlineStandaloneRoom())return false;
@@ -241,23 +332,46 @@ function onlineStandaloneRenderLobby() {
     const box=document.getElementById('onlineLobbyBox');if(!box||!me)return true;
     const setup=room.battleSetup || {};
     const options=['BeVe','A.I.R.F.'].map(f=>`<option value="${f}" ${me.faction===f?'selected':''} ${opp?.faction===f?'disabled':''}>${f}</option>`).join('');
+    // ⚡ v13.278: экран комнаты — настройки и готовность. После готовности
+    //    обеих начинается этап юнитов, затем этап карты, затем расстановка.
+    const stageLabel = room.status==='selecting'
+        ? ((room.draftStage||'units')==='map'?'Этап: карта (выбирает хост)':'Этап: выбор юнитов и карточек')
+        : '';
     box.innerHTML=`<h3>Отдельный онлайн-бой · ${onlineEscape(room.code)}</h3>
         ${room.status==='lobby'?onlineGameModeControl(room,host):'<p>Тип игры: отдельный бой</p>'}
-        <p>Ваш состав и карточки выбираете вы. Карту и обстановку задаёт хост. Фракции игроков разные.</p>
+        <p>Порядок, как в одиночном бою: готовность → каждый собирает свой набор юнитов и карточки → хост выбирает карту (гость видит её) → оба готовы → расстановка → бой начинает атакующий.</p>
         <label>Ваша фракция: <select id="onlineFaction" ${room.status==='lobby'?'':'disabled'} onchange="onlineSetFaction(this.value)"><option value="">Выберите</option>${options}</select></label>
         ${room.status==='lobby'?`<p><label>Атакует: <select id="onlineBattleAttacker" ${host?'':'disabled'} onchange="onlineStandaloneSetConfig('attackerRole',this.value)"><option value="p1" ${setup.attackerRole!=='p2'?'selected':''}>Хост</option><option value="p2" ${setup.attackerRole==='p2'?'selected':''}>Гость</option></select></label>
         <label>Вход атакующего: <select id="onlineBattleEntry" ${host?'':'disabled'} onchange="onlineStandaloneSetConfig('entryDir',this.value)">${PLACEMENT_DIRS.map(d=>`<option value="${d}" ${setup.entryDir===d?'selected':''}>${PLACEMENT_DIR_LABELS[d]}</option>`).join('')}</select></label></p>
-        <button onclick="onlineStandaloneOpenPreparation()">Свой состав, карточки${host?' и карта':''}</button>
-        <p>Карта: ${setup.terrainJson?'отправлена хостом · ревизия '+Number(setup.revision):'ещё не отправлена хостом'}</p>`
-        :room.status==='selecting'?`<button onclick="onlineStandaloneOpenPreparation()">⚔️ Меню выбора юнитов и карточек</button>
-        <p>Карта: ${setup.terrainJson?'отправлена хостом · ревизия '+Number(setup.revision):'ещё не отправлена хостом'}</p>`
+        <button id="onlineBattleReady" onclick="onlineStandaloneSetReady(${me.ready?'false':'true'})">${me.ready?'↩️ Снять готовность':'✅ Готов — к выбору юнитов'}</button>`
+        :room.status==='selecting'?`<p><b>${stageLabel}</b></p>
+        <button onclick="onlineStandaloneOpenPreparation()">${(room.draftStage||'units')==='map'?'🗺️ Этап карты':'⚔️ Меню выбора юнитов и карточек'}</button>`
         :'<button onclick="onlineStandaloneOpenBattle()">Открыть отдельный бой</button>'}
-        <p>Вы: ${me.ready?'✅ готовы':'⏳ не готовы'}${(room.status==='selecting'||me.draftReady)?' · состав: '+(me.draftReady?'✅ отправлен':'⏳ не отправлен'):''} · Противник: ${opp?onlineEscape(opp.faction || 'фракция не выбрана')+' '+(opp.ready?'✅ готов':'⏳ не готов')+((room.status==='selecting'||opp.draftReady)?' · состав: '+(opp.draftReady?'✅ отправлен':'⏳ не отправлен'):''):'ожидание подключения'}</p>
+        <p>Вы: ${me.ready?'✅ готовы':'⏳ не готовы'}${(room.status==='selecting'||me.draftReady)?' · состав: '+(me.draftReady?'✅ отправлен':'⏳ не отправлен'):''}${room.status==='selecting'&&me.mapReady?' · карта: ✅':''} · Противник: ${opp?onlineEscape(opp.faction || 'фракция не выбрана')+' '+(opp.ready?'✅ готов':'⏳ не готов')+((room.status==='selecting'||opp.draftReady)?' · состав: '+(opp.draftReady?'✅ отправлен':'⏳ не отправлен'):'')+(room.status==='selecting'&&opp.mapReady?' · карта: ✅':''):'ожидание подключения'}</p>
         ${room.status==='finished'?'<p>'+onlineStandaloneResultText(room)+'</p>':''}`;
     return true;
 }
 function onlineStandaloneResultText(room) {
     return room.result?.winnerRole ? (room.result.winnerRole===ONLINE.role?'🏆 Победа':'Поражение') : '🟰 Ничья';
+}
+// ⚡ v13.278: панель подготовки повторяет мастер одиночного боя — степпер
+//    «Настройки → Юниты → Карта → Расстановка → Бой», те же CSS-классы,
+//    никаких лишних вкладок и кнопок: игровые кнопки появляются в бою.
+function onlineStandaloneStepperHtml(current) {
+    const steps=[['settings','Настройки'],['units','Юниты'],['map','Карта'],['placement','Расстановка'],['battle','Бой']];
+    const idx=steps.findIndex(s=>s[0]===current);
+    return '<ol class="standalone-stepper" aria-label="Этапы подготовки онлайн-боя">'+steps.map((s,i)=>{
+        const state=i<idx?'done':i===idx?'current':'todo';
+        let attr=' disabled';
+        if(i<idx){
+            if(s[0]==='settings')attr=' onclick="onlineStandaloneShowLobby()"';
+            else if(s[0]==='units'&&current==='map')attr=' onclick="onlineStandaloneBackToUnits()"';
+        }
+        return `<li class="is-${state}"><button type="button"${attr} title="${s[1]}">${i<idx?'✓':i+1} ${s[1]}</button></li>`;
+    }).join('')+'</ol>';
+}
+function onlineStandaloneStepHead(step,title,hint){
+    return `<div class="standalone-step-head"><b>Шаг ${step} из 5 · ${title}</b><span>${hint}</span></div>`;
 }
 function onlineStandaloneRenderPanel() {
     let panel=document.getElementById('onlineStandalonePanel');
@@ -265,30 +379,74 @@ function onlineStandaloneRenderPanel() {
     if(!panel){panel=document.createElement('section');panel.id='onlineStandalonePanel';panel.className='section';document.getElementById('battleTab').prepend(panel);}
     const me=onlineMe(),room=ONLINE.match;if(!me||!room)return;
     const host=ONLINE.role==='p1',opp=onlineOppData();
-    const target=document.getElementById('mapTab').style.display==='block'?document.getElementById('playerTacticalActions'):document.getElementById('battleTab');
-    if(target && panel.parentNode!==target)target.prepend(panel);
-    // ⚡ v13.277 (п.2): три этапа подготовки — лобби (настройки + готовность),
-    //    'selecting' (меню юнитов + карточки → отправка состава), затем бой.
-    const lobbyStage=room.status==='lobby',selectingStage=room.status==='selecting';
+    const status=room.status,draftStage=room.draftStage||'units';
+    // Активная вкладка строго по этапу (как в мастере одиночного боя).
+    const mapActive=document.getElementById('mapTab').style.display==='block';
+    const wantMap=(status==='selecting'&&draftStage==='map')||['placing','playing','finished'].includes(status);
+    if(wantMap!==mapActive){try{openTab(null,wantMap?'mapTab':'battleTab');}catch(e){}}
+    const mapNow=document.getElementById('mapTab').style.display==='block';
+    // Этапы настроек/юнитов — внутри #standalonePrepPanel (как подготовка в
+    // одиночном); этап карты и бой — в боковой панели поля боя.
+    const target=mapNow?document.getElementById('playerTacticalActions'):document.getElementById('standalonePrepPanel');
+    if(target&&panel.parentNode!==target)target.prepend(panel);
+    // Живая панель библиотеки карт не уничтожается перерисовкой панели.
+    const repo=document.getElementById('repoMapLoadPanel');
+    try{if(repo&&typeof panel.contains==='function'&&panel.contains(repo)&&repo.parentNode)repo.parentNode.removeChild(repo);}catch(e){}
     let stageHtml='';
-    if(lobbyStage){
-        stageHtml=`<p>Этап 1/3 · Настройки: режим, карта (хост), фракции, сторона атаки. Затем — готовность.</p>
-        <button id="onlineBattleReady" onclick="onlineSetReady(${me.ready?'false':'true'})">${me.ready?'↩️ Снять готовность':'✅ Готов — к выбору юнитов'}</button>
-        <button onclick="openTab(null,'${document.getElementById('mapTab').style.display==='block'?'battleTab':'mapTab'}');onlineStandaloneRenderPanel()">${document.getElementById('mapTab').style.display==='block'?'Свой состав':'Карта'}</button>
-        ${host?`<button id="onlineBattlePublishMap" ${onlineStandaloneCanDraft()?'':'disabled'} onclick="onlineStandalonePublishTerrain()">Отправить текущую карту гостю</button>`:'<p>Карту редактирует только хост.</p>'}`;
-    } else if(selectingStage){
-        stageHtml=`<p>Этап 2/3 · Меню выбора юнитов: соберите взводы и распределите каждому карточки, затем отправьте состав противнику.</p>
-        ${me.draftReady?`<p>✅ Состав отправлен${opp?(opp.draftReady?' · противник тоже отправил':' · ждём состав противника'):' · ждём противника'}.</p>
-        <button id="onlineBattleDraft" onclick="onlineStandaloneSubmitDraft()">✏️ Изменить и отправить заново</button>`
-        :`<button id="onlineBattleDraft" onclick="onlineStandaloneSubmitDraft()">⚔️ Отправить состав и карточки</button>`}
-        <button onclick="openTab(null,'${document.getElementById('mapTab').style.display==='block'?'battleTab':'mapTab'}');onlineStandaloneRenderPanel()">${document.getElementById('mapTab').style.display==='block'?'Свой состав':'Карта'}</button>
-        <button id="onlineBattleReady" onclick="onlineSetReady(false)">↩️ Снять готовность (к настройкам)</button>`;
-    } else {
-        stageHtml=`<p>${room.status==='finished'?onlineStandaloneResultText(room):'Расстановка и бой — по обычным тактическим правилам, без оперативной карты и остановок через 5 раундов.'}</p>
-        ${room.status!=='finished'?'<button onclick="onlineStandaloneFinish(\'surrender\')">Сдаться</button><button onclick="onlineStandaloneFinish(\'draw\')">Предложить / принять ничью</button>':''}`;
+    if(status==='lobby'){
+        stageHtml=`<p>Этап 1 из 5 · Настройки (тип игры, фракции, кто атакует) задаются в комнате, затем — готовность.</p>`;
+    }else if(status==='selecting'&&draftStage==='units'){
+        stageHtml=onlineStandaloneStepperHtml('units')
+            +onlineStandaloneStepHead(2,'Меню выбора юнитов','Соберите взводы и распределите каждому карточки, затем отправьте состав противнику. Дальше — карту выбирает хост.')
+            +`<p>${me.draftReady?`✅ Состав отправлен${opp?(opp.draftReady?' · противник тоже отправил':' · ждём состав противника'):' · ждём противника'}.`:'Состав ещё не отправлен.'}</p>`
+            +`<div class="standalone-wizard-nav">
+                <button type="button" class="standalone-wizard-back" onclick="onlineStandaloneSetReady(false)">← Настройки</button>
+                <button type="button" id="onlineBattleDraft" class="standalone-wizard-next" onclick="onlineStandaloneSubmitDraft()">${me.draftReady?'✏️ Изменить и отправить заново':'✅ Отправить состав и карточки'}</button>
+            </div>`;
+    }else if(status==='selecting'&&draftStage==='map'){
+        const mapName=typeof standaloneWizardMapName==='function'?standaloneWizardMapName():'—';
+        const editing=!!(appData.map&&appData.map.mode==='edit');
+        const size=(typeof TACTICAL_MAP_SIZE!=='undefined'?TACTICAL_MAP_SIZE:'?');
+        let body;
+        if(host){
+            body=`<p class="standalone-map-current">🗺️ Карта: «${mapName}» · ${size}×${size}</p>
+                <div id="standaloneWizardMapSlot"></div>
+                <button type="button" class="standalone-map-edit" aria-pressed="${editing}" onclick="setMapMode('${editing?'view':'edit'}');onlineStandaloneRenderPanel()">${editing?'✅ Закончить правку рельефа':'✏️ Править рельеф'}</button>
+                <p class="standalone-wizard-muted">${editing?'Выберите тип местности и уровень в панели над картой и нажимайте гексы.':'Выберите карту из библиотеки или оставьте текущее поле — правки сразу видны гостю.'}</p>`;
+        }else{
+            body=`<p class="standalone-map-current">🗺️ Карта: «${mapName}»</p>
+                <p class="standalone-wizard-muted">Карту выбирает и редактирует хост — вам доступен только просмотр.</p>`;
+        }
+        const guestNoMap=!host&&!ONLINE.match.battleSetup?.terrainJson;
+        stageHtml=onlineStandaloneStepperHtml('map')
+            +onlineStandaloneStepHead(3,'Карта боя',host?'Выберите карту, при необходимости поправьте рельеф, затем подтвердите готовность.':'Хост выбирает карту — посмотрите её и подтвердите готовность.')
+            +body
+            +`<p>${me.mapReady?'✅ Вы готовы к расстановке':'⏳ Вы ещё не подтвердили карту'}${opp?(opp.mapReady?' · противник готов':' · ждём противника'):' · ждём противника'}.</p>`
+            +`<div class="standalone-wizard-nav">
+                <button type="button" class="standalone-wizard-back" onclick="onlineStandaloneBackToUnits()">← Юниты</button>
+                <button type="button" id="onlineBattleMapReady" class="standalone-wizard-next" onclick="onlineStandaloneSetMapReady()"${guestNoMap?' disabled title="Карту ещё не выбрал хост"':''}>✅ Готов — к расстановке</button>
+            </div>`;
+    }else if(status==='selecting'){
+        stageHtml=onlineStandaloneStepperHtml('map')+`<p>Переход к расстановке…</p>`;
+    }else{
+        const battle=typeof getTacticalBattleRecord==='function'?getTacticalBattleRecord():null;
+        const placement=battle&&battle.placement;
+        stageHtml=status==='placing'
+            ?onlineStandaloneStepperHtml('placement')
+                +onlineStandaloneStepHead(4,'Расстановка','Обороняющийся занимает всю карту кроме трёх гексов от краёв, атакующий — три гекса со стороны атаки. Когда оба завершите — начнётся бой, первый ход за атакующим.')
+                +(placement?`<p>${placement.playerReady?'✅ Вы завершили размещение':'⏳ Размещение не завершено'} · кнопка «Завершить размещение» — в панели расстановки.</p>`:'')
+                +`<div class="standalone-wizard-nav"><button type="button" class="standalone-wizard-back" onclick="onlineStandaloneShowLobby()">Комната</button></div>`
+            :`<p>${status==='finished'?onlineStandaloneResultText(room):'Расстановка и бой — по обычным тактическим правилам, без оперативных карт и остановок через 5 раундов.'}</p>`
+                +(status!=='finished'?'<button type="button" onclick="onlineStandaloneFinish(\'surrender\')">Сдаться</button><button type="button" onclick="onlineStandaloneFinish(\'draw\')">Предложить / принять ничью</button>':'');
     }
-    panel.innerHTML=`<b>🌐 Отдельный бой · ${onlineEscape(room.code)}</b> <button onclick="onlineStandaloneShowLobby()">Комната</button>
-        ${stageHtml}`;
+    panel.innerHTML=`<b>🌐 Отдельный бой · ${onlineEscape(room.code)}</b> <button type="button" onclick="onlineStandaloneShowLobby()">Комната</button>`+stageHtml;
+    // Библиотека карт живёт в слоте этапа карты (только у хоста).
+    try{
+        if(status==='selecting'&&draftStage==='map'&&host){
+            const slot=document.getElementById('standaloneWizardMapSlot');
+            if(slot&&repo)slot.appendChild(repo);
+        }
+    }catch(e){}
     const legacy=document.getElementById('legacyBattleRoster');if(legacy)legacy.hidden=true;
     renderBattleBuilder();
 }
@@ -339,19 +497,33 @@ function onlineStandaloneOnSnapshot() {
     }
     if(appData.campaign.online?.code!==ONLINE.code)return;
     const prevOnlineStatus=ONLINE._lastStatus;
+    const prevDraftStage=ONLINE._lastDraftStage;
     ONLINE._lastStatus=ONLINE.match.status;
+    ONLINE._lastDraftStage=ONLINE.match.status==='selecting'?(ONLINE.match.draftStage||'units'):null;
     // ⚡ v13.277 (п.1): бой завершён — ВСЯ информация о нём стирается из журнала
     //    у ОБОИХ клиентов (однократно — на переходе статуса).
     if (ONLINE.match.status === 'finished' && prevOnlineStatus !== 'finished') {
         try { clearBattleLogSurfaces(); } catch (e) {}
     }
-    // ⚡ v13.277 (п.2): лобби и этап выбора юнитов ('selecting') — бою ещё не
-    //    открываться: бой создаётся только на 'placing' (оба отправили состав).
+    // ⚡ v13.278: лобби и подготовка ('selecting': юниты → карта) — бою ещё не
+    //    открываться: бой создаётся только на 'placing' (оба подтвердили карту).
     if(['lobby','selecting'].includes(ONLINE.match.status)){
         onlineStandaloneApplySetup();
-        // Оба игроки прожали готовность → автоматически открываем меню выбора юнитов.
-        if(ONLINE.match.status==='selecting' && prevOnlineStatus==='lobby'){
-            try { onlineStandaloneOpenPreparation(); } catch (e) { console.warn('open unit menu:', e && e.message); }
+        if(ONLINE.match.status==='selecting'){
+            // Оба игроки прожали готовность → автоматически открываем меню выбора юнитов.
+            if(prevOnlineStatus==='lobby'){
+                try { onlineStandaloneOpenPreparation(); } catch (e) { console.warn('open unit menu:', e && e.message); }
+            }else if(prevDraftStage==='units'&&ONLINE.match.draftStage==='map'){
+                // Оба отправили составы → этап карты: хост редактирует, гость видит.
+                try { openTab(null,'mapTab'); } catch (e) {}
+                try {
+                    const sidebar=document.getElementById('playerTacticalSidebar');
+                    if(sidebar){sidebar.classList.remove('is-collapsed');document.getElementById('playerTacticalSidebarToggle')?.setAttribute('aria-expanded','true');}
+                } catch (e) {}
+            }else if(prevDraftStage==='map'&&ONLINE.match.draftStage==='units'){
+                // «← Юниты»: возврат к составу.
+                try { openTab(null,'battleTab'); } catch (e) {}
+            }
         }
         renderBattleBuilder();onlineStandaloneRenderPanel();return;
     }

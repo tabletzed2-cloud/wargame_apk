@@ -128,15 +128,15 @@ async function evalOk(page, name, fn, arg) {
   });
 
   // ── версия: исходные пины ──
-  ok('версия: APP_VERSION/titles/CACHE/BUILD v13.277', () => {
-    assert.match(HTML, /var APP_VERSION = 'v13\.277';/);
-    assert.match(HTML, /<title>Боевой модуль v13\.277/);
+  ok('версия: APP_VERSION/titles/CACHE/BUILD v13.278', () => {
+    assert.match(HTML, /var APP_VERSION = 'v13\.278';/);
+    assert.match(HTML, /<title>Боевой модуль v13\.278/);
     assert.doesNotMatch(HTML, /wargame-v13\.275/);
     const sw = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
-    assert.match(sw, /CACHE_NAME = 'wargame-v13\.277'/);
+    assert.match(sw, /CACHE_NAME = 'wargame-v13\.278'/);
     for (const f of ['tactical_ai.js', 'tactical_run.js', 'map_actions.js', 'placement.js', 'cards.js']) {
       const first = fs.readFileSync(path.join(root, 'js', f), 'utf8').split('\n')[0];
-      assert.match(first, /BUILD-МАРКЕР: v13\.277/, `${f}: ${first}`);
+      assert.match(first, /BUILD-МАРКЕР: v13\.278/, `${f}: ${first}`);
     }
   });
 
@@ -448,12 +448,12 @@ async function evalOk(page, name, fn, arg) {
       const page = await browser.newPage({ serviceWorkers: 'block' });
       await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'load' });
       await page.waitForFunction(() => document.querySelector('#mainMenu h1'), null, { timeout: 15000 });
-      await evalOk(page, 'версия в главном меню v13.277', () => {
+      await evalOk(page, 'версия в главном меню v13.278', () => {
         const t = document.querySelector('#mainMenu h1').textContent;
-        if (!t.includes('v13.277')) throw new Error('h1: ' + t);
+        if (!t.includes('v13.278')) throw new Error('h1: ' + t);
         const badge = document.getElementById('appVersionBadge');
-        if (!badge || !badge.textContent.includes('v13.277')) throw new Error('бейдж не v13.277');
-        if (!document.title.includes('v13.277')) throw new Error(document.title);
+        if (!badge || !badge.textContent.includes('v13.278')) throw new Error('бейдж не v13.278');
+        if (!document.title.includes('v13.278')) throw new Error(document.title);
       });
     }
   } finally {

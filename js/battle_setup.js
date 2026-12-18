@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.277
+// ⚡ BUILD-МАРКЕР: v13.278
 // Standalone preparation only. Campaign rosters are never reused as draft storage.
 function standaloneMapEditable() {
     if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) return onlineStandaloneCanDraft() && ONLINE.role === 'p1';
@@ -574,9 +574,19 @@ function standaloneWizardActive() {
     if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) return false;
     return !(appData._standaloneSetup && appData._standaloneSetup.started);
 }
-// 'setup' — идёт подготовка, 'live' — офлайн одиночный бой начат, '' — другой режим.
+// 'setup' — идёт подготовка, 'live' — одиночный бой начат, '' — другой режим.
 function standaloneUiPhase() {
     if (standaloneWizardActive()) return 'setup';
+    // ⚡ v13.278: подготовка отдельного онлайн-боя (настройки → юниты → карта →
+    //    расстановка) использует тот же CSS-режим, что и мастер одиночного:
+    //    без лишних вкладок и игровых кнопок; 'live' — когда бой идёт.
+    try {
+        if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && typeof ONLINE !== 'undefined' && ONLINE && ONLINE.match) {
+            const s = ONLINE.match.status;
+            if (s === 'lobby' || s === 'selecting' || s === 'placing') return 'setup';
+            if (s === 'playing' || s === 'finished') return 'live';
+        }
+    } catch (e) {}
     if (typeof inStandaloneBattle !== 'undefined' && inStandaloneBattle && typeof appData !== 'undefined' && appData &&
         !appData.currentBattleId && !(appData.campaign && appData.campaign.online) &&
         !(typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) &&
