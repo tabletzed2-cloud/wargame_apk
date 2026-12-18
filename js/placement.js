@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.279
+// ⚡ BUILD-МАРКЕР: v13.280
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
@@ -1459,6 +1459,22 @@ function placementAnnounceDone(battle) {
     battle = battle || getCurrentBattleRecord();
     const p = battle && battle.placement;
     if (!p || p.phase !== 'done') return;
+    // ⚡ v13.280: оба завершили размещение → комната standalone-боя переходит
+    //    'placing' → 'playing' (задуманный переход v13.157 для одиночного
+    //    онлайна не был реализован: бой навсегда оставался «расстановкой» —
+    //    кнопка «Завершить фазу» скрыта, ход не передавался).
+    try {
+        if (typeof onlineStandaloneRoom === 'function' && onlineStandaloneRoom() &&
+            typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() &&
+            typeof ONLINE !== 'undefined' && ONLINE && ONLINE.match &&
+            ONLINE.match.status === 'placing' && ONLINE.docRef) {
+            onlineStandaloneAttempt(() => onlineStandaloneTransaction((room, role, update) => {
+                if (room.status !== 'placing') return false;
+                update({ status: 'playing' });
+                return true;
+            }));
+        }
+    } catch (e) {}
     let capturedStartHexes = false;
     try { if (typeof tacticalCaptureStartingHexes === 'function') capturedStartHexes = tacticalCaptureStartingHexes(battle); } catch (e) {}
     try {

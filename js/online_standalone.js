@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.279
+// ⚡ BUILD-МАРКЕР: v13.280
 // Separate online battle: lobby transactions + the existing tactical merge/damage engine.
 // Client role checks are UX/concurrency guarantees, not a replacement for server authentication.
 function onlineStandaloneRoom(room) {
@@ -440,12 +440,17 @@ function onlineStandaloneRenderPanel() {
     }else{
         const battle=typeof getTacticalBattleRecord==='function'?getTacticalBattleRecord():null;
         const placement=battle&&battle.placement;
-        stageHtml=status==='placing'
+        // ⚡ v13.280: пока размещение не завершено — «Шаг 4»; как только оба
+        //    готовы (даже если комната ещё не переведена в 'playing') — «Шаг 5».
+        const battleStarted=!!(placement&&placement.phase==='done');
+        stageHtml=(status==='placing'&&!battleStarted)
             ?onlineStandaloneStepperHtml('placement')
                 +onlineStandaloneStepHead(4,'Расстановка','Обороняющийся занимает всю карту кроме трёх гексов от краёв, атакующий — три гекса со стороны атаки. Когда оба завершите — начнётся бой, первый ход за атакующим.')
                 +(placement?`<p>${placement.playerReady?'✅ Вы завершили размещение':'⏳ Размещение не завершено'} · кнопка «Завершить размещение» — в панели расстановки.</p>`:'')
                 +`<div class="standalone-wizard-nav"><button type="button" class="standalone-wizard-back" onclick="onlineStandaloneShowLobby()">Комната</button></div>`
-            :`<p>${status==='finished'?onlineStandaloneResultText(room):'Расстановка и бой — по обычным тактическим правилам, без оперативных карт и остановок через 5 раундов.'}</p>`
+            :onlineStandaloneStepperHtml('battle')
+                +onlineStandaloneStepHead(5,'Бой','Расстановка завершена — идёт тактический бой. Фазы чередуются: атакующий → обороняющийся.')
+                +`<p>${status==='finished'?onlineStandaloneResultText(room):'Расстановка и бой — по обычным тактическим правилам, без оперативных карт и остановок через 5 раундов.'}</p>`
                 +(status!=='finished'?'<button type="button" onclick="onlineStandaloneFinish(\'surrender\')">Сдаться</button><button type="button" onclick="onlineStandaloneFinish(\'draw\')">Предложить / принять ничью</button>':'');
     }
     panel.innerHTML=`<b>🌐 Отдельный бой · ${onlineEscape(room.code)}</b> <button type="button" onclick="onlineStandaloneShowLobby()">Комната</button>`+stageHtml;

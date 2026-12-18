@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.279
+// ⚡ BUILD-МАРКЕР: v13.280
 // Standalone preparation only. Campaign rosters are never reused as draft storage.
 function standaloneMapEditable() {
     if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) return onlineStandaloneCanDraft() && ONLINE.role === 'p1';
@@ -583,7 +583,19 @@ function standaloneUiPhase() {
     try {
         if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && typeof ONLINE !== 'undefined' && ONLINE && ONLINE.match) {
             const s = ONLINE.match.status;
-            if (s === 'lobby' || s === 'selecting' || s === 'placing') return 'setup';
+            if (s === 'lobby' || s === 'selecting') return 'setup';
+            if (s === 'placing') {
+                // ⚡ v13.280: комната standalone-боя могла навсегда остаться в
+                //    'placing' (переход в 'playing' не был реализован) — бой
+                //    визуально оставался «расстановкой»: кнопка «Завершить фазу»
+                //    скрыта CSS standalone-setup. Когда размещение завершено —
+                //    это уже бой, а не подготовка.
+                try {
+                    const b = typeof getCurrentBattleRecord === 'function' ? getCurrentBattleRecord() : null;
+                    if (b && b.placement && b.placement.phase === 'done') return 'live';
+                } catch (e) {}
+                return 'setup';
+            }
             if (s === 'playing' || s === 'finished') return 'live';
         }
     } catch (e) {}
