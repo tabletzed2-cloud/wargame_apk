@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.276
+// ⚡ BUILD-МАРКЕР: v13.277
 // Standalone preparation only. Campaign rosters are never reused as draft storage.
 function standaloneMapEditable() {
     if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) return onlineStandaloneCanDraft() && ONLINE.role === 'p1';
@@ -630,6 +630,7 @@ function standaloneWizardGo(step) {
         if (step === 'map') leaveMode(['place','placeEnemy']);
         else { leaveMode(['edit']); standaloneWizardSelectNext(); }
         renderStandaloneSetupPanel();
+        try { if (typeof refreshMapMoveButton === 'function') refreshMapMoveButton(); } catch (e) {}
         try { if (typeof refreshPlayerInterface === 'function') refreshPlayerInterface(); } catch (e) {}
         // На телефоне панель подготовки — под картой: раскрываем её.
         try {

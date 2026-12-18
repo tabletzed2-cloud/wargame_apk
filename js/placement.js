@@ -1,11 +1,11 @@
-// ⚡ BUILD-МАРКЕР: v13.276
+// ⚡ BUILD-МАРКЕР: v13.277
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
 // ⚡ v13.055 (R39#3): РАЗМЕЩЕНИЕ В НАЧАЛЕ ТАКТИЧЕСКОГО БОЯ
 //   • Атакующий — тот, кто ВОШЁЛ на гекс. Его зона размещения — полоса
-//     2 ряда у края карты боя со стороны входа (вход по диагонали — угол:
-//     та же полоса 2 ряда, «согнутая» вдоль двух краёв у угла);
+//     3 ряда у края карты боя со стороны входа (вход по диагонали — угол:
+//     та же полоса 3 ряда, «согнутая» вдоль двух краёв у угла);
 //     см. v13.099 (п.19) — ширина зоны уменьшена с 3 гексов до 2.
 //   • Обороняющийся размещает отряды где угодно ВНЕ зоны атакующего.
 //   • Пока размещение не завершено — двигаться, стрелять и завершать ход
@@ -19,7 +19,9 @@
 // ============================================================
 
 // v13.099 (п.19): ширина зоны размещения атакующего — 2 гекса (было 3).
-const PLACEMENT_STRIP_DEPTH = 2;
+// ⚡ v13.277 (п.2): по спеке онлайн-одиночного боя — 3 гекса края со стороны
+//    атаки (симметрично запрету обороняющегося: расстояние от края ≤ 3).
+const PLACEMENT_STRIP_DEPTH = 3;
 const PLACEMENT_DIRS = ['E', 'NE', 'NW', 'W', 'SW', 'SE'];
 const PLACEMENT_DIR_LABELS = {
     E:  'с востока (правый край)',
@@ -429,11 +431,11 @@ function placementCheckPlace(side, key, wasPlaced, squad, allowReposition) {
     if (squad && squad.placementArrivalDir && p.attackerSide !== side) {
         return `⛔ Подкрепление размещается со стороны, откуда пришло (${PLACEMENT_DIR_LABELS[squad.placementArrivalDir] || squad.placementArrivalDir}) — подсвеченная полоса у края карты.`;
     }
-    if (p.battleMode === 'meeting') return '⛔ Встречный бой: размещайтесь в 2 рядах у своего края входа.';
+    if (p.battleMode === 'meeting') return '⛔ Встречный бой: размещайтесь в 3 рядах у своего края входа.';
     const isAttacker = (p.attackerSide === side);
     const who = side === 'player' ? 'Ваш' : 'Вражеский';
     return isAttacker
-        ? `⛔ ${who} отряд атакует и размещается только в зоне входа (${PLACEMENT_DIR_LABELS[p.entryDir]}, 2 ряда у края — подсвечено на карте).`
+        ? `⛔ ${who} отряд атакует и размещается только в зоне входа (${PLACEMENT_DIR_LABELS[p.entryDir]}, 3 ряда у края — подсвечено на карте).`
         : `⛔ ${who} отряд обороняется — край и 3 ряда рядом с каждым краем запрещены (минимум 4 гекса от края).`;
 }
 
@@ -786,7 +788,18 @@ function installBattlePlacementTray() {
         if (event.target.id === 'gameMap' && typeof standaloneDotSectorPickActive === 'function' && standaloneDotSectorPickActive()) return;
         // ⚡ v13.257 (оп.п.7): противник взят кнопкой «Разместить» — тап по гексу
         //    ставит именно его: не перетаскиваем и не переключаем выбор на стоящего в гексе.
-        if (event.target.id === 'gameMap' && appData.map && appData.map.placementEnemyArmed && appData.map.mode === 'placeEnemy') return;
+        // ⚡ v13.277 (п.3): НО раньше ранний return отдавал весь жест пан-хендеру —
+        //    пока стоял вооруженный враг, перетаскивание уже размещенных отрядов было
+        //    мертво («вместо перетаскивания двигается карта»). Теперь: пустой гекс —
+        //    прежний тап-постановка врага, а отряд под пальцем идет в общую ветку
+        //    перетаскивания; короткий тап без движения ставит врага (см. pointerup).
+        let armedEnemyTap = false;
+        if (event.target.id === 'gameMap' && appData.map && appData.map.placementEnemyArmed && appData.map.mode === 'placeEnemy') {
+            const armedKey = tacticalCanvasHexAt(event.clientX, event.clientY, event.target);
+            const armedPick = typeof standalonePlacementPickAt === 'function' ? standalonePlacementPickAt(armedKey) : null;
+            if (!armedPick) return;
+            armedEnemyTap = true;
+        }
         // ⚡ v13.227: кнопку «📍» отряда противника из панели подготовки можно перетащить на карту
         const enemyBtn = !btn && event.target.closest ? event.target.closest('[data-battle-place-enemy]') : null;
         if (enemyBtn) {
@@ -872,7 +885,7 @@ function installBattlePlacementTray() {
         }
         window.__battlePlacementDragging = true;
         event.stopPropagation();
-        drag = { idx, ambush, enemy, fromChip, placementDone, x: event.clientX, y: event.clientY, moved: false, pendingPlace,
+        drag = { idx, ambush, enemy, fromChip, placementDone, armedEnemyTap, x: event.clientX, y: event.clientY, moved: false, pendingPlace,
             key: pendingPlace ? tacticalCanvasHexAt(event.clientX, event.clientY, event.target) : null };
         try { event.preventDefault(); } catch (e) {}
     }, { passive: false, capture:true });
@@ -898,6 +911,29 @@ function installBattlePlacementTray() {
         removeGhost();
         if (!d) return;
         if (d.moved) window.__battlePlacementSuppressUntil=Date.now()+350;
+        // ⚡ v13.277 (п.3): короткий тап при вооруженном враге (v13.257) — ставим
+        //    врага тем же handleHexAction, что и обычный click (click подавлен
+        //    preventDefault'ом pointerdown). Без движения отряд НЕ выбирается —
+        //    семантика тапа сохраняется, а перетаскивание работает при d.moved.
+        if (d.armedEnemyTap && !d.moved) {
+            window.__battlePlacementSuppressUntil = Date.now() + 450;
+            const canvasA = document.getElementById('gameMap');
+            const keyA = canvasA && typeof tacticalCanvasHexAt === 'function'
+                ? tacticalCanvasHexAt(d.x, d.y, canvasA) : null;
+            if (keyA) {
+                let pointA = null;
+                try {
+                    const rectA = canvasA.getBoundingClientRect();
+                    const dprA = canvasBackingScale(canvasA);
+                    pointA = {
+                        x: (d.x - rectA.left) * ((canvasA.width / dprA) / rectA.width),
+                        y: (d.y - rectA.top) * ((canvasA.height / dprA) / rectA.height)
+                    };
+                } catch (e) { pointA = null; }
+                try { handleHexAction(keyA, pointA); } catch (e) { console.warn('armed enemy tap:', e && e.message); }
+            }
+            return;
+        }
         if (d.placementDone) {
             // ⚡ v13.272 (п.1): бой — тап выбирает отряд, перетаскивание двигает
             //    его по гексам (штатный click-move с ОД), карта НЕ двигается.
@@ -1011,6 +1047,12 @@ function installBattlePlacementTray() {
             if (typeof handleHexAction === 'function') handleHexAction(key, null);
         } catch (e) { console.warn('battle placement drop:', e && e.message); }
         finally { appData.map.placementForcePlace = false; }
+        // ⚡ v13.277 (п.3): дроп своего отряда, пока wizard вооружил врага
+        //    (шаг «Расстановка»), не должен терять шаг постановки врага —
+        //    setMapMode('place') выше переключил режим, возвращаем placeEnemy.
+        if (d.armedEnemyTap && appData.map && appData.map.placementEnemyArmed) {
+            try { if (typeof setMapMode === 'function') setMapMode('placeEnemy'); } catch (e) {}
+        }
         try { if (typeof renderPlacementPanel === 'function') renderPlacementPanel(); } catch (e) {}
     }, { passive: true });
     document.addEventListener('pointercancel', () => { drag = null; window.__battlePlacementDragging=false; removeGhost(); }, { passive: true });
@@ -1032,9 +1074,9 @@ function placementIntroText(battle) {
     } else if (p.ambush) {
         s += '🥷 Засада сработала: все отряды противника обнаружены и уже расставлены случайно. Вы можете разместить свои отряды в любой точке карты.';
     } else if (p.battleMode === 'meeting') {
-        s += `ВСТРЕЧНЫЙ БОЙ: разместитесь в 2 рядах у своего края входа (${PLACEMENT_DIR_LABELS[p.entryDirs.player]}). Первый ход: ${p.firstSide === 'player' ? 'ваш' : 'противника'} (жребий).`;
+        s += `ВСТРЕЧНЫЙ БОЙ: разместитесь в 3 рядах у своего края входа (${PLACEMENT_DIR_LABELS[p.entryDirs.player]}). Первый ход: ${p.firstSide === 'player' ? 'ваш' : 'противника'} (жребий).`;
     } else if (iAmAttacker) {
-        s += `Вы — АТАКУЮЩИЙ: ваши юниты вошли на гекс ${PLACEMENT_DIR_LABELS[p.entryDir]}. Ваша зона размещения — 2 ряда у этого края карты боя (зелёная подсветка).`;
+        s += `Вы — АТАКУЮЩИЙ: ваши юниты вошли на гекс ${PLACEMENT_DIR_LABELS[p.entryDir]}. Ваша зона размещения — 3 ряда у этого края карты боя (зелёная подсветка).`;
     } else {
         s += 'Вы — ОБОРОНЯЮЩИЙСЯ. Размещайтесь не ближе 4 гексов от любого края (край и 3 ряда рядом запрещены). Стартовая зона противника скрыта.';
     }
@@ -1151,6 +1193,8 @@ function renderPlacementPanel() {
     if (!el) return;
     const battle = getCurrentBattleRecord();
     const p = battle && battle.placement;
+    // ⚡ v13.277 (п.4): фаза расстановки — «🚶 Переместить» скрыт (см. refreshMapMoveButton).
+    try { if (typeof refreshMapMoveButton === 'function') refreshMapMoveButton(); } catch (e) {}
     const selectorWrap = document.getElementById('battleSquadToPlaceWrap');
     const selectorSlot = document.getElementById('squadToPlaceToolbarSlot');
     // Never destroy the persistent selector while replacing panel markup.

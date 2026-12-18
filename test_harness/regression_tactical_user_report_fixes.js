@@ -486,7 +486,8 @@ test('23: reinforcements use their arrival edge while the normal placement phase
   const arriving={name:'Reinforcement',placementArrivalDir:'E'};
   const zone=vm.runInContext('placementReinforcementZone(battle,arriving)',Object.assign(ctx,{battle,arriving}));
   assert.equal(zone.dir,'E');
-  assert(zone.keys.every(key=>Number(key.split(',')[0])>=6),'east-arriving platoon is restricted to east-edge deployment strip');
+  // ⚡ v13.277 (п.2): глубина полосы 3 (спека — «3 гекса края»): восточная полоса 8×8 — колонки 5..7.
+  assert(zone.keys.every(key=>Number(key.split(',')[0])>=5),'east-arriving platoon is restricted to east-edge deployment strip (depth 3)');
   assert.match(sliceFunction(PLACEMENT,'placementReinforcementUnplaced'),/phase === 'placing'\) return \[\]/,
     'ordinary placement is not auto-classified as reinforcements');
   assert.match(sliceFunction(PLACEMENT,'renderPlacementPanel'),/placementAutoPlaceReinforcements/,

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.276 — операция</title>
+  <title>Боевой модуль v13.277 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -27,7 +27,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.276</h1>
+    <h1>⚔️ Боевой модуль v13.277</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -47,7 +47,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#c77f35;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.276</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.277</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -121,7 +121,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.276 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.277 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -256,7 +256,7 @@
     <h3>🗺️ Игровое поле (20x20)</h3>
     <div style="display:flex; flex-wrap:wrap; gap:4px; align-items:center; margin-bottom:6px;">
       <button onclick="setMapMode('place')" style="background:#4f8a3e;">🏷️ Разместить</button>
-      <button onclick="setMapMode('move')" style="background:#8a6d1f;">🚶 Переместить</button>
+      <button id="btnMapModeMove" onclick="setMapMode('move')" style="background:#8a6d1f;">🚶 Переместить</button>
       <button class="online-editor-control" onclick="removeSelectedSquad()" style="background:#9c3527;">🗑️ Убрать свой отряд с карты</button>
       <button class="online-editor-control" onclick="setMapMode('edit')" style="background:#d9a441;">✏️ Редактор</button>
       <button onclick="setMapMode('marker')" style="background:#8e44ad;">📌 Метки</button>
@@ -568,6 +568,15 @@ function renderBattleEventLog() {
     ).join('');
     box.scrollTop = box.scrollHeight;
 }
+// ⚡ v13.277 (п.1): при завершении боя ВСЯ информация о нём стирается, а при
+//    начале нового боя/кампании/онлайн-боя в логе не остаётся упоминаний о
+//    предыдущем. Чистим все поверхности журнала разом; вызывается из
+//    clearStandaloneBattleState, startTacticalBattle, finishBattle,
+//    newCampaignFromMenu, quickStartCampaign и онлайн-флоу.
+function clearBattleLogSurfaces() {
+    try { const el = document.getElementById('log'); if (el) el.textContent = ''; } catch (e) {}
+    try { const box = document.getElementById('battleEventLogList'); if (box) box.innerHTML = ''; } catch (e) {}
+}
 function toggleBattleEventLog(forceOpen) {
     const panel = document.getElementById('battleEventLogPanel');
     if (!panel) return;
@@ -793,7 +802,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.276';
+var APP_VERSION = 'v13.277';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -1168,6 +1177,8 @@ function resumeStandaloneBattle() {
 // Кампания не затрагивается: её бои хранят собственные копии отрядов и карты.
 function clearStandaloneBattleState() {
     if (!appData) return;
+    // ⚡ v13.277 (п.1): новый одиночный бой / завершение — журнал пуст.
+    try { clearBattleLogSurfaces(); } catch (e) {}
     // ⚡ v13.271: новый бой — свежий билдер: без памяти о прошлой стороне/фракции
     //    (иначе «Противник» собирался за старую фракцию и требовал «хотя бы одно
     //    своё подразделение» не в ту сторону).
@@ -1214,6 +1225,8 @@ function newCampaignFromMenu() {
         startFreshCampaignProgress();
         try { saveData(); } catch (e) {}
     }
+    // ⚡ v13.277 (п.1): новая кампания — журнал пуст, без упоминаний о прошлых боях.
+    try { clearBattleLogSurfaces(); } catch (e) {}
     openCampaign();
     return true;
 }
@@ -13496,6 +13509,8 @@ function announceBattleStart(hexKey, playerUnits, enemyUnits) {
 }
 function startTacticalBattle(playerUnits, enemyUnits, opts) {
     console.log('startTacticalBattle вызван', playerUnits, enemyUnits);
+    // ⚡ v13.277 (п.1): новый бой — в логе не должно остаться упоминаний о предыдущем.
+    try { clearBattleLogSurfaces(); } catch (e) {}
     inStandaloneBattle = false; // ⚡ v13.045 (R30): контекст карт — кампания
     // ⚡ v13.051 (R36#5): opts.silent — создать бой БЕЗ перехода на экран боя
     //    (зеркало боя, начатого оппонентом в онлайн-матче, см. js/online_battles.js)
@@ -15199,6 +15214,8 @@ function finishBattle() {
   if (!(appData && appData._trainingMode)) {
     try { showTacticalBattleResult(); } catch (e) { console.warn('tactical battle result UI:', e); }
   }
+  // ⚡ v13.277 (п.1): бой завершён — ВСЯ информация о нём стирается и из журнала.
+  try { clearBattleLogSurfaces(); } catch (e) {}
 }
 
 // Временная аварийная кнопка: закрывает зависший бой как ничью, не меняя
@@ -20796,6 +20813,7 @@ function disembarkSquad() {
       [...(appData.squads || []), ...((appData.map && appData.map.enemySquads) || [])].forEach(syncInfantryAmmoStrength);
       syncNightModifier();
       updateTacticalTurnUI();
+      try { refreshMapMoveButton(); } catch (e) {}
       // ⚡ v13.156 (п.38): подбитая машина с десантом разбирается один раз —
       //    проверка дешёвая и повторный вход ничего не делает.
       try { if (typeof tacticalResolveDestroyedCarriers === 'function') tacticalResolveDestroyedCarriers(); } catch (e) {}
@@ -34767,6 +34785,23 @@ function syncTacticalEnemyPlacementPanel() {
   const onlineBattle = !!(appData && appData.campaign && appData.campaign.online && appData.currentBattleId);
   panel.style.display = onlineBattle ? 'none' : 'flex';
 }
+// ⚡ v13.277 (п.4): «🚶 Переместить» скрыт, пока идёт расстановка — в мастер-
+//    е одиночного боя и в фазе размещения боя режим движения недоступен
+//    (placementPendingReason), кнопка только сбивает. Показывается, когда
+//    расстановка завершена (бой идёт) или расстановка ещё не начиналась.
+function refreshMapMoveButton() {
+  const btn = document.getElementById('btnMapModeMove');
+  if (!btn) return;
+  let hide = false;
+  try { hide = (typeof standaloneWizardActive === 'function' && standaloneWizardActive()); } catch (e) {}
+  if (!hide) {
+    try {
+      const b = (typeof getCurrentBattleRecord === 'function') ? getCurrentBattleRecord() : null;
+      hide = !!(b && b.placement && b.placement.phase !== 'done');
+    } catch (e) {}
+  }
+  btn.style.display = hide ? 'none' : '';
+}
 function setMapMode(mode) {
   if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && !onlineStandaloneMapActionAllowed(mode)) return false;
   // ⚡ v13.094 (п.10): в онлайн-бою режимы размещения/перемещения врага запрещены
@@ -47595,6 +47630,8 @@ function standaloneStartBattle() {
     // ⚡ v13.242: у ДОТов без заданного сектора амбразуры смотрят на противника.
     try { appData.map.dotSectorPick = null; if (typeof standaloneEnsureAllDotSectors === 'function') standaloneEnsureAllDotSectors(); } catch (e) { console.warn('dot sectors:', e && e.message); }
     setup.started = true; // ⚡ v13.226: после перезагрузки/«Продолжить» панель подготовки не возвращается
+    // ⚡ v13.277 (п.1): начало одиночного боя — в логе не остаётся упоминаний о прошлом.
+    try { clearBattleLogSurfaces(); } catch (e) {}
     try { setTacticalActiveSide(firstSide); } catch (e) {}
     currentTurn = 1;
     appData.currentTurn = 1;
@@ -55931,6 +55968,8 @@ function onlineOnSnapshotSync() {
 // ⚡ v13.071: БЫСТРЫЙ СТАРТ — кампания за один клик.
 function quickStartCampaign() {
   inStandaloneBattle = false; // ⚡ v13.226: контекст карт — кампания (и при старте не из меню «Кампания»)
+  // ⚡ v13.277 (п.1): новая кампания — журнал пуст.
+  try { clearBattleLogSurfaces(); } catch (e) {}
   const scenarios = (typeof SCENARIOS !== 'undefined') ? Object.keys(SCENARIOS) : [];
   const scenarioId = scenarios[0] || 'valencia';
   const faction = 'BeVe';

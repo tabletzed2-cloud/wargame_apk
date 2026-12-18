@@ -183,15 +183,25 @@ ok(await A.eval('onlineStandalonePublishTerrain()'), '4. хост отправл
 ok(DOC.battleSetup.terrainJson !== null && DOC.battleSetup.revision === 2, '4b. battleSetup.terrainJson + ревизия 2 в комнате');
 ok(B.appData.map.grid && Object.keys(B.appData.map.grid).length === 3, '4c. гость получил карту в applySetup');
 
-// 4. Готовность: состав + карты + ревизия
+// 4. Готовность (п.2 v13.277): настройки → 'selecting', состав → SubmitDraft → 'placing'
 A.appData._battleBuilder.player = [makeUnit('Пехота-1', 'BeVe', 3)];
 A.appData.squads = A.appData._battleBuilder.player[0].squads.map(s => Object.assign({}, s));
-ok(await A.eval('onlineStandaloneSetReady(true)'), '5. хост готов (состав + карты + карта совпадает)');
-ok(DOC.players.p1.ready === true && DOC.players.p1.battleDraft !== null, '5b. готовность + draft хоста в комнате');
+ok(await A.eval('onlineStandaloneSetReady(true)'), '5. хост прожимает готовность (настройки: карта + фракция)');
+ok(DOC.players.p1.ready === true && DOC.players.p1.battleDraft === null, '5b. готовность без draft (состав — следующий этап)');
 B.appData._battleBuilder.player = [makeUnit('Пехота-2', 'A.I.R.F.', 3)];
 B.appData.squads = B.appData._battleBuilder.player[0].squads.map(s => Object.assign({}, s));
 ok(await B.eval('onlineStandaloneSetReady(true)'), '5c. гость готов');
-ok(DOC.status === 'placing' && typeof DOC.battleId === 'number', '5d. оба готовы — статус placing + battleId');
+ok(DOC.status === 'selecting' && DOC.battleId === undefined, '5d. оба готовы — статус selecting (меню выбора юнитов), бой ещё не создан');
+// ⚡ v13.277 (п.2): UI-этапы подготовки — панель показывает этап 2/3 и кнопку отправки состава.
+A.eval('onlineStandaloneRenderPanel()');
+ok(A.eval("document.getElementById('onlineStandalonePanel').innerHTML.includes('Этап 2/3')"), '5d2. панель на selecting — «Этап 2/3 · Меню выбора юнитов»');
+ok(A.eval("document.getElementById('onlineStandalonePanel').innerHTML.includes('onlineStandaloneSubmitDraft')"), '5d3. панель — кнопка отправки состава (SubmitDraft)');
+ok(A.eval('onlineStandaloneCanDraft()') === true, 'd4. canDraft true на этапе selecting (состав редактируется после готовности)');
+ok(await A.eval('onlineStandaloneSubmitDraft()'), '5e. хост отправляет состав и карточки');
+ok(DOC.players.p1.draftReady === true && DOC.players.p1.battleDraft !== null && DOC.status === 'selecting',
+    '5f. draft хоста в комнате, статус ещё selecting (ждём гостя)');
+ok(await B.eval('onlineStandaloneSubmitDraft()'), '5g. гость отправляет состав и карточки');
+ok(DOC.status === 'placing' && typeof DOC.battleId === 'number', '5h. оба отправили — статус placing + battleId');
 
 // 5. Создание боя на обоих клиентах
 A.applySnapshot(); B.applySnapshot();
