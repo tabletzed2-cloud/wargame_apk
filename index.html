@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.272 — операция</title>
+  <title>Боевой модуль v13.275 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -27,7 +27,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.272</h1>
+    <h1>⚔️ Боевой модуль v13.275</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -47,7 +47,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#c77f35;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.272</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.275</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -121,7 +121,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.272 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.275 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -793,7 +793,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.272';
+var APP_VERSION = 'v13.275';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -33084,11 +33084,6 @@ function setupTacticalMapPanning() {
           }
         }
       } catch (e) { console.warn('relief overlay:', e); }
-      try { if (typeof drawTacticalSmokeClouds === 'function') drawTacticalSmokeClouds(ctx, size); } catch (e) {}
-      try { drawTacticalNoiseMarkers(ctx, size); } catch (e) {}
-      try { drawTacticalShotLines(ctx, size); } catch (e) {}
-      try { drawTacticalCombatFx(ctx, size); } catch (e) {}
-
       const tacticalCanvas = document.getElementById('gameMap');
       if (tacticalCanvas) {
         tacticalCanvas.onclick = function(e) {
@@ -33151,6 +33146,34 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
   }
   ctx.restore();
 }
+      try { if (typeof drawMapActionTargetHighlights === 'function') drawMapActionTargetHighlights(ctx, size); } catch (e) {}
+      try { if (typeof renderMapActionPanel === 'function') renderMapActionPanel(); } catch (e) {}
+      // ⚡ v13.055 (R39#3): зона размещения атакующего + панель фазы размещения
+      try { if (typeof drawPlacementZone === 'function') drawPlacementZone(ctx, size); if (typeof drawAmbushDeployment==='function') drawAmbushDeployment(ctx,size); drawTacticalAimOverlay(ctx,size); } catch (e) {}
+      // ⚡ v13.250 (замечание 3): подсветка гексов обучения — разведка
+      //    местности (террейн/бинокль) и зоны окружения врага.
+      try { drawTrainingHighlights(ctx, size); } catch (e) { console.warn('training highlights:', e.message); }
+      // ⚡ v13.257 (тактика п.7): рамка идущего артналёта и вспышки пришедших залпов.
+      try { drawTacticalArtyPendingHexes(ctx, size); } catch (e) { console.warn('arty pending:', e && e.message); }
+      try { if (typeof renderPlacementPanel === 'function') renderPlacementPanel(); } catch (e) {}
+      // ⚡ v13.275 (замечание о слоях): иконки отрядов, луны ОД, подписи, статусы
+      //    — ВТОРОЙ проход ПОСЛЕ гексовых зон/подсветок (достижимость, зона
+      //    наведения, цели, арт-гексы), чтобы те не наезжали на текст и луны.
+      //    Эффекты (дым, трассеры, боевые FX) и сектора рисуются уже поверх юнитов.
+      try {
+        const mapCentersForUnits = appData.map.centers || [];
+        for (const cUnit of mapCentersForUnits) {
+          const cellUnit = appData.map.grid[cUnit.key];
+          if (cellUnit) drawHexUnits(ctx, cUnit.x, cUnit.y, size, cellUnit, cUnit.key);
+        }
+      } catch (e) { console.warn('tactical unit layer:', e && e.message); }
+
+      // ⚡ v13.275: дым/шум/трассеры/боевые FX — уже ПОСЛЕ слоя юнитов.
+      try { if (typeof drawTacticalSmokeClouds === 'function') drawTacticalSmokeClouds(ctx, size); } catch (e) {}
+      try { drawTacticalNoiseMarkers(ctx, size); } catch (e) {}
+      try { drawTacticalShotLines(ctx, size); } catch (e) {}
+      try { drawTacticalCombatFx(ctx, size); } catch (e) {}
+
       // Sectors span several cells: draw only after every hex, relief and
       // movement highlight, otherwise later terrain tiles erase the fan.
       drawTacticalVehicleSectorOverlay(ctx, size);
@@ -33171,17 +33194,7 @@ if (appData.map.mode === 'move' && shouldShowTacticalReachability() && appData.m
       } catch (e) { console.warn('tactical chain rings:', e.message); }
       // ⚡ v13.054 (R39#4): подсветка целей (ждём выбор врага) + панель действий под картой
       try { if (typeof drawSelectedWeaponRange === 'function') drawSelectedWeaponRange(ctx, size); } catch (e) { console.warn('weapon range:', e); }
-      try { if (typeof drawMapActionTargetHighlights === 'function') drawMapActionTargetHighlights(ctx, size); } catch (e) {}
-      try { if (typeof renderMapActionPanel === 'function') renderMapActionPanel(); } catch (e) {}
-      // ⚡ v13.055 (R39#3): зона размещения атакующего + панель фазы размещения
-      try { if (typeof drawPlacementZone === 'function') drawPlacementZone(ctx, size); if (typeof drawAmbushDeployment==='function') drawAmbushDeployment(ctx,size); drawTacticalAimOverlay(ctx,size); } catch (e) {}
-      // ⚡ v13.250 (замечание 3): подсветка гексов обучения — разведка
-      //    местности (террейн/бинокль) и зоны окружения врага.
-      try { drawTrainingHighlights(ctx, size); } catch (e) { console.warn('training highlights:', e.message); }
       try { if (typeof drawTacticalAmmoRunners === 'function') drawTacticalAmmoRunners(ctx, size); } catch (e) {}
-      // ⚡ v13.257 (тактика п.7): рамка идущего артналёта и вспышки пришедших залпов.
-      try { drawTacticalArtyPendingHexes(ctx, size); } catch (e) { console.warn('arty pending:', e && e.message); }
-      try { if (typeof renderPlacementPanel === 'function') renderPlacementPanel(); } catch (e) {}
       // v13.096: секторы выбора амбразуры — поверх ВСЕЙ карты, не под иконкой.
       if (appData.map.mode === 'hexEdit' && typeof hexEditorState !== 'undefined' && hexEditorState &&
           hexEditorState.kind === 'initialFortification') {
@@ -33695,6 +33708,69 @@ if (typeof drawTacticalDotSectorLines === 'function') drawTacticalDotSectorLines
 // ⚡ v13.257 (тактика п.11): где и кто погиб на этом гексе — компактный след потери.
 try { if (typeof drawTacticalLossMark === 'function') drawTacticalLossMark(ctx, x, y, size, hexData); } catch (e) {}
 
+      // ⚡ v13.275: слой юнитов (иконки, луны ОД, подписи, статусы) вынесен в
+      //    drawHexUnits() и рисуется вторым проходом из redrawMap — поверх
+      //    гексовых зон/подсветок (порядок слоёв: зоны → юниты → эффекты).
+
+      // ====== ОТРИСОВКА МЕТОК ======
+let markers = hexData.markers || [];
+if (!Array.isArray(markers)) {
+  const newMarkers = [];
+  if (markers.detected) newMarkers.push('detected');
+  if (markers.noise) newMarkers.push('noise');
+  markers = newMarkers;
+  hexData.markers = markers;
+}
+
+// ⚡ v13.100 (п.5): пункт боепитания противника не рисуется, пока его штаб не
+//    обнаружен своими подразделениями (свой пункт виден всегда).
+if (typeof tacticalVisibleMarkers === 'function') {
+  markers = tacticalVisibleMarkers(appData.map, hexKey, markers);
+}
+
+// ⚡ v13.066: если на клетке стоит настоящий юнит ДОТа или его иконка уже
+//    нарисована (редактор начальной расстановки) — метку «🏰» не рисуем.
+const dotShownAsUnit = !!dotPreview || ((typeof cellHasRealDotUnit === 'function') && cellHasRealDotUnit(hexData));
+
+// ⚡ v13.147 (п.A): метки на тактической карте крупнее (0.3 → 0.42 гекса) —
+//    на телефоне мелкие значки читались хуже иконок отрядов.
+const TACTICAL_MARKER_SCALE = 1.4;
+let markerY = y + size * 0.62;
+markers.forEach(type => {
+  // ⚡ v13.105 (п.5): метка «🏰» на тактической карте не рисуется никогда — ДОТ виден
+  //    своей иконкой юнита, а старые метки от «начальных укреплений» могли стоять не на гексе ДОТа.
+  if (type === 'dot') return;
+  const markerDef = markerIconMap[type];
+  let iconSize = size * 0.3 * TACTICAL_MARKER_SCALE;
+  if (markerDef) {
+    const img = loadedMarkerImages[type];
+    if (img && img.complete && img.naturalWidth > 0) {
+      ctx.drawImage(img, x - iconSize/2, markerY - iconSize/2, iconSize, iconSize);
+    } else {
+      ctx.fillStyle = '#fff';
+      ctx.font = (iconSize) + 'px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(markerDef.fallback, x, markerY);
+    }
+  } else {
+    ctx.fillStyle = '#fff';
+    ctx.font = (iconSize) + 'px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('?', x, markerY);
+  }
+  markerY += iconSize * 0.95;
+});
+drawTacticalSmokeOverlay(ctx, x, y, size, hexKey);
+
+    }
+
+    // ⚡ v13.275 (замечание: «гексы одиночного боя наслаиваются на текст иконок
+    //    юнитов и луны действия»): слой юнитов вынесен из drawHex — теперь это
+    //    отдельный проход ПОСЛЕ гексовых зон/подсветок, но ДО дымовых облаков,
+    //    трассеров, боевых эффектов и секторов.
+    function drawHexUnits(ctx, x, y, size, hexData, hexKey) {
 // ====== ОТРИСОВКА СВОИХ ОТРЯДОВ (с подсветкой выбранного) ======
 const cellIcons = tacticalCellIconLayout(hexData, x, y, size, hexKey);
 // ⚡ v13.257 (тактика п.4/п.11): отряды на тактической карте плохо различимы —
@@ -34016,58 +34092,6 @@ if (enemy.name) {
           }
         });
       }
-
-      // ====== ОТРИСОВКА МЕТОК ======
-let markers = hexData.markers || [];
-if (!Array.isArray(markers)) {
-  const newMarkers = [];
-  if (markers.detected) newMarkers.push('detected');
-  if (markers.noise) newMarkers.push('noise');
-  markers = newMarkers;
-  hexData.markers = markers;
-}
-
-// ⚡ v13.100 (п.5): пункт боепитания противника не рисуется, пока его штаб не
-//    обнаружен своими подразделениями (свой пункт виден всегда).
-if (typeof tacticalVisibleMarkers === 'function') {
-  markers = tacticalVisibleMarkers(appData.map, hexKey, markers);
-}
-
-// ⚡ v13.066: если на клетке стоит настоящий юнит ДОТа или его иконка уже
-//    нарисована (редактор начальной расстановки) — метку «🏰» не рисуем.
-const dotShownAsUnit = !!dotPreview || ((typeof cellHasRealDotUnit === 'function') && cellHasRealDotUnit(hexData));
-
-// ⚡ v13.147 (п.A): метки на тактической карте крупнее (0.3 → 0.42 гекса) —
-//    на телефоне мелкие значки читались хуже иконок отрядов.
-const TACTICAL_MARKER_SCALE = 1.4;
-let markerY = y + size * 0.62;
-markers.forEach(type => {
-  // ⚡ v13.105 (п.5): метка «🏰» на тактической карте не рисуется никогда — ДОТ виден
-  //    своей иконкой юнита, а старые метки от «начальных укреплений» могли стоять не на гексе ДОТа.
-  if (type === 'dot') return;
-  const markerDef = markerIconMap[type];
-  let iconSize = size * 0.3 * TACTICAL_MARKER_SCALE;
-  if (markerDef) {
-    const img = loadedMarkerImages[type];
-    if (img && img.complete && img.naturalWidth > 0) {
-      ctx.drawImage(img, x - iconSize/2, markerY - iconSize/2, iconSize, iconSize);
-    } else {
-      ctx.fillStyle = '#fff';
-      ctx.font = (iconSize) + 'px Arial';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(markerDef.fallback, x, markerY);
-    }
-  } else {
-    ctx.fillStyle = '#fff';
-    ctx.font = (iconSize) + 'px Arial';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('?', x, markerY);
-  }
-  markerY += iconSize * 0.95;
-});
-drawTacticalSmokeOverlay(ctx, x, y, size, hexKey);
 
     }
     // ========== ОБРАБОТЧИКИ КЛИКОВ ==========

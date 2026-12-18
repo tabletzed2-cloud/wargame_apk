@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.272
+// ⚡ BUILD-МАРКЕР: v13.275
 // TACTICAL RUN — СЧЁТ РАУНДОВ И ФАЗ ТАКТИЧЕСКОГО БОЯ (вынесено из index.html).
 //
 // Зачем: логика счётчика раундов (1/5 … 5/5), окна оперативного хода и
@@ -1017,6 +1017,21 @@ function runTacticalAIAction(squad, targetIndex, actionId, extra) {
     appData.map.tacticalAreaFireMode = false;
     appData.map.selectedVehicleFireWeaponKey = extra && typeof extra === 'object' ? extra.vehicleWeaponKey || null : null;
     appData.map.lastAttackOutcome = null;
+    // ⚡ v13.275 (замечание: «бот бронетехникой ведёт себя странно, не сделал
+    //    ни одного выстрела по моим танкам»): с v13.271 главный калибр и спаренный
+    //    пулемёт стреляют только по зоне наведения, а ИИ перед выстрелом раньше
+    //    не наводился (наводка была лишь «для разведки» при пустом БК) — каждый
+    //    выстрел орудия отказывал «вне зоны наведения», и танк молча кружил без
+    //    стрельбы. Перед атакой орудием/ПТО ИИ мгновенно наводится на гекс цели
+    //    (та же зона, что у игрока, но без паузы «Остановка/наведение»).
+    if ((actionId === 'ordnance' || actionId === 'vehicle') &&
+        squad && squad.armor && typeof tacticalAimVehicleAtTarget === 'function') {
+      try {
+        const __aiAimHex = typeof getBattleSquadHex === 'function'
+          ? getBattleSquadHex(appData.map.grid, targetIndex, false) : null;
+        if (__aiAimHex) tacticalAimVehicleAtTarget(squad, __aiAimHex.key);
+      } catch (e) {}
+    }
     const coverValue = Math.min(10, 6 + ((evalResult.cover && evalResult.cover.mod) || 0));
     inputs.forEach((item, index) => {
       if (!item.el) return;

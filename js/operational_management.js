@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.272
+// ⚡ BUILD-МАРКЕР: v13.275
 // v13.185 — automatic logistics, platoon consolidation and read-only order ETA.
 'use strict';
 const AUTO_SUPPLY_KINDS = ['ammoSmall', 'grenades', 'ammoOrdnance'];
