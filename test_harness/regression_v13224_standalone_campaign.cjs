@@ -197,7 +197,11 @@ function makeUnit(name, faction, fighterHp) {
     B.appData._battleBuilder.player = [makeUnit('Св-отр-2', 'A.I.R.F.', 3)];
     B.appData.squads = B.appData._battleBuilder.player[0].squads.map(s => Object.assign({}, s));
     await B.eval('onlineStandaloneSetReady(true)');
-    ok(DOC.status === 'placing' && typeof DOC.battleId === 'number', '5. оба готовы — отдельный бой начат (placing)');
+    // ⚡ v13.277 (п.2): готовность → 'selecting'; состав отправляется отдельно.
+    ok(DOC.status === 'selecting', '5a. оба готовы — этап выбора юнитов (selecting)');
+    await A.eval('onlineStandaloneSubmitDraft()');
+    await B.eval('onlineStandaloneSubmitDraft()');
+    ok(DOC.status === 'placing' && typeof DOC.battleId === 'number', '5. оба отправили состав — отдельный бой начат (placing)');
 
     A.applySnapshot(); B.applySnapshot();
     const saBattles = A.appData.campaign.activeBattles.filter(b => b.standaloneOnline);

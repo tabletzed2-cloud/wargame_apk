@@ -2190,12 +2190,12 @@ console.log('\n== Z. v13.055 (R39#3): размещение перед боем �
     ok(JSON.stringify(dirs) === JSON.stringify(['E','W','NE','NW','SE','SW','NE','NW','SE','SW','E','W',null]),
         'Z1a: направления к 6 соседям (чётный и нечётный ряд), к дальним гексам, к себе — null', JSON.stringify(dirs));
     const zW = g.evalCtx('placementZoneKeys("W", 15)'), zE = g.evalCtx('placementZoneKeys("E", 15)'), zNE = g.evalCtx('placementZoneKeys("NE", 15)'), zSW = g.evalCtx('placementZoneKeys("SW", 20)');
-    // ⚡ v13.099 (п.19): PLACEMENT_STRIP_DEPTH = 2 — полоса 2 столбца, а не 3
-    ok(zW.length === 30 && zW.every(k => parseInt(k) < 2) && zE.length === 30 && zE.every(k => parseInt(k) >= 13), 'Z1b: вход с запада/востока — полоса 2 столбца у левого/правого края (30 клеток на 15×15)');
-    // ⚡ v13.099 (п.19): глубина полосы 2 → «рукава» угла: 2×8 + 2×8 − 2×2 = 28
-    ok(zNE.length === 28 && zNE.includes('14,0') && zNE.includes('7,0') && !zNE.includes('6,0') && zNE.includes('14,7') && !zNE.includes('14,8') && zNE.includes('12,1') && !zNE.includes('12,2') && !zNE.includes('11,3') && !zNE.includes('0,0'),
-        'Z1c: диагональный вход (СВ) — угол: полоса 2 ряда вдоль двух краёв у правого верхнего угла (28 клеток)', zNE.length);
-    ok(zSW.length === 36 && zSW.includes('0,19') && zSW.includes('9,19') && !zSW.includes('10,19') && zSW.includes('0,10') && !zSW.includes('0,9'), 'Z1d: ЮЗ-угол на 20×20 — 36 клеток у левого нижнего угла (полоса 2)');
+    // ⚡ v13.277 (п.2): PLACEMENT_STRIP_DEPTH = 3 — полоса 3 столбца (спека: атакующий — 3 гекса края).
+    ok(zW.length === 45 && zW.every(k => parseInt(k) < 3) && zE.length === 45 && zE.every(k => parseInt(k) >= 12), 'Z1b: вход с запада/востока — полоса 3 столбца у левого/правого края (45 клеток на 15×15)');
+    // ⚡ v13.277 (п.2): глубина полосы 3 → «рукава» угла: 3×5 + 3×5 − 3×3 = 21
+    ok(zNE.length === 21 && zNE.includes('14,0') && zNE.includes('10,0') && !zNE.includes('9,0') && zNE.includes('12,4') && !zNE.includes('14,5') && !zNE.includes('12,5') && !zNE.includes('0,0'),
+        'Z1c: диагональный вход (СВ) — угол: полоса 3 ряда вдоль двух краёв у правого верхнего угла (21 клетка)', zNE.length);
+    ok(zSW.length === 33 && zSW.includes('0,19') && zSW.includes('6,19') && !zSW.includes('7,19') && zSW.includes('0,13') && !zSW.includes('0,12') && !zSW.includes('10,19'), 'Z1d: ЮЗ-угол на 20×20 — 33 клетки у левого нижнего угла (полоса 3)');
     // --- Z2: кто атакует и откуда вошёл ---
     g.run('var pendingBattleEntry = null; appData.campaign.opUnits = [{ name: "Свой", col: 8, row: 10, prevCol: 7, prevRow: 10 }, { name: "Штаб", col: 3, row: 10 }];' +
           'appData.campaign.enemyOpUnits = [{ name: "Враг", col: 8, row: 10, prevCol: 8, prevRow: 9 }];');
