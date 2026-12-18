@@ -201,7 +201,11 @@ function makeUnit(name, faction, fighterHp) {
     ok(DOC.status === 'selecting', '5a. оба готовы — этап выбора юнитов (selecting)');
     await A.eval('onlineStandaloneSubmitDraft()');
     await B.eval('onlineStandaloneSubmitDraft()');
-    ok(DOC.status === 'placing' && typeof DOC.battleId === 'number', '5. оба отправили состав — отдельный бой начат (placing)');
+    // ⚡ v13.278: после составов — этап карты; бой начинается после подтверждения карты.
+    ok(DOC.status === 'selecting' && DOC.draftStage === 'map', '5a2. оба отправили состав — этап карты');
+    ok(await A.eval('onlineStandaloneSetMapReady()'), '5a3. хост подтверждает карту');
+    ok(await B.eval('onlineStandaloneSetMapReady()'), '5a4. гость подтверждает карту');
+    ok(DOC.status === 'placing' && typeof DOC.battleId === 'number', '5. оба подтвердили карту — отдельный бой начат (placing)');
 
     A.applySnapshot(); B.applySnapshot();
     const saBattles = A.appData.campaign.activeBattles.filter(b => b.standaloneOnline);

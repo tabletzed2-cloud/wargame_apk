@@ -176,32 +176,58 @@ ok(B.eval('onlineStandaloneEnsureSession()') === true, '3c. гость созд�
 ok(A.eval('onlineStandaloneCanDraft()') === true, '3d. хост может строить состав (canDraft)');
 ok(B.eval('onlineStandaloneCanDraft()') === true, '3e. гость может строить состав');
 
-// 3. Публикация карты хостом (только хост)
-A.appData.map.grid = { '0,0': { type: 'grass' }, '1,0': { type: 'grass' }, '0,1': { type: 'grass' } };
-A.appData.map.baseHexSize = 30; A.appData.map.terrainFile = 'тест-карта';
-ok(await A.eval('onlineStandalonePublishTerrain()'), '4. хост отправляет карту гостю');
-ok(DOC.battleSetup.terrainJson !== null && DOC.battleSetup.revision === 2, '4b. battleSetup.terrainJson + ревизия 2 в комнате');
-ok(B.appData.map.grid && Object.keys(B.appData.map.grid).length === 3, '4c. гость получил карту в applySetup');
-
-// 4. Готовность (п.2 v13.277): настройки → 'selecting', состав → SubmitDraft → 'placing'
+// 3. Карты в лобби НЕТ (v13.278): карта выбирается хостом ПОСЛЕ сбора отрядов.
+// 4. Готовность (v13.278): настройки → 'selecting' (этап юнитов) → SubmitDraft →
+//    этап карты (draftStage='map') → SetMapReady обеими сторонами → 'placing'.
 A.appData._battleBuilder.player = [makeUnit('Пехота-1', 'BeVe', 3)];
 A.appData.squads = A.appData._battleBuilder.player[0].squads.map(s => Object.assign({}, s));
-ok(await A.eval('onlineStandaloneSetReady(true)'), '5. хост прожимает готовность (настройки: карта + фракция)');
+ok(await A.eval('onlineStandaloneSetReady(true)'), '5. хост прожимает готовность (настройки без карты)');
 ok(DOC.players.p1.ready === true && DOC.players.p1.battleDraft === null, '5b. готовность без draft (состав — следующий этап)');
 B.appData._battleBuilder.player = [makeUnit('Пехота-2', 'A.I.R.F.', 3)];
 B.appData.squads = B.appData._battleBuilder.player[0].squads.map(s => Object.assign({}, s));
 ok(await B.eval('onlineStandaloneSetReady(true)'), '5c. гость готов');
-ok(DOC.status === 'selecting' && DOC.battleId === undefined, '5d. оба готовы — статус selecting (меню выбора юнитов), бой ещё не создан');
-// ⚡ v13.277 (п.2): UI-этапы подготовки — панель показывает этап 2/3 и кнопку отправки состава.
+ok(DOC.status === 'selecting' && DOC.draftStage === 'units' && DOC.battleId === undefined,
+    '5d. оба готовы — selecting + этап юнитов, бой ещё не создан');
+// ⚡ v13.278: панель юнитов — степпер как в одиночном («Шаг 2 из 5»), без вкладок.
 A.eval('onlineStandaloneRenderPanel()');
-ok(A.eval("document.getElementById('onlineStandalonePanel').innerHTML.includes('Этап 2/3')"), '5d2. панель на selecting — «Этап 2/3 · Меню выбора юнитов»');
+ok(A.eval("document.getElementById('onlineStandalonePanel').innerHTML.includes('Шаг 2 из 5')"), '5d2. панель на units — «Шаг 2 из 5 · Меню выбора юнитов»');
 ok(A.eval("document.getElementById('onlineStandalonePanel').innerHTML.includes('onlineStandaloneSubmitDraft')"), '5d3. панель — кнопка отправки состава (SubmitDraft)');
+ok(A.eval("document.getElementById('onlineStandalonePanel').innerHTML.includes('standalone-stepper')"), '5d4. панель — степпер этапов (как в одиночном)');
 ok(A.eval('onlineStandaloneCanDraft()') === true, 'd4. canDraft true на этапе selecting (состав редактируется после готовности)');
 ok(await A.eval('onlineStandaloneSubmitDraft()'), '5e. хост отправляет состав и карточки');
-ok(DOC.players.p1.draftReady === true && DOC.players.p1.battleDraft !== null && DOC.status === 'selecting',
+ok(DOC.players.p1.draftReady === true && DOC.players.p1.battleDraft !== null && DOC.status === 'selecting' && DOC.draftStage === 'units',
     '5f. draft хоста в комнате, статус ещё selecting (ждём гостя)');
 ok(await B.eval('onlineStandaloneSubmitDraft()'), '5g. гость отправляет состав и карточки');
-ok(DOC.status === 'placing' && typeof DOC.battleId === 'number', '5h. оба отправили — статус placing + battleId');
+ok(DOC.status === 'selecting' && DOC.draftStage === 'map' && DOC.battleId === undefined,
+    '5h. оба отправили — этап карты (draftStage=map), бой ещё не создан');
+
+// 4b. Панели этапа карты: хост редактирует (слот библиотеки), гость только смотрит.
+A.eval('onlineStandaloneRenderPanel()');
+ok(A.eval("document.getElementById('onlineStandalonePanel').innerHTML.includes('Шаг 3 из 5')"), '5i. панель хоста — «Шаг 3 из 5 · Карта боя»');
+ok(A.eval("document.getElementById('onlineStandalonePanel').innerHTML.includes('standaloneWizardMapSlot')"), '5i2. у хоста есть слот библиотеки карт');
+ok(A.eval("document.getElementById('onlineStandalonePanel').innerHTML.includes('onlineStandaloneSetMapReady')"), '5i3. у хоста кнопка подтверждения карты');
+B.eval('onlineStandaloneRenderPanel()');
+ok(B.eval("document.getElementById('onlineStandalonePanel').innerHTML.includes('Карту выбирает и редактирует хост')"), '5i4. панель гостя — только просмотр карты');
+ok(B.eval("document.getElementById('onlineStandalonePanel').innerHTML.includes('standaloneWizardMapSlot')") === false, '5i5. у гостя НЕТ слота библиотеки/редактирования');
+
+// 4c. «← Юниты»: возврат к составу сбрасывает готовности этапов, повторная отправка.
+ok(await A.eval('onlineStandaloneBackToUnits()'), '5j. хост возвращается к юнитам');
+ok(DOC.draftStage === 'units' && DOC.players.p1.draftReady === false && DOC.players.p2.draftReady === false, '5j2. снова этап юнитов, готовности составов сброшены');
+ok(await A.eval('onlineStandaloneSubmitDraft()') && await B.eval('onlineStandaloneSubmitDraft()'), '5j3. оба отправили состав заново');
+ok(DOC.draftStage === 'map' && DOC.status === 'selecting', '5j4. снова этап карты');
+
+// 4d. Этап карты: хост публикует карту при подтверждении; ревизия обстановки не трогается.
+A.appData.map.grid = { '0,0': { type: 'grass' }, '1,0': { type: 'grass' }, '0,1': { type: 'grass' } };
+A.appData.map.baseHexSize = 30; A.appData.map.terrainFile = 'тест-карта';
+const setupRevisionBefore = DOC.battleSetup.revision;
+ok(await A.eval('onlineStandaloneSetMapReady()'), '5k. хост подтверждает карту (публикация в комнату)');
+ok(DOC.battleSetup.terrainJson !== null && DOC.battleSetup.terrainRevision >= 1, '5k2. battleSetup.terrainJson + terrainRevision в комнате');
+ok(DOC.battleSetup.revision === setupRevisionBefore, '5k3. revision обстановки НЕ изменился — составы в силе');
+ok(DOC.players.p1.mapReady === true && DOC.players.p1.draftReady === true && DOC.status === 'selecting', '5k4. хост готов к расстановке, составы не сброшены');
+A.applySnapshot(); B.applySnapshot();
+ok(B.appData.map.grid && Object.keys(B.appData.map.grid).length === 3, '5k5. гость получил карту хоста в applySetup');
+ok(await B.eval('onlineStandaloneSetMapReady()'), '5l. гость подтверждает карту');
+ok(DOC.status === 'placing' && typeof DOC.battleId === 'number', '5m. оба подтвердили карту — placing + battleId');
 
 // 5. Создание боя на обоих клиентах
 A.applySnapshot(); B.applySnapshot();
