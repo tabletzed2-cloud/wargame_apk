@@ -84,31 +84,36 @@ function squad(opts) {
   const run = code => vm.runInContext(code, ctx);
 
   ok(() => {
-    assert.equal(run('TACTICAL_MORALE_CASUALTY_LOSS'), 6);
-    assert.equal(run('TACTICAL_MORALE_COMMANDER_LOSS'), 10);
-    assert.equal(run('TACTICAL_MORALE_CASUALTY_CAP'), 36);
+    // ⚡ v13.276 (ACTIVE11 п.5): потери ужесточены 6→8 / 10→12 / потолок 36→48.
+    assert.equal(run('TACTICAL_MORALE_CASUALTY_LOSS'), 8);
+    assert.equal(run('TACTICAL_MORALE_COMMANDER_LOSS'), 12);
+    assert.equal(run('TACTICAL_MORALE_CASUALTY_CAP'), 48);
     // Отряд из 5 человек больше не теряет 20 очков за одного бойца.
     run(`var s = ${JSON.stringify(squad())};`);
     run(`tacticalApplyCasualtyMoraleLoss(s, TACTICAL_MORALE_CASUALTY_LOSS);`);
-    assert.equal(run('s.currentMorale'), 94, 'один погибший — −6 очков, а не −20');
+    assert.equal(run('s.currentMorale'), 92, 'один погибший — −8 очков, а не −20');
     run(`tacticalApplyCasualtyMoraleLoss(s, TACTICAL_MORALE_COMMANDER_LOSS);`);
-    assert.equal(run('s.currentMorale'), 84, 'командир — ещё −10');
-  }, 'п.8: дух падает фиксированными очками (−6 боец, −10 командир), а не долей отряда');
+    assert.equal(run('s.currentMorale'), 80, 'командир — ещё −12');
+  }, 'п.8: дух падает фиксированными очками (−8 боец, −12 командир), а не долей отряда');
 
   ok(() => {
     run(`var z = ${JSON.stringify(squad())};`);
     for (let i = 0; i < 10; i++) run(`tacticalApplyCasualtyMoraleLoss(z, TACTICAL_MORALE_CASUALTY_LOSS);`);
-    assert.equal(run('z.currentMorale'), 64, 'за фазу не больше 36 очков');
-    assert.equal(run('z.tacticalMoraleCasualtySpent'), 36);
-  }, 'п.8: потолок потерь духа за фазу — 36 очков (залп не срывает отряд в бегство)');
+    assert.equal(run('z.currentMorale'), 52, 'за фазу не больше 48 очков');
+    assert.equal(run('z.tacticalMoraleCasualtySpent'), 48);
+  }, 'п.8: потолок потерь духа за фазу — 48 очков (залп не срывает отряд в бегство)');
 
   ok(() => {
     run(`var n = ${JSON.stringify(squad())};`);
     run(`tacticalChangeMoralePoints(n, -TACTICAL_MORALE_NEARBY_LOSS);`);
-    assert.equal(run('n.currentMorale'), 95, 'гибель соседнего отряда — −5');
+    assert.equal(run('n.currentMorale'), 93, 'гибель соседнего отряда — −7');
     assert.match(HTML, /tacticalChangeMoralePoints\(squad, -TACTICAL_MORALE_NEARBY_LOSS\)/);
     assert.match(HTML, /tacticalChangeMoralePoints\(candidate, -TACTICAL_MORALE_HQ_LOSS\)/);
-  }, 'п.8: гибель соседа −5 и потеря штаба −10 заданы очками, а не шкалой');
+    // ⚡ v13.276 (ACTIVE11 п.5): бегство СВОЕГО соседа по духу штрафует соседей тем же
+    // модулем (tacticalRetreatUnit → tacticalRecordNearbyMoraleLoss при reason='morale').
+    assert.match(HTML, /if \(reason === 'morale'\) tacticalRecordNearbyMoraleLoss\(squad, side\)/,
+      'бегство по духу вызывает штраф соседей');
+  }, 'п.8: гибель соседа −7 и потеря штаба −10 заданы очками, а не шкалой; бегство соседа штрафует');
 
   ok(() => {
     const ctx2 = moraleContext();

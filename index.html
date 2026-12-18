@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.275 — операция</title>
+  <title>Боевой модуль v13.276 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -27,7 +27,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.275</h1>
+    <h1>⚔️ Боевой модуль v13.276</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -47,7 +47,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#c77f35;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.275</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.276</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -121,7 +121,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.275 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.276 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -793,7 +793,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.275';
+var APP_VERSION = 'v13.276';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -18166,15 +18166,20 @@ function tacticalSquadIsSuppressed(squad) {
 //    понесённые потери, а у отделения, потерявшего ≤¼ состава, дух дополнительно
 //    поджимается до потолка 40 (см. tacticalApplyFighterMoraleLoss).
 // ⚡ v13.271: дух падал слишком медленно — потери бьют сильнее (и потолок на фазу выше).
-const TACTICAL_MORALE_CASUALTY_LOSS = 6;
-const TACTICAL_MORALE_COMMANDER_LOSS = 10;
-const TACTICAL_MORALE_CASUALTY_CAP = 36;
+// ⚡ v13.276 (ACTIVE11 п.5): потери ещё немного ужесточены: 6→8 за бойца, 10→12 за
+//    командира, потолок 36→48 за фазу; бегство СВОЕГО соседнего отряда уже штрафует
+//    соседей (tacticalRetreatUnit → tacticalRecordNearbyMoraleLoss при reason='morale',
+//    −TACTICAL_MORALE_NEARBY_LOSS в радиусе 2 гексов); гибель соседа — −7 (было −5).
+const TACTICAL_MORALE_CASUALTY_LOSS = 8;
+const TACTICAL_MORALE_COMMANDER_LOSS = 12;
+const TACTICAL_MORALE_CASUALTY_CAP = 48;
 // Отряд, сохранивший не больше четверти штатного состава, держится на духе
 // не выше 40/100 — иначе «остался один боец, а дух как у полного взвода».
 const TACTICAL_MORALE_DEPLETED_CAP = 40;
 const TACTICAL_MORALE_DEPLETED_RATIO = 0.25;
-// Гибель соседнего отряда (в 2 гексах) — фиксированные −5.
-const TACTICAL_MORALE_NEARBY_LOSS = 5;
+// Гибель соседнего отряда (в 2 гексах) — фиксированные −7 (⚡ v13.276: было −5).
+// Тот же штраф срабатывает и при бегстве соседа по духу (reason='morale').
+const TACTICAL_MORALE_NEARBY_LOSS = 7;
 // Потеря штаба взвода — −10 всем живым отделениям.
 const TACTICAL_MORALE_HQ_LOSS = 10;
 function tacticalMoralePhaseKey() {
@@ -22145,12 +22150,12 @@ function renderActiveCardButtons() {
       }
       // ⚡ v13.272: бутылки КС — ОТДЕЛЬНЫЙ запас и отдельная кнопка (дополняют гранаты)
       if (typeof molotovBottlesStock === 'function' && molotovBottlesStock(currentSquad) > 0) {
-        shootHtml += `<button id="throwMolotovBottles" onclick="throwMolotovBottles()" title="Бутылки с зажигательной смесью: отдельный запас (${Number(currentSquad.molotovBottles)} шт.), дополняют обычные гранаты"><img src="images/cards/Бутылки с зажигательной смесью.png" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;object-fit:contain;" onerror="this.style.display='none'"> Бросок бутылок (${Number(currentSquad.molotovBottles)})</button> `;
+        shootHtml += `<button id="throwMolotovBottles" onclick="throwMolotovBottles()" title="Бутылки с зажигательной смесью: отдельный запас (${Number(currentSquad.molotovBottles)} шт.), дополняют обычные гранаты"><img src="images/бутылки с зажигательной смесью.png" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;object-fit:contain;" onerror="this.style.display='none'"> Бросок бутылок (${Number(currentSquad.molotovBottles)})</button> `;
       }
       // ⚡ v13.132 (п.7): фосфорные гранаты — отдельный запас и отдельная кнопка;
       //    в связках не участвуют (связка тратит только обычные гранаты).
       if (Number(currentSquad.phosphorusGrenades) > 0) {
-        shootHtml += `<button id="throwPhosphorusGrenades" onclick="throwPhosphorusGrenades()" title="Фосфорные гранаты: отдельный запас (${Number(currentSquad.phosphorusGrenades)} шт.). При ≥4 брошенных в цель — дымовая завеса в гексе попадания и горение у раненых бойцов до следующего хода">💥 Бросок фосфорных (${Number(currentSquad.phosphorusGrenades)})</button> `;
+        shootHtml += `<button id="throwPhosphorusGrenades" onclick="throwPhosphorusGrenades()" title="Фосфорные гранаты: отдельный запас (${Number(currentSquad.phosphorusGrenades)} шт.). При ≥4 брошенных в цель — дымовая завеса в гексе попадания и горение у раненых бойцов до следующего хода"><img src="images/фосфорная граната аирф.png" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;object-fit:contain;" onerror="this.style.display='none'"> Бросок фосфорных (${Number(currentSquad.phosphorusGrenades)})</button> `;
       }
     }
     shootHtml += `<button id="satchelCharge" onclick="satchelCharge()"><img src="images/btn_grenades.png" alt="" style="width:14px;height:14px;vertical-align:-2px;object-fit:contain;"> Связка гранат</button> `;
@@ -26307,11 +26312,32 @@ function spawnTacticalCombatFx(fromKey, toKey, opts) {
       side: opts.side === 'enemy' ? 'enemy' : 'player',
       kind: String(opts.kind || ''),
       label: String(opts.label || ''),
-      tone: opts.tone === 'miss' ? 'miss' : (opts.tone === 'crit' ? 'crit' : 'hit'),
+      tone: opts.tone === 'miss' ? 'miss' : (opts.tone === 'crit' ? 'crit' : (opts.tone === 'heal' ? 'heal' : 'hit')),
       phosphorus: !!opts.phosphorus
     });
     if (map.tacticalCombatFx.length > 24) map.tacticalCombatFx.splice(0, map.tacticalCombatFx.length - 24);
     tacticalCombatFxAnimate();
+  } catch (e) {}
+}
+// ⚡ v13.276 (ACTIVE11 п.3): полётный FX реальных атак — снаряд летит от стрелка к цели.
+// kinds: 'ampulomet' (шарик ампуломёта), 'molotovCrew' (бутылка бутылкомета),
+// 'molotovThrow' (бросок бутылок КС). resolveFxKey принимает объекты отрядов.
+function tacticalSpawnAttackFlightFx(kind, shooterSquad, targetIdx) {
+  try {
+    if (typeof spawnTacticalCombatFx !== 'function' || !shooterSquad || !Number.isInteger(targetIdx) || targetIdx < 0) return;
+    const side = mapActionSideOfSquad(shooterSquad) === 'enemy' ? 'enemy' : 'player';
+    const targets = side === 'enemy' ? (appData.squads || []) : ((appData.map && appData.map.enemySquads) || []);
+    const target = targets[targetIdx];
+    if (!target) return;
+    spawnTacticalCombatFx(shooterSquad, target, { kind, side, label: '' });
+  } catch (e) {}
+}
+// ⚡ v13.276 (ACTIVE11 п.4): зелёная подпись лечения «+N» и пульсация лечения.
+function tacticalSpawnHealFx(squad, amount) {
+  try {
+    if (typeof spawnTacticalCombatFx !== 'function' || !squad || !(Number(amount) > 0)) return;
+    const side = ((appData.map && appData.map.enemySquads) || []).includes(squad) ? 'enemy' : 'player';
+    spawnTacticalCombatFx(squad, squad, { kind: 'heal', side, label: '+' + Math.round(amount), tone: 'heal' });
   } catch (e) {}
 }
 let __tacticalFxRaf = 0;
@@ -26346,6 +26372,8 @@ function tacticalFxProfile(kind) {
   if (k === 'ordnance' || k === 'panzerblinde') return { family: 'blast', flash: 1.3, fire: 1.6, ring: 1.5, debris: 9, dark: 1, smoke: 1.1, flame: 0, shock: 0 };
   if (k === 'melee') return { family: 'melee', flash: 0.5, fire: 0, ring: 0, debris: 0, dark: 0, smoke: 0.4, flame: 0, shock: 0 };
   if (k === 'smoke') return { family: 'smoke', flash: 0.4, fire: 0, ring: 0, debris: 0, dark: 0, smoke: 1.6, flame: 0, shock: 0 };
+  // ⚡ v13.276 (ACTIVE11 п.4): лечение — зелёная пульсация вместо боевой вспышки
+  if (k === 'heal') return { family: 'heal', flash: 0.6, ring: 0.7, fire: 0, dark: 0, debris: 0, smoke: 0, flame: 0, shock: 0 };
   return { family: 'bullet', flash: 0.9, fire: 0, ring: 0, debris: 0, dark: 0, smoke: 0, flame: 0, shock: 0 }; // стрелковое/снайпер/ДОТ/подавление ⚡ v13.271
 }
 function drawTacticalCombatFx(ctx, size) {
@@ -26375,6 +26403,11 @@ function drawTacticalCombatFx(ctx, size) {
         g.addColorStop(0, 'rgba(255,252,235,0.98)');
         g.addColorStop(0.35, 'rgba(255,224,140,0.8)');
         g.addColorStop(1, 'rgba(255,190,80,0)');
+      } else if (fam === 'heal') {
+        // ⚡ v13.276 (ACTIVE11 п.4): зелёная вспышка лечения
+        g.addColorStop(0, 'rgba(216,255,226,0.98)');
+        g.addColorStop(0.4, 'rgba(126,240,158,0.8)');
+        g.addColorStop(1, 'rgba(90,220,130,0)');
       } else {
         g.addColorStop(0, 'rgba(255,238,178,0.95)');
         g.addColorStop(0.4, 'rgba(233,176,75,0.55)');
@@ -26619,6 +26652,46 @@ function drawTacticalCombatFx(ctx, size) {
           ctx.fillStyle = g;
           ctx.beginPath(); ctx.arc(to.x, to.y - q * size * 0.5, r, 0, Math.PI * 2); ctx.fill();
         }
+      } else if (fam === 'heal') {
+        // ⚡ v13.276 (ACTIVE11 п.4): лечение — зелёная пульсация, искры вверх и крестик
+        if (p < 0.75) {
+          const q = p / 0.75;
+          const r = size * (0.30 + q * 0.55);
+          ctx.globalAlpha = (1 - q) * 0.8;
+          const g = ctx.createRadialGradient(to.x, to.y, 0, to.x, to.y, r);
+          g.addColorStop(0, 'rgba(142,255,161,0.95)');
+          g.addColorStop(0.55, 'rgba(90,220,130,0.65)');
+          g.addColorStop(1, 'rgba(60,190,110,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(to.x, to.y, r, 0, Math.PI * 2); ctx.fill();
+        }
+        if (p >= 0.05 && p < 0.95) { // зелёные искры поднимаются
+          const q = (p - 0.05) / 0.9;
+          ctx.globalAlpha = 1 - q;
+          for (let i = 0; i < 6; i++) {
+            const ang = i * 2.39996 + 0.7;
+            const x = to.x + Math.cos(ang) * size * (0.10 + q * 0.28);
+            const y = to.y + Math.sin(ang) * size * 0.12 - q * size * 0.85;
+            const r = Math.max(1.5, size * 0.06 * (1 - q * 0.6));
+            const g = ctx.createRadialGradient(x, y, 0, x, y, r * 1.6);
+            g.addColorStop(0, 'rgba(190,255,205,1)');
+            g.addColorStop(0.6, 'rgba(110,235,145,0.85)');
+            g.addColorStop(1, 'rgba(70,200,110,0)');
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(x, y, r * 1.6, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        if (p < 0.55) { // зелёный крестик лечения
+          const q = 1 - p / 0.55;
+          ctx.globalAlpha = q;
+          ctx.strokeStyle = 'rgba(150,255,175,0.95)';
+          ctx.lineWidth = Math.max(2, size * 0.09);
+          const cr = size * 0.20;
+          ctx.beginPath();
+          ctx.moveTo(to.x - cr, to.y); ctx.lineTo(to.x + cr, to.y);
+          ctx.moveTo(to.x, to.y - cr); ctx.lineTo(to.x, to.y + cr);
+          ctx.stroke();
+        }
       } else {
         // blast — полноценный взрыв: копоть, огненное ядро, волна, осколки
         if (pr.dark && p >= 0.05 && p < 0.40) {
@@ -26699,7 +26772,7 @@ function drawTacticalCombatFx(ctx, size) {
         ctx.strokeStyle = 'rgba(10,12,8,0.85)';
         const ty = to.y - size * (0.20 + p * 0.9);
         ctx.strokeText(e.label, to.x, ty);
-        ctx.fillStyle = e.tone === 'miss' ? '#c8c4b4' : (e.tone === 'crit' ? '#ffb54d' : '#ffe6b0');
+        ctx.fillStyle = e.tone === 'miss' ? '#c8c4b4' : (e.tone === 'crit' ? '#ffb54d' : (e.tone === 'heal' ? '#8effa1' : '#ffe6b0'));
         ctx.fillText(e.label, to.x, ty);
       }
     }
@@ -27541,7 +27614,9 @@ if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`
     return;
   }
 
-  log('=== АМПУЛОМЁТ ПО ТЕХНИКЕ ===');
+      log('=== АМПУЛОМЁТ ПО ТЕХНИКЕ ===');
+      // ⚡ v13.276 (ACTIVE11 п.3): полёт ампулы — шарик летит от стрелка к цели
+      if (typeof tacticalSpawnAttackFlightFx === 'function') tacticalSpawnAttackFlightFx('ampulomet', currentSquad, appData.map && appData.map.attackTargetEnemyIdx);
   let totalShots = 0, totalHits = 0;
   let fireCount = 0;
 
@@ -28133,6 +28208,8 @@ function throwMolotovBottles() {
   if (accMod) log(`🎯 Модификаторы: точность ${accMod > 0 ? '+' + accMod : accMod}`);
   const isSuppressed = tacticalMoraleIsSuppressed(currentSquad);
   log('=== БРОСОК БУТЫЛОК КС ===');
+  // ⚡ v13.276 (ACTIVE11 п.3): полёт бутылки КС — от бросающего к выбранной цели
+  if (typeof tacticalSpawnAttackFlightFx === 'function') tacticalSpawnAttackFlightFx('molotovThrow', currentSquad, appData.map && appData.map.attackTargetEnemyIdx);
   let totalHits = 0, totalDamage = 0;
   currentSquad.fighters.forEach(f => {
     if (f.hp === 0 || Number(currentSquad.molotovBottles || 0) <= 0) return;
@@ -28517,7 +28594,9 @@ if (tacticalIlluminationActive(currentTurn)) {
     return;
   }
 
-  log('=== БУТЫЛКОМЕТ ПО ТЕХНИКЕ ===');
+      log('=== БУТЫЛКОМЕТ ПО ТЕХНИКЕ ===');
+      // ⚡ v13.276 (ACTIVE11 п.3): полёт бутылки бутылкомета — от стрелка к цели
+      if (typeof tacticalSpawnAttackFlightFx === 'function') tacticalSpawnAttackFlightFx('molotovCrew', currentSquad, appData.map && appData.map.attackTargetEnemyIdx);
   let totalShots = 0, totalHits = 0;
   let fireCount = 0, blindCount = 0;
 
@@ -30271,6 +30350,8 @@ function tacticalUseIPPSquad(squad, options) {
     squad.ippSquadUsedBattleKey = tacticalIPPBattleKey();
     if (typeof squad.actionsThisTurn === 'object' && squad.actionsThisTurn) squad.actionsThisTurn.utility = true;
     try { log(`💗 ИПП: отряд «${squad.name}» перевязан — ${healed} раненых, +${total} HP (одноразово, ${IPP_SQUAD_AP_COST / 2} ОД).`); } catch (e) {}
+    // ⚡ v13.276 (ACTIVE11 п.4): анимация лечения и подпись «+N» на гексе отряда
+    if (total > 0 && typeof tacticalSpawnHealFx === 'function') tacticalSpawnHealFx(squad, total);
     try { saveData(); } catch (e) {}
     try { updateUI(); } catch (e) {}
     try { if (typeof renderActiveCardButtons === 'function') renderActiveCardButtons(); } catch (e) {}
@@ -30443,10 +30524,13 @@ function tacticalMedicHealPhase() {
         if (!pool.length) return;
         const pick = pool[Math.floor(Math.random() * pool.length)];
         const maxHp = Number(pick.fighter.maxHp) || Number(pick.fighter.hp) || 1;
-        pick.fighter.hp = Math.max(Number(pick.fighter.hp) || 0, maxHp);
+        const beforeHp = Number(pick.fighter.hp) || 0;
+        pick.fighter.hp = Math.max(beforeHp, maxHp);
         pick.fighter.healedThisTurn = true;
         medic.healedThisTurn = true;
         healed++;
+        // ⚡ v13.276 (ACTIVE11 п.4): анимация лечения санитаром и подпись «+N» на гексе
+        if (pick.fighter.hp > beforeHp && typeof tacticalSpawnHealFx === 'function') tacticalSpawnHealFx(pick.squad, pick.fighter.hp - beforeHp);
         try {
             log(`🚑 Санитар «${squad.name}» перевязал ${pick.fighter.name} («${pick.squad.name}»): ${pick.fighter.hp}/${maxHp} HP.`);
         } catch (e) {}
@@ -30635,7 +30719,10 @@ function applyCardToPlatoon(card, faction, unit, squads, targetNames, options) {
         });
     } else if (card.name === 'Бутылки с зажигательной смесью') {
         // ⚡ v13.108 (п.1): бутылки получают ВСЕ живые небронированные отряды взвода
-        living.filter(s => !s.armor && (!s.faction || s.faction === 'A.I.R.F.')).forEach(s => { s.grenades = (s.fighters || []).filter(f => f.hp > 0).length; s.effects = s.effects || {}; s.effects.molotov = true; s.molotovBottles = (s.fighters || []).filter(f => f.hp > 0).length; if (!Array.isArray(s.appliedCards)) s.appliedCards = []; if (!s.appliedCards.includes(card.name)) s.appliedCards.push(card.name); });
+        // ⚡ v13.276 (ACTIVE11 п.2): карта common — по описанию «всем небронированным отрядам
+        //    взвода»; прежний фильтр требовал фракцию A.I.R.F. и для других фракций карта
+        //    молча ничего не давала (кнопка бутылок не появлялась).
+        living.filter(s => !s.armor).forEach(s => { s.grenades = (s.fighters || []).filter(f => f.hp > 0).length; s.effects = s.effects || {}; s.effects.molotov = true; s.molotovBottles = (s.fighters || []).filter(f => f.hp > 0).length; if (!Array.isArray(s.appliedCards)) s.appliedCards = []; if (!s.appliedCards.includes(card.name)) s.appliedCards.push(card.name); });
     } else if (card.name === 'Термитный заряд') {
         // ⚡ v13.094 (п.11): термитные заряды — ВСЕМ сапёрным отделениям взвода
         const thermiteTargets = hasExplicitTargets ? targeted.filter(s => isAirfSapperSquad(s)) : living.filter(s => isAirfSapperSquad(s));
@@ -30643,7 +30730,10 @@ function applyCardToPlatoon(card, faction, unit, squads, targetNames, options) {
     } else if (card.name === 'Фосфорные гранаты') {
         // ⚡ v13.132 (п.7): всегда 7 фосфорных гранат; обычные остаются только сверх 7.
         //    Фосфорные — отдельный запас, в связках не участвуют.
-        (hasExplicitTargets ? targeted : infSupport).forEach(s => {
+        // ⚡ v13.276 (ACTIVE11 п.2): без явного выбора — все живые небронированные отряды
+        //    (карта common); прежний узкий фильтр по названиям пехоты (infSupport) часто не
+        //    совпадал с именами отрядов и карта молча ничего не раздавала (кнопки не было).
+        (hasExplicitTargets ? targeted : living.filter(s => !s.armor)).forEach(s => {
             s.phosphorusGrenades = 7;
             s.grenades = Math.max(0, (Number(s.grenades) || 0) - 7);
         });
@@ -31628,9 +31718,10 @@ case 'Оружие солидарности': {
       }
 
       case 'Бутылки с зажигательной смесью': {
-        // ⚡ v13.105 (п.1): бутылки — ВСЕМ живым небронированным отрядам AIRF взвода, без выбора одного
-        const list3 = appData.squads.filter(s => s.faction === 'A.I.R.F.' && !s.armor && (s.fighters || []).some(f => f.hp > 0));
-        if (list3.length === 0) { alert('Нет пехотных отрядов AIRF.'); return; }
+        // ⚡ v13.105 (п.1): бутылки — ВСЕМ живым небронированным отрядам взвода, без выбора одного
+        // ⚡ v13.276 (ACTIVE11 п.2): карта common — без привязки к фракции A.I.R.F.
+        const list3 = appData.squads.filter(s => !s.armor && (s.fighters || []).some(f => f.hp > 0));
+        if (list3.length === 0) { alert('Нет небронированных живых отрядов для бутылок.'); return; }
         list3.forEach(squad3 => {
           const fighters3 = squad3.fighters.filter(f => f.hp > 0).length;
           squad3.grenades = fighters3;
@@ -31686,8 +31777,10 @@ case 'Оружие солидарности': {
       case 'Фосфорные гранаты': {
         // ⚡ v13.132 (п.7): всегда 7 фосфорных гранат; обычные остаются только сверх 7.
         //    Фосфорные — отдельный запас, в связках не участвуют.
-        const list = appData.squads.filter(s => s.faction === 'A.I.R.F.' && !s.armor && isInfantryOrSupport(s));
-        if (list.length === 0) { alert('Нет пехотных/сапёрных отрядов AIRF.'); return; }
+        // ⚡ v13.276 (ACTIVE11 п.2): карта common — все живые небронированные отряды
+        //    (без фракционного и «пехотного» фильтров — кнопка должна появляться).
+        const list = appData.squads.filter(s => !s.armor && (s.fighters || []).some(f => f.hp > 0));
+        if (list.length === 0) { alert('Нет подходящих отрядов: нужны живые небронированные.'); return; }
         list.forEach(squad => {
           squad.phosphorusGrenades = 7;
           squad.grenades = Math.max(0, (Number(squad.grenades) || 0) - 7);
@@ -32297,6 +32390,8 @@ function tacticalUseFighterIPP(squad, fighterIndex, options) {
   if (!f || !f.hasIPP || f.isAway || f.hp <= 0 || f.hp >= f.maxHp) return false;
   f.hp = Math.min(f.maxHp, f.hp + 1);
   f.hasIPP = false;
+  // ⚡ v13.276 (ACTIVE11 п.4): анимация лечения и подпись «+1» на гексе отряда
+  if (typeof tacticalSpawnHealFx === 'function') tacticalSpawnHealFx(squad, 1);
   log(`${squad.name}: ${f.name} использовал ИПП (+1 HP).`);
   return true;
 }
@@ -34159,6 +34254,14 @@ function tacticalPickSquadIdAt(key, point, ids) {
   }
   return list[0];
 }
+// ⚡ v13.276 (ACTIVE11 п.1): выбирать/переключаться можно только на ЖИВОЙ отряд —
+// погибшие и убежавшие остаются метками на гексе, но не участвуют в выборе и цикле;
+// тап по гексу с погибшим при выбранном отряде идёт в движение (case1), а не в выбор.
+function tacticalSquadSelectable(squad) {
+  return !!(squad && !squad.isDestroyed && !squad.isSurrendered && !squad.isRetreated &&
+    squad.status !== 'destroyed' && squad.status !== 'surrendered' && squad.status !== 'retreated' &&
+    (squad.fighters || []).some(f => f && Number(f.hp) > 0));
+}
 function handleHexAction(key, point) {
   if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && !onlineStandaloneMapActionAllowed(appData.map.mode)) return;
   const hex = appData.map.grid[key];
@@ -34366,7 +34469,9 @@ if (mode === 'move') {
     if (pr) { infoBox.innerHTML = pr; infoBox.style.color = '#c77f35'; return; }
   }
   const selectedIdx = appData.map.selectedMoveSquadIdx;
-  const squadIds = hex.squadIds || [];
+  // ⚡ v13.276 (ACTIVE11 п.1): только живые — погибшие не участвуют в выборе/цикле,
+  // тап по их гексу при выбранном отряде обрабатывается как обычное движение.
+  const squadIds = (hex.squadIds || []).filter(id => tacticalSquadSelectable(appData.squads[id]));
 
   // Если уже выбран отряд
   if (selectedIdx !== null) {
@@ -34411,9 +34516,9 @@ if (mode === 'move') {
       }
       return;
     }
-    // 2. Клик по недостижимому гексу, на котором есть другой отряд – переключаемся
+    // 2. Клик по недостижимому гексу, на котором есть другой ЖИВОЙ отряд – переключаемся
     if (!isReachable && !isCurrentPos) {
-      const otherSquadIds = hex.squadIds.filter(id => id !== selectedIdx);
+      const otherSquadIds = squadIds.filter(id => id !== selectedIdx);
       if (otherSquadIds.length > 0) {
         const newIdx = otherSquadIds[0];
         const newSquad = appData.squads[newIdx];
