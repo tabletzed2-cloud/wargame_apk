@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.278
+// ⚡ BUILD-МАРКЕР: v13.279
 // Separate online battle: lobby transactions + the existing tactical merge/damage engine.
 // Client role checks are UX/concurrency guarantees, not a replacement for server authentication.
 function onlineStandaloneRoom(room) {
@@ -143,7 +143,16 @@ async function onlineStandaloneSetReady(ready) {
     //    атаки). После готовности обеих — этап выбора юнитов ('selecting'),
     //    затем этап карты (draftStage='map'), затем расстановка.
     if(!onlineStandaloneSession() && !onlineStandaloneEnsureSession()){alert('Сначала выберите свою фракцию.');return false;}
-    if(ready && !onlineStandaloneCanDraft())return false;
+    // Страховка: сессия (и бэкап состояния) переживают перезагрузку страницы.
+    try{saveData();}catch(e){}
+    if(ready && !onlineStandaloneCanDraft()){
+        // Никаких «молчаливых» отказов: игрок должен видеть причину.
+        const why=!onlineMe()?.faction?'сначала выберите фракцию'
+            :(ONLINE.match&&!['lobby','selecting'].includes(ONLINE.match.status)?'подготовка уже закончена'
+            :(appData.currentBattleId?'уже идёт бой':'комната не готова'));
+        alert('Готовность сейчас недоступна: '+why+'.');
+        return false;
+    }
     const expectedRevision=ONLINE.match.battleSetup?.revision;
     return onlineStandaloneAttempt(()=>onlineStandaloneTransaction((room,role,update)=>{
         if(!onlineStandaloneRoom(room)||!['lobby','selecting'].includes(room.status))throw Error('Подготовка уже закончена');
@@ -175,7 +184,7 @@ async function onlineStandaloneSetReady(ready) {
 //    (draftStage='map'): хост выбирает и правит карту, гость её видит.
 async function onlineStandaloneSubmitDraft() {
     if(!onlineStandaloneSession()) {alert('Сначала откройте конструктор и выберите состав.');return false;}
-    if(!onlineStandaloneCanDraft())return false;
+    if(!onlineStandaloneCanDraft()){alert('Отправить состав сейчас нельзя: комната не готова к этому этапу.');return false;}
     let draftJson=null;
     try {
         const units=deepCloneGameData(battleBuilderUnits('player'));
@@ -203,7 +212,7 @@ async function onlineStandaloneSubmitDraft() {
 // ⚡ v13.278: этап карты. Хост подтверждает готовность вместе с публикацией
 //    текущей карты; когда оба подтвердили — комната переходит в 'placing'.
 async function onlineStandaloneSetMapReady() {
-    if(!onlineStandaloneSession())return false;
+    if(!onlineStandaloneSession()){alert('Сначала завершите выбор юнитов — сессия боя ещё не создана.');return false;}
     let payloadJson=null;
     if(ONLINE.role==='p1'){
         try{
@@ -491,15 +500,19 @@ function onlineStandaloneOpenBattle() {
 }
 function onlineStandaloneOnSnapshot() {
     if(!onlineStandaloneRoom())return;
+    // ⚡ v13.278b: предыдущие статусы записываются ДО проверки сессии — иначе
+    //    у гостя (сессия создаётся только при первой готовности) переход
+    //    lobby→selecting не распознавался и этап юнитов не открывался:
+    //    «гость нажал Готов — ничего не произошло».
+    const prevOnlineStatus=ONLINE._lastStatus;
+    const prevDraftStage=ONLINE._lastDraftStage;
+    ONLINE._lastStatus=ONLINE.match.status;
+    ONLINE._lastDraftStage=ONLINE.match.status==='selecting'?(ONLINE.match.draftStage||'units'):null;
     if(!onlineStandaloneSession()){
         if(!['lobby','selecting'].includes(ONLINE.match.status) && onlineMe()?.faction)onlineStandaloneOpenBattle();
         return;
     }
     if(appData.campaign.online?.code!==ONLINE.code)return;
-    const prevOnlineStatus=ONLINE._lastStatus;
-    const prevDraftStage=ONLINE._lastDraftStage;
-    ONLINE._lastStatus=ONLINE.match.status;
-    ONLINE._lastDraftStage=ONLINE.match.status==='selecting'?(ONLINE.match.draftStage||'units'):null;
     // ⚡ v13.277 (п.1): бой завершён — ВСЯ информация о нём стирается из журнала
     //    у ОБОИХ клиентов (однократно — на переходе статуса).
     if (ONLINE.match.status === 'finished' && prevOnlineStatus !== 'finished') {
@@ -528,7 +541,16 @@ function onlineStandaloneOnSnapshot() {
         renderBattleBuilder();onlineStandaloneRenderPanel();return;
     }
     if(!appData.currentBattleId){onlineStandaloneOpenBattle();return;}
+    // ⚡ v13.278b: бой уже создан (например, после перезагрузки страницы), но
+    //    боевой экран закрыт — открываем его однократно на входе в статус.
+    const _app=document.getElementById('battleApp');
+    if(_app&&_app.style.display==='none'&&prevOnlineStatus!==ONLINE.match.status
+        &&['placing','playing'].includes(ONLINE.match.status)){
+        onlineStandaloneOpenBattle();
+        return;
+    }
     const battle=getTacticalBattleRecord(),other=ONLINE.role==='p1'?'p2':'p1';
+    if(!battle){appData.currentBattleId=null;onlineStandaloneOpenBattle();return;}
     const entry=ONLINE.match.state?.[other]?.battles?.[onlineBattleKey('0,0')];
     if(entry && entry.id===battle.id){
         const sig=JSON.stringify(entry);
