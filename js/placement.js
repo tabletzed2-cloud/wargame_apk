@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.275
+// ⚡ BUILD-МАРКЕР: v13.276
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
@@ -820,7 +820,10 @@ function installBattlePlacementTray() {
                 //    Теперь тап выбирает своего отряда, перетаскивание двигает его.
                 const ids = key && appData.map.grid[key] && Array.isArray(appData.map.grid[key].squadIds)
                     ? appData.map.grid[key].squadIds : [];
-                const own = ids.filter(i => Number.isInteger(i) && (appData.squads || [])[i]);
+                // ⚡ v13.276 (ACTIVE11 п.1): в захват тапа попадают только ЖИВЫЕ свои отряды —
+                // погибший на метке гекса не должен перехватывать тап у выбранного отряда.
+                const own = ids.filter(i => Number.isInteger(i) && (appData.squads || [])[i]
+                    && typeof tacticalSquadSelectable === 'function' && tacticalSquadSelectable((appData.squads || [])[i]));
                 if (!own.length) return;
                 idx = own.includes(appData.map.placementSquadIdx) ? appData.map.placementSquadIdx : own[own.length - 1];
                 placementDone = true;
@@ -904,12 +907,23 @@ function installBattlePlacementTray() {
             const curKey = typeof getBattleSquadHex === 'function'
                 ? getBattleSquadHex(appData.map.grid, d.idx, false) : null;
             if (!d.moved) {
-                // ⚡ v13.272: тап по своему отряду — выбор, повторный тап по
-                //    ВЫБРАННОМУ — снятие выбора (v13.243), как при обычном клике.
+                // ⚡ v13.276 (ACTIVE11 п.1): единый путь тапа — выбор/снятие/движение/
+                // переключение решает handleHexAction по точке тапа. Тап НЕ по выбранному
+                // отряду больше не перехватывает управление: движение идёт даже на гекс
+                // своего отряда и на метку погибшего; выбор другого — только если гекс
+                // недостижим (case2/case4 handleHexAction).
                 window.__battlePlacementSuppressUntil = Date.now() + 350; // не дать click продублировать
-                const already = appData.map.selectedMoveSquadIdx === d.idx;
-                if (already && typeof mapDeselectSquad === 'function') mapDeselectSquad();
-                else if (typeof mapSelectSquadOnMap === 'function') mapSelectSquadOnMap(d.idx, (curKey && curKey.key) || keyD);
+                if (!keyD) return;
+                let pointD = null;
+                try {
+                    const rectD = canvasD.getBoundingClientRect();
+                    const dprT = canvasBackingScale(canvasD);
+                    pointD = {
+                        x: (event.clientX - rectD.left) * ((canvasD.width / dprT) / rectD.width),
+                        y: (event.clientY - rectD.top) * ((canvasD.height / dprT) / rectD.height)
+                    };
+                } catch (e) { pointD = null; }
+                if (typeof handleHexAction === 'function') handleHexAction(keyD, pointD);
                 return;
             }
             if (!keyD) return;
