@@ -207,8 +207,9 @@ function makeGrid(ctx, size = 7, type = 'grass') {
   const result = ctx.run(`placementRandomizeAmbushEnemies(${JSON.stringify(map)}, 'E')`);
   const keys = Object.values(result);
   ok(keys.length === 3, 'п.15: все засадные отряды размещены');
-  ok(keys.every(k => Number(k.split(',')[0]) >= 5),
-    'п.15: вошедший с востока враг развёрнут у восточного края карты', JSON.stringify(keys));
+  // ⚡ v13.277 (п.2): глубина полосы 3 → восточная полоса на 7×7 — колонки 4..6.
+  ok(keys.every(k => Number(k.split(',')[0]) >= 4),
+    'п.15: вошедший с востока враг развёрнут у восточного края карты (полоса 3)', JSON.stringify(keys));
   const tankKey = result[0];
   ok(tankKey && !['rocks', 'water', 'swamp_passable', 'swamp_impassable', 'craters'].includes(grid[tankKey].type),
     'п.15+12: техника засады не стоит на непроходимой местности (лес разрешён проходимым машинам)', tankKey);
