@@ -1,10 +1,6 @@
-const fs = require('fs');
-const src = fs.readFileSync(require('path').join(__dirname, '..', 'index.html'), 'utf8');
+const { HTML: src, sliceFunction } = require('./extract');
 function body(name, signature = `${name}()`) {
-  const start = src.indexOf(`function ${signature}`);
-  if (start < 0) throw new Error(`missing ${signature}`);
-  const next = src.indexOf('\nfunction ', start + 10);
-  return src.slice(start, next < 0 ? src.length : next);
+  try { return sliceFunction(src, name); } catch (e) { throw new Error(`missing ${signature}`); }
 }
 for (const [name, crew, ammoCheck] of [
   ['attackSmallArms', 'Патроны закончились — стрелять нельзя, ОД не потрачены', 'ammoSmall'],

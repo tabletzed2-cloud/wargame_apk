@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const {ROOT} = require('./extract');
+const {ROOT, SRC} = require('./extract');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const ARMOR = read('js/armor_rules.js');
 const ACTIONS = read('js/map_actions.js');
@@ -29,10 +29,10 @@ ok('урон попадания пулемёта машины: 2 только п
 });
 
 ok('стрельба: считаются попадания на 10 только у пулемёта машины, урон в итоге — попадания + усиленные', () => {
-  assert.match(HTML, /let vehicleMgHeavyHits = 0;/);
-  assert.match(HTML, /const heavyMg = vehicleBurst !== null && typeof armorVehicleMgHitDamage === 'function' && armorVehicleMgHitDamage\(roll, vehicleBurst\) > 1;/);
-  assert.match(HTML, /vehicleMgHeavyHits = Math\.min\(vehicleMgHeavyHits, totalHits\);/);
-  assert.match(HTML, /reportAttackOutcome\('smallArms', \{ hits: totalHits, shots: totalShots, heavyHits: vehicleMgHeavyHits \}\)/);
+  assert.match(SRC, /let vehicleMgHeavyHits = 0;/);
+  assert.match(SRC, /const heavyMg = vehicleBurst !== null && typeof armorVehicleMgHitDamage === 'function' && armorVehicleMgHitDamage\(roll, vehicleBurst\) > 1;/);
+  assert.match(SRC, /vehicleMgHeavyHits = Math\.min\(vehicleMgHeavyHits, totalHits\);/);
+  assert.match(SRC, /reportAttackOutcome\('smallArms', \{ hits: totalHits, shots: totalShots, heavyHits: vehicleMgHeavyHits \}\)/);
   assert.match(ACTIONS, /const heavy = Math\.min\(hits, Math\.max\(0, Number\(data\.heavyHits\) \|\| 0\)\);/);
   assert.match(ACTIONS, /applyDamagePointsToEnemy\(enemy, hits \+ heavy, res\);/);
   assert.match(ACTIONS, /data\.heavyHits = 0; \/\/ вслепую/);

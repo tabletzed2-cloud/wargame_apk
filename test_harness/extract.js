@@ -62,9 +62,19 @@ function candidates(source, name, type) {
 // объявления нет в переданном источнике (в разметке), ищем здесь — иначе нарезка
 // после выноса не находила бы функцию и падала бы с «found 0». Имена глобальные
 // и уникальные, поэтому безусловный фолбэк не может перепутать источники.
-const EXTRACTED_SOURCES = ['js/tactical_run.js'].map(rel => {
-    try { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); } catch (e) { return null; }
-}).filter(Boolean);
+// ⚡ v13.281 (п.5б): список строится динамически — каждый файл js/*.js
+//    (сортировка по имени для детерминизма) является кандидатом, поэтому
+//    вынос новых групп функций из index.html не требует правки этого файла.
+const EXTRACTED_SOURCES = (() => {
+    const dir = path.join(ROOT, 'js');
+    let files = [];
+    try {
+        files = fs.readdirSync(dir).filter(f => f.endsWith('.js')).sort();
+    } catch (e) { files = []; }
+    return files.map(f => {
+        try { return fs.readFileSync(path.join(dir, f), 'utf8'); } catch (e) { return null; }
+    }).filter(Boolean);
+})();
 
 function findExtracted(name, type, filter) {
     for (const src of EXTRACTED_SOURCES) {
@@ -74,21 +84,21 @@ function findExtracted(name, type, filter) {
     return null;
 }
 
-function sliceFunction(source, name) {
+function sliceFunction(source, name, opts) {
     let found = candidates(source, name, 'FunctionDeclaration');
     let src = source;
-    if (found.length === 0) {
+    if (found.length === 0 && (!opts || opts.fallback !== false)) {
         const alt = findExtracted(name, 'FunctionDeclaration');
         if (alt) { found = alt.found; src = alt.src; }
     }
     if (found.length !== 1) throw new Error(`Expected one function ${name}, found ${found.length}`);
     return src.slice(found[0].start, found[0].end);
 }
-function sliceConst(source, name) {
+function sliceConst(source, name, opts) {
     const isConst = d => d.node.kind === 'const';
     let found = candidates(source, name, 'VariableDeclaration').filter(isConst);
     let src = source;
-    if (found.length === 0) {
+    if (found.length === 0 && (!opts || opts.fallback !== false)) {
         const alt = findExtracted(name, 'VariableDeclaration', isConst);
         if (alt) { found = alt.found; src = alt.src; }
     }

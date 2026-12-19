@@ -175,9 +175,9 @@ console.log('== v13.061 field regressions ==');
       function rollD6() { return 1; }
       function reportAttackOutcome() {}
     `);
-    s.run("document.getElementById('targetDistance').value = '4'; attackOrdnance();");
+    s.run("tacticalAttackState.distance = 4; attackOrdnance();");
     const atFour = JSON.parse(s.evalCtx('JSON.stringify({ shots: tacticalShots, ap: tacticalApSpent, ammo: currentSquad.ammoOrdnance })'));
-    s.run("document.getElementById('targetDistance').value = '5'; attackOrdnance();");
+    s.run("tacticalAttackState.distance = 5; attackOrdnance();");
     const atFive = JSON.parse(s.evalCtx('JSON.stringify({ shots: tacticalShots, ap: tacticalApSpent, ammo: currentSquad.ammoOrdnance })'));
     ok(atFour.shots === 1 && atFour.ap === 1 && atFour.ammo === 11 &&
        atFive.shots === 1 && atFive.ap === 1 && atFive.ammo === 11,

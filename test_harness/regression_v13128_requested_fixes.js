@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { createSandbox, freshAppData } = require('./sandbox');
-const { sliceFunction, sliceConst, HTML, ROOT } = require('./extract');
+const { sliceFunction, sliceConst, HTML, SRC, ROOT } = require('./extract');
 const mapActions = fs.readFileSync(path.join(ROOT, 'js/map_actions.js'), 'utf8');
 const online = fs.readFileSync(path.join(ROOT, 'js/online_battles.js'), 'utf8');
 const operationalUi = fs.readFileSync(path.join(ROOT, 'js/operational_ui.js'), 'utf8');
@@ -199,7 +199,7 @@ test('снайпер наносит 3 урона одному случайном
   `);
   assert(s.evalCtx('woundedResult.dead && woundedResult.untouched && woundedResult.damage===1 && woundedResult.kills===1'), 'a wounded selected fighter dies; unused damage is not transferred');
   assert(s.evalCtx('lethalResult.dead && lethalResult.untouched && lethalResult.damage===3 && lethalResult.kills===1'), 'a full-health selected fighter takes all three damage; another fighter is untouched');
-  assert(HTML.includes('const damage = 3; // Один снайперский выстрел всегда даёт 3 урона одному выбранному бойцу.'), 'sniper attack always provides exactly three damage');
+  assert(SRC.includes('const damage = 3; // Один снайперский выстрел всегда даёт 3 урона одному выбранному бойцу.'), 'sniper attack always provides exactly three damage');
 });
 
 test('телефонная карта занимает всю ширину, прокрутка ограничена размером карты, миникарта не перекрывает низ', () => {

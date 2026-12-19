@@ -87,7 +87,7 @@ const SHOTS_DIR = path.join(__dirname, 'shots_v13272');
       renderActiveCardButtons();
       const g = !!document.getElementById('throwGrenades');
       const b = !!document.getElementById('throwMolotovBottles');
-      const td = document.getElementById('targetDistance'); if (td) td.value = '1';
+      tacticalAttackState.distance = 1;
       const beforeG = Number(s.grenades || 0), beforeB = Number(s.molotovBottles);
       let threw = null;
       try { throwMolotovBottles(); } catch (e) { threw = String(e && e.message || e); }

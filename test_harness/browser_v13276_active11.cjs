@@ -311,8 +311,7 @@ async function evalOk(page, name, fn, arg) {
         A.molotovBottles = Math.max(3, Number(A.molotovBottles) || 0);
         mapSelectSquadOnMap(iA, aKey);
         appData.map.attackTargetEnemyIdx = 0;
-        const td = document.getElementById('targetDistance');
-        if (td) td.value = ''; // пусто → fallback 1 гекс (проверка «не далее 1 гекса»)
+        tacticalAttackState.distance = ''; // пусто → fallback 1 гекс (проверка «не далее 1 гекса»)
         if (typeof actionPoints !== 'undefined' && actionPoints[iA]) actionPoints[iA].ap = 99;
         if (appData.map.tacticalCombatFx) appData.map.tacticalCombatFx.length = 0;
         const allowed = tacticalActionAllowed(A, 'attack');

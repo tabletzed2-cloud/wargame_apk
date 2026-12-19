@@ -843,7 +843,7 @@ function renderMapActionPanel() {
             html += `<button onclick="selectSquad(${idx}); tacticalCamouflageSelectedSquad();" ${camoDisabled} title="1 ОД: только в первом раунде, если отряд в этой фазе не двигался и не стрелял, в лесу, на камнях или в кустах; раскрывается при движении или стрельбе">🎭 Замаскироваться (1 ОД)</button>`;
         }
         if (mapActionCanUseBinoculars(squad)) {
-            html += `<button onclick="mapBeginBinoculars()" ${utilityDisabled} title="1 ОД: выбрать гекс и обнаружить скрытые в нём отряды">🔭 Бинокль (1 ОД)</button>`;
+            html += `<button onclick="mapBeginBinoculars()" ${utilityDisabled} title="1 ОД: выбрать гекс и обнаружить скрытые в нём отряды"><img src="images/btn_binoculars.png" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;object-fit:contain;">Бинокль (1 ОД)</button>`;
         }
         if (Number(squad.flares) > 0) {
             // ⚡ v13.231: ДОТ — только ночью; причина видна на кнопке.
@@ -1128,7 +1128,7 @@ function mapShowQuickActionMenu(idx, hexKey, clientX, clientY) {
         actionCount++;
     }
     if (mapActionCanUseBinoculars(squad)) {
-        html += button('binoculars', '🔭 Бинокль', disableBase || ap < 2 || meleeEngaged || !utilityAllowed, '1 ОД: выбрать гекс и обнаружить скрытые отряды');
+        html += button('binoculars', '<img src="images/btn_binoculars.png" alt="" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;object-fit:contain;">Бинокль', disableBase || ap < 2 || meleeEngaged || !utilityAllowed, '1 ОД: выбрать гекс и обнаружить скрытые отряды');
         actionCount++;
     }
     if (Number(squad.flares) > 0) {
@@ -1793,7 +1793,8 @@ function mapPickTarget(enemyIdx) {
     // удалено — порог попадания атака сама считает из местности цели
     // (tacticalAutoCoverThreshold); coverVal ниже нужен только для журнала.
     const coverVal = Math.min(10, 6 + ((ev.cover && ev.cover.mod) || 0));
-    ['targetDistance', 'modalDistance'].forEach(id => { const el = document.getElementById(id); if (el) el.value = Math.max(1, ev.dist); });
+    // ⚡ v13.281 (п.5а): дистанция — в объекте состояния атаки, не в DOM-поля.
+    tacticalAttackState.distance = Math.max(1, ev.dist);
     appData.map.attackTargetEnemyIdx = enemyIdx;
     appData.map.lastAttackOutcome = null;
     const enemy = ev.enemy;

@@ -323,12 +323,17 @@ function tacticalAutoCoverThreshold() {
   return info ? info.threshold : 6;
 }
 
-// Строка «Укрытие цели» в модалке стрельбы (только чтение, ввода нет).
-function tacticalCoverViewText() {
+// Строка порога в модалке стрельбы (только чтение, ввода нет).
+// ⚡ v13.281 (п.4): тип-осознанная строка — «Порог попадания: N = 6 + укрытие…»
+//    для стрелкового семейства (плюс «Модификаторы → нужен d10 ≥ …»), фиксированные
+//    пороги для орудий/рукопашной/зажигательного/ПТО; без типа — прежний текст.
+//    Тип берётся из pendingAttack (глобал открытия модалки).
+function tacticalCoverViewText(type) {
+  if (type === undefined) type = (typeof pendingAttack !== 'undefined' && pendingAttack) || '';
   const info = tacticalCoverTargetInfo();
-  if (!info) return 'Укрытие цели: 6 — цель не выбрана (открытая местность по умолчанию)';
-  if (!info.mod) return `Укрытие цели: ${info.threshold} — открытая местность`;
-  return `Укрытие цели: ${info.threshold} — «${info.label}» +${info.mod}`;
+  const head = tacticalThresholdView(type, info);
+  const breakdown = tacticalShotBreakdownText(type, null, info ? { info } : {});
+  return breakdown ? `${head} · ${breakdown}` : head;
 }
 
 function updateModalCoverView() {
@@ -337,4 +342,163 @@ function updateModalCoverView() {
     const el = document.getElementById('modalCoverView');
     if (el) el.textContent = tacticalCoverViewText();
   } catch (e) {}
+}
+
+// ⚡ v13.281 (п.5а): состояние текущей атаки вместо DOM-полей.
+//    Раньше дистанция жила в скрытом input #targetDistance (и дублировалась в
+//    #modalDistance): её писали карт-экшен и ИИ-диспетчер, читали атаки — DOM
+//    был шиной состояния. Теперь источник истины — tacticalAttackState; поле
+//    ввода осталось только в модалке (#modalDistance, для игрока), его значение
+//    переносится сюда в executeAttack.
+var tacticalAttackState = { distance: 5 };
+function setTacticalAttackDistance(d) {
+  const v = Number(d);
+  tacticalAttackState.distance = Number.isFinite(v) && v >= 0 ? v : 5;
+  try {
+    if (typeof document !== 'undefined' && document.getElementById) {
+      const el = document.getElementById('modalDistance');
+      if (el) el.value = String(tacticalAttackState.distance);
+    }
+  } catch (e) {}
+}
+
+// ─────────── ТОЧНОСТЬ БРОСКА И ПОРОГ ПО ТИПУ АТАКИ (v13.281, п.4) ───────────
+//
+// tacticalShotBaseAccuracy — ЕДИНЫЙ расчёт точности броска: число, которое
+// складывается с d10 ДО морального подавления (tacticalMoraleIsSuppressed) и
+// штрафа за дальность (tacticalDistancePenalty). Раньше каждая атака считала
+// сама (attackSmallArms, sniperShot, suppressiveFire, fireDOTMG) — теперь
+// атаки и UI (модалка стрельбы, предпросмотр «Перед атакой») читают один
+// источник и не могут разойтись.
+//
+// type: 'smallArms' | 'suppressiveFire' | 'dotmg' | 'sniper' (нужен ctx.weapon).
+// Возвращает { acc, shot, parts, flags }:
+//   acc   — точность броска (прибавляется к d10);
+//   shot  — модификатор скорострельности (для залпа и лога);
+//   parts — строки для лога «🎯 Модификаторы» (формат прежний);
+//   flags — { noPasaran, calvinist, suppressedPenalty }.
+// Подсветка: модификатор «Ночи» снимает getScopedActiveModifiersForSquad
+// (accuracyMod: 0 на 2 фазы ракеты) — хелпер ночь не правит (иначе был бы
+// двойной эффект +1 вместо 0). Снайпер scoped не использует, поэтому штраф
+// ночи считает сам: −1 в темноте, 0 под ракетой (v13.281). Рукопашная
+// (meleeAttack) ночного штрафа не получает — вне хелпера, «Ночь» не читает.
+function tacticalShotBaseAccuracy(squad, type, ctx) {
+  ctx = ctx || {};
+  const parts = [];
+  const flags = {};
+  let acc = 0, shot = 0;
+
+  if (type === 'sniper') {
+    // Снайпер: точность = оружие + горные охотники + штраф ночи (+ фланг),
+    // подавление −2. Ночь: −1 в темноте; подсветка снимает (тот же свет,
+    // что обнуляет «Ночь» в getScoped) — рукопашная такого штрафа не имеет.
+    const w = ctx.weapon || null;
+    const base = ((w && w.accuracyBonus) || 0) +
+      (typeof mountainHuntersAccuracyBonus === 'function' && w ? mountainHuntersAccuracyBonus(squad, w) : 0);
+    const flank = typeof getBicycleBlitzFlankBonus === 'function' ? getBicycleBlitzFlankBonus(squad) : 0;
+    let night = 0;
+    const nightMod = (typeof appData !== 'undefined' && appData
+      && (appData.modifiers || []).find(m => m && m.name === 'Ночь' && m.active)) || null;
+    if (nightMod) {
+      const illum = typeof tacticalIlluminationActive === 'function'
+        && tacticalIlluminationActive(typeof currentTurn !== 'undefined' ? currentTurn : undefined);
+      if (!illum) night = nightMod.accuracyMod;
+    }
+    acc = base + night + flank;
+    if (squad && squad.suppressed) { acc -= 2; flags.suppressedPenalty = true; }
+    if (base) parts.push(`точность ${base > 0 ? '+' + base : base}`);
+    if (night) parts.push(`ночь ${night}`);
+    if (flank) parts.push(`фланговая атака +${flank}`);
+    return { acc, shot, parts, flags };
+  }
+
+  // Стрелковое семейство: smallArms / suppressiveFire / dotmg.
+  let activeMods = [];
+  try {
+    if (typeof getScopedActiveModifiersForSquad === 'function' && squad) {
+      activeMods = getScopedActiveModifiersForSquad(squad) || [];
+    }
+  } catch (e) { activeMods = []; }
+  const noPasaran = !!(squad && squad.effects && squad.effects['noPasarán'] &&
+    squad.effects['noPasarán'].active && !squad.effects['noPasarán'].used);
+  shot = activeMods.reduce((s, m) => s + ((m && m.shotMod) || 0), 0);
+  acc = activeMods.reduce((s, m) => s + ((m && m.accuracyMod) || 0), 0);
+  if (type === 'smallArms' && noPasaran) { shot += 1; acc -= 1; flags.noPasaran = true; }
+  // ⚡ v13.281 (решение по подсветке): «Ночь» обнуляет сам getScoped
+  //    (accuracyMod: 0 под ракетой) — отдельной правки в атаке нет:
+  //    раньше smallArms/suppressive вычитали её второй раз (+1 вместо 0),
+  //    dotmg — нет, и типы расходились.
+  if (type === 'smallArms' && squad && squad.effects && squad.effects.calvinistAccuracy) {
+    acc += 1;
+    flags.calvinist = true;
+  }
+  if (squad && squad.suppressed && (type !== 'smallArms' || !noPasaran)) {
+    acc -= 2;
+    flags.suppressedPenalty = true;
+  }
+  if (acc) parts.push(`точность ${acc > 0 ? '+' + acc : acc}`);
+  if (shot) parts.push(`скорострельность ${shot > 0 ? '+' + shot : shot}`);
+  return { acc, shot, parts, flags };
+}
+
+// Порог попадания по типу атаки — ровно тот, что применяет сама атака.
+// info — tacticalCoverTargetInfo() (для типа с автопорогом), иначе считается.
+function tacticalThresholdView(type, info) {
+  switch (type) {
+    case 'ordnance':
+      return 'Порог попадания: 7 — орудия/миномёты (укрытие не учитывается)';
+    case 'melee':
+      return 'Порог попадания: 5 — рукопашная (укрытие не учитывается)';
+    case 'molotovCrew':
+      return 'Порог: 5 попадание / 7 поджог — зажигательное (укрытие не учитывается)';
+    case 'vehicle':
+      return 'Порог ПТО: 4 открытая · +1 двигалась · +2 перекрытие → 6, оба условия → 7 (окоп против брони не считается)';
+    case 'smallArms': case 'sniper': case 'suppressiveFire': case 'dotmg': {
+      const cov = info || (typeof tacticalCoverTargetInfo === 'function' ? tacticalCoverTargetInfo() : null);
+      if (!cov) return 'Порог попадания: 6 — цель не выбрана (открытая местность по умолчанию)';
+      if (!cov.mod) return 'Порог попадания: 6 — открытая местность';
+      return `Порог попадания: ${cov.threshold} = 6 + укрытие ${cov.mod} («${cov.label}»)`;
+    }
+    default: {
+      // Прочие типы (vehicleAim и т.п.): прежний текст про укрытие цели.
+      const cov = info || (typeof tacticalCoverTargetInfo === 'function' ? tacticalCoverTargetInfo() : null);
+      if (!cov) return 'Укрытие цели: 6 — цель не выбрана (открытая местность по умолчанию)';
+      if (!cov.mod) return `Укрытие цели: ${cov.threshold} — открытая местность`;
+      return `Укрытие цели: ${cov.threshold} — «${cov.label}» +${cov.mod}`;
+    }
+  }
+}
+
+// Строка «Модификаторы: … → нужен d10 ≥ N» для модалки и предпросмотра.
+// Порог/цель — из opts ({ threshold, info }); без них берётся текущая цель.
+// Штраф за дальность НЕ входит (он зависит от оружия — его показывают отдельно).
+function tacticalShotBreakdownText(type, squad, opts) {
+  if (['smallArms', 'sniper', 'suppressiveFire', 'dotmg'].indexOf(type || '') < 0) return '';
+  opts = opts || {};
+  squad = squad || (typeof currentSquad !== 'undefined' ? currentSquad : null);
+  if (!squad) return '';
+  const ctx = {};
+  if (type === 'sniper') {
+    let weapon = null;
+    try {
+      const weapons = (typeof getFactionWeapons === 'function') ? (getFactionWeapons(squad.faction) || []) : [];
+      const sniperF = (squad.fighters || []).find(f => f && f.hp > 0 && !f.isAway &&
+        weapons.some(w => w.name === f.weapon && w.sniper));
+      weapon = sniperF ? weapons.find(w => w.name === sniperF.weapon) : null;
+    } catch (e) { weapon = null; }
+    if (!weapon) return 'Снайпер: нет боеспособного снайпера с винтовкой — выстрел невозможен';
+    ctx.weapon = weapon;
+  }
+  const threshold = opts.threshold || (opts.info && opts.info.threshold) ||
+    (typeof tacticalAutoCoverThreshold === 'function' ? tacticalAutoCoverThreshold() : 6);
+  const base = tacticalShotBaseAccuracy(squad, type, ctx);
+  const morale = (typeof tacticalMoraleIsSuppressed === 'function' && tacticalMoraleIsSuppressed(squad)) ? 1 : 0;
+  // effRoll = d10 + acc − мораль − дальность ≥ порог  →  d10 ≥ порог − acc + мораль.
+  const need = threshold - base.acc + morale;
+  const mods = base.parts.slice();
+  if (morale) mods.push('мораль −1');
+  const head = mods.length ? `Модификаторы: ${mods.join(', ')}` : 'Модификаторов нет';
+  if (need > 10) return `${head} → нужен d10 ≥ ${need} — недостижимо`;
+  if (need <= 1) return `${head} → попадание при любом броске (без штрафа за дальность)`;
+  return `${head} → нужен d10 ≥ ${need} (без штрафа за дальность)`;
 }

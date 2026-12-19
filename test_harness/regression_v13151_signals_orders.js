@@ -10,7 +10,7 @@ let sandboxPrelude = ''; // explicit, test-local sandbox setup (no shared tempor
 //  26. одна осветительная ракета на штаб за фазу.
 const fs = require('fs');
 const path = require('path');
-const { sliceFunction, sliceConst, HTML, ROOT } = require('./extract');
+const { sliceFunction, sliceConst, HTML, SRC, ROOT } = require('./extract');
 const { createSandbox, freshAppData } = require('./sandbox');
 try { (sandboxPrelude = ''); } catch (e) {}
 
@@ -114,7 +114,7 @@ const UNITS = () => [
 
 // ───────────── 25. Подавленный отряд не подавляет ─────────────
 {
-    ok(/suppressed \|\| \(\(typeof tacticalMoraleIsSuppressed === 'function'\) && tacticalMoraleIsSuppressed\(currentSquad\)\)\) \{\s*\n\s*log\('⛔ Отряд подавлен и не может вести огонь на подавление\.'\)/.test(HTML),
+    ok(/suppressed \|\| \(\(typeof tacticalMoraleIsSuppressed === 'function'\) && tacticalMoraleIsSuppressed\(currentSquad\)\)\) \{\s*\n\s*log\('⛔ Отряд подавлен и не может вести огонь на подавление\.'\)/.test(SRC),
         'в suppressiveFire() есть запрет для подавленных');
     ok(HTML.includes('const moraleSuppressedNow = (typeof tacticalMoraleIsSuppressed === \'function\') && tacticalMoraleIsSuppressed(currentSquad);'),
         'кнопка «Подавить» учитывает подавление низким духом');

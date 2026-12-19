@@ -147,7 +147,7 @@ const root = path.resolve(__dirname, '..');
           __put('player', i, '10,7'); actionPoints[i] = {ap: 12, maxAp: 12};
           appData.squads[i].actionsThisTurn = {}; appData.squads[i].weaponShotCounts = {};
           mapSelectSquadOnMap(i, '10,7'); selectSquad(i); appData.map.attackTargetEnemyIdx = target;
-          document.getElementById('targetDistance').value = 2;
+          tacticalAttackState.distance = 2;
           const reason = mapActionEvalTarget(mapActionDefById('ordnance'), i, target).reason;
           const ammo = appData.squads[i].ammoOrdnance, infBefore = mapActionEnemyAlive(inf) + inf.fighters.reduce((n, f) => n + f.hp, 0);
           mapRunAttack('ordnance', {});

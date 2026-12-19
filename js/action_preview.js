@@ -77,8 +77,23 @@ function buildMapAttackPreview(shooterIdx, enemyIdx, type, extra) {
     model.title = def.label; // Plain text, unlike the map button label which may contain card-icon HTML.
     model.facts.push(`${squad.name} → ${target.name}`, `Гекс ${ev.hexKey} · дистанция ${ev.dist} гекс(ов)`);
     if (['smallArms', 'sniper', 'dotmg', 'ordnance', 'suppressiveFire'].includes(type)) {
-        model.facts.push(`Укрытие: ${ev.cover && ev.cover.label || 'нет'} · сложность ${Math.min(10, 6 + (Number(ev.cover && ev.cover.mod) || 0))}`);
-
+        // ⚡ v13.281 (п.4): порог по типу атаки (орудия — 7, не 6+укрытие) плюс
+        //    «Модификаторы → нужен d10 ≥ N» из того же хелпера, что и атака.
+        const mod = Number(ev.cover && ev.cover.mod) || 0;
+        if (type === 'ordnance') {
+            model.facts.push(mod
+                ? `Порог попадания: 7 — орудия/миномёты (укрытие цели «${ev.cover.label}» +${mod} не учитывается)`
+                : 'Порог попадания: 7 — орудия/миномёты (укрытие не учитывается)');
+        } else {
+            const t = Math.min(10, 6 + mod);
+            model.facts.push(mod
+                ? `Порог попадания: ${t} = 6 + укрытие ${mod} («${ev.cover.label}»)`
+                : 'Порог попадания: 6 — открытая местность');
+            if (typeof tacticalShotBreakdownText === 'function') {
+                const breakdown = tacticalShotBreakdownText(type, squad, { threshold: t });
+                if (breakdown) model.facts.push(breakdown);
+            }
+        }
     }
     if (typeof combatDistanceFacts === 'function') model.facts.push(...combatDistanceFacts(squad,target,type,ev.dist,extra));
     // ⚡ v13.229: режим огня машины — «стоя / с короткой остановки / с ходу».
