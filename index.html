@@ -170,11 +170,6 @@
   <button onclick="moveToNextSquad()">→ Следующий отряд</button>
   <button onclick="skipSquad()">⏩ Пропустить отряд</button>
 </div>
-<div style="display:none">
-  <label>Дистанция: <input type="number" id="targetDistance" value="5" min="0"></label>
-  <!-- ⚡ v13.281: поле «Укрытие» (coverTarget) удалено — порог попадания
-       считается автоматически из местности цели (tacticalAutoCoverThreshold). -->
-  </div>
   <div id="activeCardsBattle" style="margin:6px 0; padding:6px; background:#2a2a2a; border-radius:4px;">
   <strong>🃏 Карты подразделения:</strong> <span id="activeCardsListBattle">—</span>
 </div>
@@ -20141,8 +20136,14 @@ function clearTacticalSuppressionForSide(side, battle) {
   });
 }
 function getTacticalTargetDistance(fallback) {
-  const el = document.getElementById('targetDistance');
-  const raw = el ? String(el.value) : '';
+  // ⚡ v13.281 (п.5а): источник истины — tacticalAttackState (DOM-поле
+  //    #targetDistance удалено). Семантика читателя прежняя: пустое или
+  //    некорректное значение → fallback (по умолчанию 5).
+  let raw = '';
+  if (typeof tacticalAttackState !== 'undefined' && tacticalAttackState) {
+    raw = tacticalAttackState.distance === null || tacticalAttackState.distance === undefined
+      ? '' : String(tacticalAttackState.distance);
+  }
   if (raw.trim() === '') return fallback === undefined ? 5 : fallback;
   const value = Number(raw);
   return Number.isFinite(value) && value >= 0 ? value : (fallback === undefined ? 5 : fallback);
@@ -27302,7 +27303,7 @@ function openTargetModal(attackType) {
     return;
   }
   pendingAttack = attackType;
-  { const to = document.getElementById('modalDistance'), from = document.getElementById('targetDistance'); if (to && from) to.value = from.value; }
+  { const to = document.getElementById('modalDistance'); if (to) to.value = String(tacticalAttackState.distance); }
   // ⚡ v13.281: поле «Укрытие» удалено — строка modalCoverView обновляется ниже,
   // после сбора списка целей (порог считается из местности цели автоматически).
   // ⚡ v13.049 (R34#3): список целей (отряды противника на тактической карте)
@@ -27326,7 +27327,8 @@ function executeAttack() {
     const pr = placementPendingReason();
     if (pr) { closeTargetModal(); try { alert(pr); } catch (e) {} log(pr); return; }
   }
-  { const to = document.getElementById('targetDistance'), from = document.getElementById('modalDistance'); if (to && from) to.value = from.value; }
+  setTacticalAttackDistance(document.getElementById('modalDistance')
+    ? document.getElementById('modalDistance').value : tacticalAttackState.distance);
   // ⚡ v13.281: укрытие не копируется — атака сама считает порог из местности цели.
   const preselectedTarget = document.getElementById('modalTargetSelect');
   const preselectedTargetIdx = preselectedTarget ? parseInt(preselectedTarget.value, 10) : -1;

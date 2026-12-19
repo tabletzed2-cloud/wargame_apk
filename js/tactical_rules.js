@@ -344,6 +344,24 @@ function updateModalCoverView() {
   } catch (e) {}
 }
 
+// ⚡ v13.281 (п.5а): состояние текущей атаки вместо DOM-полей.
+//    Раньше дистанция жила в скрытом input #targetDistance (и дублировалась в
+//    #modalDistance): её писали карт-экшен и ИИ-диспетчер, читали атаки — DOM
+//    был шиной состояния. Теперь источник истины — tacticalAttackState; поле
+//    ввода осталось только в модалке (#modalDistance, для игрока), его значение
+//    переносится сюда в executeAttack.
+var tacticalAttackState = { distance: 5 };
+function setTacticalAttackDistance(d) {
+  const v = Number(d);
+  tacticalAttackState.distance = Number.isFinite(v) && v >= 0 ? v : 5;
+  try {
+    if (typeof document !== 'undefined' && document.getElementById) {
+      const el = document.getElementById('modalDistance');
+      if (el) el.value = String(tacticalAttackState.distance);
+    }
+  } catch (e) {}
+}
+
 // ─────────── ТОЧНОСТЬ БРОСКА И ПОРОГ ПО ТИПУ АТАКИ (v13.281, п.4) ───────────
 //
 // tacticalShotBaseAccuracy — ЕДИНЫЙ расчёт точности броска: число, которое

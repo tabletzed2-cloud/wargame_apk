@@ -48,7 +48,7 @@ const root = path.resolve(__dirname, '..');
       await page.waitForFunction(() => document.body.classList.contains('player-tactical'));
       // Multiple forecasts are completely read-only, including legacy morale and globals.
       await page.evaluate(() => {
-        const snap = () => JSON.stringify({appData, actionPoints, currentTurn, morale, targetDistance:document.getElementById('targetDistance').value});
+        const snap = () => JSON.stringify({appData, actionPoints, currentTurn, morale});
         const before = snap(); const oldRandom = Math.random, oldSave = saveData;
         Math.random = () => { throw Error('preview rolled RNG'); }; saveData = () => { throw Error('preview saved game'); };
         try {

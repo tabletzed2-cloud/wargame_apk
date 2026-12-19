@@ -97,7 +97,7 @@ test('Гранаты 1 гекс, рукопашная 0; участники ру
  assert(!s.evalCtx("mapActionEvalTarget(mapActionDefById('smallArms'),0,0).ok"));assert(!s.evalCtx("tacticalActionAllowed(appData.squads[0],'shoot',true)"));assert(s.evalCtx("tacticalActionAllowed(appData.squads[0],'melee',true)"));
 });
 test('Неверная ручная дистанция не расходует ОД/гранаты',()=>{
- const s=fresh();s.run(`currentSquad=squad('p'); appData.squads=[currentSquad];currentSquad.grenades=5;actionPoints=[{ap:6,maxAp:6}];document.getElementById('targetDistance').value='2';throwGrenades();meleeAttack();`);
+ const s=fresh();s.run(`currentSquad=squad('p'); appData.squads=[currentSquad];currentSquad.grenades=5;actionPoints=[{ap:6,maxAp:6}];tacticalAttackState.distance=2;throwGrenades();meleeAttack();`);
  assert.equal(s.evalCtx('getAP(0)'),6);assert.equal(s.evalCtx('currentSquad.grenades'),5);
 });
 test('Танковое орудие доступно в орудиях и ПТО',()=>{

@@ -43,6 +43,7 @@ const ok = (cond, label) => { assert.ok(cond, label); passed++; console.log(`✓
   const elements = {};
   const mkEl = id => (elements[id] = elements[id] || { id, value: '', style: {}, textContent: '', color: '' });
   const ctx = {
+    tacticalAttackState: { distance: 5 },
     console: { log: () => {}, warn: () => {} },
     logs: [],
     log: s => ctx.logs.push(String(s)),

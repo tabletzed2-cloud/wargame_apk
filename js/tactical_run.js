@@ -787,10 +787,7 @@ function runAnarchistAction(squad, squadIndex, targetIndex, actionId, extra) {
   const oldAreaMode = appData.map.tacticalAreaFireMode;
   const oldVehicleWeapon = appData.map.selectedVehicleFireWeaponKey;
   const oldMorale = morale, oldMoraleSource = moraleSourceIdx;
-  const inputs = ['targetDistance', 'modalDistance'].map(id => {
-    const el = document.getElementById(id);
-    return { el, value: el ? el.value : undefined };
-  });
+  const oldAttackDistance = tacticalAttackState.distance;
   const oldContext = __tacticalAIActionContext;
   const apBefore = getTacticalSideAP(squad, 'player');
   let thrownError = null;
@@ -802,12 +799,8 @@ function runAnarchistAction(squad, squadIndex, targetIndex, actionId, extra) {
     appData.map.tacticalAreaFireMode = false;
     appData.map.selectedVehicleFireWeaponKey = extra && typeof extra === 'object' ? extra.vehicleWeaponKey || null : null;
     appData.map.lastAttackOutcome = null;
-    // ⚡ v13.281: укрытие не подставляется в поля — порог атака считает сама
-    // из местности цели (tacticalAutoCoverThreshold).
-    inputs.forEach((item) => {
-      if (!item.el) return;
-      item.el.value = Math.max(1, evalResult.dist);
-    });
+    // ⚡ v13.281 (п.5а): дистанция пишется в объект состояния атаки (не в DOM).
+    tacticalAttackState.distance = Math.max(1, evalResult.dist);
     mapRunAttack(actionId, extra);
   } catch (error) {
     thrownError = error;
@@ -821,7 +814,7 @@ function runAnarchistAction(squad, squadIndex, targetIndex, actionId, extra) {
     appData.map.selectedVehicleFireWeaponKey = oldVehicleWeapon;
     morale = oldMorale;
     moraleSourceIdx = oldMoraleSource;
-    inputs.forEach(item => { if (item.el && item.value !== undefined) item.el.value = item.value; });
+    tacticalAttackState.distance = oldAttackDistance;
     try { updateUI(); } catch (e) {}
     try { saveData(); } catch (e) {}
   }
@@ -1002,10 +995,7 @@ function runTacticalAIAction(squad, targetIndex, actionId, extra) {
   const oldAreaMode = appData.map.tacticalAreaFireMode;
   const oldVehicleWeapon = appData.map.selectedVehicleFireWeaponKey;
   const oldMorale = morale, oldMoraleSource = moraleSourceIdx;
-  const inputs = ['targetDistance', 'modalDistance'].map(id => {
-    const el = document.getElementById(id);
-    return { el, value: el ? el.value : undefined };
-  });
+  const oldAttackDistance = tacticalAttackState.distance;
   const oldContext = __tacticalAIActionContext;
   const apBefore = getTacticalSideAP(squad, 'enemy');
   let thrownError = null;
@@ -1032,12 +1022,8 @@ function runTacticalAIAction(squad, targetIndex, actionId, extra) {
         if (__aiAimHex) tacticalAimVehicleAtTarget(squad, __aiAimHex.key);
       } catch (e) {}
     }
-    // ⚡ v13.281: укрытие не подставляется в поля — порог атака считает сама
-    // из местности цели (tacticalAutoCoverThreshold).
-    inputs.forEach((item) => {
-      if (!item.el) return;
-      item.el.value = Math.max(1, evalResult.dist);
-    });
+    // ⚡ v13.281 (п.5а): дистанция пишется в объект состояния атаки (не в DOM).
+    tacticalAttackState.distance = Math.max(1, evalResult.dist);
     mapRunAttack(actionId, extra);
   } catch (error) {
     thrownError = error;
@@ -1051,7 +1037,7 @@ function runTacticalAIAction(squad, targetIndex, actionId, extra) {
     appData.map.selectedVehicleFireWeaponKey = oldVehicleWeapon;
     morale = oldMorale;
     moraleSourceIdx = oldMoraleSource;
-    inputs.forEach(item => { if (item.el && item.value !== undefined) item.el.value = item.value; });
+    tacticalAttackState.distance = oldAttackDistance;
     try { updateUI(); } catch (e) {}
     try { saveData(); } catch (e) {}
   }
