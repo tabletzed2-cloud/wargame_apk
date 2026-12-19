@@ -271,8 +271,17 @@ function mapActionEnemyIsDot(enemy) {
     if (typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(enemy)) return true;
     return /ДОТ/i.test(String(enemy.name || ''));
 }
+// Пехотный бросок не является vehicle-атакой: техника и закрытый ДОТ
+// исключаются из области поражения, а не только из списка целей модалки.
+function mapActionInfantryAreaTargetEligible(enemy) {
+    if (!enemy || mapActionEnemyIsVehicle(enemy)) return false;
+    if (typeof tacticalVehicleIsArmored === 'function' && tacticalVehicleIsArmored(enemy)) return false;
+    if (mapActionEnemyIsDot(enemy) && !enemy.dotDoorDestroyed) return false;
+    return true;
+}
 function mapActionIsHexAreaAttackType(type) {
-    return type === 'grenades' || type === 'ordnance' || type === 'suppressiveFire' || type === 'coordinatedSuppressiveFollowup';
+    return type === 'grenades' || type === 'molotovBottles' || type === 'phosphorusGrenades' ||
+        type === 'ordnance' || type === 'suppressiveFire' || type === 'coordinatedSuppressiveFollowup';
 }
 function mapActionFormatActionLabel(def, squad) {
     if (!def) return '';
@@ -543,6 +552,16 @@ function mapActionDefById(id) {
         targets: 'infantry', small: true
     };
     return MAP_ACTION_DEFS.find(d => d.id === id) || null;
+}
+
+// «Подавить» может быть отрисован дважды с разной подписью: с карты —
+// mapAction('suppressiveFire'), во вкладке отряда — openTargetModal('suppressiveFire').
+// Ключ нужен только для этого действия: у smallArms/vehicle могут быть разные
+// стволы и расчёты, которые нельзя скрывать по одному общему идентификатору.
+function mapActionButtonActionKey(button) {
+    const onclick = button && button.getAttribute ? String(button.getAttribute('onclick') || '') : '';
+    const match = onclick.match(/(?:mapAction|openTargetModal)\s*\(\s*(['"])([^'"]+)\1/);
+    return match && match[2] === 'suppressiveFire' ? 'target:suppressiveFire' : null;
 }
 
 // Единый набор законных целей для UI и ИИ; расчёт дальности, укрытия,
@@ -928,14 +947,18 @@ function renderMapActionPanel() {
     try {
         if (canCopyExtras) {
             const visibleLabels = new Set(Array.from(panel.querySelectorAll('button')).map(b => b.textContent.replace(/\s+/g, ' ').trim()));
+            const visibleActions = new Set(Array.from(panel.querySelectorAll('button')).map(mapActionButtonActionKey).filter(Boolean));
             const addedLabels = new Set();
+            const addedActions = new Set();
             const extras = [];
             sourceIds.forEach(id => {
                 const source = document.getElementById(id);
                 if (!source) return;
                 Array.from(source.querySelectorAll('button[onclick]')).forEach(original => {
                     const label = original.textContent.replace(/\s+/g, ' ').trim();
-                    if (!label || visibleLabels.has(label) || addedLabels.has(label)) return;
+                    const actionKey = mapActionButtonActionKey(original);
+                    if (!label || visibleLabels.has(label) || addedLabels.has(label) ||
+                        (actionKey && (visibleActions.has(actionKey) || addedActions.has(actionKey)))) return;
                     // ⚡ v13.108: лишние и дублирующиеся кнопки под картой не показываем
                     if (typeof mapExtraButtonBlocked === 'function' && mapExtraButtonBlocked(squad, label)) return;
                     const clone = original.cloneNode(true);
@@ -945,6 +968,7 @@ function renderMapActionPanel() {
                     clone.style.margin = '2px';
                     extras.push(clone);
                     addedLabels.add(label);
+                    if (actionKey) addedActions.add(actionKey);
                 });
             });
             if (extras.length) {
@@ -2007,7 +2031,10 @@ function applyDamagePointsToEnemy(enemy, points, res, options) {
         // ⚡ v13.132 (п.7): фосфорные гранаты — горение у бойцов, получивших урон:
         //    ещё 1 ед. урона ровно в следующем ходу (однократно).
         if (f.hp > 0 && options.phosphorusBurn) {
-            f.phosphorusBurn = { dueTurn: ((typeof currentTurn !== 'undefined' && currentTurn) || 1) + 1 };
+            const battle = typeof getTacticalBattleRecord === 'function' ? getTacticalBattleRecord() : null;
+            const delegatedOnline = battle && typeof onlineRecordPhosphorusBurn === 'function' &&
+                onlineRecordPhosphorusBurn(battle, enemy, f);
+            if (!delegatedOnline) f.phosphorusBurn = { dueTurn: ((typeof currentTurn !== 'undefined' && currentTurn) || 1) + 1 };
         }
         if (f.hp === 0) {
             res.killed.push(f.name || 'боец');
@@ -2072,7 +2099,9 @@ function mapActionApplyAreaDamage(targetIndex, damage, res, options) {
     const allOccupants = mapActionAreaOccupantsAtTarget(targetIndex)
         // ⚡ v13.243: осколочные снаряды орудий/миномётов ДОТ не берут — урон делится между остальными.
         .filter(u => !(options.ordnance && mapOrdnanceSkipsDot(u)));
-    const occupants = options.mortar ? allOccupants.filter(u => !mapActionEnemyIsVehicle(u)) : allOccupants;
+    let occupants = options.mortar
+        ? allOccupants.filter(u => !mapActionEnemyIsVehicle(u)) : allOccupants;
+    if (options.infantryOnly) occupants = occupants.filter(mapActionInfantryAreaTargetEligible);
     const living = occupants.filter(u => mapActionEnemyAlive(u) > 0);
     if (!living.length) return false;
     const totalPoints = Math.max(0, Math.floor(Number(damage) || 0));
@@ -2312,9 +2341,19 @@ function reportAttackOutcome(kind, data) {
             if (selectedFighter) applyDamagePointsToEnemy(enemy, Number(data.damage) || 0, res, { targetFighter: selectedFighter });
             break;
         }
-        case 'grenades': {
-            const hexOccupants = mapActionAreaOccupantsAtTarget(idx).filter(u => mapActionEnemyAlive(u) > 0);
-            if (!((data.areaFire === true || hexOccupants.length > 1) && mapActionApplyAreaDamage(idx, data.damage, res, { mortar: false, phosphorusBurn: data.phosphorusBurn }))) {
+        case 'grenades':
+        case 'molotovBottles': {
+            const infantryOnly = kind === 'grenades' || kind === 'molotovBottles' || data.source === 'phosphorus';
+            const hexOccupants = mapActionAreaOccupantsAtTarget(idx).filter(u => mapActionEnemyAlive(u) > 0 &&
+                (!infantryOnly || mapActionInfantryAreaTargetEligible(u)));
+            const appliedArea = (data.areaFire === true || hexOccupants.length > 1) && mapActionApplyAreaDamage(idx, data.damage, res, {
+                mortar: false,
+                phosphorusBurn: data.phosphorusBurn,
+                infantryOnly
+            });
+            // Даже при ошибочном прямом вызове пехотный бросок не должен
+            // попасть в технику через vehicle-путь.
+            if (!appliedArea && (!infantryOnly || mapActionInfantryAreaTargetEligible(enemy))) {
                 applyDamagePointsToEnemy(enemy, data.damage || 0, res, { phosphorusBurn: data.phosphorusBurn });
             }
             break;
@@ -2451,8 +2490,11 @@ function reportAttackOutcome(kind, data) {
             recordTacticalAwardEnemyDefeat(currentSquad, enemy, idx);
         }
     }
-    // ⚡ v13.234: брошенная бутылка КС идёт через 'molotovCrew', но подписывается своим действием.
-    const label = (mapActionDefById(kind === 'molotovCrew' && data.source === 'molotov' ? 'molotovThrow' : kind) || { label: kind }).label;
+    // ⚡ v13.234: vehicle-бросок идёт через 'molotovCrew', но подписывается своим действием.
+    let label = (mapActionDefById(kind === 'molotovCrew' && data.source === 'molotov' ? 'molotovThrow' : kind) || { label: kind }).label;
+    // Пехотный бросок имеет отдельный outcome-kind; не используем label
+    // vehicle-действия «molotovThrow» для него.
+    if (kind === 'molotovBottles') label = '🍾 Бутылки КС (пехота до 1 гекса)';
     let text = `${label} → ${res.areaFire ? res.target : `«${enemy.name}»`}: попаданий ${res.hits}`;
     if (res.damage) text += `, урон ${res.damage}`;
     if (res.killed.length) text += `, погибло ${res.killed.length}`;

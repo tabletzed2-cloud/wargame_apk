@@ -2734,10 +2734,17 @@ function fillModalTargets(attackType) {
     const shooterPos = getBattleSquadHex(appData.map.grid, shooterIdx, false);
     const enemies = appData.map.enemySquads || [];
     if (!shooterPos || enemies.length === 0) { row.style.display = 'none'; return; }
-    const isHexAreaAttack = attackType === 'grenades' || attackType === 'ordnance' || attackType === 'suppressiveFire';
+    const isHexAreaAttack = ['grenades', 'molotovBottles', 'phosphorusGrenades', 'ordnance', 'suppressiveFire'].includes(attackType);
     const items = [];
     enemies.forEach((e, idx) => {
         if (!e || e.hidden || e.isDestroyed || e.isSurrendered || e.status === 'surrendered' || !(e.fighters || []).some(f => f && f.hp > 0)) return;
+        const infantryThrow = ['grenades', 'molotovBottles', 'phosphorusGrenades'].includes(attackType);
+        if (infantryThrow && typeof mapActionInfantryAreaTargetEligible === 'function' &&
+            !mapActionInfantryAreaTargetEligible(e)) return;
+        const vehicleTarget = typeof mapActionEnemyIsVehicle === 'function'
+            ? mapActionEnemyIsVehicle(e) : !!(e.armor || e.isVehicle);
+        if (infantryThrow && (vehicleTarget || (typeof tacticalVehicleIsArmored === 'function' && tacticalVehicleIsArmored(e)))) return;
+        if (infantryThrow && typeof mapActionEnemyIsDot === 'function' && mapActionEnemyIsDot(e) && !e.dotDoorDestroyed) return;
         if (attackType === 'suppressiveFire' && (/ДОТ/i.test(String(e.name || '')) || (typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(e)) || e.armor || e.isVehicle)) return;
         const pos = getBattleSquadHex(appData.map.grid, idx, true);
         if (!pos) return;
@@ -2826,7 +2833,11 @@ function onModalTargetChange() {
     const d = parseInt(opt.getAttribute ? opt.getAttribute('data-dist') : 0, 10) || 0;
     const hexGroup = opt.getAttribute ? opt.getAttribute('data-hex-group') : '';
     const hexKey = opt.getAttribute ? opt.getAttribute('data-hex-key') : '';
-    if (d > 0) document.getElementById('modalDistance').value = d;
+    if (d > 0 || ['grenades', 'molotovBottles', 'phosphorusGrenades'].includes(pendingAttack)) {
+        // Для броска в тот же гекс используем 1 гекс: это допустимая дальность,
+        // а не значение по умолчанию 5 из прошлой атаки.
+        document.getElementById('modalDistance').value = String(Math.max(1, d));
+    }
     // ⚡ v13.281: поле «Укрытие» удалено — строка-подсказка обновляется по местности цели.
     if (typeof updateModalCoverView === 'function') updateModalCoverView();
     const cov = getTacticalCoverInfoForEnemy(appData.map.grid, idx);
