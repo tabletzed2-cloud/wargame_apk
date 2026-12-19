@@ -21124,27 +21124,16 @@ function sniperShot() {
   const dist = getTacticalTargetDistance(5);
   const cover = tacticalAutoCoverThreshold(); // ⚡ v13.281: порог из местности цели, ввода нет
   const isSuppressed = tacticalMoraleIsSuppressed(currentSquad);
-  const accMod = (sniperWeapon.accuracyBonus || 0) + mountainHuntersAccuracyBonus(currentSquad, sniperWeapon);
-  const flankBonus = (typeof getBicycleBlitzFlankBonus === 'function') ? getBicycleBlitzFlankBonus(currentSquad) : 0;
-  // Осветительная ракета убирает штраф "Ночи" для снайпера
-let nightPenalty = 0;
-if (tacticalIlluminationActive(currentTurn)) {
-  const nightMod = (appData.modifiers || []).find(m => m.name === 'Ночь' && m.active);
-  if (nightMod) nightPenalty = -nightMod.accuracyMod; // +1
-}
-  let effectiveAccMod = accMod + nightPenalty + flankBonus;
-  if (currentSquad.suppressed) effectiveAccMod -= 2;
+  // ⚡ v13.281 (п.4): точность — общий хелпер (оружие + ракета + фланг, подавление).
+  const __shotBase = tacticalShotBaseAccuracy(currentSquad, 'sniper', { weapon: sniperWeapon });
+  const effectiveAccMod = __shotBase.acc;
   const damage = 3; // Один снайперский выстрел всегда даёт 3 урона одному выбранному бойцу.
 
   const roll = rollD10();
   let effRoll = roll + effectiveAccMod;
   if (isSuppressed) effRoll -= 1;
   effRoll -= tacticalDistancePenalty(dist, sniperWeapon.effectiveRange);
-  const modParts = [];
-if (accMod) modParts.push(`точность ${accMod > 0 ? '+' + accMod : accMod}`);
-if (nightPenalty) modParts.push(`осветительная ракета ${nightPenalty > 0 ? '+' + nightPenalty : nightPenalty}`);
-if (flankBonus) modParts.push(`фланговая атака +${flankBonus}`);
-if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`);
+  if (__shotBase.parts.length) log(`🎯 Модификаторы: ${__shotBase.parts.join(', ')}`);
 
   log(`=== СНАЙПЕРСКИЙ ВЫСТРЕЛ (${sniper.name}) ===`);
   if (effRoll >= cover) {
@@ -23607,9 +23596,8 @@ function rollD12() { return Math.floor(Math.random() * 12) + 1; }
   const dist = getTacticalTargetDistance(5);
   const cover = tacticalAutoCoverThreshold(); // ⚡ v13.281: порог из местности цели, ввода нет
   const isSuppressed = tacticalMoraleIsSuppressed(currentSquad);
-  let accuracyMod = 0;
-  try { accuracyMod = getScopedActiveModifiersForSquad(currentSquad).reduce((sum, mod) => sum + (mod.accuracyMod || 0), 0); } catch (e) {}
-  if (currentSquad.suppressed) accuracyMod -= 2;
+  // ⚡ v13.281 (п.4): точность — общий хелпер (dotmg без правки «Ночи» ракетой).
+  const accuracyMod = tacticalShotBaseAccuracy(currentSquad, 'dotmg').acc;
   let hits = 0;
   for (let i = 0; i < shots; i++) {
     const roll = rollD10();
@@ -24047,21 +24035,13 @@ function suppressiveFire(hexKeys) {
   const dist = getTacticalTargetDistance(5);
   const cover = tacticalAutoCoverThreshold(); // ⚡ v13.281: порог из местности цели, ввода нет
   const weapons = getFactionWeapons(currentSquad.faction);
-  const activeMods = getScopedActiveModifiersForSquad(currentSquad);
-  const shotMod = activeMods.reduce((s, m) => s + (m.shotMod || 0), 0);
-  let accMod = activeMods.reduce((s, m) => s + (m.accuracyMod || 0), 0);
-
-  if (currentSquad.suppressed) accMod -= 2;
-  if (tacticalIlluminationActive(currentTurn)) {
-    const nightMod = (appData.modifiers || []).find(m => m.name === 'Ночь' && m.active);
-    if (nightMod) accMod -= nightMod.accuracyMod;
-  }
+  // ⚡ v13.281 (п.4): точность — общий хелпер (см. tacticalShotBaseAccuracy).
+  const __shotBase = tacticalShotBaseAccuracy(currentSquad, 'suppressiveFire');
+  const shotMod = __shotBase.shot;
+  const accMod = __shotBase.acc;
 
   // Лог модификаторов
-  const modParts = [];
-  if (accMod) modParts.push(`точность ${accMod > 0 ? '+' + accMod : accMod}`);
-  if (shotMod) modParts.push(`скорострельность ${shotMod > 0 ? '+' + shotMod : shotMod}`);
-  if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`);
+  if (__shotBase.parts.length) log(`🎯 Модификаторы: ${__shotBase.parts.join(', ')}`);
 
   const isSuppressed = tacticalMoraleIsSuppressed(currentSquad);
   const crewMemberIndices = new Set();
@@ -28933,29 +28913,21 @@ function attackSmallArms() {
     if (__fb) { reportForestBlock(__fb); return; } }
 
   if (!currentSquad.actionsThisTurn) currentSquad.actionsThisTurn = {};
-  const activeMods = getScopedActiveModifiersForSquad(currentSquad);
-  const noPasaranPending = !!(currentSquad.effects?.noPasarán?.active && !currentSquad.effects.noPasarán.used);
-  let shotMod = activeMods.reduce((s, m) => s + (m.shotMod || 0), 0);
-  let accMod = activeMods.reduce((s, m) => s + (m.accuracyMod || 0), 0);
+  // ⚡ v13.281 (п.4): точность считает общий хелпер tacticalShotBaseAccuracy —
+  //    тот же источник читают модалка и предпросмотр («нужен d10 ≥ …»).
+  const __shotBase = tacticalShotBaseAccuracy(currentSquad, 'smallArms');
+  const shotMod = __shotBase.shot;
+  const accMod = __shotBase.acc;
+  const noPasaranPending = !!__shotBase.flags.noPasaran;
 
   // ⚡ v13.229: штраф режима огня машины считается для каждого пулемёта отдельно (ниже).
-  if (noPasaranPending) { shotMod += 1; accMod -= 1; }
-  if (tacticalIlluminationActive(currentTurn)) {
-  const nightMod = (appData.modifiers || []).find(m => m.name === 'Ночь' && m.active);
-  if (nightMod) accMod -= nightMod.accuracyMod; // убирает -1 (т.е. +1)
-}
   if (currentSquad.effects?.desperateSalvo && currentSquad.ammoSmall === 0) {
     log('Залп отчаяния! Все живые бойцы стреляют с скорострельностью 1.');
   }
-  if (currentSquad.effects?.calvinistAccuracy) {
-    accMod += 1;
+  if (__shotBase.flags.calvinist) {
     log('Кальвинистская эффективность: +1 меткость (без движения)');
   }
-  if (currentSquad.suppressed && !noPasaranPending) accMod -= 2;
-  const modParts = [];
-if (accMod) modParts.push(`точность ${accMod > 0 ? '+' + accMod : accMod}`);
-if (typeof shotMod !== 'undefined' && shotMod) modParts.push(`скорострельность ${shotMod > 0 ? '+' + shotMod : shotMod}`);
-if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`);
+  if (__shotBase.parts.length) log(`🎯 Модификаторы: ${__shotBase.parts.join(', ')}`);
 
   const dist = getTacticalTargetDistance(5);
   const cover = tacticalAutoCoverThreshold(); // ⚡ v13.281: порог из местности цели, ввода нет
