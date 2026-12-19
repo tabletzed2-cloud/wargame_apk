@@ -41,8 +41,11 @@ const SHOTS_DIR = path.join(__dirname, 'shots_v13272');
     await page.waitForFunction(() => appData.campaign.opUnits.some(u => u.col != null));
     await page.evaluate(() => {
       const c = appData.campaign;
-      const own = c.opUnits.find(u => (u.squads || []).length && !u.isDestroyed);
-      const enemy = c.enemyOpUnits.find(u => (u.squads || []).length && !u.isDestroyed);
+      const hasInfantry = u => !u.isDestroyed && (u.squads || []).some(q =>
+        q && !q.armor && (q.fighters || []).some(f => f && f.hp > 0));
+      const own = c.opUnits.find(hasInfantry);
+      const enemy = c.enemyOpUnits.find(hasInfantry);
+      if (!own || !enemy) throw Error('campaign fixture needs infantry on both sides');
       enemy.col = own.col; enemy.row = own.row;
       startTacticalBattle([own], [enemy]);
       if (!c.activeBattles.length) throw Error('battle fixture did not start');
@@ -68,39 +71,127 @@ const SHOTS_DIR = path.join(__dirname, 'shots_v13272');
     await page.waitForFunction(() => typeof appData !== 'undefined' && appData && !!appData.map && Array.isArray(appData.map.centers) && appData.map.centers.length > 0);
     await page.waitForFunction(() => typeof spawnTacticalCombatFx === 'function' && typeof redrawMap === 'function');
 
-    // ── 1. Кнопки: гранаты И бутылки РАЗОМ; бросок тратит только бутылки ──
+    // ── 1. Реальный target-modal: соседняя пехотная цель, отдельный запас бутылок ──
     result.buttons = await page.evaluate(() => {
-      window.__diagLog = [];
+      const diagLog = [];
       const origLog = window.log;
-      window.log = function (msg, ...rest) { try { window.__diagLog.push(String(msg)); } catch (e) {} return origLog ? origLog.apply(this, [msg, ...rest]) : undefined; };
-      const sIdx = appData.squads.findIndex(x => !x.armor && (x.fighters || []).some(f => f.hp > 0) &&
-        !/Мотоцикл|Самокат|Велосипед/.test(String(x.name || '')));
-      const s = appData.squads[sIdx < 0 ? 0 : sIdx];
-      s.effects = Object.assign({}, s.effects, { molotov: true });
-      s.molotovBottles = 3;
-      currentSquadIndex = sIdx < 0 ? 0 : sIdx; currentSquad = s;
-      const brec = typeof getCurrentBattleRecord === 'function' ? getCurrentBattleRecord() : null;
-      if (brec && brec.placement) brec.placement.reinforcementPending = false;
-      s.dismounted = true; // спешить велосипедный взвод для теста
-      if (typeof ensureAP === 'function') ensureAP(currentSquadIndex);
-      actionPoints[currentSquadIndex].ap = 99;
-      renderActiveCardButtons();
-      const g = !!document.getElementById('throwGrenades');
-      const b = !!document.getElementById('throwMolotovBottles');
-      tacticalAttackState.distance = 1;
-      const beforeG = Number(s.grenades || 0), beforeB = Number(s.molotovBottles);
-      let threw = null;
-      try { throwMolotovBottles(); } catch (e) { threw = String(e && e.message || e); }
-      const afterG = Number(s.grenades || 0), afterB = Number(s.molotovBottles);
-      renderActiveCardButtons();
-      const bAfter = !!document.getElementById('throwMolotovBottles');
-      const hasLog = window.__diagLog.some(x => String(x).indexOf('БРОСОК БУТЫЛОК КС') >= 0);
-      const repl = typeof getSquadGrenadeReplacementInfo === 'function' ? getSquadGrenadeReplacementInfo(s) : null;
-      const replIsBottles = !!(repl && repl.cardName && String(repl.cardName).indexOf('Бутылки') === 0);
-      return { grenadesBtn: g, bottlesBtn: b, bottlesDec: afterB < beforeB, grenadesUntouched: afterG === beforeG,
-               logKs: hasLog, err: threw, replIsBottles, bottlesGoneAt0: !bAfter,
-               guardLog: window.__diagLog.slice(-8) };
+      const origRollD10 = window.rollD10;
+      const origRollD6 = window.rollD6;
+      window.__diagLog = diagLog;
+      window.log = function (msg, ...rest) {
+        try { diagLog.push(String(msg)); } catch (e) {}
+        return origLog ? origLog.apply(this, [msg, ...rest]) : undefined;
+      };
+      const out = { options: [], guardLog: [] };
+      try {
+        const sIdx = appData.squads.findIndex(x => x && !x.armor && (x.fighters || []).some(f => f && f.hp > 0));
+        const enemyIdx = (appData.map.enemySquads || []).findIndex(x => x && !x.armor && (x.fighters || []).some(f => f && f.hp > 0));
+        if (sIdx < 0 || enemyIdx < 0) return Object.assign(out, {
+          error: 'fixture needs living infantry shooter and target',
+          own: (appData.squads || []).map(x => ({ name: x && x.name, armor: !!(x && x.armor), fighters: (x && x.fighters || []).length })),
+          enemies: (appData.map.enemySquads || []).map(x => ({ name: x && x.name, fighters: (x && x.fighters || []).length })),
+          units: (appData.campaign.enemyOpUnits || []).map(x => ({ name: x && x.name, squads: (x && x.squads || []).map(q => ({ name: q && q.name, fighters: (q && q.fighters || []).length })) }))
+        });
+        const s = appData.squads[sIdx], e = appData.map.enemySquads[enemyIdx];
+        const ownPos = getBattleSquadHex(appData.map.grid, sIdx, false);
+        if (!ownPos) return Object.assign(out, { error: 'shooter is not placed' });
+        const targetKey = getHexNeighbors(ownPos.key).find(k => {
+          const cell = appData.map.grid[k];
+          return cell && !(cell.squadIds || []).length && !(cell.enemySquadIds || []).length;
+        });
+        if (!targetKey) return Object.assign(out, { error: 'no adjacent target hex' });
+        const grid = appData.map.grid;
+        // Переносим цель в соседний пустой по составу гекс и фиксируем его в grid:
+        // modal и reportAttackOutcome должны читать одну и ту же позицию.
+        Object.keys(grid).forEach(k => {
+          const cell = grid[k];
+          if (cell && Array.isArray(cell.enemySquadIds)) cell.enemySquadIds = cell.enemySquadIds.filter(i => i !== enemyIdx);
+        });
+        if (!Array.isArray(grid[targetKey].enemySquadIds)) grid[targetKey].enemySquadIds = [];
+        grid[targetKey].enemySquadIds = [enemyIdx];
+        if (!Array.isArray(grid[ownPos.key].squadIds)) grid[ownPos.key].squadIds = [];
+        if (!grid[ownPos.key].squadIds.includes(sIdx)) grid[ownPos.key].squadIds.push(sIdx);
+        s.hexPos = ownPos.key.split(',').map(Number);
+        e.hexPos = targetKey.split(',').map(Number);
+        e.detected = true; e.hidden = false; e.camouflaged = false;
+        e.isDestroyed = false; e.isRetreated = false; e.isSurrendered = false; e.status = null;
+        e.fighters.forEach(f => { if (f) { f.hp = 20; f.maxHp = 20; } });
+        s.effects = Object.assign({}, s.effects, { molotov: true });
+        s.molotovBottles = (s.fighters || []).filter(f => f && f.hp > 0).length;
+        currentSquadIndex = sIdx; currentSquad = s;
+        appData.map.selectedMoveSquadIdx = sIdx;
+        appData.map.attackTargetEnemyIdx = null;
+        appData.map.smokeClouds = [];
+        const brec = typeof getCurrentBattleRecord === 'function' ? getCurrentBattleRecord() : null;
+        if (brec && brec.placement) { brec.placement.reinforcementPending = false; brec.placement.phase = 'done'; }
+        s.dismounted = true;
+        if (typeof ensureAP === 'function') ensureAP(currentSquadIndex);
+        actionPoints[currentSquadIndex].ap = 99;
+        tacticalAttackState.distance = '';
+        // Фикстура цели не зависит от тумана; остальные target-правила остаются реальными.
+        window.tacticalEnemyHexVisibleNow = () => true;
+        window.rollD10 = () => 10; window.rollD6 = () => 6;
+        renderActiveCardButtons(); renderMapActionPanel();
+        const g = !!document.getElementById('throwGrenades');
+        const b = !!document.getElementById('throwMolotovBottles');
+        const beforeG = Number(s.grenades || 0), beforeB = Number(s.molotovBottles);
+        const beforeHp = Number(e.fighters[0].hp), beforeAp = actionPoints[currentSquadIndex].ap;
+        let modalOpened = false, distance = null, threw = null;
+        try {
+          if (!b) throw new Error('throwMolotovBottles button is missing');
+          document.getElementById('throwMolotovBottles').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+          modalOpened = document.getElementById('targetModal').classList.contains('active') && pendingAttack === 'molotovBottles';
+          out.options = [...document.querySelectorAll('#modalTargetSelect option')].map(o => ({ value: o.value, text: o.textContent }));
+          const option = document.querySelector('#modalTargetSelect option[value="' + enemyIdx + '"]');
+          if (!option) throw new Error('selected infantry target is absent from modal: ' + JSON.stringify(out.options));
+          const select = document.getElementById('modalTargetSelect');
+          select.value = String(enemyIdx);
+          onModalTargetChange();
+          distance = document.getElementById('modalDistance').value;
+          document.getElementById('targetModalExecuteBtn').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+        } catch (e) { threw = String(e && e.message || e); }
+        const afterG = Number(s.grenades || 0), afterB = Number(s.molotovBottles);
+        const livingThrowers = (s.fighters || []).filter(f => f && f.hp > 0).length;
+        const afterHp = Number(e.fighters[0].hp), afterAp = actionPoints[currentSquadIndex].ap;
+        renderActiveCardButtons();
+        const bAfter = !!document.getElementById('throwMolotovBottles');
+        const hasLog = diagLog.some(x => String(x).indexOf('БРОСОК БУТЫЛОК КС') >= 0);
+        const repl = typeof getSquadGrenadeReplacementInfo === 'function' ? getSquadGrenadeReplacementInfo(s) : null;
+        const replIsBottles = !!(repl && repl.cardName && String(repl.cardName).indexOf('Бутылки') === 0);
+        Object.assign(out, {
+          grenadesBtn: g, bottlesBtn: b, bottlesDec: afterB < beforeB, grenadesUntouched: afterG === beforeG,
+          bottlesSpent: beforeB - afterB, expectedBottlesSpent: livingThrowers,
+          apSpent: afterAp < beforeAp, hpDec: afterHp < beforeHp, modalOpened, distance, targetIdx: enemyIdx,
+          logKs: hasLog, err: threw, replIsBottles, bottlesGoneAt0: !bAfter,
+          before: { grenades: beforeG, bottles: beforeB, hp: beforeHp, ap: beforeAp },
+          after: { grenades: afterG, bottles: afterB, hp: afterHp, ap: afterAp }
+        });
+      } catch (e) { out.error = String(e && e.stack || e); }
+      finally {
+        out.guardLog = diagLog.slice(-12);
+        window.log = origLog;
+        window.rollD10 = origRollD10;
+        window.rollD6 = origRollD6;
+      }
+      return out;
     });
+    console.log('ACTIVE9 MODAL RESULT:', JSON.stringify(result.buttons));
+    if (result.buttons.error) console.error('ACTIVE9 FIXTURE DIAG:', JSON.stringify(result.buttons));
+    assert(!result.buttons.error, 'ACTIVE9 fixture: ' + result.buttons.error);
+    assert.equal(result.buttons.err, null, 'ACTIVE9 modal throw: ' + result.buttons.err);
+    assert.equal(result.buttons.grenadesBtn, true, 'гранаты и бутылки должны быть доступны одновременно');
+    assert.equal(result.buttons.bottlesBtn, true, 'кнопка бутылок должна быть rendered');
+    assert.equal(result.buttons.modalOpened, true, 'кнопка бутылок открыла target-modal');
+    assert(result.buttons.options.some(o => String(o.value) === String(result.buttons.targetIdx)), 'выбранная пехотная цель отсутствует в модалке');
+    assert.equal(result.buttons.distance, '1', 'соседняя цель должна дать дистанцию 1');
+    assert.equal(result.buttons.bottlesDec, true, 'бросок не списал бутылки');
+    assert.equal(result.buttons.bottlesSpent, result.buttons.expectedBottlesSpent, 'каждый живой боец должен бросить ровно одну бутылку');
+    assert.equal(result.buttons.grenadesUntouched, true, 'бросок бутылок изменил обычные гранаты');
+    assert.equal(result.buttons.apSpent, true, 'бросок не списал ОД');
+    assert.equal(result.buttons.hpDec, true, 'бросок не применил урон к выбранной цели');
+    assert.equal(result.buttons.logKs, true, 'отсутствует журнал броска бутылок');
+    assert.equal(result.buttons.bottlesGoneAt0, true, 'кнопка бутылок не исчезла при нулевом запасе');
+    assert.equal(result.buttons.replIsBottles, false, 'бутылки не должны подменять обычные гранаты');
 
     // ── 2. FX: базовый дифф (один вызов = один кадр) ──
     const measureFx = (kind, opts, bornAgo, where, win) => page.evaluate(({ kind, opts, bornAgo, where, win }) => {

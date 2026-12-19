@@ -39,7 +39,7 @@ async function onlineSetGameMode(mode) {
         if ((room.gameMode || 'campaign')===mode) return true;
         const patch={gameMode:mode,'players.p1.ready':false,'players.p1.battleDraft':null,'players.p1.draftReady':false,'players.p1.mapReady':false,draftStage:null};
         if (room.players.p2) Object.assign(patch,{'players.p2.ready':false,'players.p2.battleDraft':null,'players.p2.draftReady':false,'players.p2.mapReady':false});
-        if (mode==='battle') patch.battleSetup={revision:1,attackerRole:'p1',entryDir:'W',terrainJson:null,terrainRevision:0};
+        if (mode==='battle') patch.battleSetup={revision:1,attackerRole:'p1',entryDir:'W',startTime:840,terrainJson:null,terrainRevision:0};
         update(patch); return true;
     }));
 }
@@ -72,8 +72,13 @@ async function onlineStandaloneSetFaction(faction) {
     }));
 }
 async function onlineStandaloneSetConfig(field,value) {
-    if (!['attackerRole','entryDir'].includes(field)) return false;
-    if (field==='attackerRole'?!['p1','p2'].includes(value):!PLACEMENT_DIRS.includes(value)) return false;
+    // ⚡ v13.281: startTime — время суток боя в минутах (0..1439); хост
+    //    выбирает его в лобби, иначе isNightTime() по нулевым часам давал
+    //    «всегда ночь» (обзор/точность/бинокль — как ночью) без выбора.
+    if (!['attackerRole','entryDir','startTime'].includes(field)) return false;
+    if (field==='attackerRole') { if(!['p1','p2'].includes(value)) return false; }
+    else if (field==='entryDir') { if(!PLACEMENT_DIRS.includes(value)) return false; }
+    else { const t=Number(value); if(!Number.isFinite(t)||t<0||t>=1440) return false; value=Math.round(t); }
     return onlineStandaloneAttempt(()=>onlineStandaloneTransaction((room,role,update)=>{
         if(role!=='p1' || !onlineStandaloneRoom(room) || room.status!=='lobby')throw Error('Обстановку задаёт только хост до боя');
         const setup={...room.battleSetup,[field]:value,revision:(room.battleSetup?.revision || 0)+1};
@@ -320,6 +325,15 @@ function onlineStandaloneEnsureSession() {
     const data={};keys.forEach(key=>{data[key]=deepCloneGameData(appData[key]===undefined?null:appData[key]);});
     appData.onlineStandaloneBackup={data,actionPoints:deepCloneGameData(actionPoints),currentTurn,selectedFaction,inStandaloneBattle};
     appData.campaign={active:true,standaloneOnline:true,online:{code:ONLINE.code,role:ONLINE.role,playerId:ONLINE.playerId},opUnits:[],enemyOpUnits:[],activeBattles:[],currentTurn:1};
+    // ⚡ v13.281: время суток боя — из battleSetup (хост выбирает в лобби),
+    //    по умолчанию день 14:00. Раньше время не задавалось вовсе:
+    //    isNightTime() по нулевым/протухшим часам включал «Ночь» — обзор,
+    //    точность и бинокль шли «как ночью» без возможности выбора.
+    const stStart=Number(ONLINE.match.battleSetup&&ONLINE.match.battleSetup.startTime);
+    const startMin=Number.isFinite(stStart)&&stStart>=0&&stStart<1440?Math.round(stStart):840;
+    appData.currentTime=startMin;
+    appData.campaign.currentTime=startMin;
+    appData.campaign.opTurnStartTime=startMin;
     appData.onlineStandalone={code:ONLINE.code,faction:onlineMe().faction,terrainRevision:0};
     appData.squads=[];appData.map={grid:{},enemySquads:[],centers:[],baseHexSize:30,zoomLevel:1,mode:'view'};
     appData._battleBuilder={player:[],enemy:[],serial:0};appData.activeCards=[];appData.modifiers=[];
@@ -404,7 +418,8 @@ function onlineStandaloneRenderLobby() {
         <p>Порядок, как в одиночном бою: готовность → каждый собирает свой набор юнитов и карточки → хост выбирает карту (гость видит её) → оба готовы → расстановка → бой начинает атакующий.</p>
         <label>Ваша фракция: <select id="onlineFaction" ${room.status==='lobby'?'':'disabled'} onchange="onlineSetFaction(this.value)"><option value="">Выберите</option>${options}</select></label>
         ${room.status==='lobby'?`<p><label>Атакует: <select id="onlineBattleAttacker" ${host?'':'disabled'} onchange="onlineStandaloneSetConfig('attackerRole',this.value)"><option value="p1" ${setup.attackerRole!=='p2'?'selected':''}>Хост</option><option value="p2" ${setup.attackerRole==='p2'?'selected':''}>Гость</option></select></label>
-        <label>Вход атакующего: <select id="onlineBattleEntry" ${host?'':'disabled'} onchange="onlineStandaloneSetConfig('entryDir',this.value)">${PLACEMENT_DIRS.map(d=>`<option value="${d}" ${setup.entryDir===d?'selected':''}>${PLACEMENT_DIR_LABELS[d]}</option>`).join('')}</select></label></p>
+        <label>Вход атакующего: <select id="onlineBattleEntry" ${host?'':'disabled'} onchange="onlineStandaloneSetConfig('entryDir',this.value)">${PLACEMENT_DIRS.map(d=>`<option value="${d}" ${setup.entryDir===d?'selected':''}>${PLACEMENT_DIR_LABELS[d]}</option>`).join('')}</select></label>
+        <label>Время суток: <select id="onlineBattleTime" ${host?'':'disabled'} onchange="onlineStandaloneSetConfig('startTime',this.value)" title="Ночь: −1 точность и меньший обзор; осветительная ракета снимает штраф на 1 ход"><option value="840" ${Number(setup.startTime??840)===840?'selected':''}>☀️ День · 14:00</option><option value="60" ${Number(setup.startTime??840)===60?'selected':''}>🌙 Ночь · 01:00</option></select></label></p>
         <button id="onlineBattleReady" onclick="onlineStandaloneSetReady(${me.ready?'false':'true'})">${me.ready?'↩️ Снять готовность':'✅ Готов — к выбору юнитов'}</button>`
         :room.status==='selecting'?`<p><b>${stageLabel}</b></p>
         <button onclick="onlineStandaloneOpenPreparation()">${(room.draftStage||'units')==='map'?'🗺️ Этап карты':'⚔️ Меню выбора юнитов и карточек'}</button>`
@@ -537,6 +552,12 @@ function onlineStandaloneCreateBattle() {
     // ⚡ v13.277 (п.1): начало онлайн-боя — в логе не остаётся упоминаний о прошлом.
     try { clearBattleLogSurfaces(); } catch (e) {}
     const room=ONLINE.match,role=ONLINE.role,other=role==='p1'?'p2':'p1',setup=room.battleSetup;
+    // ⚡ v13.281: часы боя — из battleSetup (default 14:00 = день); иначе
+    //    нулевое время читается как ночь (см. EnsureSession).
+    const cbStart=Number(setup&&setup.startTime);
+    const cbMin=Number.isFinite(cbStart)&&cbStart>=0&&cbStart<1440?Math.round(cbStart):840;
+    appData.currentTime=cbMin;
+    if(appData.campaign){appData.campaign.currentTime=cbMin;appData.campaign.opTurnStartTime=cbMin;}
     const own=onlineStandaloneValidateDraft(JSON.parse(room.players[role].battleDraft),room.players[role].faction);
     const enemy=onlineStandaloneValidateDraft(JSON.parse(room.players[other].battleDraft),room.players[other].faction);
     const units=(draft,side)=>draft.units.map(u=>({...deepCloneGameData(u),col:0,row:0,inBattle:true,squads:u.squads.map(s=>({...deepCloneGameData(s),opSide:side}))}));

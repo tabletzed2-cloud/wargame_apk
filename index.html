@@ -22091,18 +22091,18 @@ function renderActiveCardButtons() {
     {
       const grenInfo = typeof getSquadGrenadeReplacementInfo === 'function' ? getSquadGrenadeReplacementInfo(currentSquad) : null;
       if (grenInfo) {
-        shootHtml += `<button id="throwGrenades" data-grenade-replacement-card="${escapeCardHtml(grenInfo.cardName)}" title="Боеприпас заменён картой «${escapeCardHtml(grenInfo.cardName)}»" onclick="throwGrenades()">${grenInfo.icon ? `<img class="grenade-card-btn-icon" src="${escapeCardHtml(grenInfo.icon)}" alt="${escapeCardHtml(grenInfo.cardName)}" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;border-radius:3px;object-fit:contain;">` : '<img src="images/btn_grenades.png" alt="" style="width:14px;height:14px;vertical-align:-2px;object-fit:contain;">'}${escapeCardHtml(grenInfo.buttonLabel)}</button> `;
+        shootHtml += `<button id="throwGrenades" data-grenade-replacement-card="${escapeCardHtml(grenInfo.cardName)}" title="Боеприпас заменён картой «${escapeCardHtml(grenInfo.cardName)}»" onclick="openTargetModal('grenades')">${grenInfo.icon ? `<img class="grenade-card-btn-icon" src="${escapeCardHtml(grenInfo.icon)}" alt="${escapeCardHtml(grenInfo.cardName)}" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;border-radius:3px;object-fit:contain;">` : '<img src="images/btn_grenades.png" alt="" style="width:14px;height:14px;vertical-align:-2px;object-fit:contain;">'}${escapeCardHtml(grenInfo.buttonLabel)}</button> `;
       } else {
-        shootHtml += `<button id="throwGrenades" onclick="throwGrenades()"><img src="images/btn_grenades.png" alt="" style="width:14px;height:14px;vertical-align:-2px;object-fit:contain;"> Бросок гранат${Number(currentSquad.grenades) > 0 ? ` (${Number(currentSquad.grenades)})` : ''}</button> `;
+        shootHtml += `<button id="throwGrenades" onclick="openTargetModal('grenades')"><img src="images/btn_grenades.png" alt="" style="width:14px;height:14px;vertical-align:-2px;object-fit:contain;"> Бросок гранат${Number(currentSquad.grenades) > 0 ? ` (${Number(currentSquad.grenades)})` : ''}</button> `;
       }
       // ⚡ v13.272: бутылки КС — ОТДЕЛЬНЫЙ запас и отдельная кнопка (дополняют гранаты)
       if (typeof molotovBottlesStock === 'function' && molotovBottlesStock(currentSquad) > 0) {
-        shootHtml += `<button id="throwMolotovBottles" onclick="throwMolotovBottles()" title="Бутылки с зажигательной смесью: отдельный запас (${Number(currentSquad.molotovBottles)} шт.), дополняют обычные гранаты"><img src="images/бутылки с зажигательной смесью.png" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;object-fit:contain;" onerror="this.style.display='none'"> Бросок бутылок (${Number(currentSquad.molotovBottles)})</button> `;
+        shootHtml += `<button id="throwMolotovBottles" onclick="openTargetModal('molotovBottles')" title="Бутылки с зажигательной смесью: отдельный запас (${Number(currentSquad.molotovBottles)} шт.), дополняют обычные гранаты"><img src="images/бутылки с зажигательной смесью.png" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;object-fit:contain;" onerror="this.style.display='none'"> Бросок бутылок (${Number(currentSquad.molotovBottles)})</button> `;
       }
       // ⚡ v13.132 (п.7): фосфорные гранаты — отдельный запас и отдельная кнопка;
       //    в связках не участвуют (связка тратит только обычные гранаты).
       if (Number(currentSquad.phosphorusGrenades) > 0) {
-        shootHtml += `<button id="throwPhosphorusGrenades" onclick="throwPhosphorusGrenades()" title="Фосфорные гранаты: отдельный запас (${Number(currentSquad.phosphorusGrenades)} шт.). При ≥4 брошенных в цель — дымовая завеса в гексе попадания и горение у раненых бойцов до следующего хода"><img src="images/фосфорная граната аирф.png" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;object-fit:contain;" onerror="this.style.display='none'"> Бросок фосфорных (${Number(currentSquad.phosphorusGrenades)})</button> `;
+        shootHtml += `<button id="throwPhosphorusGrenades" onclick="openTargetModal('phosphorusGrenades')" title="Фосфорные гранаты: отдельный запас (${Number(currentSquad.phosphorusGrenades)} шт.). При ≥4 брошенных в цель — дымовая завеса в гексе попадания и горение у раненых бойцов до следующего хода"><img src="images/фосфорная граната аирф.png" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;object-fit:contain;" onerror="this.style.display='none'"> Бросок фосфорных (${Number(currentSquad.phosphorusGrenades)})</button> `;
       }
     }
     shootHtml += `<button id="satchelCharge" onclick="satchelCharge()"><img src="images/btn_grenades.png" alt="" style="width:14px;height:14px;vertical-align:-2px;object-fit:contain;"> Связка гранат</button> `;
@@ -26155,7 +26155,7 @@ function tacticalFxProfile(kind) {
   if (k === 'satchel' || k === 'vehicle') return { family: 'blast', flash: 1.4, fire: 1.9, ring: 1.9, debris: 12, dark: 1, smoke: 1.4, flame: 0, shock: 1 };
   if (k === 'grenades' || k === 'atGrenade') return { family: 'blast', flash: 1.2, fire: 1.5, ring: 1.5, debris: 8, dark: 1, smoke: 1.0, flame: 0, shock: 0 };
   if (k === 'ampulomet') return { family: 'shot', shape: 'ball', flash: 0.8, fire: 0, ring: 0, debris: 0, dark: 0, smoke: 0.7, flame: 1, shock: 0 }; // шарик → пламя
-  if (k === 'molotovThrow' || k === 'molotovCrew') return { family: 'shot', shape: 'bottle', flash: 0.8, fire: 0, ring: 0, debris: 0, dark: 0, smoke: 0.7, flame: 1, shock: 0 }; // бутылочка → пламя
+  if (k === 'molotovBottles' || k === 'molotovThrow' || k === 'molotovCrew') return { family: 'shot', shape: 'bottle', flash: 0.8, fire: 0, ring: 0, debris: 0, dark: 0, smoke: 0.7, flame: 1, shock: 0 }; // бутылочка → пламя
   if (k === 'flamethrower') return { family: 'flame', flash: 0.9, fire: 0, ring: 0, debris: 0, dark: 0, smoke: 0.7, flame: 1, shock: 0 }; // огненная струя
   if (k === 'ordnance' || k === 'panzerblinde') return { family: 'blast', flash: 1.3, fire: 1.6, ring: 1.5, debris: 9, dark: 1, smoke: 1.1, flame: 0, shock: 0 };
   if (k === 'melee') return { family: 'melee', flash: 0.5, fire: 0, ring: 0, debris: 0, dark: 0, smoke: 0.4, flame: 0, shock: 0 };
@@ -27116,6 +27116,13 @@ function executeAttack() {
   // ⚡ v13.281: укрытие не копируется — атака сама считает порог из местности цели.
   const preselectedTarget = document.getElementById('modalTargetSelect');
   const preselectedTargetIdx = preselectedTarget ? parseInt(preselectedTarget.value, 10) : -1;
+  // Пехотные бутылки/фосфор — площадной бросок по конкретному гексу. Без
+  // выбранной цели нельзя списывать отдельный запас: ранее прямая кнопка могла
+  // потратить ОД и боеприпасы, а reportAttackOutcome даже не находил цель.
+  if (['grenades', 'molotovBottles', 'phosphorusGrenades', 'molotovCrew'].includes(pendingAttack) && preselectedTargetIdx < 0) {
+    log('Выберите цель на карте для броска.');
+    return;
+  }
   if (pendingAttack === 'smallArms' && currentSquad && currentSquad.armor && appData.map && appData.map.selectedVehicleFireWeaponKey) {
     const selectedCrew = (currentSquad.crewInstances || []).find(ci => ci && ci.uniqueKey === appData.map.selectedVehicleFireWeaponKey);
     const selectedWeapon = selectedCrew && (getFactionCrewWeapons(currentSquad.faction) || []).find(w => w && w.name === selectedCrew.weaponName);
@@ -27205,7 +27212,10 @@ function executeAttack() {
     case 'ampulomet': attackAmpulometAtVehicle(); break;
     case 'atGrenade': useATGrenade(); break;
     case 'suppressiveFire': suppressiveFire(); break;
-    // гранаты и связка обрабатываются без модалки
+    case 'grenades': throwGrenades(); break;
+    case 'molotovBottles': throwMolotovBottles(); break;
+    case 'phosphorusGrenades': throwPhosphorusGrenades(); break;
+    // связка обрабатывается отдельным vehicle/DOT-путём
   }
   pendingAttack = null;
   if (appData.map) {
@@ -27883,6 +27893,7 @@ function throwGrenades() {
   if (!currentSquad) { log('Сначала выберите отряд.'); return; }
   if (!tacticalActionAllowed(currentSquad, 'attack')) return;
   if (currentSquad.armor) { log('Техника не бросает гранаты.'); return; }
+  if (!tacticalInfantryThrowTarget()) { log('Выберите цель для броска гранат.'); return; }
   // Не списываем ОД, если у отряда нет боеприпаса.
   if (currentSquad.grenades <= 0) { log('Нет гранат!'); return; }
   if (getTacticalTargetDistance(1) > 1) { log('Гранаты применяются не далее 1 гекса.'); return; }
@@ -27939,7 +27950,8 @@ function throwGrenades() {
 
   const grenadeTargetIdx = appData.map && appData.map.attackTargetEnemyIdx;
   const grenadeAreaTargets = Number.isInteger(grenadeTargetIdx) && grenadeTargetIdx >= 0
-    ? tacticalAreaOccupantsAtTarget(currentSquad, grenadeTargetIdx) : [];
+    ? tacticalAreaOccupantsAtTarget(currentSquad, grenadeTargetIdx).filter(target =>
+        typeof mapActionInfantryAreaTargetEligible !== 'function' || mapActionInfantryAreaTargetEligible(target)) : [];
   const grenadeArea = grenadeAreaTargets.length > 1;
   if (grenadeArea) {
     const densityBonus = Math.min(0.60, (grenadeAreaTargets.length - 1) * 0.15);
@@ -27968,10 +27980,61 @@ function molotovBottlesStock(squad) {
 // ===================== ⚡ v13.272: БУТЫЛКИ С ЗАЖИГАТЕЛЬНОЙ СМЕСЬЮ =====================
 // Отдельный запас (molotovBottles) — ДОПОЛНЯЕТ обычные гранаты, а не заменяет их.
 // Порог попадания и дальность — как у обычных гранат (≤1 гекс), урон 3.
+// Общая проверка цели только для пехотных бутылок/фосфора.
+// Vehicle-путь throwMolotovAtVehicle и расчёт attackMolotovCrew её не используют.
+function tacticalInfantryThrowTarget() {
+  if (!appData || !appData.map) return null;
+  const idx = appData.map.attackTargetEnemyIdx;
+  if (!Number.isInteger(idx) || idx < 0) return null;
+  let target = null;
+  if (typeof tacticalSelectedTargetSquad === 'function') {
+    target = tacticalSelectedTargetSquad(currentSquad);
+  }
+  if (!target) {
+    const playerSide = typeof tacticalSquadIsPlayerSide === 'function'
+      ? tacticalSquadIsPlayerSide(currentSquad) : true;
+    const targets = playerSide ? (appData.map.enemySquads || []) : (appData.squads || []);
+    target = targets[idx] || null;
+  }
+  if (!target || !(target.fighters || []).some(f => f && Number(f.hp) > 0)) return null;
+  if (typeof mapActionInfantryAreaTargetEligible === 'function') {
+    return mapActionInfantryAreaTargetEligible(target) ? target : null;
+  }
+  const isVehicle = typeof mapActionEnemyIsVehicle === 'function'
+    ? mapActionEnemyIsVehicle(target) : !!(target.armor || target.isVehicle);
+  if (isVehicle || (typeof tacticalVehicleIsArmored === 'function' && tacticalVehicleIsArmored(target))) return null;
+  // До подрыва двери расчёт ДОТа не уязвим для пехотного броска; после
+  // подрыва он подчиняется тем же правилам урона, что и обычные гранаты.
+  if (typeof mapActionEnemyIsDot === 'function' && mapActionEnemyIsDot(target) && !target.dotDoorDestroyed) return null;
+  return target;
+}
+// Vehicle-броски имеют отдельную цель и не используют пехотный guard.
+// Без выбранной живой машины они возвращаются до списания ОД/боеприпасов.
+function tacticalVehicleThrowTarget() {
+  if (!appData || !appData.map) return null;
+  const idx = appData.map.attackTargetEnemyIdx;
+  if (!Number.isInteger(idx) || idx < 0) return null;
+  let target = null;
+  if (typeof tacticalSelectedTargetSquad === 'function') {
+    target = tacticalSelectedTargetSquad(currentSquad);
+  }
+  if (!target) {
+    const playerSide = typeof tacticalSquadIsPlayerSide === 'function'
+      ? tacticalSquadIsPlayerSide(currentSquad) : true;
+    const targets = playerSide ? (appData.map.enemySquads || []) : (appData.squads || []);
+    target = targets[idx] || null;
+  }
+  if (!target || !(target.fighters || []).some(f => f && Number(f.hp) > 0)) return null;
+  const isVehicle = typeof mapActionEnemyIsVehicle === 'function'
+    ? mapActionEnemyIsVehicle(target) : !!(target.armor || target.isVehicle);
+  if (!isVehicle && !(typeof tacticalVehicleIsArmored === 'function' && tacticalVehicleIsArmored(target))) return null;
+  return target;
+}
 function throwMolotovBottles() {
   if (!currentSquad) { log('Сначала выберите отряд.'); return; }
   if (!tacticalActionAllowed(currentSquad, 'attack')) return;
   if (currentSquad.armor) { log('Техника не бросает бутылки.'); return; }
+  if (!tacticalInfantryThrowTarget()) { log('Выберите цель для броска бутылок.'); return; }
   if (currentSquad.molotovBottles === undefined || currentSquad.molotovBottles === null) currentSquad.molotovBottles = molotovBottlesStock(currentSquad);
   if (Number(currentSquad.molotovBottles || 0) <= 0) { log('Нет бутылок с зажигательной смесью!'); return; }
   if (getTacticalTargetDistance(1) > 1) { log('Бутылки применяются не далее 1 гекса.'); return; }
@@ -28003,7 +28066,8 @@ function throwMolotovBottles() {
     }
   });
   const idx = appData.map && appData.map.attackTargetEnemyIdx;
-  const areaTargets = Number.isInteger(idx) && idx >= 0 ? tacticalAreaOccupantsAtTarget(currentSquad, idx) : [];
+  const areaTargets = Number.isInteger(idx) && idx >= 0 ? tacticalAreaOccupantsAtTarget(currentSquad, idx).filter(target =>
+    typeof mapActionInfantryAreaTargetEligible !== 'function' || mapActionInfantryAreaTargetEligible(target)) : [];
   const areaFire = areaTargets.length > 1;
   if (areaFire) {
     const densityBonus = Math.min(0.60, (areaTargets.length - 1) * 0.15);
@@ -28011,7 +28075,9 @@ function throwMolotovBottles() {
     log('🎯 Бутылки легли по площади: плотность подразделений повысила суммарный урон.');
   }
   log(`Всего попаданий: ${totalHits}, суммарный урон: ${totalDamage}.`);
-  if (typeof reportAttackOutcome === 'function') reportAttackOutcome('molotovThrow', { hits: totalHits, damage: totalDamage, areaFire: areaFire, source: 'molotov' });
+  // Отдельный kind: «molotovThrow» в MAP_ACTION_DEFS — vehicle-действие,
+  // а этот вызов наносит урон пехоте в выбранном гексе.
+  if (typeof reportAttackOutcome === 'function') reportAttackOutcome('molotovBottles', { hits: totalHits, damage: totalDamage, areaFire: areaFire, source: 'molotov' });
   saveData();
   updateUI();
 }
@@ -28026,6 +28092,7 @@ function throwPhosphorusGrenades() {
   if (!currentSquad) { log('Сначала выберите отряд.'); return; }
   if (!tacticalActionAllowed(currentSquad, 'attack')) return;
   if (currentSquad.armor) { log('Техника не бросает гранаты.'); return; }
+  if (!tacticalInfantryThrowTarget()) { log('Выберите цель для броска фосфорных гранат.'); return; }
   const phosphorusLeft = Number(currentSquad.phosphorusGrenades) || 0;
   if (phosphorusLeft <= 0) { log('Нет фосфорных гранат!'); return; }
   if (getTacticalTargetDistance(1) > 1) { log('Гранаты применяются не далее 1 гекса.'); return; }
@@ -28060,7 +28127,8 @@ function throwPhosphorusGrenades() {
 
   const grenadeTargetIdx = appData.map && appData.map.attackTargetEnemyIdx;
   const grenadeAreaTargets = Number.isInteger(grenadeTargetIdx) && grenadeTargetIdx >= 0
-    ? tacticalAreaOccupantsAtTarget(currentSquad, grenadeTargetIdx) : [];
+    ? tacticalAreaOccupantsAtTarget(currentSquad, grenadeTargetIdx).filter(target =>
+        typeof mapActionInfantryAreaTargetEligible !== 'function' || mapActionInfantryAreaTargetEligible(target)) : [];
   const grenadeArea = grenadeAreaTargets.length > 1;
   if (grenadeArea) {
     const densityBonus = Math.min(0.60, (grenadeAreaTargets.length - 1) * 0.15);
@@ -28069,7 +28137,7 @@ function throwPhosphorusGrenades() {
   }
   log(`Всего брошено фосфорных: ${thrown}, попаданий: ${totalHits}, суммарный урон: ${totalDamage}.`);
   if (typeof reportAttackOutcome === 'function') {
-    reportAttackOutcome('grenades', { hits: totalHits, damage: totalDamage, areaFire: grenadeArea, phosphorusBurn: true });
+    reportAttackOutcome('grenades', { hits: totalHits, damage: totalDamage, areaFire: grenadeArea, phosphorusBurn: true, source: 'phosphorus' });
   }
   // ⚡ v13.132 (п.7): завеса — при ≥4 фосфорных гранатах, брошенных В ЦЕЛЬ,
   //    и только в гексе попадания (1 гекс).
@@ -28333,6 +28401,7 @@ function rollD4() {
     function attackMolotovCrew() {
       if (!currentSquad || !tacticalActionAllowed(currentSquad, 'shoot')) return;
         if (!currentSquad) return;
+      if (!tacticalVehicleThrowTarget()) { log('Выберите технику для бутылкомёта.'); return; }
 
   const crewWeapons = getFactionCrewWeapons(currentSquad.faction);
   const dist = getTacticalTargetDistance(5);
@@ -28524,14 +28593,16 @@ function throwMolotovAtVehicle() {
   // ⚡ v13.227: сначала проверка бутылок, потом списание ОД (раньше ОД сгорали впустую)
   if (currentSquad.armor) { log('Техника не бросает бутылки.'); return; }
   if (!currentSquad.effects?.molotov) { log('У отряда нет бутылок с зажигательной смесью.'); return; }
+  if (!tacticalVehicleThrowTarget()) { log('Выберите технику для броска бутылки.'); return; }
   if (currentSquad.molotovBottles === undefined || currentSquad.molotovBottles === null) currentSquad.molotovBottles = molotovBottlesStock(currentSquad); // ⚡ v13.272: рантайм-фикстуры без поля
   if (currentSquad.molotovBottles <= 0) { log('Нет бутылок!'); return; } // ⚡ v13.272: отдельный запас
+  const dist = getTacticalTargetDistance(2);
+  if (dist > 2) { log('Бутылка по технике применяется не далее 2 гексов.'); return; }
   if (!spendAP(currentSquadIndex, getActionCost(currentSquad, 'special'))) {
   log('Недостаточно ОД для действия.');
   return;
 }
 
-  const dist = getTacticalTargetDistance(5);
   const activeMods = getScopedActiveModifiersForSquad(currentSquad);
   let accMod = activeMods.reduce((s, m) => s + (m.accuracyMod || 0), 0);
   if (currentSquad.suppressed) accMod -= 2;

@@ -431,7 +431,7 @@ test('дым скрывает отряд, блокирует обнаружен�
   `);
   equal(s.evalCtx('smokeActionCenter'), '1,2', 'действие дымовых гранат создаёт облако с учётом сноса ветром на один гекс');
   equal(s.evalCtx('smokeThrower.smokeGrenades'), 0, 'за облако списываются три дымовые гранаты');
-  loadHtml(s, ['throwPhosphorusGrenades']);
+  loadHtml(s, ['tacticalInfantryThrowTarget', 'throwPhosphorusGrenades']);
   s.run(`
     var phosphorusThrower = { name: 'Фосфорный отряд', fighters: [{hp:3},{hp:3},{hp:3},{hp:3}],
       grenades: 0, phosphorusGrenades: 3, armor: null };

@@ -111,6 +111,28 @@ test('хелпер: снайпер в темноте получает −1 но�
     'рукопашная работает без модификатора «Ночи»');
 });
 
+test('отдельный онлайн-бой: время суток выбирается в лобби, по умолчанию день (14:00)', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'js', 'online_standalone.js'), 'utf8');
+  // лобби: селект времени суток (хост) с умолчанием 14:00 и ночью 01:00
+  const lobby = sliceFunction(src, 'onlineStandaloneRenderLobby');
+  assert.match(lobby, /onlineBattleTime/, 'в лобби есть селект «Время суток»');
+  assert.match(lobby, /value="840"/, 'по умолчанию день 14:00');
+  assert.match(lobby, /value="60"/, 'есть вариант ночь 01:00');
+  // setConfig принимает и валидирует startTime (0..1439)
+  const cfg = sliceFunction(src, 'onlineStandaloneSetConfig');
+  assert.match(cfg, /'startTime'/, 'startTime в whiteliste полей');
+  assert.match(cfg, /t>=1440/, 'валидация диапазона минут');
+  // свежая сессия и создание боя берут время из battleSetup, default 840
+  const ensure = sliceFunction(src, 'onlineStandaloneEnsureSession');
+  assert.match(ensure, /battleSetup&&ONLINE\.match\.battleSetup\.startTime/, 'EnsureSession читает battleSetup.startTime');
+  assert.match(ensure, /:840/, 'EnsureSession: default 14:00');
+  const create = sliceFunction(src, 'onlineStandaloneCreateBattle');
+  assert.match(create, /setup\.startTime/, 'CreateBattle читает setup.startTime');
+  assert.match(create, /:840/, 'CreateBattle: default 14:00');
+  // battleSetup инициализируется со временем
+  assert.match(src, /battleSetup=\{revision:1,attackerRole:'p1',entryDir:'W',startTime:840/, 'battleSetup по умолчанию 14:00');
+});
+
 test('строка порога по типу атаки: фиксированные пороги и автопорог', () => {
   const s = createSandbox(freshAppData(), {});
   assert.match(s.evalCtx("tacticalThresholdView('ordnance')"), /^Порог попадания: 7/);

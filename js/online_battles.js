@@ -235,6 +235,7 @@ function onlineBattleSnapshot(battle, status) {
         moraleIn: onlineSupPlain(battle.onlineMoraleIn),
         dmgOut: onlineDmgPlain(battle.onlineDmgOut),
         dmgIn: onlineDmgPlain(battle.onlineDmgIn),
+        phosphorusBurnOut: onlinePhosphorusBurnPlain(battle.onlinePhosphorusBurnOut),
         // ⚡ v13.232: орудия соперника, выбитые нашими осколочными (идемпотентно).
         crewOut: onlineCrewOutPlain(battle.onlineCrewOut),
         smokeClouds: (Array.isArray(tacticalMap.smokeClouds) ? tacticalMap.smokeClouds : []).map(cloud => ({
@@ -318,6 +319,74 @@ function onlineSupPlain(map) {
         if (typeof v === 'number' && isFinite(v)) out[name] = v;
     });
     return out;
+}
+
+// Фосфорное горение в онлайн-бою принадлежит владельцу пострадавшего отряда.
+// Стрелок только публикует событие; локальная копия противника не получает
+// второй отложенный урон. Идентификатор события делает повторный снимок
+// идемпотентным, а event.turn фиксирует ход броска для dueTurn = event.turn + 1.
+function onlineRecordPhosphorusBurn(battle, enemy, fighter) {
+    if (!battle || !enemy || !fighter || !appData || !appData.campaign || !appData.currentBattleId) return false;
+    if (!appData.campaign.online && !appData.campaign.standaloneOnline) return false;
+    if (typeof onlineBattleIsLive === 'function' && !onlineBattleIsLive(battle)) return false;
+    if (!appData.map || !Array.isArray(appData.map.enemySquads) || !appData.map.enemySquads.includes(enemy)) return false;
+    const fighterIndex = (enemy.fighters || []).indexOf(fighter);
+    if (fighterIndex < 0 || !enemy.name) return false;
+    if (!Array.isArray(battle.onlinePhosphorusBurnOut)) battle.onlinePhosphorusBurnOut = [];
+    const turn = Number((typeof currentTurn !== 'undefined' && currentTurn) || battle.currentTurn) || 1;
+    // Несколько очков урона одного залпа не создают несколько ожогов:
+    // локальная версия также перезаписывает один dueTurn для этого бойца.
+    if (battle.onlinePhosphorusBurnOut.some(event => event && event.squad === String(enemy.name) &&
+        Number(event.fighter) === fighterIndex && Number(event.turn) === turn)) return true;
+    const serial = (Number(battle.onlinePhosphorusBurnSerial) || 0) + 1;
+    battle.onlinePhosphorusBurnSerial = serial;
+    const role = (typeof ONLINE !== 'undefined' && ONLINE && ONLINE.role) || 'local';
+    battle.onlinePhosphorusBurnOut.push({
+        id: `${role}:${String(battle.id || 'battle')}:${serial}`,
+        squad: String(enemy.name),
+        fighter: fighterIndex,
+        name: fighter.name || null,
+        turn
+    });
+    return true;
+}
+
+function onlinePhosphorusBurnPlain(events) {
+    return (Array.isArray(events) ? events : []).filter(event => event && event.id && event.squad &&
+        Number.isInteger(Number(event.fighter)) && Number(event.fighter) >= 0).map(event => ({
+        id: String(event.id), squad: String(event.squad), fighter: Number(event.fighter),
+        name: event.name || null, turn: Number(event.turn) || 1
+    }));
+}
+
+function onlineApplyPhosphorusBurnEvents(battle, events, mySquads, localTurnBeforePhase) {
+    if (!battle || !Array.isArray(events) || !events.length) return false;
+    if (!battle.onlinePhosphorusBurnSeen) battle.onlinePhosphorusBurnSeen = {};
+    const localTurn = Math.max(1, Number(localTurnBeforePhase) || Number(battle.currentTurn) || 1);
+    let changed = false;
+    events.forEach(event => {
+        if (!event || !event.id || battle.onlinePhosphorusBurnSeen[event.id]) return;
+        const squad = (mySquads || []).find(s => s && s.name === event.squad);
+        if (!squad || !Array.isArray(squad.fighters)) return; // список ещё не загружен — повторим со следующим снимком
+        const fighter = squad.fighters[Number(event.fighter)];
+        // Не помечаем событие обработанным, пока identity цели не совпало:
+        // состав может прийти в следующем снимке позже события.
+        if (!fighter) return;
+        if (event.name && fighter.name && String(event.name) !== String(fighter.name)) return;
+        battle.onlinePhosphorusBurnSeen[event.id] = true;
+        // Даже если dueTurn уже задан локально, новый seen-id нужно сохранить
+        // в снапшоте, иначе после reload событие может сработать повторно.
+        changed = true;
+        if (Number(fighter.hp) <= 0) return;
+        // Ход хранится в событии, а не вычисляется из момента получения
+        // снимка: иначе событие, пришедшее после фазы, откладывается лишний раз.
+        const eventTurn = Math.max(1, Number(event.turn) || localTurn);
+        const dueTurn = eventTurn + 1;
+        if (!fighter.phosphorusBurn || Number(fighter.phosphorusBurn.dueTurn) > dueTurn) {
+            fighter.phosphorusBurn = { dueTurn };
+        }
+    });
+    return changed;
 }
 
 // ---------- ПУШ ----------
@@ -751,7 +820,7 @@ function onlineCreateMirrorBattle(e, opts) {
 // Слияние данных оппонента в мой бой. Возвращает true, если что-то изменилось.
 // ⚡ v13.052: флаг «изменились мои данные (нужен ответный пуш)» — привязка боёв, принятый урон
 let __onlineMergeMineChanged = false;
-function onlineAcceptBattlePhase(battle, e, live) {
+function onlineAcceptBattlePhase(battle, e, live, deferPhosphorusBurn) {
     const revision = Number(e.phaseRevision);
     const localRevision = Number(battle.phaseRevision || 0);
     // ⚡ v13.132 (п.5): после реконнекта оппонента его phaseRevision мог откатиться
@@ -809,8 +878,9 @@ function onlineAcceptBattlePhase(battle, e, live) {
         appData.currentTurn = currentTurn;
         // ⚡ v13.143 (п.3): в новой фазе «скрытный темп» выбирается заново
         try { if (typeof resetTacticalMovePaceForNewPhase === 'function') resetTacticalMovePaceForNewPhase(); } catch (err) {}
-        // ⚡ v13.132 (п.7): горение от фосфорных гранат — 1 ед. урона ровно в следующем ходу
-        try { if (typeof applyPhosphorusBurnDamage === 'function') applyPhosphorusBurnDamage(); } catch (err) {}
+        // ⚡ v13.132 (п.7): горение от фосфорных гранат — 1 ед. урона ровно в следующем ходу.
+        // При слиянии снапшота вызов переносится после входящего урона и событий горения.
+        if (!deferPhosphorusBurn) try { if (typeof applyPhosphorusBurnDamage === 'function') applyPhosphorusBurnDamage(); } catch (err) {}
         if (typeof resetAP === 'function') { try { resetAP(); } catch (err) {} }
         (appData.squads || []).forEach(s => { s.actionsThisTurn = {}; s.movedThisTurn = false; });
         if (typeof syncNightModifier === 'function') syncNightModifier();
@@ -819,7 +889,7 @@ function onlineAcceptBattlePhase(battle, e, live) {
         battle.actionPoints = (battle.playerSquads || []).map(s => ({ ap: getMaxAP(s), maxAp: getMaxAP(s) }));
         (battle.playerSquads || []).forEach(s => { s.actionsThisTurn = {}; s.movedThisTurn = false; });
         // ⚡ v13.132 (п.7): горение от фосфорных гранат (вне живого боя — по спискам боя)
-        try {
+        if (!deferPhosphorusBurn) try {
             if (typeof applyPhosphorusBurnDamage === 'function') {
                 applyPhosphorusBurnDamage([battle.playerSquads, battle.enemySquads], battle.currentTurn);
             }
@@ -852,6 +922,9 @@ function onlineMergeOppBattle(battle, e) {
             // перепривязываемся, счётчики урона начинаем заново
             battle.onlineDmgIn = {}; battle.onlineDmgOut = {}; battle.onlineOppHpSeen = {};
             battle.onlineCrewOut = {};
+            battle.onlinePhosphorusBurnOut = [];
+            battle.onlinePhosphorusBurnSeen = {};
+            battle.onlinePhosphorusBurnSerial = 0;
             battle.onlineOppFinished = false;
             try { log(`🌐 Противник начал новый бой на гексе (${battle.hexKey}) — ваш бой продолжается вместе с ним.`); } catch (err) {}
         }
@@ -860,6 +933,11 @@ function onlineMergeOppBattle(battle, e) {
         __onlineMergeMineChanged = true;
     }
     const live = onlineBattleIsLive(battle);
+    // Запоминаем локальный ход ДО приёма фазы оппонента. dueTurn события
+    // переводится относительно этого момента: если фаза уже перешла, горение
+    // сработает в новом ходу, иначе — в следующем.
+    const localTurnBeforePhase = Math.max(1,
+        Number(live && typeof currentTurn !== 'undefined' ? currentTurn : battle.currentTurn) || 1);
     const enemies = onlineBattleEnemySquads(battle);
     const grid = onlineBattleGrid(battle);
     const tacticalMap = live ? ((typeof appData !== 'undefined' && appData.map) || null) : (battle.tacticalMap || null);
@@ -931,7 +1009,7 @@ function onlineMergeOppBattle(battle, e) {
     }
     const oppPositionsVisible = !myPl || myPl.phase === 'done' || (!!myPl.playerReady && oppPlaced);
 
-    const acceptedPlayerPhase = onlineAcceptBattlePhase(battle, e, live);
+    const acceptedPlayerPhase = onlineAcceptBattlePhase(battle, e, live, true);
     if (acceptedPlayerPhase) changed = true;
     const oppRev = Number(e.phaseRevision);
     const curRev = Number(battle.phaseRevision || 0);
@@ -1205,6 +1283,24 @@ function onlineMergeOppBattle(battle, e) {
             try { log(`🏳️ Ваш отряд «${s.name}» автоматически отступает из-за критически низкого боевого духа.`); } catch (err) {}
         }
     });
+    // Горение приходит отдельными событиями, а не как hp-дельта: владельцу
+    // цели нужно назначить его собственному бойцу до обработки следующей фазы.
+    const burnEventsChanged = onlineApplyPhosphorusBurnEvents(battle, e.phosphorusBurnOut, mySquads, localTurnBeforePhase);
+    if (burnEventsChanged) {
+        changed = true;
+        __onlineMergeMineChanged = true;
+    }
+    // При передаче фазы обрабатываем горение после входящего урона и событий.
+    // Новое событие, пришедшее уже после этой фазы, также проверяем сразу:
+    // его absolute dueTurn может быть равен текущему локальному ходу.
+    if (acceptedPlayerPhase || burnEventsChanged) {
+        try {
+            if (typeof applyPhosphorusBurnDamage === 'function') {
+                if (live) applyPhosphorusBurnDamage();
+                else applyPhosphorusBurnDamage([battle.playerSquads, battle.enemySquads], battle.currentTurn);
+            }
+        } catch (err) { console.warn('online phosphorus burn:', err); }
+    }
     if (acceptedPlayerPhase && battle.activeSide === 'player' && typeof tacticalBeginPlayerTurn === 'function') {
         tacticalBeginPlayerTurn(mySquads);
     }
