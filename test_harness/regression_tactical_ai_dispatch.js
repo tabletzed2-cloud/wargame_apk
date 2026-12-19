@@ -6,7 +6,9 @@ const vm = require('node:vm');
 
 const player = { name: 'Игрок', fighters: [{ hp: 2 }] };
 const enemy = { name: 'ИИ', fighters: [{ hp: 2 }], tacticalAP: 4 };
-const inputs = Object.fromEntries(['targetDistance', 'modalDistance', 'coverTarget', 'modalCover'].map(id => [id, { value: 'old-' + id }]));
+// ⚡ v13.281: coverTarget/modalCover удалены — укрытие атака считает сама
+// из местности цели (tacticalAutoCoverThreshold), в поля только дистанция.
+const inputs = Object.fromEntries(['targetDistance', 'modalDistance'].map(id => [id, { value: 'old-' + id }]));
 const context = {
   appData: { squads: [player], campaign: { online: false }, map: { grid: {}, activeSide: 'enemy', enemySquads: [enemy], attackTargetEnemyIdx: 7, tacticalAreaFireMode: true, selectedVehicleFireWeaponKey: 'player-gun' } },
   document: { getElementById: id => inputs[id] || null },

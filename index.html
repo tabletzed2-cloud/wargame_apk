@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.280 — операция</title>
+  <title>Боевой модуль v13.281 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -27,7 +27,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.280</h1>
+    <h1>⚔️ Боевой модуль v13.281</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -47,7 +47,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#c77f35;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.280</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.281</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -121,7 +121,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.280 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.281 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -172,7 +172,8 @@
 </div>
 <div style="display:none">
   <label>Дистанция: <input type="number" id="targetDistance" value="5" min="0"></label>
-  <label>Укрытие: <input type="number" id="coverTarget" value="6" min="2" max="10"></label>
+  <!-- ⚡ v13.281: поле «Укрытие» (coverTarget) удалено — порог попадания
+       считается автоматически из местности цели (tacticalAutoCoverThreshold). -->
   </div>
   <div id="activeCardsBattle" style="margin:6px 0; padding:6px; background:#2a2a2a; border-radius:4px;">
   <strong>🃏 Карты подразделения:</strong> <span id="activeCardsListBattle">—</span>
@@ -673,11 +674,12 @@ function installImportedData(data) {
 // ⚡ v13.041: текущая версия — отображается в меню/шапке/диагностике,
 //    чтобы игрок видел, свежая ли версия на его устройстве
 // v13.070: надёжное обновление сборки — сервис-воркер предзагружает ядро в обход
-//    HTTP-кэша браузера (cache: 'reload') и проверяет маркеры версии, а приложение
-//    при запуске сверяет загруженные модули с APP_VERSION и один раз выполняет
-//    глубокое обновление (unregister + чистка кэшей). Лечит состояние «в меню
-//    новый номер версии, а игра работает по старому коду» — без «Взвода снабжения»
-//    и со «строго 5 гексами» у мастеров ДОТов; см. changelogs/CHANGELOG-v13.070.md.
+//    HTTP-кэша браузера (cache: 'reload') и проверяет маркеры версии
+//    (verifyCachedBuild). Клиентская самопроверка маркеров при запуске
+//    (verifyBuildFreshness + глубокое обновление) удалена в v13.281: её заменяет
+//    проверка со стороны SW и кнопка forceAppUpdate(). Лечит состояние «в меню
+//    новый номер версии, а игра работает по старому коду»; см.
+//    changelogs/CHANGELOG-v13.070.md.
 // ⚡ v13.056 (R39): карточки по взводам, сохранение выбора и ограничения тестового здоровья.
 // ⚡ v13.058: физическая выдача/отзыв пар связистов и ручная прокладка телефонного кабеля.
 // ⚡ v13.059: max-AP preview, bicycle blitz, terrain-editor texture cycling and online casualty visibility.
@@ -802,7 +804,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.280';
+var APP_VERSION = 'v13.281';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -21120,7 +21122,7 @@ function sniperShot() {
   spendTacticalAmmo(currentSquad, 'ammoSmall', 1);
 
   const dist = getTacticalTargetDistance(5);
-  const cover = parseInt(document.getElementById('coverTarget').value) || 6;
+  const cover = tacticalAutoCoverThreshold(); // ⚡ v13.281: порог из местности цели, ввода нет
   const isSuppressed = tacticalMoraleIsSuppressed(currentSquad);
   const accMod = (sniperWeapon.accuracyBonus || 0) + mountainHuntersAccuracyBonus(currentSquad, sniperWeapon);
   const flankBonus = (typeof getBicycleBlitzFlankBonus === 'function') ? getBicycleBlitzFlankBonus(currentSquad) : 0;
@@ -23603,7 +23605,7 @@ function rollD12() { return Math.floor(Math.random() * 12) + 1; }
 
   // Расчёт эффективности и урона
   const dist = getTacticalTargetDistance(5);
-  const cover = parseInt(document.getElementById('coverTarget').value) || 6;
+  const cover = tacticalAutoCoverThreshold(); // ⚡ v13.281: порог из местности цели, ввода нет
   const isSuppressed = tacticalMoraleIsSuppressed(currentSquad);
   let accuracyMod = 0;
   try { accuracyMod = getScopedActiveModifiersForSquad(currentSquad).reduce((sum, mod) => sum + (mod.accuracyMod || 0), 0); } catch (e) {}
@@ -24043,7 +24045,7 @@ function suppressiveFire(hexKeys) {
   }
 
   const dist = getTacticalTargetDistance(5);
-  const cover = parseInt(document.getElementById('coverTarget').value) || 6;
+  const cover = tacticalAutoCoverThreshold(); // ⚡ v13.281: порог из местности цели, ввода нет
   const weapons = getFactionWeapons(currentSquad.faction);
   const activeMods = getScopedActiveModifiersForSquad(currentSquad);
   const shotMod = activeMods.reduce((s, m) => s + (m.shotMod || 0), 0);
@@ -27321,9 +27323,11 @@ function openTargetModal(attackType) {
   }
   pendingAttack = attackType;
   { const to = document.getElementById('modalDistance'), from = document.getElementById('targetDistance'); if (to && from) to.value = from.value; }
-  { const to = document.getElementById('modalCover'), from = document.getElementById('coverTarget'); if (to && from) to.value = from.value; }
+  // ⚡ v13.281: поле «Укрытие» удалено — строка modalCoverView обновляется ниже,
+  // после сбора списка целей (порог считается из местности цели автоматически).
   // ⚡ v13.049 (R34#3): список целей (отряды противника на тактической карте)
   try { fillModalTargets(attackType); } catch (e) { console.warn('fillModalTargets:', e.message); }
+  updateModalCoverView();
   const aimMode = attackType === 'vehicleAim';
   const title = document.getElementById('targetModalTitle');
   const execute = document.getElementById('targetModalExecuteBtn');
@@ -27343,7 +27347,7 @@ function executeAttack() {
     if (pr) { closeTargetModal(); try { alert(pr); } catch (e) {} log(pr); return; }
   }
   { const to = document.getElementById('targetDistance'), from = document.getElementById('modalDistance'); if (to && from) to.value = from.value; }
-  { const to = document.getElementById('coverTarget'), from = document.getElementById('modalCover'); if (to && from) to.value = from.value; }
+  // ⚡ v13.281: укрытие не копируется — атака сама считает порог из местности цели.
   const preselectedTarget = document.getElementById('modalTargetSelect');
   const preselectedTargetIdx = preselectedTarget ? parseInt(preselectedTarget.value, 10) : -1;
   if (pendingAttack === 'smallArms' && currentSquad && currentSquad.armor && appData.map && appData.map.selectedVehicleFireWeaponKey) {
@@ -27607,7 +27611,6 @@ if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`
   if (!currentSquad || !tacticalActionAllowed(currentSquad, 'shoot')) return;
   const crewWeapons = getFactionCrewWeapons(currentSquad.faction);
   const dist = getTacticalTargetDistance(5);
-  const cover = parseInt(document.getElementById('coverTarget').value) || 6;
   const isSuppressed = tacticalMoraleIsSuppressed(currentSquad);
   const activeMods = getScopedActiveModifiersForSquad(currentSquad);
   const shotMod = activeMods.reduce((s, m) => s + (m.shotMod || 0), 0);
@@ -28584,7 +28587,6 @@ function rollD4() {
 
   const crewWeapons = getFactionCrewWeapons(currentSquad.faction);
   const dist = getTacticalTargetDistance(5);
-  const cover = parseInt(document.getElementById('coverTarget').value) || 6;
   const isSuppressed = tacticalMoraleIsSuppressed(currentSquad);
   const activeMods = getScopedActiveModifiersForSquad(currentSquad);
   const shotMod = activeMods.reduce((s, m) => s + (m.shotMod || 0), 0);
@@ -28786,7 +28788,6 @@ function throwMolotovAtVehicle() {
 }
 
   const dist = getTacticalTargetDistance(5);
-  const cover = parseInt(document.getElementById('coverTarget').value) || 6;
   const activeMods = getScopedActiveModifiersForSquad(currentSquad);
   let accMod = activeMods.reduce((s, m) => s + (m.accuracyMod || 0), 0);
   if (tacticalIlluminationActive(currentTurn)) {
@@ -28957,7 +28958,7 @@ if (typeof shotMod !== 'undefined' && shotMod) modParts.push(`скоростре
 if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`);
 
   const dist = getTacticalTargetDistance(5);
-  const cover = parseInt(document.getElementById('coverTarget').value) || 6;
+  const cover = tacticalAutoCoverThreshold(); // ⚡ v13.281: порог из местности цели, ввода нет
   const weapons = getFactionWeapons(currentSquad.faction);
   const crewWeapons = getFactionCrewWeapons(currentSquad.faction);
   const isSuppressed = tacticalMoraleIsSuppressed(currentSquad);
@@ -53809,7 +53810,9 @@ function onOrderBehaviorChange() {
       <div id="modalTargetInfo" style="font-size:0.8rem; color:#d9a441; margin-top:4px;"></div>
     </div>
     <label>Дистанция (гексы): <input type="number" id="modalDistance" value="5" min="1" style="width:60px"></label><br><br>
-    <label>Укрытие цели (d10 >= <input type="number" id="modalCover" value="6" min="2" max="10" style="width:50px">)</label><br><br>
+    <!-- ⚡ v13.281: ручной ввод укрытия убран — порог попадания считается
+         автоматически из местности гекса выбранной цели (tacticalAutoCoverThreshold). -->
+    <div id="modalCoverView" style="font-size:.85rem; color:#ccc; margin:2px 0 8px;">Укрытие цели: 6 — цель не выбрана (открытая местность по умолчанию)</div>
     <button id="targetModalExecuteBtn" onclick="executeAttack()">🔥 Огонь</button>
     <button onclick="closeTargetModal()" style="background:#4f5147;">Отмена</button>
   </div>
@@ -55427,9 +55430,9 @@ function onlineOnSnapshotSync() {
       navigator.serviceWorker.register('./service-worker.js')
         .then(reg => console.log('Service Worker registered'))
         .catch(err => console.error('Service Worker failed', err));
-      // ⚡ v13.070: сверка сборки после загрузки — если в кэш попали старые
-      //    модули, выполняется глубокое обновление (один раз за сессию).
-      try { if (typeof verifyBuildFreshness === 'function') setTimeout(verifyBuildFreshness, 700); } catch (e) {}
+      // ⚡ v13.281: клиентская сверка маркеров (verifyBuildFreshness) удалена —
+      //    самопроверка кэша выполняется сервис-воркером (verifyCachedBuild),
+      //    ручная проверка обновления — кнопкой forceAppUpdate().
     });
   }
 </script>

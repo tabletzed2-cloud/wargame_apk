@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.280 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.281 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ⚡ v13.066: start fortifications are DOT-only (trenches are standard on the
 //    maps), DOTs are placed as real units with their own icons, and every
 //    platoon HQ hex gets an ammo point marker.
@@ -1181,11 +1181,14 @@ function smallArmsBlockedByForest(grid, shooterIdx, targetIdx, shooterSide) {
     return null;
 }
 
-// Укрытие местности: воронки — как камни (+2 к сложности попадания)
+// Укрытие местности (v13.281, баланс): окоп — лучшее укрытие (+2 к сложности
+//    попадания); камни и воронки, лес и кусты — +1; глубокий лес даёт ещё +1
+//    (см. getTacticalCoverInfoForSquad).
 function getTacticalCoverMod(type) {
-    if (typeof COVER_LIKE_ROCKS_TYPES !== 'undefined' && COVER_LIKE_ROCKS_TYPES.indexOf(type) >= 0) return 2;
+    if (type === 'trenches') return 2;
+    if (typeof COVER_LIKE_ROCKS_TYPES !== 'undefined' && COVER_LIKE_ROCKS_TYPES.indexOf(type) >= 0) return 1;
     if (isForestHexType(type)) return 1;
-    if (type === 'bushes' || type === 'trenches') return 1;
+    if (type === 'bushes') return 1;
     return 0;
 }
 
@@ -2809,7 +2812,8 @@ function onModalTargetChange() {
     if (!sel || !info) return;
     const idx = parseInt(sel.value, 10);
     if (isNaN(idx) || idx < 0) {
-        info.innerHTML = '🎯 Цель не выбрана — введите дистанцию и укрытие вручную.';
+        info.innerHTML = '🎯 Цель не выбрана — введите дистанцию вручную; порог укрытия считается автоматически (6 для открытой местности).';
+        if (typeof updateModalCoverView === 'function') updateModalCoverView();
         return;
     }
     const targetEnemy = (appData.map.enemySquads || [])[idx] || {};
@@ -2820,11 +2824,11 @@ function onModalTargetChange() {
     }
     const opt = sel.options[sel.selectedIndex] || {};
     const d = parseInt(opt.getAttribute ? opt.getAttribute('data-dist') : 0, 10) || 0;
-    const mod = parseInt(opt.getAttribute ? opt.getAttribute('data-cover') : 0, 10) || 0;
     const hexGroup = opt.getAttribute ? opt.getAttribute('data-hex-group') : '';
     const hexKey = opt.getAttribute ? opt.getAttribute('data-hex-key') : '';
     if (d > 0) document.getElementById('modalDistance').value = d;
-    document.getElementById('modalCover').value = Math.min(10, 6 + mod);
+    // ⚡ v13.281: поле «Укрытие» удалено — строка-подсказка обновляется по местности цели.
+    if (typeof updateModalCoverView === 'function') updateModalCoverView();
     const cov = getTacticalCoverInfoForEnemy(appData.map.grid, idx);
     let msg = hexGroup
         ? `🎯 Цель: гекс ${hexKey} (${hexGroup}) — ${d} гекс(ов)`

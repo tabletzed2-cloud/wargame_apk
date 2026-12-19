@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.280
+// ⚡ BUILD-МАРКЕР: v13.281
 // Separate online battle: lobby transactions + the existing tactical merge/damage engine.
 // Client role checks are UX/concurrency guarantees, not a replacement for server authentication.
 function onlineStandaloneRoom(room) {
@@ -440,7 +440,7 @@ function onlineStandaloneRenderPanel() {
     }else{
         const battle=typeof getTacticalBattleRecord==='function'?getTacticalBattleRecord():null;
         const placement=battle&&battle.placement;
-        // ⚡ v13.280: пока размещение не завершено — «Шаг 4»; как только оба
+        // ⚡ v13.281: пока размещение не завершено — «Шаг 4»; как только оба
         //    готовы (даже если комната ещё не переведена в 'playing') — «Шаг 5».
         const battleStarted=!!(placement&&placement.phase==='done');
         stageHtml=(status==='placing'&&!battleStarted)

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.280
+// ⚡ BUILD-МАРКЕР: v13.281
 // Shared rule helpers: placement geometry, meeting entries, directional sight.
 function tacticalRuleNeighbors(key, size) {
   const [c,r] = String(key).split(',').map(Number);
@@ -268,4 +268,73 @@ function tacticalRevealVehicleAimZone(squad) {
     enemy.binocularsDetectedTurn = turn; found.push(index);
   });
   return found;
+}
+
+// ─────────── АВТОМАТИЧЕСКИЙ ПОРОГ УКРЫТИЯ (v13.281) ───────────
+//
+// Раньше порог попадания задавался полем ввода «Укрытие» (coverTarget/modalCover,
+// 2–10): карта и модалка подставляли туда 6 + модификатор местности гекса цели,
+// но игрок мог вручную выставить 2 и почти гарантированно попасть. С v13.281
+// ручного ввода больше нет: порог всегда считается из текущей цели — база 6
+// плюс укрытие её гекса (getTacticalCoverInfoForSquad), максимум 10.
+// Формула совпадает с прежней авто-подстановкой карты/модалки и с расчётом ИИ.
+
+// Инфо о цели текущей атаки: { mod, label, threshold } либо null, если цели нет.
+function tacticalCoverTargetInfo() {
+  try {
+    const data = (typeof appData !== 'undefined' && appData) ? appData : null;
+    const map = data && data.map;
+    const grid = map && map.grid;
+    if (!grid) return null;
+    let targetIdx = -1;
+    let targetSide = 'enemy'; // сторона ЦЕЛИ (не стреляющего)
+    const mapIdx = map.attackTargetEnemyIdx;
+    if (Number.isInteger(mapIdx) && mapIdx >= 0) {
+      // Индекс относится к списку противника стреляющего отряда.
+      targetIdx = mapIdx;
+      let shooterSide = null;
+      if (typeof mapActionSideOfSquad === 'function' && typeof currentSquad !== 'undefined' && currentSquad) {
+        shooterSide = mapActionSideOfSquad(currentSquad);
+      }
+      if (!shooterSide && typeof currentSquad !== 'undefined' && currentSquad) {
+        if (Array.isArray(data.squads) && data.squads.indexOf(currentSquad) >= 0) shooterSide = 'player';
+        else if (Array.isArray(map.enemySquads) && map.enemySquads.indexOf(currentSquad) >= 0) shooterSide = 'enemy';
+      }
+      targetSide = shooterSide === 'enemy' ? 'player' : 'enemy';
+    } else if (typeof document !== 'undefined' && document.getElementById) {
+      // Модалка стрельбы: цель выбрана в списке (индекс в enemySquads).
+      const sel = document.getElementById('modalTargetSelect');
+      const v = sel ? parseInt(sel.value, 10) : NaN;
+      if (Number.isInteger(v) && v >= 0) { targetIdx = v; targetSide = 'enemy'; }
+    }
+    if (targetIdx < 0 || typeof getTacticalCoverInfoForSquad !== 'function') return null;
+    const info = getTacticalCoverInfoForSquad(grid, targetIdx, targetSide);
+    if (!info) return null;
+    const raw = Number(info.mod);
+    const mod = Number.isFinite(raw) ? raw : 0;
+    return { mod, label: info.label || '', threshold: Math.min(10, Math.max(2, 6 + mod)) };
+  } catch (e) { return null; }
+}
+
+// Порог попадания d10 по текущей цели: 6 + укрытие гекса цели (2–10).
+// Без выбранной цели (настольный порядок) — 6, как прежнее значение по умолчанию.
+function tacticalAutoCoverThreshold() {
+  const info = tacticalCoverTargetInfo();
+  return info ? info.threshold : 6;
+}
+
+// Строка «Укрытие цели» в модалке стрельбы (только чтение, ввода нет).
+function tacticalCoverViewText() {
+  const info = tacticalCoverTargetInfo();
+  if (!info) return 'Укрытие цели: 6 — цель не выбрана (открытая местность по умолчанию)';
+  if (!info.mod) return `Укрытие цели: ${info.threshold} — открытая местность`;
+  return `Укрытие цели: ${info.threshold} — «${info.label}» +${info.mod}`;
+}
+
+function updateModalCoverView() {
+  try {
+    if (typeof document === 'undefined' || !document.getElementById) return;
+    const el = document.getElementById('modalCoverView');
+    if (el) el.textContent = tacticalCoverViewText();
+  } catch (e) {}
 }

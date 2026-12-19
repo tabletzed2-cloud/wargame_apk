@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.280
+// ⚡ BUILD-МАРКЕР: v13.281
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1789,10 +1789,11 @@ function mapPickTarget(enemyIdx) {
         return;
     }
     if (typeof currentSquadIndex !== 'undefined' && currentSquadIndex !== idx && typeof selectSquad === 'function') selectSquad(idx);
-    // дистанция и укрытие — как в модалке выбора цели (R34#3)
+    // дистанция — как в модалке выбора цели (R34#3). ⚡ v13.281: поле «Укрытие»
+    // удалено — порог попадания атака сама считает из местности цели
+    // (tacticalAutoCoverThreshold); coverVal ниже нужен только для журнала.
     const coverVal = Math.min(10, 6 + ((ev.cover && ev.cover.mod) || 0));
     ['targetDistance', 'modalDistance'].forEach(id => { const el = document.getElementById(id); if (el) el.value = Math.max(1, ev.dist); });
-    ['coverTarget', 'modalCover'].forEach(id => { const el = document.getElementById(id); if (el) el.value = coverVal; });
     appData.map.attackTargetEnemyIdx = enemyIdx;
     appData.map.lastAttackOutcome = null;
     const enemy = ev.enemy;
