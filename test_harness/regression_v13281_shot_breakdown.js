@@ -35,32 +35,60 @@ test('хелпер: карты + флаги smallArms, подавление −2
   assert.equal(s.evalCtx("tacticalShotBaseAccuracy(currentSquad, 'smallArms').flags.suppressedPenalty"), true);
 });
 
-test('хелпер: правка «Ночи» ракетой есть у suppressiveFire, но нет у dotmg', () => {
+test('хелпер: подсветка снимает «Ночь» — все типы стрелковых атак получают 0, в темноте −1', () => {
   const s = createSandbox(freshAppData(), {});
+  // под ракетой реальный getScoped возвращает «Ночь» с accuracyMod: 0:
   s.run(`
     function tacticalIlluminationActive() { return true; }
-    function getScopedActiveModifiersForSquad() { return [{ name: 'Ночь', accuracyMod: -1 }]; }
+    function getScopedActiveModifiersForSquad() { return [{ name: 'Ночь', accuracyMod: 0 }]; }
     appData = { modifiers: [{ name: 'Ночь', accuracyMod: -1, active: true }] };
     currentSquad = { fighters: [], effects: {} };
   `);
-  assert.equal(s.evalCtx("tacticalShotBaseAccuracy(currentSquad, 'suppressiveFire').acc"), 0,
-    'у suppressiveFire −(−1) снимает ночную правку');
-  assert.equal(s.evalCtx("tacticalShotBaseAccuracy(currentSquad, 'dotmg').acc"), -1,
-    'dotmg ночную правку не применял — и после выноса хелпера не применяет');
+  for (const type of ['smallArms', 'suppressiveFire', 'dotmg']) {
+    assert.equal(s.evalCtx(`tacticalShotBaseAccuracy(currentSquad, '${type}').acc`), 0,
+      `${type}: подсветка снимает ночь — ровно 0 (старый двойной счёт давал +1)`);
+  }
+  // в темноте scoped даёт −1, хелпер его не правит:
+  s.run(`
+    function tacticalIlluminationActive() { return false; }
+    function getScopedActiveModifiersForSquad() { return [{ name: 'Ночь', accuracyMod: -1 }]; }
+  `);
+  for (const type of ['smallArms', 'suppressiveFire', 'dotmg']) {
+    assert.equal(s.evalCtx(`tacticalShotBaseAccuracy(currentSquad, '${type}').acc`), -1,
+      `${type}: в темноте ночь действует (−1)`);
+  }
 });
 
-test('хелпер: снайпер — оружие + ракета + фланг, подавление −2', () => {
+test('getScopedActiveModifiersForSquad: подсветка обнуляет точность «Ночи» на 2 фазы ракеты', () => {
+  const s = createSandbox(freshAppData(), {});
+  s.run(`
+    currentTurn = 1;
+    function getScopedActiveCardsForSquad() { return []; }
+    function tacticalIlluminationActive() { return true; }
+    appData = { modifiers: [{ name: 'Ночь', accuracyMod: -1, active: true }] };
+  `);
+  s.run(sliceFunction(HTML, 'getScopedActiveModifiersForSquad'));
+  assert.equal(s.evalCtx("getScopedActiveModifiersForSquad({}).find(m => m.name === 'Ночь').accuracyMod"), 0,
+    'под ракетой — точность «Ночи» 0 (штраф снят)');
+  s.run('tacticalIlluminationActive = () => false;');
+  assert.equal(s.evalCtx("getScopedActiveModifiersForSquad({}).find(m => m.name === 'Ночь').accuracyMod"), -1,
+    'после 2 фаз — ночь снова −1');
+});
+
+test('хелпер: снайпер — оружие + фланг, подавление −2; ракета не даёт +1', () => {
   const s = createSandbox(freshAppData(), {});
   s.run(`
     function mountainHuntersAccuracyBonus() { return 0; }
     function getBicycleBlitzFlankBonus() { return 0; }
-    function tacticalIlluminationActive() { return false; }
-    appData = { modifiers: [] };
+    function tacticalIlluminationActive() { return true; }
+    appData = { modifiers: [{ name: 'Ночь', accuracyMod: -1, active: true }] };
     currentSquad = { fighters: [], effects: {} };
   `);
-  assert.equal(s.evalCtx("tacticalShotBaseAccuracy(currentSquad, 'sniper', { weapon: { accuracyBonus: 1 } }).acc"), 1);
+  assert.equal(s.evalCtx("tacticalShotBaseAccuracy(currentSquad, 'sniper', { weapon: { accuracyBonus: 1 } }).acc"), 1,
+    'под ракетой снайперу не добавляется +1 (квир двойной правки убран)');
   s.run('currentSquad.suppressed = true;');
-  assert.equal(s.evalCtx("tacticalShotBaseAccuracy(currentSquad, 'sniper', { weapon: { accuracyBonus: 1 } }).acc"), -1);
+  assert.equal(s.evalCtx("tacticalShotBaseAccuracy(currentSquad, 'sniper', { weapon: { accuracyBonus: 1 } }).acc"), -1,
+    'подавление −2');
 });
 
 test('строка порога по типу атаки: фиксированные пороги и автопорог', () => {

@@ -376,31 +376,28 @@ function setTacticalAttackDistance(d) {
 //   acc   — точность броска (прибавляется к d10);
 //   shot  — модификатор скорострельности (для залпа и лога);
 //   parts — строки для лога «🎯 Модификаторы» (формат прежний);
-//   flags — { noPasaran, calvinist, suppressedPenalty, nightFlare }.
+//   flags — { noPasaran, calvinist, suppressedPenalty }.
+// Подсветка: модификатор «Ночи» снимает getScopedActiveModifiersForSquad
+// (accuracyMod: 0 на 2 фазы ракеты) — хелпер ночь не правит (иначе был бы
+// двойной эффект +1 вместо 0). Снайпер scoped не использует и «Ночи» не знает.
 function tacticalShotBaseAccuracy(squad, type, ctx) {
   ctx = ctx || {};
   const parts = [];
   const flags = {};
-  const turn = typeof currentTurn !== 'undefined' ? currentTurn : undefined;
-  const illum = typeof tacticalIlluminationActive === 'function' && tacticalIlluminationActive(turn);
-  const nightMod = (typeof appData !== 'undefined' && appData &&
-    (appData.modifiers || []).find(m => m && m.name === 'Ночь' && m.active)) || null;
   let acc = 0, shot = 0;
 
   if (type === 'sniper') {
-    // Снайпер: точность = оружие + горные охотники (+ ракета/фланг), подавление −2.
+    // Снайпер: точность = оружие + горные охотники (+ фланг), подавление −2.
+    // «Ночи» в расчёте нет ни в темноте, ни под ракетой (v13.281: убран
+    // ошибочный +1 под подсветкой — см. doc выше).
     const w = ctx.weapon || null;
     const base = ((w && w.accuracyBonus) || 0) +
       (typeof mountainHuntersAccuracyBonus === 'function' && w ? mountainHuntersAccuracyBonus(squad, w) : 0);
-    let nightPenalty = 0;
-    if (illum && nightMod) nightPenalty = -nightMod.accuracyMod;
     const flank = typeof getBicycleBlitzFlankBonus === 'function' ? getBicycleBlitzFlankBonus(squad) : 0;
-    acc = base + nightPenalty + flank;
+    acc = base + flank;
     if (squad && squad.suppressed) { acc -= 2; flags.suppressedPenalty = true; }
     if (base) parts.push(`точность ${base > 0 ? '+' + base : base}`);
-    if (nightPenalty) parts.push(`осветительная ракета ${nightPenalty > 0 ? '+' + nightPenalty : nightPenalty}`);
     if (flank) parts.push(`фланговая атака +${flank}`);
-    flags.nightFlare = nightPenalty;
     return { acc, shot, parts, flags };
   }
 
@@ -416,13 +413,10 @@ function tacticalShotBaseAccuracy(squad, type, ctx) {
   shot = activeMods.reduce((s, m) => s + ((m && m.shotMod) || 0), 0);
   acc = activeMods.reduce((s, m) => s + ((m && m.accuracyMod) || 0), 0);
   if (type === 'smallArms' && noPasaran) { shot += 1; acc -= 1; flags.noPasaran = true; }
-  // ⚡ v13.281: правка «Ночи» осветительной ракетой — только smallArms и
-  //    suppressiveFire (fireDOTMG ей никогда не пользовался). Поведение атак
-  //    сохранено слово в слово, включая существующую двойную правку ночи.
-  if (type !== 'dotmg' && illum && nightMod) {
-    acc -= nightMod.accuracyMod;
-    flags.nightFlare = -nightMod.accuracyMod;
-  }
+  // ⚡ v13.281 (решение по подсветке): «Ночь» обнуляет сам getScoped
+  //    (accuracyMod: 0 под ракетой) — отдельной правки в атаке нет:
+  //    раньше smallArms/suppressive вычитали её второй раз (+1 вместо 0),
+  //    dotmg — нет, и типы расходились.
   if (type === 'smallArms' && squad && squad.effects && squad.effects.calvinistAccuracy) {
     acc += 1;
     flags.calvinist = true;
