@@ -49,7 +49,7 @@ function sliceConst(name) {
 function writeReconHelpers() {
     const parts = [];
     ['RECON_PLATOON_SQUAD_TEMPLATES', 'MOTORCYCLE_SQUAD_RE', 'MOTORCYCLE_RIDER_RE', 'OP_HQ_RECON_SQUADS'].forEach(c => {
-        try { parts.push(extractConst(HTML, c)); } catch (e) {}
+        try { parts.push(extractConst(HTML, c, {fallback:false})); } catch (e) {}
     });
     ['infantryAmmoEligible', 'initializeInfantryAmmo', 'syncInfantryAmmoStrength', // v13.235: пехотный БК
         'isBicyclePlatoonPreset', 'isMotorcyclePlatoonPreset', 'motorcyclePresetPlatoon',
@@ -358,7 +358,7 @@ const MORTAR_TEMPLATES = [
         'createEnemyOperationalUnits'
     ];
     const consts = ['RECON_PLATOON_SQUAD_TEMPLATES', 'MOTORCYCLE_SQUAD_RE', 'MOTORCYCLE_RIDER_RE', 'OP_HQ_RECON_SQUADS', 'SUPPLY_VEHICLE_ICON_RULES', 'SUPPLY_SQUAD_RENAMES'];
-    const src = consts.map(c => { try { return extractConst(HTML, c); } catch (e) { return ''; } })
+    const src = consts.map(c => { try { return extractConst(HTML, c, {fallback:false}); } catch (e) { return ''; } })
         .concat(FNS.map(f => extractFn(HTML, f))).join('\n\n');
     (sandboxPrelude = src);
 

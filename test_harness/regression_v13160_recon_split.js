@@ -35,7 +35,7 @@ const CONSTS = [
     'SUPPLY_VEHICLE_ICON_RULES', 'SUPPLY_SQUAD_RENAMES'
 ];
 function loadPart() {
-    const parts = CONSTS.map(c => { try { return extractConst(HTML, c); } catch (e) { return ''; } });
+    const parts = CONSTS.map(c => { try { return extractConst(HTML, c, {fallback:false}); } catch (e) { return ''; } });
     FNS.forEach(f => { try { parts.push(extractFn(HTML, f)); } catch (e) {} });
     (sandboxPrelude = parts.join('\n\n'));
 }

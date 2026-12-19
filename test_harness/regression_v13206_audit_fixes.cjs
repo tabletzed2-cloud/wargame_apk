@@ -15,7 +15,7 @@ function context(extra={}) {
  c.run=s=>vm.runInContext(s,c);c.load=(src,names)=>names.forEach(n=>c.run(sliceFunction(src,n)));return c;
 }
 // Only approved obsolete mechanics are gone; retained public helpers still exist.
-for(const n of ['moveSquad','checkDetection','manualDetect','hideSquad']) assert.throws(()=>sliceFunction(HTML,n));
+for(const n of ['moveSquad','checkDetection','manualDetect','hideSquad']) assert(!new RegExp('function\\s+' + n + '\\s*\\(').test(HTML), n + ' не должен остаться в index.html');
 assert(!/onclick="moveSquad\(/.test(HTML));
 for(const n of ['showShootingConfirm','calculateOpShootDamage','autoBuildRoute','activateFlemishFury']) assert(sliceFunction(HTML,n));
 assert(HTML.includes("/tacticalRegroupSquadAtHQ/.test(handler) ? 'regroup'"));

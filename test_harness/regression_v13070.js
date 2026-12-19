@@ -19,7 +19,7 @@ const { sliceFunction, HTML, ROOT } = require('./extract');
 const { createSandbox, freshAppData } = require('./sandbox');
 const SW = fs.readFileSync(ROOT + '/service-worker.js', 'utf8');
 const MANIFEST = fs.readFileSync(ROOT + '/manifest.json', 'utf8');
-const MARKED_MODULES = ['js/data.js', 'js/hexmaps.js', 'js/templates.js', 'js/operational_ui.js'];
+const MARKED_MODULES = ['js/data.js', 'js/hexmaps.js', 'js/templates.js', 'js/operational_ui.js', 'js/tactical_shooting.js'];
 // Test-local sandboxPrelude is passed explicitly to createSandbox.
 try { (sandboxPrelude = ''); } catch (e) {}
 

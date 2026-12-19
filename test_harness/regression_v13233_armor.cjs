@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const {ROOT, sliceFunction} = require('./extract');
+const {ROOT, sliceFunction, SRC} = require('./extract');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const ARMOR = read('js/armor_rules.js');
 const ACTIONS = read('js/map_actions.js');
@@ -71,7 +71,7 @@ ok('пулемёт машины: очередь 1d10 в обычной стре�
   const smallArms = sliceFunction(HTML, 'attackSmallArms');
   assert.match(smallArms, /const vehicleBurst = isVehicle && typeof armorVehicleMgBurst === 'function' \? armorVehicleMgBurst\(currentSquad, cw\) : null;/);
   assert.match(smallArms, /if \(vehicleBurst !== null\) \{\n\s+shots = vehicleBurst;/);
-  assert.match(HTML, /const shots = vehicleBurst !== null \? vehicleBurst : Array\.from\(\{length:dice\},\(\)=>rollD6\(\)\)\.reduce\(\(a,b\)=>a\+b,0\);/);
+  assert.match(SRC, /const shots = vehicleBurst !== null \? vehicleBurst : Array\.from\(\{length:dice\},\(\)=>rollD6\(\)\)\.reduce\(\(a,b\)=>a\+b,0\);/);
 });
 
 ok('дистанция орудия по броне: в упор +2, 3–5 +1, 6–8 0, 9–11 −1, дальше −2; d10=1 — промах', () => {

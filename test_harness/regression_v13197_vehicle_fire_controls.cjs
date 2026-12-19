@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const shooting = fs.readFileSync(path.join(root, 'js/tactical_shooting.js'), 'utf8');
 const templates = fs.readFileSync(path.join(root, 'js/templates.js'), 'utf8');
 const { createSandbox, freshAppData, sliceFunction } = require('./sandbox');
 const { HTML } = require('./extract');
@@ -45,8 +46,8 @@ assert.match(html, /else if \(resumeScreen === 'mainMenu'\)[\s\S]{0,240}showOnly
 assert.doesNotMatch(html, /if \(isReload && campaignCanResume\(\)\) returnToCampaignFromMenu\(\)/);
 
 // The selected crew key constrains each vehicle attack path to one gun/MG.
-assert.match(html, /isVehicle && appData\.map && appData\.map\.selectedVehicleFireWeaponKey && ci\.uniqueKey !== appData\.map\.selectedVehicleFireWeaponKey/);
-assert.match(html, /currentSquad\.armor && appData\.map && appData\.map\.selectedVehicleFireWeaponKey && ci\.uniqueKey !== appData\.map\.selectedVehicleFireWeaponKey/);
+assert.match(html + shooting, /isVehicle && appData\.map && appData\.map\.selectedVehicleFireWeaponKey && ci\.uniqueKey !== appData\.map\.selectedVehicleFireWeaponKey/);
+assert.match(html + shooting, /currentSquad\.armor && appData\.map && appData\.map\.selectedVehicleFireWeaponKey && ci\.uniqueKey !== appData\.map\.selectedVehicleFireWeaponKey/);
 // v13.238: третий параметр aimLoc — прицел из меню долгого нажатия.
 assert.match(html, /function prepareTacticalVehicleWeaponAndFire\(uniqueKey, weaponType(, aimLoc)?\)/);
 
