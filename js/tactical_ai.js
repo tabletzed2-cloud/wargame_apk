@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.280
+// ⚡ BUILD-МАРКЕР: v13.281
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -1877,9 +1877,10 @@
         squad.tacticalAIAssaultSmokeTurn === turn ||
         typeof tacticalCreateSmokeCloud !== 'function' || typeof tacticalSmokeWindDestination !== 'function' ||
         typeof rollD12 !== 'function' || getTacticalSideAP(squad, 'enemy') < 1) return false;
-    const cell = map.grid[pos.key] || {};
-    const cover = typeof getTacticalCoverMod === 'function' ? getTacticalCoverMod(cell.type) : 0;
-    if (cover >= 3) return false;                       // в лесу/окопах дым не нужен
+    // ⚡ v13.281: местность при выборе дыма не проверяется — дымовая завеса
+    //    скрывает юниты на гексах распространения на ЛЮБОЙ местности (и у игрока
+    //    terrain-ограничения нет). Старое условие «cover >= 3 — дым не нужен»
+    //    не могло сработать (максимум укрытия — 2) и противоречило правилу.
     const shooters = tacticalEnginePlayerSquads().filter(target => {
       if (!targetVisible(target)) return false;
       const targetPos = position(target, 'player');

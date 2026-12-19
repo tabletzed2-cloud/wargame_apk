@@ -54,7 +54,7 @@ const fs=require('fs'),path=require('path');
    const battle=startTacticalBattle([unit],[enemy],{silent:true});
    appData.squads=battle.playerSquads;appData.map=battle.tacticalMap;appData.currentBattleId=battle.id;
    battle.placement.phase='done';battle.activeSide='player';currentTurn=1;restoreBattleAP(battle);selectSquad(0);
-   document.getElementById('targetDistance').value='1';document.getElementById('coverTarget').value='1';
+   document.getElementById('targetDistance').value='1';
    const before=currentSquad.ammoOrdnance;attackOrdnance();
    return {hex:battle.hexKey,gunFired:currentSquad.ammoOrdnance<before,ammoBefore:before,ammoAfter:currentSquad.ammoOrdnance};
  });

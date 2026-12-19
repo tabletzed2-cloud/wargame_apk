@@ -1,10 +1,15 @@
 let sandboxPrelude = ''; // explicit, test-local sandbox setup (no shared temporary file)
-// ⚡ v13.070: регрессии надёжного обновления сборки —
+// ⚡ v13.070 (переписан в v13.281): регрессии надёжного обновления сборки —
 //    1) маркеры сборки в модулях ядра совпадают с APP_VERSION;
 //    2) сервис-воркер кэширует ядро В ОБХОД HTTP-кэша (cache: 'reload') и
-//       проверяет версию файлов, отменяя установку «чужой» сборки;
-//    3) приложение при запуске сверяет загруженные модули с APP_VERSION и один
-//       раз за сессию выполняет глубокое обновление (unregister + чистка кэшей).
+//       проверяет версию файлов (verifyCachedBuild), отменяя установку
+//       «чужой» сборки;
+//    3) обновление на стороне клиента — кнопкой forceAppUpdate() (проверка SW,
+//       SKIP_WAITING, controllerchange, cache-buster _appUpdate); клиентской
+//       самопроверки маркеров (verifyBuildFreshness / forceDeepUpdate /
+//       BUILD_MARKER_PREFIX) больше нет — их заменяет проверка SW.
+//    v13.281: честный код выхода — при failures.length > 0 процесс завершается
+//    с кодом 1 (раньше тест печатал FAIL и всё равно выходил с 0).
 //    Запуск: node 'test_harness/regression_v13070.js' (после regression_v13069.js)
 'use strict';
 const fs = require('fs');
@@ -64,12 +69,14 @@ test('v13.070: SW — проверка версии файлов в кэше п�
   assert.match(SW, /function verifyCachedBuild\(cache\)/, 'есть verifyCachedBuild()');
   assert.match(SW, /\.then\(\(\) => verifyCachedBuild\(cache\)\)/, 'проверка вызывается при установке');
   assert.ok(SW.indexOf("needle: \"var APP_VERSION = '\" + CACHE_VERSION") >= 0, 'index.html проверяется по APP_VERSION');
-  MARKED_MODULES.forEach((m) => {
-    assert.ok(SW.indexOf("url: './" + m + "'") >= 0, `в MARKED_ASSETS есть ${m}`);
-  });
   const coreAssets = /const CORE_ASSETS = \[([\s\S]*?)\];/.exec(SW);
-  assert.ok(coreAssets && coreAssets[1].includes("'./js/operational_ui.js'"),
-    'проверяемый operational_ui.js предзагружается до проверки маркеров');
+  assert.ok(coreAssets, 'есть CORE_ASSETS');
+  MARKED_MODULES.forEach((m) => {
+    assert.ok(coreAssets[1].includes("'./" + m + "'"), `в CORE_ASSETS есть ${m}`);
+  });
+  assert.match(SW, /\.\.\.CORE_ASSETS\.filter\(url => url\.endsWith\('\.js'\)/,
+    'MARKED_ASSETS собирается динамически из CORE_ASSETS');
+  assert.match(SW, /needle:BUILD_MARKER/, 'каждый модуль проверяется по BUILD_MARKER');
 });
 
 test('v13.070: SW — установка отменяется, если в кэш попал файл другой версии', () => {
@@ -87,77 +94,59 @@ test('v13.070: SW — кэш этой версии пересобирается 
   assert.ok(SW.includes("const CACHE_NAME = 'wargame-" + APP + "';"), 'CACHE_NAME совпадает с APP_VERSION');
 });
 
-// ─────────────────────── 3. Самопроверка сборки в приложении ───────────────────────
-test('v13.070: приложение проверяет сборку при запуске', () => {
-  assert.match(HTML, /const BUILD_MARKER_PREFIX = '⚡ BUILD-МАРКЕР:'/, 'есть BUILD_MARKER_PREFIX');
-  assert.match(HTML, /const BUILD_MARKED_MODULES = \['js\/data\.js', 'js\/hexmaps\.js', 'js\/templates\.js', 'js\/operational_ui\.js'\]/,
-    'проверяются все модули ядра');
-  assert.match(HTML, /function buildFreshnessProbe\(moduleUrl, expected\)/, 'есть buildFreshnessProbe()');
-  assert.match(HTML, /function verifyBuildFreshness\(\)/, 'есть verifyBuildFreshness()');
-  assert.match(HTML, /function forceDeepUpdate\(reason\)/, 'есть forceDeepUpdate()');
-  assert.match(HTML, /setTimeout\(verifyBuildFreshness, 700\)/, 'проверка запускается после загрузки страницы');
+// ─────────────────────── 3. Обновление на стороне клиента ───────────────────────
+test('v13.070: обновление сборки — сервис-воркер и кнопка forceAppUpdate', () => {
+  assert.match(HTML, /function forceAppUpdate\(\)/, 'есть forceAppUpdate()');
+  assert.match(HTML, /updateViaCache: 'none'/, 'регистрация SW в обход HTTP-кэша');
+  assert.match(HTML, /registration\.update\(\)/, 'принудительная проверка обновления SW');
+  assert.match(HTML, /postMessage\(\{ type: 'SKIP_WAITING' \}\)/, 'новая версия SW активируется сразу');
+  assert.match(HTML, /addEventListener\('controllerchange'/, 'перезагрузка после смены контроллера');
+  assert.match(HTML, /searchParams\.set\('_appUpdate'/, 'перезагрузка с обходом кэша браузера');
+  assert.match(HTML, /Самопроверка кэша выполняется сервис-воркером \(verifyCachedBuild\)/,
+    'комментарий указывает на самопроверку SW');
 });
 
-test('v13.070: проверка модуля идёт в обход кэша сервис-воркера', () => {
-  assert.match(HTML, /fetch\(url, \{ cache: 'no-store' \}\)/, 'модуль скачивается с cache: no-store');
-  assert.match(HTML, /\+ 'build=' \+ encodeURIComponent\(APP_VERSION\)/, 'к URL модуля добавляется уникальный query');
+test('v13.070: клиентской самопроверки маркеров больше нет', () => {
+  // Комментарии могут упоминать удалённые функции — проверяем именно код.
+  assert.ok(!/function verifyBuildFreshness/.test(HTML), 'нет определения verifyBuildFreshness');
+  assert.ok(!/setTimeout\(verifyBuildFreshness/.test(HTML), 'нет вызова verifyBuildFreshness');
+  assert.ok(!/function forceDeepUpdate/.test(HTML), 'нет forceDeepUpdate');
+  assert.ok(!/function buildFreshnessProbe/.test(HTML), 'нет buildFreshnessProbe');
+  assert.ok(!/BUILD_MARKER_PREFIX/.test(HTML), 'нет BUILD_MARKER_PREFIX');
+  assert.ok(!/cache: 'no-store'/.test(HTML), 'нет загрузки модулей с cache: no-store');
 });
 
-test('v13.070: глубокая очистка снимает SW и удаляет все кэши', () => {
-  assert.match(HTML, /getRegistrations\(\)\.then\(rs => Promise\.all\(rs\.map\(r => r\.unregister\(\)\)\)\)/, 'регистрации SW снимаются');
-  assert.match(HTML, /caches\.keys\(\)\.then\(keys => Promise\.all\(keys\.map\(k => caches\.delete\(k\)\)\)\)/, 'все кэши удаляются');
-  assert.match(HTML, /url\.searchParams\.set\('_build', String\(Date\.now\(\)\)\)/, 'перезагрузка с обходом кэша браузера');
-});
-
-testAsync('v13.070: глубокое обновление выполняется не более одного раза за сессию', () => {
-  const s = createSandbox(freshAppData(), {prelude: sandboxPrelude});
-  s.run(fnCode('verifyBuildFreshness') + '\n' + fnCode('forceDeepUpdate') + '\n' + fnCode('buildFreshnessProbe'));
+testAsync('v13.070: forceAppUpdate() проверяет SW и перезагружает с обходом кэша', () => {
+  const s = createSandbox(freshAppData(), { prelude: sandboxPrelude });
+  s.run(fnCode('forceAppUpdate'));
   s.run(`
-    APP_VERSION = '${APP}';
-    BUILD_MARKER_PREFIX = '⚡ BUILD-МАРКЕР:';
-    globalThis.__unregistered = 0;
-    globalThis.__cachesCleared = 0;
-    sessionStorage = { __v: {}, getItem: function (k) { return this.__v[k] === undefined ? null : this.__v[k]; }, setItem: function (k, v) { this.__v[k] = String(v); } };
-    navigator = { serviceWorker: { getRegistrations: () => Promise.resolve([{ unregister: () => { globalThis.__unregistered++; return Promise.resolve(true); } }]) } };
-    caches = { keys: () => Promise.resolve(['wargame-v13.069']), delete: () => { globalThis.__cachesCleared++; return Promise.resolve(true); } };
-    location = { href: 'https://game.test/index.html', replace: () => {} };
-  `);
-  assert.equal(s.evalCtx('forceDeepUpdate("тест")'), true, 'первый вызов выполняет очистку');
-  assert.equal(s.evalCtx('forceDeepUpdate("тест")'), false, 'второй вызов в той же сессии — уже нет (защита от цикла)');
-  assert.equal(s.evalCtx('sessionStorage.getItem("__deepUpdate")'), APP, 'флаг сессии хранит версию сборки');
-  // очистка выполняется в промисах — дожидаемся её
-  return new Promise(resolve => setTimeout(resolve, 20)).then(() => {
-    assert.equal(s.evalCtx('__unregistered'), 1, 'SW снят с регистрации один раз');
-    assert.equal(s.evalCtx('__cachesCleared'), 1, 'кэш удалён один раз');
-  });
-});
-
-testAsync('v13.070: устаревший модуль запускает глубокое обновление', () => {
-  const s = createSandbox(freshAppData(), {prelude: sandboxPrelude});
-  s.run(fnCode('verifyBuildFreshness') + '\n' + fnCode('forceDeepUpdate') + '\n' + fnCode('buildFreshnessProbe'));
-  s.run(`
-    APP_VERSION = '${APP}';
-    BUILD_MARKER_PREFIX = '⚡ BUILD-МАРКЕР:';
-    BUILD_MARKED_MODULES = ['js/data.js', 'js/hexmaps.js', 'js/templates.js'];
-    sessionStorage = { __v: {}, getItem: function (k) { return this.__v[k] === undefined ? null : this.__v[k]; }, setItem: function (k, v) { this.__v[k] = String(v); } };
-    navigator = { serviceWorker: { getRegistrations: () => Promise.resolve([]) } };
-    caches = { keys: () => Promise.resolve([]), delete: () => Promise.resolve(true) };
-    location = { href: 'https://game.test/index.html', replace: () => {} };
-    globalThis.__asked = [];
-    fetch = (url) => {
-      globalThis.__asked.push(url);
-      const stale = url.indexOf('hexmaps') >= 0 ? '// старый модуль без маркера' : '// ${MARKER}';
-      return Promise.resolve({ ok: true, text: () => Promise.resolve(stale) });
+    globalThis.__replaced = [];
+    globalThis.__updateCalls = 0;
+    globalThis.__skipped = null;
+    location = { href: 'https://game.test/index.html',
+      replace: (u) => { globalThis.__replaced.push(String(u)); },
+      reload: () => { globalThis.__replaced.push('reload'); } };
+    navigator = { serviceWorker: {
+      addEventListener: () => {},
+      getRegistration: () => Promise.resolve({
+        update: () => { globalThis.__updateCalls++; return Promise.resolve(); },
+        waiting: { postMessage: (m) => { globalThis.__skipped = m && m.type; } },
+        installing: null
+      })
+    } };
+    URL = function (href) {
+      let q = '';
+      this.searchParams = { set: (k, v) => { q = (q ? '&' : '?') + k + '=' + v; } };
+      Object.defineProperty(this, 'href', { get: () => href + q });
     };
   `);
-  return s.evalCtx('verifyBuildFreshness()').then((staleFound) => {
-    assert.equal(staleFound, true, 'устаревший модуль обнаружен');
-    assert.equal(s.evalCtx('sessionStorage.getItem("__deepUpdate")'), APP, 'запущено глубокое обновление');
-    assert.equal(s.evalCtx('__asked.length'), 3, 'опрошены все три модуля ядра');
-    assert.ok(s.evalCtx('__asked').every(u => u.indexOf('build=' + APP) > 0), 'запросы идут с обходом кэша');
-    // повторная проверка после обновления (новый кэш) — тишина
-    s.run(`fetch = (url) => Promise.resolve({ ok: true, text: () => Promise.resolve('// ${MARKER}') });`);
-    return s.evalCtx('verifyBuildFreshness()').then(fresh => assert.equal(fresh, false, 'свежая сборка обновление не запускает'));
+  s.run('forceAppUpdate()');
+  return new Promise(resolve => setTimeout(resolve, 50)).then(() => {
+    assert.equal(s.evalCtx('__updateCalls'), 1, 'registration.update() вызван');
+    assert.equal(s.evalCtx('__skipped'), 'SKIP_WAITING', 'waiting-версия SW активирована');
+    const replaced = s.evalCtx('__replaced');
+    assert.ok(replaced.some(u => u.indexOf('_appUpdate=') >= 0),
+      'перезагрузка с cache-buster _appUpdate: ' + JSON.stringify(replaced));
   });
 });
 
@@ -175,5 +164,8 @@ function fnCode(name) { return sliceFunction(HTML, name); }
 
 Promise.all(asyncChecks).then(() => {
   console.log(`\nИтог v13.070: PASS ${passed} · FAIL ${failures.length}`);
-  if (failures.length) console.log(failures.map(f => ' - ' + f).join('\n'));
+  if (failures.length) {
+    console.log(failures.map(f => ' - ' + f).join('\n'));
+    process.exitCode = 1; // ⚡ v13.281: честный код выхода — падение видно CI
+  }
 });

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.280
+// ⚡ BUILD-МАРКЕР: v13.281
 // TACTICAL RUN — СЧЁТ РАУНДОВ И ФАЗ ТАКТИЧЕСКОГО БОЯ (вынесено из index.html).
 //
 // Зачем: логика счётчика раундов (1/5 … 5/5), окна оперативного хода и
@@ -787,7 +787,7 @@ function runAnarchistAction(squad, squadIndex, targetIndex, actionId, extra) {
   const oldAreaMode = appData.map.tacticalAreaFireMode;
   const oldVehicleWeapon = appData.map.selectedVehicleFireWeaponKey;
   const oldMorale = morale, oldMoraleSource = moraleSourceIdx;
-  const inputs = ['targetDistance', 'modalDistance', 'coverTarget', 'modalCover'].map(id => {
+  const inputs = ['targetDistance', 'modalDistance'].map(id => {
     const el = document.getElementById(id);
     return { el, value: el ? el.value : undefined };
   });
@@ -802,11 +802,11 @@ function runAnarchistAction(squad, squadIndex, targetIndex, actionId, extra) {
     appData.map.tacticalAreaFireMode = false;
     appData.map.selectedVehicleFireWeaponKey = extra && typeof extra === 'object' ? extra.vehicleWeaponKey || null : null;
     appData.map.lastAttackOutcome = null;
-    const coverValue = Math.min(10, 6 + ((evalResult.cover && evalResult.cover.mod) || 0));
-    inputs.forEach((item, index) => {
+    // ⚡ v13.281: укрытие не подставляется в поля — порог атака считает сама
+    // из местности цели (tacticalAutoCoverThreshold).
+    inputs.forEach((item) => {
       if (!item.el) return;
-      if (index < 2) item.el.value = Math.max(1, evalResult.dist);
-      else item.el.value = coverValue;
+      item.el.value = Math.max(1, evalResult.dist);
     });
     mapRunAttack(actionId, extra);
   } catch (error) {
@@ -1002,7 +1002,7 @@ function runTacticalAIAction(squad, targetIndex, actionId, extra) {
   const oldAreaMode = appData.map.tacticalAreaFireMode;
   const oldVehicleWeapon = appData.map.selectedVehicleFireWeaponKey;
   const oldMorale = morale, oldMoraleSource = moraleSourceIdx;
-  const inputs = ['targetDistance', 'modalDistance', 'coverTarget', 'modalCover'].map(id => {
+  const inputs = ['targetDistance', 'modalDistance'].map(id => {
     const el = document.getElementById(id);
     return { el, value: el ? el.value : undefined };
   });
@@ -1032,11 +1032,11 @@ function runTacticalAIAction(squad, targetIndex, actionId, extra) {
         if (__aiAimHex) tacticalAimVehicleAtTarget(squad, __aiAimHex.key);
       } catch (e) {}
     }
-    const coverValue = Math.min(10, 6 + ((evalResult.cover && evalResult.cover.mod) || 0));
-    inputs.forEach((item, index) => {
+    // ⚡ v13.281: укрытие не подставляется в поля — порог атака считает сама
+    // из местности цели (tacticalAutoCoverThreshold).
+    inputs.forEach((item) => {
       if (!item.el) return;
-      if (index < 2) item.el.value = Math.max(1, evalResult.dist);
-      else item.el.value = coverValue;
+      item.el.value = Math.max(1, evalResult.dist);
     });
     mapRunAttack(actionId, extra);
   } catch (error) {
