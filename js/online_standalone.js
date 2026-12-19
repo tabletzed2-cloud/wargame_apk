@@ -274,6 +274,45 @@ function onlineStandaloneRestoreOffline() {
     delete appData.onlineStandalone;delete appData.onlineStandaloneBackup;
     currentSquad=null;currentSquadIndex=-1;saveData();
 }
+// ⚡ v13.281 (автосброс данных онлайн-игры): при закрытии комнаты хостом,
+//    выходе гостя или создании/входе в НОВУЮ комнату локальные данные
+//    отдельного онлайн-боя стираются — иначе оба видят «продолжается
+//    прошлый бой». Кампейн-онлайн не трогаем.
+function onlineStandaloneResetLocalData() {
+    const isStandalone=(typeof onlineStandaloneSession==='function'&&onlineStandaloneSession())
+        ||!!(typeof appData!=='undefined'&&appData&&appData.onlineStandalone);
+    if(!isStandalone)return;
+    try{
+        if(typeof onlineStandaloneSession==='function'&&onlineStandaloneSession()){
+            onlineStandaloneRestoreOffline();
+            return;
+        }
+    }catch(e){console.warn('onlineStandaloneRestoreOffline:',e);}
+    try{
+        // сессии нет, но остатки боя могли остаться
+        if(appData.campaign){appData.campaign.standaloneOnline=false;appData.campaign.online=false;appData.campaign.activeBattles=[];}
+        appData.currentBattleId=null;
+        delete appData.onlineStandalone;
+        delete appData.onlineStandaloneBackup;
+        saveData();
+    }catch(e){console.warn('online reset leftovers:',e);}
+}
+function onlineStandaloneRoomClose() {
+    // хост закрывает комнату: удаляем документ комнаты и сбрасываем данные
+    if(!onlineStandaloneRoom()||ONLINE.role!=='p1')return;
+    if(typeof confirm==='function'&&!confirm('Закрыть комнату? Локальные данные онлайн-боя будут сброшены.'))return;
+    const ref=ONLINE.docRef;
+    try{onlineStandaloneResetLocalData();}catch(e){console.warn('reset:',e);}
+    if(ref){try{const p=ref.delete();if(p&&p.catch)p.catch(e=>console.warn('room delete:',e));}catch(e){}}
+    try{openOnlineMenu();}catch(e){}
+}
+function onlineStandaloneRoomLeave() {
+    // гость уходит из комнаты: локальные данные сбрасываются, комната остаётся хосту
+    if(!onlineStandaloneRoom()||ONLINE.role==='p1')return;
+    if(typeof confirm==='function'&&!confirm('Выйти из комнаты? Локальные данные онлайн-боя будут сброшены.'))return;
+    try{onlineStandaloneResetLocalData();}catch(e){console.warn('reset:',e);}
+    try{openOnlineMenu();}catch(e){}
+}
 function onlineStandaloneEnsureSession() {
     if(!onlineStandaloneRoom() || !onlineMe()?.faction)return false;
     if(onlineStandaloneSession())return appData.campaign.online.code===ONLINE.code;
@@ -341,6 +380,20 @@ function onlineStandaloneRenderLobby() {
     const box=document.getElementById('onlineLobbyBox');if(!box||!me)return true;
     const setup=room.battleSetup || {};
     const options=['BeVe','A.I.R.F.'].map(f=>`<option value="${f}" ${me.faction===f?'selected':''} ${opp?.faction===f?'disabled':''}>${f}</option>`).join('');
+    // ⚡ v13.281: честная строка готовности на расстановке/в бою — флаги
+    //    лобби (me.ready/opp.ready) во время placing не обновляются и
+    //    писали «оба готовы», хотя панель показывала «ждём противника».
+    const placingReady=['placing','playing'].includes(room.status)?(()=>{
+        const b=(typeof getTacticalBattleRecord==='function')?getTacticalBattleRecord():null;
+        const e=(room.state||{})[ONLINE.role==='p1'?'p2':'p1'];
+        const oe=e&&e.battles?e.battles[onlineBattleKey('0,0')]:null;
+        return {mine:!!(b&&b.placement&&b.placement.playerReady),theirs:!!(oe&&oe.placed)};
+    })():null;
+    // ⚡ v13.281: выход из комнаты со сбросом локальных данных онлайн-боя —
+    //    без него новая комната стартует с «продолжается прошлый бой».
+    const roomExitBtn=`<div style="display:grid; gap:6px; width:100%; margin-top:8px;">
+        ${host?`<button onclick="onlineStandaloneRoomClose()" style="background:#3b1d1d; border-color:#573030; color:#ffb4b4;">🔒 Закрыть комнату — данные боя сбросятся</button>`:`<button onclick="onlineStandaloneRoomLeave()" style="background:#3b1d1d; border-color:#573030; color:#ffb4b4;">🚪 Выйти из комнаты — данные боя сбросятся</button>`}
+    </div>`;
     // ⚡ v13.278: экран комнаты — настройки и готовность. После готовности
     //    обеих начинается этап юнитов, затем этап карты, затем расстановка.
     const stageLabel = room.status==='selecting'
@@ -356,7 +409,8 @@ function onlineStandaloneRenderLobby() {
         :room.status==='selecting'?`<p><b>${stageLabel}</b></p>
         <button onclick="onlineStandaloneOpenPreparation()">${(room.draftStage||'units')==='map'?'🗺️ Этап карты':'⚔️ Меню выбора юнитов и карточек'}</button>`
         :'<button onclick="onlineStandaloneOpenBattle()">Открыть отдельный бой</button>'}
-        <p>Вы: ${me.ready?'✅ готовы':'⏳ не готовы'}${(room.status==='selecting'||me.draftReady)?' · состав: '+(me.draftReady?'✅ отправлен':'⏳ не отправлен'):''}${room.status==='selecting'&&me.mapReady?' · карта: ✅':''} · Противник: ${opp?onlineEscape(opp.faction || 'фракция не выбрана')+' '+(opp.ready?'✅ готов':'⏳ не готов')+((room.status==='selecting'||opp.draftReady)?' · состав: '+(opp.draftReady?'✅ отправлен':'⏳ не отправлен'):'')+(room.status==='selecting'&&opp.mapReady?' · карта: ✅':''):'ожидание подключения'}</p>
+        ${roomExitBtn}
+${placingReady?`<p>Размещение — Вы: ${placingReady.mine?'✅ готовы':'⏳ не готовы'} · Противник: ${placingReady.theirs?'✅ готовы':'⏳ не готовы'}</p>`:`<p>Вы: ${me.ready?'✅ готовы':'⏳ не готовы'}${(room.status==='selecting'||me.draftReady)?' · состав: '+(me.draftReady?'✅ отправлен':'⏳ не отправлен'):''}${room.status==='selecting'&&me.mapReady?' · карта: ✅':''} · Противник: ${opp?onlineEscape(opp.faction || 'фракция не выбрана')+' '+(opp.ready?'✅ готов':'⏳ не готов')+((room.status==='selecting'||opp.draftReady)?' · состав: '+(opp.draftReady?'✅ отправлен':'⏳ не отправлен'):'')+(room.status==='selecting'&&opp.mapReady?' · карта: ✅':''):'ожидание подключения'}</p>`}
         ${room.status==='finished'?'<p>'+onlineStandaloneResultText(room)+'</p>':''}`;
     return true;
 }
@@ -464,7 +518,21 @@ function onlineStandaloneRenderPanel() {
     const legacy=document.getElementById('legacyBattleRoster');if(legacy)legacy.hidden=true;
     renderBattleBuilder();
 }
+// ⚡ v13.281: локальный бой устарел, если комната уже назначила другой
+//    battleId (новая комната либо повторное подтверждение карты). Тогда
+//    слияние готовности противника (entry.id === battle.id) никогда не
+//    срабатывает — оба висят в «⏳ ждём противника» (ступор готовности).
+function onlineStandaloneBattleIdMismatch(battleId) {
+    const room = (typeof ONLINE !== 'undefined' && ONLINE) ? ONLINE.match : null;
+    return !!(room && room.battleId && battleId && String(battleId) !== String(room.battleId));
+}
+function onlineStandaloneDropStaleBattle() {
+    appData.currentBattleId = null;
+    if (appData.campaign) appData.campaign.activeBattles = [];
+    if (appData.onlineStandalone) appData.onlineStandalone.lastOppJson = null;
+}
 function onlineStandaloneCreateBattle() {
+    if (onlineStandaloneBattleIdMismatch(appData.currentBattleId)) onlineStandaloneDropStaleBattle();
     if(appData.currentBattleId)return;
     // ⚡ v13.277 (п.1): начало онлайн-боя — в логе не остаётся упоминаний о прошлом.
     try { clearBattleLogSurfaces(); } catch (e) {}
@@ -556,6 +624,13 @@ function onlineStandaloneOnSnapshot() {
     }
     const battle=getTacticalBattleRecord(),other=ONLINE.role==='p1'?'p2':'p1';
     if(!battle){appData.currentBattleId=null;onlineStandaloneOpenBattle();return;}
+    if(onlineStandaloneBattleIdMismatch(battle.id)){
+        // локальный бой не из этого боя комнаты — пересоздаём, иначе
+        // готовность противника никогда не сольётся (entry.id !== battle.id)
+        onlineStandaloneDropStaleBattle();
+        onlineStandaloneOpenBattle();
+        return;
+    }
     const entry=ONLINE.match.state?.[other]?.battles?.[onlineBattleKey('0,0')];
     if(entry && entry.id===battle.id){
         const sig=JSON.stringify(entry);

@@ -1405,7 +1405,11 @@ function placementFinish() {
     try { log(`📍 Размещение: вы готовы (${mine.placed.length} отр.)${p.phase === 'done' ? ' — бой начинается!' : ' — ждём противника.'}`); } catch (e) {}
     try { saveData(); } catch (e) {}
     if (online) {
-        try { if (typeof onlinePushBattles === 'function') onlinePushBattles(true); } catch (e) {}
+        try { if (typeof onlinePushBattles === 'function') onlinePushBattles(true); } catch (e) { console.warn('onlinePushBattles:', e); }
+        // ⚡ v13.281: сброс дедупликации — слияние готовности противника
+        //    должно перепровериться сразу после нашей готовности, иначе
+        //    пропущенный снапшот оставляет ступор «ждём противника».
+        try { if (appData.onlineStandalone) appData.onlineStandalone.lastOppJson = null; } catch (e) {}
         // расстановка оппонента могла прийти раньше (была скрыта) — применяем сейчас
         try { if (typeof onlineBattlesRecheck === 'function') onlineBattlesRecheck(); } catch (e) {}
     }

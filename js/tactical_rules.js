@@ -379,7 +379,9 @@ function setTacticalAttackDistance(d) {
 //   flags — { noPasaran, calvinist, suppressedPenalty }.
 // Подсветка: модификатор «Ночи» снимает getScopedActiveModifiersForSquad
 // (accuracyMod: 0 на 2 фазы ракеты) — хелпер ночь не правит (иначе был бы
-// двойной эффект +1 вместо 0). Снайпер scoped не использует и «Ночи» не знает.
+// двойной эффект +1 вместо 0). Снайпер scoped не использует, поэтому штраф
+// ночи считает сам: −1 в темноте, 0 под ракетой (v13.281). Рукопашная
+// (meleeAttack) ночного штрафа не получает — вне хелпера, «Ночь» не читает.
 function tacticalShotBaseAccuracy(squad, type, ctx) {
   ctx = ctx || {};
   const parts = [];
@@ -387,16 +389,25 @@ function tacticalShotBaseAccuracy(squad, type, ctx) {
   let acc = 0, shot = 0;
 
   if (type === 'sniper') {
-    // Снайпер: точность = оружие + горные охотники (+ фланг), подавление −2.
-    // «Ночи» в расчёте нет ни в темноте, ни под ракетой (v13.281: убран
-    // ошибочный +1 под подсветкой — см. doc выше).
+    // Снайпер: точность = оружие + горные охотники + штраф ночи (+ фланг),
+    // подавление −2. Ночь: −1 в темноте; подсветка снимает (тот же свет,
+    // что обнуляет «Ночь» в getScoped) — рукопашная такого штрафа не имеет.
     const w = ctx.weapon || null;
     const base = ((w && w.accuracyBonus) || 0) +
       (typeof mountainHuntersAccuracyBonus === 'function' && w ? mountainHuntersAccuracyBonus(squad, w) : 0);
     const flank = typeof getBicycleBlitzFlankBonus === 'function' ? getBicycleBlitzFlankBonus(squad) : 0;
-    acc = base + flank;
+    let night = 0;
+    const nightMod = (typeof appData !== 'undefined' && appData
+      && (appData.modifiers || []).find(m => m && m.name === 'Ночь' && m.active)) || null;
+    if (nightMod) {
+      const illum = typeof tacticalIlluminationActive === 'function'
+        && tacticalIlluminationActive(typeof currentTurn !== 'undefined' ? currentTurn : undefined);
+      if (!illum) night = nightMod.accuracyMod;
+    }
+    acc = base + night + flank;
     if (squad && squad.suppressed) { acc -= 2; flags.suppressedPenalty = true; }
     if (base) parts.push(`точность ${base > 0 ? '+' + base : base}`);
+    if (night) parts.push(`ночь ${night}`);
     if (flank) parts.push(`фланговая атака +${flank}`);
     return { acc, shot, parts, flags };
   }

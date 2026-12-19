@@ -53870,6 +53870,9 @@ function onlineAdvanceTurnRecord(db, ref, expectedTurn) {
 }
 async function onlineCreateRoom() {
   if (!ONLINE.db) { openOnlineMenu(); return; }
+  // ⚡ v13.281: новая комната стартует с чистых данных — остатки прошлого
+  //    онлайн-боя («продолжается прошлый бой») сбрасываются заранее.
+  try { if (typeof onlineStandaloneResetLocalData === 'function') onlineStandaloneResetLocalData(); } catch (e) {}
   onlineLeaveCurrentRoom();
   const generation = ONLINE.roomGeneration;
   const db = ONLINE.db, playerId = onlineGetPlayerId();
@@ -53899,6 +53902,8 @@ async function onlineJoinRoom() {
   if (!ONLINE.db) { openOnlineMenu(); return; }
   const code = (document.getElementById('onlineJoinCode').value || '').trim().toUpperCase();
   if (!/^[A-Z0-9]{4}$/.test(code)) { alert('Введите код комнаты (4 буквы или цифры).'); return; }
+  // ⚡ v13.281: вход в новую комнату — сначала сброс остатков прошлого боя.
+  try { if (typeof onlineStandaloneResetLocalData === 'function') onlineStandaloneResetLocalData(); } catch (e) {}
   onlineLeaveCurrentRoom();
   const generation = ONLINE.roomGeneration;
   const playerId = onlineGetPlayerId(), ref = ONLINE.db.collection('matches').doc(code);
@@ -53919,6 +53924,20 @@ function onlineListen() {
     const subscribedRef = ONLINE.docRef;
     ONLINE.listener = subscribedRef.onSnapshot(snap => {
         if (ONLINE.docRef !== subscribedRef) return;
+        if (!snap || !snap.exists) {
+            // ⚡ v13.281: комната удалена (хост закрыл) — локальные данные
+            //    онлайн-боя сбрасываются автоматически, иначе следующая
+            //    комната стартует с «продолжается прошлый бой».
+            ONLINE.match = null;
+            const hadSession = typeof onlineStandaloneSession === 'function' && onlineStandaloneSession();
+            if (typeof onlineStandaloneResetLocalData === 'function') {
+                try { onlineStandaloneResetLocalData(); } catch (e) { console.warn('reset on room close:', e); }
+            }
+            if (hadSession) console.warn('Онлайн-комната закрыта — локальные данные боя сброшены.');
+            try { renderOnlineLobby(); } catch (e) {}
+            if (hadSession) { try { openOnlineMenu(); } catch (e) {} }
+            return;
+        }
         ONLINE.match = snap.data();
         renderOnlineLobby();
         // ⚡ v13.039: синхронизация карты/ходов по снапшоту

@@ -91,6 +91,26 @@ test('хелпер: снайпер — оружие + фланг, подавле
     'подавление −2');
 });
 
+test('хелпер: снайпер в темноте получает −1 ночи, подсветка снимает; рукопашная — без ночи', () => {
+  const s = createSandbox(freshAppData(), {});
+  s.run(`
+    function mountainHuntersAccuracyBonus() { return 0; }
+    function getBicycleBlitzFlankBonus() { return 0; }
+    function tacticalIlluminationActive() { return false; }
+    appData = { modifiers: [{ name: 'Ночь', accuracyMod: -1, active: true }] };
+    currentTurn = 1;
+    currentSquad = { fighters: [], effects: {} };
+  `);
+  assert.equal(s.evalCtx("tacticalShotBaseAccuracy(currentSquad, 'sniper', { weapon: { accuracyBonus: 1 } }).acc"), 0,
+    'в темноте: +1 оружие −1 ночь = 0');
+  s.run('function tacticalIlluminationActive() { return true; }');
+  assert.equal(s.evalCtx("tacticalShotBaseAccuracy(currentSquad, 'sniper', { weapon: { accuracyBonus: 1 } }).acc"), 1,
+    'под ракетой ночь снята — снова +1 (тот же свет, что обнуляет «Ночь» в getScoped)');
+  // рукопашная: meleeAttack ночного штрафа не читает вообще
+  assert.doesNotMatch(sliceFunction(HTML, 'meleeAttack'), /Ночь|nightMod|tacticalIlluminationActive/,
+    'рукопашная работает без модификатора «Ночи»');
+});
+
 test('строка порога по типу атаки: фиксированные пороги и автопорог', () => {
   const s = createSandbox(freshAppData(), {});
   assert.match(s.evalCtx("tacticalThresholdView('ordnance')"), /^Порог попадания: 7/);
