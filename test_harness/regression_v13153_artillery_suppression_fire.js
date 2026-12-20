@@ -39,11 +39,11 @@ const MORALE_CONSTS = ['ARTY_AREA_MORALE_MIN', 'ARTY_AREA_MORALE_MAX', 'TACTICAL
 }
 {
     const s = createSandbox(freshAppData(), {prelude: sandboxPrelude});
-    ['tacticalArtilleryScatterHex', 'tacticalArtilleryHexHasTrenches', 'tacticalArtilleryHexOccupants',
+    ['tacticalArtilleryScatterHex', 'tacticalArtilleryZoneHexes', 'tacticalArtilleryPickRoundHexes', 'tacticalArtilleryHexHasTrenches', 'tacticalArtilleryHexOccupants',
         'tacticalArtilleryApplyDamage', 'tacticalArtilleryResolveCall',
         'tacticalArtilleryFightersHit', 'tacticalArtillerySquadHitChance', 'tacticalArtilleryMoraleLoss']
         .concat(MORALE_FNS).forEach(fn => s.run(sliceFunction(HTML, fn)));
-    ['ARTY_AREA_HIT_CHANCE', 'ARTY_AREA_TRENCH_HIT_CHANCE', 'TACTICAL_ARTY_HIT_THRESHOLD'].concat(MORALE_CONSTS)
+    ['ARTY_AREA_HIT_CHANCE', 'ARTY_AREA_TRENCH_HIT_CHANCE'].concat(MORALE_CONSTS)
         .forEach(n => s.run(sliceConst(HTML, n)));
     s.run(`
         function log() {}

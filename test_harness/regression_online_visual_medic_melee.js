@@ -65,6 +65,26 @@ test('snapshot preserves medic flag and carries visual event queues', () => {
   assert.equal(snap.shotLinesOut[0].count, 1);
 });
 
+test('артиллерийская местность передаётся точными гексами и применяется идемпотентно', () => {
+  const { ctx, battle, map } = onlineFixture();
+  map.tacticalArtilleryTerrainChanges = [
+    { id: 'impact-1', key: '1,0', type: 'craters' },
+    { id: 'impact-2', key: '2,0', type: 'shelled_forest' }
+  ];
+  map.grid['1,0'] = { type: 'grass' };
+  map.grid['2,0'] = { type: 'forest' };
+  map.grid['3,0'] = { type: 'road' };
+  const snapshot = ctx.onlineBattleSnapshot(battle);
+  assert.deepEqual(snapshot.tacticalTerrainChanges.map(event => [event.key, event.type]), [['1,0', 'craters'], ['2,0', 'shelled_forest']]);
+  const receiver = { grid: { '1,0': { type: 'grass' }, '2,0': { type: 'forest' }, '3,0': { type: 'road' } } };
+  assert.equal(ctx.onlineMergeTacticalTerrainChanges(receiver, snapshot.tacticalTerrainChanges), true);
+  assert.equal(receiver.grid['1,0'].type, 'craters');
+  assert.equal(receiver.grid['2,0'].type, 'shelled_forest');
+  assert.equal(receiver.grid['3,0'].type, 'road');
+  assert.equal(ctx.onlineMergeTacticalTerrainChanges(receiver, snapshot.tacticalTerrainChanges), false);
+  assert.equal(ctx.onlineMergeTacticalTerrainChanges(receiver, [{ id: 'bad', key: '3,0', type: 'craters' }]), true);
+});
+
 test('remote FX/lines are inverted, deduplicated and never echoed', () => {
   const { ctx } = onlineFixture();
   const receiver = { id: 2 };
@@ -83,6 +103,38 @@ test('remote FX/lines are inverted, deduplicated and never echoed', () => {
 
   ctx.onlineApplyTacticalVisualEvents(receiver, { shotLinesOut: [{ ...line, id: 'line-test-2' }] }, map, false);
   assert.equal(map.tacticalShotLines[0].count, 2, 'two distinct shots aggregate once each');
+});
+
+test('live online receiver redraws remote FX immediately without creating an outgoing echo', () => {
+  const { ctx, battle } = onlineFixture();
+  const liveMap = { tacticalCombatFx: [], tacticalShotLines: [] };
+  let animateCalls = 0;
+  ctx.tacticalCombatFxAnimate = () => { animateCalls++; };
+  const event = {
+    id: 'fx-live-test', born: Date.now(), from: '0,0', to: '1,0',
+    side: 'player', kind: 'smallArms', label: '-1', tone: 'hit'
+  };
+  assert.equal(ctx.onlineApplyTacticalVisualEvents(battle, { combatFxOut: [event] }, liveMap, true), true);
+  assert.equal(animateCalls, 1, 'live recipient starts the canvas FX animation');
+  assert.equal(liveMap.tacticalCombatFx.length, 1);
+  assert.equal(liveMap.tacticalCombatFx[0].side, 'enemy', 'remote shooter is the recipient\'s enemy');
+  assert.equal(battle.onlineCombatFxOut, undefined, 'receiving a remote event must not echo it back');
+});
+
+test('remote movement animation interpolates the opponent icon between confirmed hexes', () => {
+  const ctx = { console, Date, Math, Number, String, Object, Array, appData: { map: {
+    centers: [{ key: '0,0', x: 10, y: 20 }, { key: '1,0', x: 110, y: 20 }],
+    tacticalRemoteMoveFx: {}
+  } }, __tacticalRemoteMoveRaf: 0, requestAnimationFrame: () => 1, redrawMap: () => {} };
+  vm.createContext(ctx);
+  vm.runInContext(sliceFunction(HTML, 'tacticalStartRemoteMoveAnimation', { fallback: false }), ctx);
+  vm.runInContext(sliceFunction(HTML, 'tacticalRemoteMoveDrawPosition', { fallback: false }), ctx);
+  assert.equal(ctx.tacticalStartRemoteMoveAnimation('enemy', 0, '0,0', '1,0'), true);
+  const fx = ctx.appData.map.tacticalRemoteMoveFx['enemy:0'];
+  fx.startedAt = Date.now() - 140;
+  const mid = ctx.tacticalRemoteMoveDrawPosition('enemy', 0, 110, 20);
+  assert.ok(mid.x > 10 && mid.x < 110, 'icon should be between the old and new hex during animation');
+  assert.equal(mid.y, 20);
 });
 
 test('online phase merge heals once and repeated snapshots do not heal again', () => {

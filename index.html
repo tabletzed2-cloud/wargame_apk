@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.282 — операция</title>
+  <title>Боевой модуль v13.283 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -27,7 +27,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.282</h1>
+    <h1>⚔️ Боевой модуль v13.283</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -47,7 +47,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#c77f35;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.282</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.283</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -121,7 +121,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.282 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.283 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -800,7 +800,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.282';
+var APP_VERSION = 'v13.283';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -18263,6 +18263,7 @@ function tacticalInitializeBattleOccupancyHistory(mapLike, playerSquads, enemySq
       if (!cell) return;
       delete cell.tacticalOccupantsSeen;
       delete cell.tacticalDestroyedUnitSides;
+      delete cell.tacticalDestroyedArmorSides;
     });
   }
   map.tacticalOccupancyBattleId = battleKey;
@@ -18298,6 +18299,10 @@ function tacticalMarkTacticalSquadDestroyedHex(squad, side) {
   const cell = map.grid[key];
   if (!cell.tacticalDestroyedUnitSides || typeof cell.tacticalDestroyedUnitSides !== 'object') cell.tacticalDestroyedUnitSides = {};
   cell.tacticalDestroyedUnitSides[side] = true;
+  if (typeof isArmoredTacticalSquad === 'function' && isArmoredTacticalSquad(squad)) {
+    if (!cell.tacticalDestroyedArmorSides || typeof cell.tacticalDestroyedArmorSides !== 'object') cell.tacticalDestroyedArmorSides = {};
+    cell.tacticalDestroyedArmorSides[side] = true;
+  }
   // ⚡ v13.257 (тактика п.11): «иконки уничтоженных мешаются, но нужна
   //    информация, где какой отряд был потерян». Мёртвые отряды остаются в
   //    списках и до сих пор занимали иконку на гексе — теперь их иконок нет,
@@ -22352,7 +22357,7 @@ function renderActiveCardButtons() {
       // ⚡ v13.257 (тактика п.7): в панели видно и цель, и обратный отсчёт, и
       //    сколько снарядов придёт — на карте этот гекс обведён рамкой.
       void left;
-      specialHtml += `<div style="margin-top:4px; color:#f1c40f; font-size:0.85rem;">⏳ Артналёт «${call.batteryName}» по гексу ${call.targetHex}: ${artilleryCountdownLabel(call, currentTurn)} (${call.shells} снарядов) — гекс обведён рамкой на карте</div>`;
+      specialHtml += `<div style="margin-top:4px; color:#f1c40f; font-size:0.85rem;">⏳ Артналёт «${call.batteryName}» по гексу ${call.targetHex}: ${artilleryCountdownLabel(call, currentTurn)} (расход батареи: ${call.shells} снарядов; 3 раунда по 3 гекса) — цель отмечена на карте</div>`;
     });
   }
   // Осветительная ракета противника (если активирована "Ночь")
@@ -22403,16 +22408,17 @@ function activateMortarStrike() {
 //    всегда: без рации (нет связистов/рация потеряна/дальше дальности рации от штаба)
 //    вызов недоступен.
 //
-//    Рассеивание — как у дымовой завесы: бросок d12, 12 — штиль (в тот гекс),
-//    иначе залп смещается на 1 гекс по направлению ветра. Бьёт по ВСЕМ в гексе,
-//    включая своих. ДОТы артиллерия не повреждает (правило v13.108).
+//    Зона удара — выбранный гекс и до шести соседей. Три разных гекса
+//    выбираются случайно каждый раунд, три раунда подряд; бьёт по ВСЕМ в гексе,
+//    включая своих. ДОТы артиллерия не повреждает (кроме отдельного правила САУ).
 // ═══════════════════════════════════════════════════════════════════════════
 const TACTICAL_ARTY_AP_COST = 2;        // 2 полу-ОД = 1 ОД за вызов
 const TACTICAL_ARTY_ARRIVE_DELAY = 1;   // залп — в начале следующего хода игрока
-const TACTICAL_ARTY_HIT_THRESHOLD = 7;  // d10 ≥ 7 — попадание в заданный гекс; 1–6 — снос
 const TACTICAL_ARTY_SAU_DOT_EMBRASURE_ROLL = 10; // ⚡ v13.244: снаряд налёта САУ выводит амбразуру ДОТа только на d10 = 10
-const TACTICAL_ARTY_MORTAR_SHELLS = 6;  // залп 82-мм миномётной батареи
-const TACTICAL_ARTY_SAU_SHELLS = 4;     // залп САУ
+const TACTICAL_ARTY_MORTAR_SHELLS = 10; // расход батареи 82-мм миномётов за 3-раундовый налёт
+const TACTICAL_ARTY_SAU_SHELLS = 6;     // расход батареи САУ за 3-раундовый налёт
+const TACTICAL_ARTY_ROUNDS = 3;
+const TACTICAL_ARTY_HEXES_PER_ROUND = 3;
 
 function tacticalArtilleryRecord() {
   if (typeof getTacticalBattleRecord === 'function') {
@@ -22481,9 +22487,11 @@ function tacticalArtilleryBatteries(battleHex, batterySide) {
     if (!unit || unit.isDestroyed || unit.isInBattle) return;
     if (unit.col === null || unit.col === undefined || unit.row === null || unit.row === undefined) return;
     if (typeof isMediumArtillery === 'function' ? !isMediumArtillery(unit) : false) return;
-    // без снарядов батарея молчит
+    const isSau = unit.type === 'sau_battery' || /сау/i.test(String(unit.name || ''));
+    const ammoCost = isSau ? TACTICAL_ARTY_SAU_SHELLS : TACTICAL_ARTY_MORTAR_SHELLS;
+    // Вызов — цельная 3-раундовая задача: батарея должна иметь весь нормативный расход.
     if (typeof unitOperationalAmmoTotal === 'function' && typeof operationalAmmoSquads === 'function' &&
-        operationalAmmoSquads(unit).length > 0 && unitOperationalAmmoTotal(unit, 'ordnance') <= 0) return;
+        operationalAmmoSquads(unit).length > 0 && unitOperationalAmmoTotal(unit, 'ordnance') < ammoCost) return;
     const range = (typeof operationalMediumArtilleryRange === 'function') ? operationalMediumArtilleryRange(unit) : 10;
     const dist = (typeof getOpHexDistance === 'function')
       ? getOpHexDistance(unit.col, unit.row, battleHex.col, battleHex.row) : Infinity;
@@ -22491,11 +22499,7 @@ function tacticalArtilleryBatteries(battleHex, batterySide) {
     // ⚡ v13.257: батарея, занятая другим приказом обстрела, в тактический бой
     //    не переносит огонь — она уже ведёт его на оперативной карте.
     if (typeof tacticalBatteryBusyReason === 'function' && tacticalBatteryBusyReason(unit)) return;
-    const isSau = unit.type === 'sau_battery' || /сау/i.test(String(unit.name || ''));
-    list.push({
-      unit, unitId, dist, range, isSau,
-      shells: isSau ? TACTICAL_ARTY_SAU_SHELLS : TACTICAL_ARTY_MORTAR_SHELLS
-    });
+    list.push({ unit, unitId, dist, range, isSau, shells: ammoCost });
   });
   return list.sort((a, b) => a.dist - b.dist);
 }
@@ -22608,8 +22612,11 @@ function requestTacticalArtilleryStrike(hexKey) {
     spotterName: squad ? squad.name : '',
     batteryUnitId: battery.unitId,
     batteryName: battery.unit.name,
+    side: 'player',
     isSau: !!battery.isSau,
-    shells: shellCount,
+    shells: shellCount, // списано на оперативном уровне за весь цикл (САУ 6 / миномёты 10)
+    shellsPerRound: TACTICAL_ARTY_HEXES_PER_ROUND,
+    roundsRemaining: TACTICAL_ARTY_ROUNDS,
     targetHex: String(hexKey),
     calledTurn: (Number.isFinite(Number(currentTurn)) ? Number(currentTurn) : 1),
     arriveTurn,
@@ -22617,8 +22624,8 @@ function requestTacticalArtilleryStrike(hexKey) {
   };
   if (!Array.isArray(status.battle.pendingArtillery)) status.battle.pendingArtillery = [];
   status.battle.pendingArtillery.push(call);
-  log(`📻 ${call.spotterName}: по рации передан вызов — «${call.batteryName}» (${battery.dist} гекс. от боя) бьёт по гексу ${call.targetHex}: ${call.shells} снарядов.`);
-  log(`⏳ Залп придёт в начале следующего хода (ход ${call.arriveTurn}).`);
+  log(`📻 ${call.spotterName}: вызвана «${call.batteryName}» (${battery.dist} гекс. от боя), цель — гекс ${call.targetHex}. Расход батареи: ${call.shells} снарядов.`);
+  log(`⏳ Налёт длится ${TACTICAL_ARTY_ROUNDS} раунда: по ${TACTICAL_ARTY_HEXES_PER_ROUND} случайным гексам зоны за раунд; первый залп — в начале следующего хода.`);
   try { if (typeof window !== 'undefined' && typeof window.toast === 'function') window.toast(`📻 Артналёт по гексу ${call.targetHex} — в начале следующего хода`, 'info'); } catch (e) {}
   cancelTacticalArtilleryCall();
   try { if (typeof saveData === 'function') saveData(); } catch (e) {}
@@ -22690,6 +22697,24 @@ function tacticalArtilleryScatterHex(centerKey, roll, mapLike) {
   const key = `${col + dc},${row + dr}`;
   const grid = (mapLike && mapLike.grid) || {};
   return Object.prototype.hasOwnProperty.call(grid, key) ? key : null;
+}
+// Целевая зона: выбранный центр + до шести существующих соседей. Каждый раунд
+// выбираются три разных гекса равновероятно; край карты просто уменьшает зону.
+function tacticalArtilleryZoneHexes(centerKey, mapLike) {
+  const zone = [String(centerKey || '')];
+  for (let dir = 1; dir <= 6; dir++) {
+    const key = tacticalArtilleryScatterHex(centerKey, dir, mapLike);
+    if (key && !zone.includes(key)) zone.push(key);
+  }
+  return zone.filter(key => mapLike && mapLike.grid && mapLike.grid[key]);
+}
+function tacticalArtilleryPickRoundHexes(centerKey, mapLike, count) {
+  const zone = tacticalArtilleryZoneHexes(centerKey, mapLike).slice();
+  for (let i = zone.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [zone[i], zone[j]] = [zone[j], zone[i]];
+  }
+  return zone.slice(0, Math.min(zone.length, Math.max(0, Math.floor(Number(count) || 0))));
 }
 function tacticalArtilleryHexHasTrenches(hexKey, mapLike) {
   const cell = mapLike && mapLike.grid && mapLike.grid[String(hexKey)];
@@ -22933,7 +22958,9 @@ function tacticalAICallArtillery(squad, index, context) {
         batteryName: batteryOrder.battery.unit.name,
         isSau: !!batteryOrder.battery.isSau,
         targetHex: target.key,
-        shells: available,
+        shells: available, // норматив расхода боеприпасов за весь цикл
+        shellsPerRound: TACTICAL_ARTY_HEXES_PER_ROUND,
+        roundsRemaining: TACTICAL_ARTY_ROUNDS,
         arriveTurn,
         resolved: false,
         calledTurn: turn
@@ -22942,7 +22969,7 @@ function tacticalAICallArtillery(squad, index, context) {
     battle.pendingArtillery.push(call);
     squad.tacticalAIArtilleryTurn = turn;
     try {
-        log(`📻 «${name}» вызвал артиллерию противника: «${call.batteryName}» накроет гекс ${call.targetHex} (${available} снарядов, подлёт — ${TACTICAL_ARTY_ARRIVE_DELAY} фаза).`);
+        log(`📻 «${name}» вызвал артиллерию противника: «${call.batteryName}» накроет зону вокруг ${call.targetHex} (${available} снарядов расхода, 3 раунда по 3 гекса).`);
     } catch (e) {}
     return true;
 }
@@ -22954,8 +22981,30 @@ function tacticalArtilleryResolveCall(call, battle) {
     return { ok: false, reason: 'no-hex' };
   }
   log(`───────────────`);
-  log(`💥 АРТИЛЛЕРИЙСКИЙ НАЛЁТ: «${call.batteryName}» по гексу ${call.targetHex} (${call.shells} снарядов)`);
+  const roundsTotal = 3;
+  log(`💥 АРТИЛЛЕРИЙСКИЙ НАЛЁТ, раунд ${roundsTotal - Math.max(0, Number(call.roundsRemaining) || roundsTotal) + 1}/${roundsTotal}: «${call.batteryName}», зона вокруг ${call.targetHex}`);
   let directHits = 0, drifted = 0, totalDamage = 0;
+  const impactHexes = tacticalArtilleryPickRoundHexes(call.targetHex, map, call.shellsPerRound || 3);
+  // Артиллерия меняет только гексы фактического падения снаряда.
+  (impactHexes || []).forEach(key => {
+    const cell = key && map.grid[String(key)];
+    if (!cell) return;
+    let changedType = null;
+    if (typeof isForestHexType === 'function' && isForestHexType(cell.type)) changedType = 'shelled_forest';
+    else if (['grass', 'bushes', 'field', 'road'].includes(cell.type)) changedType = 'craters';
+    if (changedType) {
+      cell.type = changedType;
+      // Online snapshots transmit the actual impact outcome (not a second random
+      // roll), so both clients converge on the same altered terrain.
+      if (!Array.isArray(map.tacticalArtilleryTerrainChanges)) map.tacticalArtilleryTerrainChanges = [];
+      const eventId = `${battle && battle.id || 'battle'}:${call.targetHex}:${call.calledTurn || call.arriveTurn || 0}:${call.roundsRemaining || 0}:${String(key)}`;
+      if (!map.tacticalArtilleryTerrainChanges.some(event => event && event.id === eventId)) {
+        map.tacticalArtilleryTerrainChanges.push({ id: eventId, key: String(key), type: changedType });
+        if (map.tacticalArtilleryTerrainChanges.length > 200) map.tacticalArtilleryTerrainChanges.splice(0, map.tacticalArtilleryTerrainChanges.length - 200);
+        try { if (typeof onlineScheduleBattlePush === 'function') onlineScheduleBattlePush(50); } catch (e) {}
+      }
+    }
+  });
   // Отряды, попавшие в зону обстрела (получившие урон и нет).
   const zone = new Map();
   const zoneSquad = (squad, entry, hexKey, trenches, livedBefore) => {
@@ -22969,18 +23018,17 @@ function tacticalArtilleryResolveCall(call, battle) {
     stat.trenches = stat.trenches || trenches;
     return stat;
   };
-  for (let i = 0; i < call.shells; i++) {
-    const roll = (typeof rollD10 === 'function') ? rollD10() : 1;
-    const direct = roll >= TACTICAL_ARTY_HIT_THRESHOLD;
-    const finalHex = tacticalArtilleryScatterHex(call.targetHex, roll, map);
+  for (let i = 0; i < impactHexes.length; i++) {
+    const finalHex = impactHexes[i];
+    const direct = finalHex === String(call.targetHex);
     if (direct) directHits++; else drifted++;
     if (!finalHex) {
-      log(`   💨 Снаряд ${i + 1}: d10=${roll}, снос за пределы карты — потерь нет.`);
+      log(`   💨 Снаряд ${i + 1}: выбранный гекс вне карты — потерь нет.`);
       continue;
     }
     const occupants = tacticalArtilleryHexOccupants(finalHex);
     if (!occupants.length) {
-      log(`   💨 Снаряд ${i + 1}: d10=${roll}, ${direct ? 'попадание в заданный гекс' : `снос в ${finalHex}`} — гекс пуст.`);
+      log(`   💨 Снаряд ${i + 1}: случайный гекс ${finalHex}${direct ? ' (центр)' : ''} — гекс пуст.`);
       continue;
     }
     // ДОТы: расчёт укрыт (v13.216 п.12 — урона бойцам нет ни от стрелкового
@@ -23055,7 +23103,7 @@ function tacticalArtilleryResolveCall(call, battle) {
       log(`   💥 «${squad.name}»: снаряд накрыл ${points} бойц(а/ов), урон ${applied}${result.killed.length ? `, погибли: ${result.killed.join(', ')}` : ''}.`);
     });
     const impact = direct ? 'попадание в заданный гекс' : `снос в ${finalHex}`;
-    log(`   ☄️ Снаряд ${i + 1}: d10=${roll}, ${impact}; задето отрядов ${shellSquads}/${damageable.length}, урон по гексу ${shellDamage}${trenches ? ' (окопы: −к шансу попадания)' : ''}.`);
+    log(`   ☄️ Снаряд ${i + 1}: ${impact}; задето отрядов ${shellSquads}/${damageable.length}, урон по гексу ${shellDamage}${trenches ? ' (окопы: −к шансу попадания)' : ''}.`);
   }
   let killed = 0, retreats = 0;
   const routSides = new Set();
@@ -23081,13 +23129,13 @@ function tacticalArtilleryResolveCall(call, battle) {
     try { if (typeof processTacticalRouts === 'function') processTacticalRouts(side); } catch (e) {}
   });
   log(`───────────────`);
-  log(`💥 Итог налёта: прямых попаданий ${directHits}/${call.shells}, снесено ${drifted}, суммарный урон ${totalDamage}, потери ${killed}, отступили ${retreats}.`);
+  log(`💥 Итог раунда налёта: ${directHits}/${impactHexes.length} ударов по центральному гексу, остальные ${drifted} — по соседям; суммарный урон ${totalDamage}, потери ${killed}, отступили ${retreats}.`);
   try {
     if (typeof window !== 'undefined' && typeof window.toast === 'function') {
       window.toast(`💥 Артналёт: ${directHits} прямых попаданий, урон ${totalDamage}`, totalDamage > 0 ? 'success' : 'info');
     }
   } catch (e) {}
-  return { ok: true, hex: call.targetHex, hits: directHits, drifted, damage: totalDamage, killed, retreats };
+  return { ok: true, hex: call.targetHex, impactHexes, hits: directHits, drifted, damage: totalDamage, killed, retreats };
 }
 
 // ⚡ v13.216 (п.9): патовой ситуации больше нет. Если в бою несколько фаз
@@ -23163,7 +23211,9 @@ const TACTICAL_ARTY_IMPACT_FLASH_MS = 900;
 function tacticalArtilleryPendingCallList() {
   const battle = (typeof tacticalArtilleryRecord === 'function') ? tacticalArtilleryRecord() : null;
   if (!battle || !Array.isArray(battle.pendingArtillery)) return [];
-  return battle.pendingArtillery.filter(call => call && !call.resolved);
+  // Целевой гекс — только для игрока, вызвавшего огонь. Онлайн-снимки
+  // противника не добавляются в этот список; ему показываются только разрывы.
+  return battle.pendingArtillery.filter(call => call && !call.resolved && call.side !== 'enemy');
 }
 // Подпись «придёт через N» для кнопки/журнала. turnBased = оперативные ходы.
 function artilleryCountdownLabel(call, turnNow) {
@@ -23359,17 +23409,21 @@ function resolveTacticalArtilleryCalls() {
   due.forEach(call => {
     // После передачи заявки налёт выполняется даже если наводчик выбыл
     // или связь с ним прервалась: команда уже принята батареей.
-    tacticalArtilleryResolveCall(call, battle);
-    // ⚡ v13.257 (тактика п.7): гекс вспыхивает — видно, куда пришёл залп.
-    try { tacticalRegisterArtyFlash(call.targetHex, 'player', call.shells); } catch (e) {}
-    // ⚡ v13.267 (полировка): полноценный взрыв залпа — огненное ядро, осколки,
-    //    дым и ударная волна поверх существующей вспышки гекса.
-    try {
-      if (typeof spawnTacticalCombatFx === 'function') {
-        spawnTacticalCombatFx(call.targetHex, call.targetHex, { kind: 'artillery', side: 'player', label: '', tone: 'hit' });
-      }
-    } catch (e) {}
-    call.resolved = true;
+    const result = tacticalArtilleryResolveCall(call, battle);
+    // Эффекты ставятся только в реально выбранных для удара гексах. В онлайне
+    // стандартный combat-FX передаст эти разрывы сопернику без маркера прицела.
+    const impactSide = call.side === 'enemy' ? 'enemy' : 'player';
+    (result && Array.isArray(result.impactHexes) ? result.impactHexes : []).forEach(hexKey => {
+      try { tacticalRegisterArtyFlash(hexKey, impactSide, 1); } catch (e) {}
+      try {
+        if (typeof spawnTacticalCombatFx === 'function') {
+          spawnTacticalCombatFx(hexKey, hexKey, { kind: 'artillery', side: impactSide, label: '', tone: 'hit' });
+        }
+      } catch (e) {}
+    });
+    call.roundsRemaining = Math.max(0, (Number(call.roundsRemaining) || 3) - 1);
+    if (call.roundsRemaining > 0) call.arriveTurn = turn + 1;
+    else call.resolved = true;
     resolved++;
   });
   if (resolved) {
@@ -26136,6 +26190,51 @@ function tacticalSpawnHealFx(squad, amount) {
   } catch (e) {}
 }
 let __tacticalFxRaf = 0;
+let __tacticalRemoteMoveRaf = 0;
+// Онлайн-соперник присылает уже подтверждённую позицию. Состояние боя
+// обновляется сразу, а только отображение иконки плавно проходит от старого
+// центра к новому — анимация не влияет на правила, ОД или сетевые данные.
+function tacticalStartRemoteMoveAnimation(side, squadIndex, fromKey, toKey) {
+  try {
+    const map = appData && appData.map;
+    if (!map || !map.centers || !fromKey || !toKey || fromKey === toKey) return false;
+    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    const from = map.centers.find(c => c.key === fromKey);
+    const to = map.centers.find(c => c.key === toKey);
+    if (!from || !to) return false;
+    if (!map.tacticalRemoteMoveFx || typeof map.tacticalRemoteMoveFx !== 'object') map.tacticalRemoteMoveFx = {};
+    const id = `${side}:${squadIndex}`;
+    map.tacticalRemoteMoveFx[id] = { side, squadIndex, from: { x: from.x, y: from.y }, to: { x: to.x, y: to.y }, startedAt: Date.now(), duration: 280 };
+    if (!__tacticalRemoteMoveRaf && typeof requestAnimationFrame === 'function') {
+      const tick = () => {
+        __tacticalRemoteMoveRaf = 0;
+        const activeMap = appData && appData.map;
+        const active = activeMap && activeMap.tacticalRemoteMoveFx;
+        const now = Date.now();
+        if (!active) return;
+        Object.keys(active).forEach(key => { if (!active[key] || now - active[key].startedAt >= active[key].duration) delete active[key]; });
+        if (Object.keys(active).length) {
+          try { if (typeof redrawMap === 'function') redrawMap(); } catch (e) {}
+          __tacticalRemoteMoveRaf = requestAnimationFrame(tick);
+        } else {
+          try { if (typeof redrawMap === 'function') redrawMap(); } catch (e) {}
+        }
+      };
+      __tacticalRemoteMoveRaf = requestAnimationFrame(tick);
+    }
+    return true;
+  } catch (e) { return false; }
+}
+function tacticalRemoteMoveDrawPosition(side, squadIndex, fallbackX, fallbackY) {
+  try {
+    const map = appData && appData.map;
+    const fx = map && map.tacticalRemoteMoveFx && map.tacticalRemoteMoveFx[`${side}:${squadIndex}`];
+    if (!fx) return null;
+    const t = Math.max(0, Math.min(1, (Date.now() - fx.startedAt) / fx.duration));
+    const eased = t * t * (3 - 2 * t);
+    return { x: fx.from.x + (fx.to.x - fx.from.x) * eased, y: fx.from.y + (fx.to.y - fx.from.y) * eased };
+  } catch (e) { return null; }
+}
 function tacticalCombatFxAnimate() {
   if (__tacticalFxRaf) return;
   const step = () => {
@@ -33663,8 +33762,10 @@ if (squadIds.length > 0) {
           // ⚡ v13.100 (п.8): ДОТ противника виден всегда (укрепление не прячется)
           const fixedForts = (typeof tacticalSquadIsFixedFortification === 'function') && tacticalSquadIsFixedFortification(enemy);
           if (!fixedForts && !enemy.detected && !enemy.isDestroyed && !enemy.isRetreated && enemy.status !== 'retreated' && !standaloneSetupShowsAllEnemies()) return;
-          const drawX = enemyLayout.positions[idx] ? enemyLayout.positions[idx].x : x;
-          const drawY = enemyLayout.positions[idx] ? enemyLayout.positions[idx].y : (y + size * 0.2);
+          let drawX = enemyLayout.positions[idx] ? enemyLayout.positions[idx].x : x;
+          let drawY = enemyLayout.positions[idx] ? enemyLayout.positions[idx].y : (y + size * 0.2);
+          const remoteMovePos = tacticalRemoteMoveDrawPosition('enemy', enemyId, drawX, drawY);
+          if (remoteMovePos) { drawX = remoteMovePos.x; drawY = remoteMovePos.y; }
           try { tacticalRememberIconCenter('enemy', hexKey, enemyId, drawX, drawY, iconSize / 2 + 4); } catch (e) {}
           // ⚡ v13.147 (п.D3): окружённый отряд противника — пунктирный «капкан».
           if (typeof drawTacticalEncirclementMark === 'function') {

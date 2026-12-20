@@ -106,13 +106,15 @@ test('2б: батареи отбираются по типу, дистанции
     assert.ok(/dist > range/.test(batteries), 'дальность берётся из operationalMediumArtilleryRange');
     assert.ok(/unit\.isInBattle/.test(batteries), 'батарея, занятая в бою, не стреляет');
     assert.ok(/TACTICAL_ARTY_SAU_SHELLS/.test(batteries) && /TACTICAL_ARTY_MORTAR_SHELLS/.test(batteries),
-        'залп САУ и миномётной батареи различается');
+        'расход САУ и миномётной батареи различается');
+    assert.ok(/TACTICAL_ARTY_MORTAR_SHELLS = 10/.test(HTML) && /TACTICAL_ARTY_SAU_SHELLS = 6/.test(HTML),
+        'мортиры расходуют 10, САУ — 6 оперативных снарядов за весь цикл');
 });
 
 test('2в: залп выполняется даже после гибели наводчика и потери связи', () => {
     const s = createSandbox(freshAppData());
     s.run(sliceFunction(HTML, 'resolveTacticalArtilleryCalls'));
-    s.run(`var currentTurn=3; var battle={pendingArtillery:[{id:'call-1',squadIdx:0,arriveTurn:3,resolved:false}]};
+    s.run(`var currentTurn=3; var battle={pendingArtillery:[{id:'call-1',squadIdx:0,arriveTurn:3,roundsRemaining:1,resolved:false}]};
       appData.squads=[{isDestroyed:true,fighters:[]}]; var executed=0;
       function tacticalArtilleryRecord(){return battle;}
       function tacticalArtilleryResolveCall(call){executed++;call.fired=true;}
@@ -129,7 +131,10 @@ test('2г: заявка уходит на следующий ход и разб�
     assert.ok(/TACTICAL_ARTY_ARRIVE_DELAY/.test(request), 'залп приходит не мгновенно');
     assert.ok(/spendAP\(idx, TACTICAL_ARTY_AP_COST\)/.test(request), 'вызов стоит 1 ОД');
     assert.ok(/consumeOperationalAmmo/.test(request), 'батарея тратит снаряды');
-    assert.ok(/const TACTICAL_ARTY_HIT_THRESHOLD = 7;/.test(HTML), 'd10 ≥ 7 бьёт в заданный гекс, 1–6 сносит в соседа');
+    assert.ok(/tacticalArtilleryPickRoundHexes\(call\.targetHex, map, call\.shellsPerRound \|\| 3\)/.test(HTML),
+        'каждый раунд выбирает три случайных гекса без повторов из зоны вокруг цели');
+    assert.ok(/TACTICAL_ARTY_ROUNDS = 3/.test(HTML) && /TACTICAL_ARTY_HEXES_PER_ROUND = 3/.test(HTML),
+        'налёт длится три раунда по три гекса');
     const resolve = sliceFunction(HTML, 'resolveTacticalArtilleryCalls');
     assert.ok(/arriveTurn\) <= turn/.test(resolve), 'налёт приходит в свой ход');
     assert.ok(!/call\.cancelled = true|ОТМЕНЁН:.*(?:наводчик|радист)/.test(resolve), 'после передачи заявки гибель наводчика или потеря связи не отменяет налёт');
@@ -137,13 +142,13 @@ test('2г: заявка уходит на следующий ход и разб�
     assert.ok(/resolveTacticalArtilleryCalls\(\)/.test(sliceFunction(HTML, 'nextTurn')),
         'разбор вызывается при смене хода');
     const shell = sliceFunction(HTML, 'tacticalArtilleryResolveCall');
-    assert.ok(/tacticalArtilleryScatterHex\(call\.targetHex, roll, map\)/.test(shell), 'каждый снаряд отдельно попадает/сносится');
+    assert.ok(/tacticalArtilleryPickRoundHexes\(call\.targetHex, map, call\.shellsPerRound \|\| 3\)/.test(shell), 'каждый раунд получает случайную тройку гексов');
     assert.ok(/tacticalArtilleryScatterHex/.test(HTML) && /oddRow/.test(sliceFunction(HTML, 'tacticalArtilleryScatterHex')), 'снос использует шесть соседей с учётом чётности строки');
     // ⚡ v13.153 (п.23): артобстрел бьёт по площади — по каждому отряду гекса
     //    своя случайная проверка, окопы снижают шанс попадания и число поражённых.
     assert.ok(/tacticalArtillerySquadHitChance\(trenches\)/.test(shell) &&
         /tacticalArtilleryFightersHit\(trenches\)/.test(shell), 'урон по площади: шанс по отряду и 1–3 бойца, окопы защищают');
-    assert.ok(/Итог налёта/.test(shell), 'результат залпа виден в журнале');
+    assert.ok(/Итог раунда налёта/.test(shell), 'результат каждого раунда виден в журнале');
     assert.ok(/tacticalIsDotSquad\(squad\)/.test(sliceFunction(HTML, 'tacticalArtilleryApplyDamage')),
         'ДОТ не получает урона от артиллерии');
     const occupants = sliceFunction(HTML, 'tacticalArtilleryHexOccupants');
@@ -173,7 +178,8 @@ test('sandbox: полный цикл — вызов, очередь, залп в
     s.run(sliceFunction(HTML, 'operationalAmmoShotsAvailable'));
     s.run(`
         var TACTICAL_ARTY_AP_COST = 2, TACTICAL_ARTY_ARRIVE_DELAY = 1, TACTICAL_ARTY_HIT_THRESHOLD = 7;
-        var TACTICAL_ARTY_MORTAR_SHELLS = 6, TACTICAL_ARTY_SAU_SHELLS = 4;
+        var TACTICAL_ARTY_MORTAR_SHELLS = 10, TACTICAL_ARTY_SAU_SHELLS = 6;
+        var TACTICAL_ARTY_ROUNDS = 3, TACTICAL_ARTY_HEXES_PER_ROUND = 3;
         currentTurn = 1; currentSquadIndex = 0; currentSquad = appData.squads[0];
         hardMode.enabled = true; hardMode.hqUnitId = 0;
         hardMode.signalPlatoon = { radios: { total: 3, available: 2, assigned: [{ unitId: 1 }] },
@@ -187,7 +193,8 @@ test('sandbox: полный цикл — вызов, очередь, залп в
         getOpHexDistance = (c1, r1, c2, r2) => Math.abs(c1 - c2) + Math.abs(r1 - r2);
         operationalAmmoSquads = (u) => (u.squads || []);
         unitOperationalAmmoTotal = () => 40;
-        consumeOperationalAmmo = (unit, kind, shots) => shots;
+        var AMMO_SPENT = 0;
+        consumeOperationalAmmo = (unit, kind, shots) => { AMMO_SPENT += shots; return shots; };
         var AP_SPENT = 0;
         spendAP = (idx, cost) => { AP_SPENT += cost; return true; };
         getAP = () => 10;
@@ -208,6 +215,8 @@ test('sandbox: полный цикл — вызов, очередь, залп в
     s.run(sliceFunction(HTML, 'tacticalArtilleryHexOccupants'));
     s.run(sliceFunction(HTML, 'tacticalArtilleryApplyDamage'));
     s.run(sliceFunction(HTML, 'tacticalArtilleryScatterHex'));
+    s.run(sliceFunction(HTML, 'tacticalArtilleryZoneHexes'));
+    s.run(sliceFunction(HTML, 'tacticalArtilleryPickRoundHexes'));
     s.run(sliceFunction(HTML, 'tacticalArtilleryHexHasTrenches'));
     // ⚡ v13.153 (п.23, 29): дух и отход после налёта
     s.run(sliceConst(HTML, 'ARTY_AREA_HIT_CHANCE'));
@@ -231,6 +240,7 @@ test('sandbox: полный цикл — вызов, очередь, залп в
     assert.equal(s.evalCtx('status.battery.unit.name'), 'Батарея 82-мм миномётов', 'выбрана ближайшая батарея');
     assert.equal(s.evalCtx('requested'), true, 'заявка принята');
     assert.equal(s.evalCtx('AP_SPENT'), 2, 'списано 1 ОД');
+    assert.equal(s.evalCtx('AMMO_SPENT'), 10, 'миномётная батарея списывает ровно 10 оперативных снарядов за цикл');
     assert.equal(s.evalCtx('queued'), 1, 'заявка стоит в очереди боя');
     // в этом же ходу залп не приходит
     s.run(`var tooEarly = resolveTacticalArtilleryCalls();`);
@@ -242,8 +252,14 @@ test('sandbox: полный цикл — вызов, очередь, залп в
     assert.equal(s.evalCtx('resolved'), 1, 'в начале следующего хода залп разобран');
     assert.ok(s.evalCtx('appData.map.enemySquads[0].fighters.reduce((a, f) => a + f.hp, 0)') < 6,
         'враг в гексе получил урон');
+    assert.equal(s.evalCtx('appData.campaign.activeBattles[0].pendingArtillery[0].roundsRemaining'), 2,
+        'после первого залпа заявка остаётся ещё на два раунда');
+    s.run(`currentTurn = 3; var resolvedSecond = resolveTacticalArtilleryCalls();`);
+    assert.equal(s.evalCtx('resolvedSecond'), 1, 'второй залп приходит в следующем раунде');
+    s.run(`currentTurn = 4; var resolvedThird = resolveTacticalArtilleryCalls();`);
+    assert.equal(s.evalCtx('resolvedThird'), 1, 'третий залп завершает обстрел');
     assert.equal(s.evalCtx('appData.campaign.activeBattles[0].pendingArtillery.length'), 0,
-        'очередь заявок очищена');
+        'заявка удаляется после третьего раунда');
     // без радиста вызов недоступен
     s.run(`
         appData.squads[0].fighters[1].hp = 0;
