@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.281
+// ⚡ BUILD-МАРКЕР: v13.282
 // TACTICAL RUN — СЧЁТ РАУНДОВ И ФАЗ ТАКТИЧЕСКОГО БОЯ (вынесено из index.html).
 //
 // Зачем: логика счётчика раундов (1/5 … 5/5), окна оперативного хода и
@@ -1158,6 +1158,10 @@ function canShoot(squad) {
 function snapCampaignTimeToGrid() {
   const c = (typeof appData !== 'undefined' && appData) ? appData.campaign : null;
   if (!c) return false;
+  // Отдельный онлайн-бой идёт по минутам тактических раундов и не имеет
+  // оперативного хода. Округление до 10 минут здесь только сдвигало бы
+  // часы одного клиента относительно другого (в т.ч. на границе 00:00).
+  if (c.standaloneOnline) return false;
   const snap = value => {
     const n = Number(value);
     if (!Number.isFinite(n)) return value;
@@ -1186,6 +1190,18 @@ function advanceTacticalClock(minutes, deferOperationalTurnAdvance) {
     c.opTurnStartTime = Number.isFinite(Number(c.currentTime)) ? Number(c.currentTime) : 0;
   }
   const start = Number(c.opTurnStartTime) || 0;
+  // Отдельный онлайн-бой не имеет оперативных ходов и пауз: его часы —
+  // единственный источник дня/ночи для обоих клиентов. Накопленные минуты
+  // сразу переносим в currentTime с переходом через полночь, а не оставляем
+  // на стартовом времени до бесконечного tacticalClockMin.
+  if (c.standaloneOnline) {
+    const total = ((start + (Number(c.tacticalClockMin) || 0)) % 1440 + 1440) % 1440;
+    c.opTurnStartTime = total;
+    c.tacticalClockMin = 0;
+    c.currentTime = total;
+    appData.currentTime = total;
+    return total;
+  }
   // общее время кампании держим ровно на десятиминутной сетке
   c.currentTime = start;
   appData.currentTime = start;

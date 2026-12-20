@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.281
+// ⚡ BUILD-МАРКЕР: v13.282
 // v13.062: monotonic turn handoff; synchronize routing and melee without stale phase rollback.
 // ⚡ v13.061: sync retreat state and attacker/defender phase in online battle snapshots.
 // ============================================================
@@ -53,6 +53,112 @@ function onlineBattlesEnabled() {
 
 function onlineBattleKey(hexKey) {
     return 'h' + String(hexKey || '').replace(/[^0-9]/g, '_');
+}
+
+// Короткоживущие визуальные события не участвуют в расчёте урона.
+// Идентификатор делает повторный снапшот идемпотентным, а очередь принадлежит
+// отправителю: при приёме события не создаётся эхо-пуш.
+let __onlineVisualEventSerial = 0;
+function onlineVisualEventId(kind, battle) {
+    const role = (typeof ONLINE !== 'undefined' && ONLINE && ONLINE.role) ? ONLINE.role : 'local';
+    const battleId = battle && battle.id !== undefined ? battle.id : 'battle';
+    return `${kind}:${role}:${battleId}:${Date.now()}:${++__onlineVisualEventSerial}`;
+}
+function onlineVisualBattle() {
+    if (typeof getTacticalBattleRecord !== 'function' || !onlineBattlesEnabled()) return null;
+    return getTacticalBattleRecord() || null;
+}
+function onlineQueueVisualEvent(battle, field, event, limit) {
+    if (!battle || !event) return;
+    if (!Array.isArray(battle[field])) battle[field] = [];
+    battle[field].push(event);
+    if (battle[field].length > limit) battle[field].splice(0, battle[field].length - limit);
+    // FX живут 1.6 с, а обычный autosave-пуш может быть отложен на секунду.
+    if (typeof onlineScheduleBattlePush === 'function') onlineScheduleBattlePush(50);
+}
+function onlineRecordTacticalFx(event) {
+    const battle = onlineVisualBattle();
+    if (!battle || !event) return;
+    const copy = Object.assign({}, event);
+    copy.id = String(event.id || onlineVisualEventId('fx', battle));
+    event.id = copy.id;
+    onlineQueueVisualEvent(battle, 'onlineCombatFxOut', copy, 40);
+}
+function onlineRecordTacticalShotLine(line) {
+    const battle = onlineVisualBattle();
+    if (!battle || !line) return;
+    // Локальная линия может быть агрегированной по маршруту; в сеть уходит
+    // отдельное событие каждого выстрела с count=1, чтобы повтор не удвоил count.
+    const event = Object.assign({}, line, { id: onlineVisualEventId('line', battle), count: 1 });
+    onlineQueueVisualEvent(battle, 'onlineShotLinesOut', event, 40);
+}
+function onlineApplyTacticalVisualEvents(battle, e, tacticalMap, live) {
+    if (!battle || !e || !tacticalMap) return false;
+    const now = Date.now();
+    let changed = false;
+    let fxChanged = false;
+    const fxSeen = Array.isArray(battle.onlineCombatFxSeen) ? battle.onlineCombatFxSeen : (battle.onlineCombatFxSeen = []);
+    const lineSeen = Array.isArray(battle.onlineShotLinesSeen) ? battle.onlineShotLinesSeen : (battle.onlineShotLinesSeen = []);
+    const remember = (list, id) => {
+        if (list.includes(id)) return false;
+        list.push(id);
+        if (list.length > 160) list.splice(0, list.length - 160);
+        return true;
+    };
+    if (Array.isArray(e.combatFxOut)) {
+        if (!Array.isArray(tacticalMap.tacticalCombatFx)) tacticalMap.tacticalCombatFx = [];
+        e.combatFxOut.forEach(event => {
+            if (!event || !event.id) return;
+            const id = String(event.id);
+            if (!remember(fxSeen, id)) return;
+            if (!event.from || !event.to) return;
+            const born = Number(event.born);
+            // Не показываем старый эффект спустя секунды после reconnect.
+            if (Number.isFinite(born) && born < now - 1600) return;
+            tacticalMap.tacticalCombatFx.push({
+                id,
+                born: Number.isFinite(born) && born <= now ? born : now,
+                from: String(event.from), to: String(event.to),
+                // Стороны в снимке относительны отправителю; у получателя они инвертированы.
+                side: event.side === 'enemy' ? 'player' : 'enemy',
+                kind: String(event.kind || ''), label: String(event.label || ''),
+                tone: String(event.tone || 'hit'), phosphorus: !!event.phosphorus
+            });
+            if (tacticalMap.tacticalCombatFx.length > 24) tacticalMap.tacticalCombatFx.splice(0, tacticalMap.tacticalCombatFx.length - 24);
+            fxChanged = true;
+        });
+    }
+    if (Array.isArray(e.shotLinesOut)) {
+        if (!Array.isArray(tacticalMap.tacticalShotLines)) tacticalMap.tacticalShotLines = [];
+        const lines = tacticalMap.tacticalShotLines;
+        e.shotLinesOut.forEach(event => {
+            if (!event || !event.id || !event.from || !event.to) return;
+            const id = String(event.id);
+            if (!remember(lineSeen, id)) return;
+            const from = String(event.from), to = String(event.to);
+            const side = event.side === 'enemy' ? 'player' : 'enemy';
+            const turn = Number.isFinite(Number(event.turn)) ? Number(event.turn) : ((typeof currentTurn !== 'undefined' && Number(currentTurn)) || 1);
+            let line = lines.find(item => item && item.from === from && item.to === to && item.side === side && Number(item.turn) === turn);
+            if (!line) {
+                line = { id, onlineEventIds: [id], from, to, side,
+                    shooter: String(event.shooter || 'Отряд'), target: String(event.target || 'Цель'), count: 1, turn };
+                lines.push(line);
+            } else {
+                if (!Array.isArray(line.onlineEventIds)) line.onlineEventIds = line.id ? [String(line.id)] : [];
+                if (!line.onlineEventIds.includes(id)) {
+                    line.onlineEventIds.push(id);
+                    line.count = (Number(line.count) || 1) + 1;
+                }
+            }
+            if (lines.length > 40) lines.splice(0, lines.length - 40);
+            changed = true;
+        });
+    }
+    if (fxChanged) {
+        changed = true;
+        if (live && typeof tacticalCombatFxAnimate === 'function') tacticalCombatFxAnimate();
+    }
+    return changed;
 }
 
 // Живой ли это бой (открыт на экране) — тогда актуальные данные в appData.squads / appData.map
@@ -227,6 +333,9 @@ function onlineBattleSnapshot(battle, status) {
             currentMorale: (s.currentMorale !== undefined) ? s.currentMorale : null,
             fighters: (s.fighters || []).map(f => ({
                 name: f.name || null, weapon: f.weapon || null, isCommander: !!f.isCommander,
+                // Санитар должен остаться санитаром и в чужой копии отряда:
+                // иначе онлайн-снимок теряет признак, по которому работает лечение.
+                isMedic: !!f.isMedic,
                 hp: (typeof f.hp === 'number') ? f.hp : 0,
                 maxHp: (typeof f.maxHp === 'number') ? f.maxHp : ((typeof f.hp === 'number') ? f.hp : 0)
             }))
@@ -236,6 +345,9 @@ function onlineBattleSnapshot(battle, status) {
         dmgOut: onlineDmgPlain(battle.onlineDmgOut),
         dmgIn: onlineDmgPlain(battle.onlineDmgIn),
         phosphorusBurnOut: onlinePhosphorusBurnPlain(battle.onlinePhosphorusBurnOut),
+        // Визуальные события передаются отдельно от урона и состояния отрядов.
+        combatFxOut: (Array.isArray(battle.onlineCombatFxOut) ? battle.onlineCombatFxOut : []).slice(-40).map(event => Object.assign({}, event)),
+        shotLinesOut: (Array.isArray(battle.onlineShotLinesOut) ? battle.onlineShotLinesOut : []).slice(-40).map(event => Object.assign({}, event)),
         // ⚡ v13.232: орудия соперника, выбитые нашими осколочными (идемпотентно).
         crewOut: onlineCrewOutPlain(battle.onlineCrewOut),
         smokeClouds: (Array.isArray(tacticalMap.smokeClouds) ? tacticalMap.smokeClouds : []).map(cloud => ({
@@ -941,6 +1053,11 @@ function onlineMergeOppBattle(battle, e) {
     const enemies = onlineBattleEnemySquads(battle);
     const grid = onlineBattleGrid(battle);
     const tacticalMap = live ? ((typeof appData !== 'undefined' && appData.map) || null) : (battle.tacticalMap || null);
+    if (tacticalMap && typeof onlineApplyTacticalVisualEvents === 'function') {
+        try {
+            if (onlineApplyTacticalVisualEvents(battle, e, tacticalMap, live)) changed = true;
+        } catch (err) { console.warn('online tactical visual events:', err && err.message); }
+    }
     if (tacticalMap && Array.isArray(e.smokeClouds) && typeof tacticalMergeSmokeClouds === 'function') {
         if (tacticalMergeSmokeClouds(tacticalMap, e.smokeClouds, e.turn)) changed = true;
     }
@@ -1080,7 +1197,7 @@ function onlineMergeOppBattle(battle, e) {
                 tacticalMoraleScaleVersion: Number.isFinite(Number(cs.tacticalMoraleScaleVersion)) ? Number(cs.tacticalMoraleScaleVersion) : undefined,
                 tacticalOriginalRosterSize: Number.isFinite(Number(cs.tacticalOriginalRosterSize)) ? Number(cs.tacticalOriginalRosterSize) : undefined,
                 embarkedSquadIndex: null,
-                fighters: (cs.fighters || []).map(f => ({ name: f.name || 'Боец', weapon: f.weapon || 'Винтовка', isCommander: !!f.isCommander, hp: f.hp, maxHp: f.maxHp }))
+                fighters: (cs.fighters || []).map(f => ({ name: f.name || 'Боец', weapon: f.weapon || 'Винтовка', isCommander: !!f.isCommander, isMedic: !!f.isMedic, hp: f.hp, maxHp: f.maxHp }))
             });
             idx = enemies.length - 1;
             changed = true;
@@ -1091,11 +1208,12 @@ function onlineMergeOppBattle(battle, e) {
         const ackIn = theirDmgIn[s.name] || [];
         if (!Array.isArray(s.fighters)) s.fighters = [];
         (cs.fighters || []).forEach((cf, i) => {
-            if (!s.fighters[i]) { s.fighters[i] = { name: cf.name || 'Боец', weapon: cf.weapon || 'Винтовка', isCommander: !!cf.isCommander, hp: cf.hp, maxHp: cf.maxHp }; changed = true; }
+            if (!s.fighters[i]) { s.fighters[i] = { name: cf.name || 'Боец', weapon: cf.weapon || 'Винтовка', isCommander: !!cf.isCommander, isMedic: !!cf.isMedic, hp: cf.hp, maxHp: cf.maxHp }; changed = true; }
             const f = s.fighters[i];
             if (cf.maxHp !== undefined && f.maxHp !== cf.maxHp) f.maxHp = cf.maxHp;
             if (cf.weapon && f.weapon !== cf.weapon) f.weapon = cf.weapon;
             if (!!f.isCommander !== !!cf.isCommander) f.isCommander = !!cf.isCommander;
+            if (cf.isMedic !== undefined && !!f.isMedic !== !!cf.isMedic) { f.isMedic = !!cf.isMedic; changed = true; }
             // мой урон, который оппонент ещё не применил, вычитаем из его hp
             const pending = Math.max(0, (mineOut[i] || 0) - (ackIn[i] || 0));
             const expected = Math.max(0, (typeof cf.hp === 'number' ? cf.hp : 0) - pending);
@@ -1300,6 +1418,27 @@ function onlineMergeOppBattle(battle, e) {
                 else applyPhosphorusBurnDamage([battle.playerSquads, battle.enemySquads], battle.currentTurn);
             }
         } catch (err) { console.warn('online phosphorus burn:', err); }
+    }
+    // В онлайн-бою своя фаза начинается после завершения фазы противника.
+    // Локальный nextTurn не вызывается на этом клиенте, поэтому фазовое
+    // лечение санитаром нужно выполнить здесь же — после входящего урона,
+    // как в офлайн-переходе к своей фазе. Повторный снапшот не даёт второго
+    // лечения, потому что acceptedPlayerPhase принимается только один раз.
+    if (acceptedPlayerPhase && battle.activeSide === 'player') {
+        // Начало своей фазы: флаг «вылечен в этот ход» сбрасывается до
+        // лечения, как в offline nextTurn. Повторный снапшот сюда не попадает.
+        (mySquads || []).forEach(squad => (squad.fighters || []).forEach(fighter => {
+            if (fighter) fighter.healedThisTurn = false;
+        }));
+    }
+    if (acceptedPlayerPhase && battle.activeSide === 'player' && typeof tacticalMedicHealPhase === 'function') {
+        try {
+            const healed = tacticalMedicHealPhase(mySquads, { spawnFx: live });
+            if (Number(healed) > 0) {
+                changed = true;
+                __onlineMergeMineChanged = true;
+            }
+        } catch (err) { console.warn('online medic phase heal:', err && err.message); }
     }
     if (acceptedPlayerPhase && battle.activeSide === 'player' && typeof tacticalBeginPlayerTurn === 'function') {
         tacticalBeginPlayerTurn(mySquads);
