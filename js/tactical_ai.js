@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.281
+// ⚡ BUILD-МАРКЕР: v13.282
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -1935,6 +1935,10 @@
   }
   function moveSquad(squad, shooterIndex, plan) {
     if (!plan || !plan.path.length) return false;
+    // movementPlan и spendTacticalSideAP уже проверяют разрешение, но
+    // moveSquad экспортируется для фазы/адреналина и может получить старый план.
+    // Нижний гейт не даёт такому плану протолкнуть подавленный отряд.
+    if (typeof tacticalSquadIsSuppressed === 'function' && tacticalSquadIsSuppressed(squad)) return false;
     const map = tacticalEngineMap();
     const field = 'enemySquadIds';
     const context = { side: 'enemy', ai: true, squad, index: shooterIndex };

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.281
+// ⚡ BUILD-МАРКЕР: v13.282
 // Shared operational playtest rules. No timers or hidden mission entities.
 function reconRouteCheckpoint(unit, order) {
     if (!unit || !order || !order.reconRoute || unit.isInBattle) return false;
@@ -222,18 +222,65 @@ function tacticalSurrenderEligible(losers, opponents) {
         foes.some(enemy => {const d=tacticalSquadsDistance(s,enemy);return d !== null && d <= 3;}));
 }
 function tacticalApplySuperiorityPressure(side) {
-    const own = tacticalSideSquads(side), other = tacticalSideSquads(side === 'player' ? 'enemy' : 'player');
-    const count = list => (list || []).filter(s => s && !s.isDestroyed && !s.isRetreated && !s.isSurrendered)
-        .reduce((n,s) => n+(s.fighters || []).filter(f=>f && f.hp>0).length,0);
-    const ours=count(own), theirs=count(other);
-    if (!ours || theirs < ours*2 || theirs-ours < 4) return;
-    own.forEach(s => {
-        if (!s || s.isDestroyed || s.isRetreated || s.isSurrendered) return;
-        // Five percentage points, not five legacy morale units per soldier.
-        s.currentMorale=Math.max(0,tacticalMoraleCurrent(s)-5);
-        if (typeof currentSquad !== 'undefined' && currentSquad === s) morale=s.currentMorale;
-    });
-    log('🫡 Численное давление: меньшая сторона теряет 5 пунктов духа за завершённый ход.');
+    const ownSide = side === 'enemy' ? 'enemy' : 'player';
+    const otherSide = ownSide === 'player' ? 'enemy' : 'player';
+    const own = tacticalSideSquads(ownSide), other = tacticalSideSquads(otherSide);
+    const active = list => (list || []).filter(s => s && !s.isDestroyed && !s.isRetreated && !s.isSurrendered &&
+        !['destroyed','retreated','surrendered'].includes(s.status) &&
+        (s.fighters || []).some(f => f && Number(f.hp) > 0));
+    const ownActive = active(own), otherActive = active(other);
+    const count = list => list.reduce((n,s) => n+(s.fighters || []).filter(f => f && Number(f.hp) > 0).length, 0);
+    const ours = count(ownActive), theirs = count(otherActive);
+    // Давление проверяется только за завершённую фазу численно меньшей
+    // стороны и только при превосходстве не менее 1,5×. Небольшой перевес
+    // вроде 51 против 50 не должен быстро размывать боевой дух;
+    // равные силы и отсутствие живых противников давление тоже не создают.
+    const minimumSuperiorityRatio = 1.5;
+    if (!ours || !theirs || theirs < ours * minimumSuperiorityRatio) return null;
+
+    const difference = theirs - ours;
+    const battle = typeof getTacticalBattleRecord === 'function' ? getTacticalBattleRecord() : null;
+    const map = appData && appData.map || {};
+    const placement = (battle && battle.placement) || map.placement || {};
+    const attackerSide = placement.attackerSide || map.attackerSide || 'player';
+    const meeting = placement.battleMode === 'meeting' || map.battleMode === 'meeting';
+    // Обороняющийся получает +1 к проверке на удержание. Во встречном бою
+    // отдельной обороняющейся стороны нет, поэтому бонус не применяется.
+    const roleMod = !meeting && ownSide !== attackerSide ? 1 : 0;
+    const numericalMod = Math.floor(difference / 2);
+    const averageMorale = list => {
+        if (!list.length) return 100;
+        const values = list.map(s => {
+            const value = typeof tacticalMoraleCurrent === 'function' ? tacticalMoraleCurrent(s) : Number(s.currentMorale);
+            return Number.isFinite(value) ? value : 100;
+        });
+        return values.reduce((sum, value) => sum + value, 0) / values.length;
+    };
+    // Разница в духе даёт от −4 до +4 модификатора; чем выше дух
+    // численно меньшей стороны, тем легче ей устоять.
+    const moraleMod = Math.round((averageMorale(ownActive) - averageMorale(otherActive)) / 25);
+    const roll = typeof rollD6 === 'function' ? rollD6() : Math.floor(Math.random() * 6) + 1;
+    const total = roll + moraleMod + roleMod - numericalMod;
+    const held = total >= 5;
+    const loss = held ? 0 : 5 + difference;
+
+    if (!held) {
+        ownActive.forEach(s => {
+            if (typeof tacticalChangeMoralePoints === 'function') tacticalChangeMoralePoints(s, -loss);
+            else {
+                s.currentMorale = Math.max(0, tacticalMoraleCurrent(s) - loss);
+                if (typeof currentSquad !== 'undefined' && currentSquad === s) morale = s.currentMorale;
+            }
+        });
+    }
+    const result = {side: ownSide, opponentSide: otherSide, ours, theirs, difference,
+        roll, moraleMod, roleMod, numericalMod, total, held, loss};
+    if (typeof log === 'function') {
+        log(`🫡 Численное давление: ${ownSide} ${ours} против ${theirs}; d6=${roll}, `+
+            `дух ${moraleMod >= 0 ? '+' : ''}${moraleMod}, роль +${roleMod}, численность −${numericalMod}, итого ${total}. `+
+            (held ? 'Отряды удерживаются.' : `Дух ${loss} очков: мораль не выдержала.`));
+    }
+    return result;
 }
 
 // Roll both forces BEFORE applying either loss. A wiped defender still strikes
@@ -263,8 +310,12 @@ function tacticalMeleeRollDamage(squad) {
     },0);
 }
 function tacticalResolveMeleePair(a,b) {
+    // a — сторона, которая инициирует разрешение обмена. Отряд с духом
+    // ниже 30% не начинает рукопашную ни вручную, ни автоматически. Если
+    // инициирует высокий дух a, низкий дух b не даёт ему ответного урона.
     if (!a || !b || a.armor || b.armor || a.isDestroyed || b.isDestroyed ||
         tacticalDotMeleeImmune(a) || tacticalDotMeleeImmune(b) || tacticalSquadsDistance(a,b)!==0) return false;
+    if (typeof tacticalMoraleIsSuppressed === 'function' && tacticalMoraleIsSuppressed(a)) return false;
     const turn = typeof currentTurn !== 'undefined' ? currentTurn : 1;
     const all=[...(appData.squads || []),...(appData.map.enemySquads || [])];
     const key=[all.indexOf(a),all.indexOf(b)].sort((x,y)=>x-y).join(':');
@@ -275,6 +326,18 @@ function tacticalResolveMeleePair(a,b) {
     const result=()=>({damage:0,killed:[],wounded:[],notes:[]});
     applyDamagePointsToEnemy(b,aDamage,result());
     applyDamagePointsToEnemy(a,bDamage,result());
+    // Одна общая вспышка обмена: в онлайн-бою она попадёт в тот же
+    // визуальный канал, что выстрелы и лечение санитара.
+    try {
+        if (typeof spawnTacticalCombatFx === 'function') {
+            const aSide = (appData.squads || []).includes(a) ? 'player' : 'enemy';
+            spawnTacticalCombatFx(a, b, {
+                kind: 'melee', side: aSide,
+                label: (aDamage || bDamage) ? '-' + Math.max(aDamage, bDamage) : '',
+                tone: (aDamage || bDamage) ? 'hit' : 'miss'
+            });
+        }
+    } catch (e) {}
     a.meleeResolvedTurn=turn;b.meleeResolvedTurn=turn;
     tacticalChangeMorale(a,-1);tacticalChangeMorale(b,-1);
     if (!a.isDestroyed && (b.isDestroyed || aDamage>0)) tacticalChangeMorale(a,b.isDestroyed?3:1);

@@ -32,7 +32,7 @@ const root = path.resolve(__dirname, '..');
     await page.evaluate(() => { setCampaignTutorialEnabled(false); });
     assert.equal(await page.locator('#btnLibraryMenu').isVisible(), true, 'кнопка «📚 Библиотека» видна');
     // Правка №6: версия в главном меню обновлена.
-    assert((await page.locator('#mainMenu h1').textContent()).includes('v13.281'), 'версия в главном меню v13.281');
+    assert((await page.locator('#mainMenu h1').textContent()).includes('v13.282'), 'версия в главном меню v13.282');
 
     // 2. Открытие: модалка, две фракции, три вкладки, оружие BeVe отрендерено.
     await page.locator('#btnLibraryMenu').click();

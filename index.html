@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.281 — операция</title>
+  <title>Боевой модуль v13.282 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -27,7 +27,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.281</h1>
+    <h1>⚔️ Боевой модуль v13.282</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -47,7 +47,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#c77f35;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.281</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.282</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -121,7 +121,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.281 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.282 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -800,7 +800,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.281';
+var APP_VERSION = 'v13.282';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -18174,28 +18174,14 @@ function tacticalSquadIsSuppressed(squad) {
   if (!squad || (typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(squad))) return false;
   return !!(squad.suppressed || tacticalMoraleIsSuppressed(squad));
 }
-// ⚡ v13.257 (тактика п.8): ДУХ ПАДАЕТ ПОНЯТНЫМИ ОЧКАМИ, А НЕ ШКАЛОЙ ОТРЯДА.
-//    Раньше потеря одного бойца снимала 100/число_бойцов очков: у отделения
-//    из 5 человек — 20 очков за бойца, и один залп срывал весь взвод в бегство.
-//    Теперь: −4 за погибшего, −7 за командира.
-// ⚡ v13.258 (тактика п.5): ПОТОЛОК ПОТЕРЬ ЗА ФАЗУ ПОДНЯТ С 20 ДО 60.
-//    При потолке 20 отделение, потерявшее всех бойцов, оставалось с духом
-//    80/100 — отряд выглядел нетронутым. Теперь одна фаза реально отражает
-//    понесённые потери, а у отделения, потерявшего ≤¼ состава, дух дополнительно
-//    поджимается до потолка 40 (см. tacticalApplyFighterMoraleLoss).
-// ⚡ v13.271: дух падал слишком медленно — потери бьют сильнее (и потолок на фазу выше).
-// ⚡ v13.276 (ACTIVE11 п.5): потери ещё немного ужесточены: 6→8 за бойца, 10→12 за
-//    командира, потолок 36→48 за фазу; бегство СВОЕГО соседнего отряда уже штрафует
-//    соседей (tacticalRetreatUnit → tacticalRecordNearbyMoraleLoss при reason='morale',
-//    −TACTICAL_MORALE_NEARBY_LOSS в радиусе 2 гексов); гибель соседа — −7 (было −5).
-const TACTICAL_MORALE_CASUALTY_LOSS = 8;
-const TACTICAL_MORALE_COMMANDER_LOSS = 12;
-const TACTICAL_MORALE_CASUALTY_CAP = 48;
-// Отряд, сохранивший не больше четверти штатного состава, держится на духе
-// не выше 40/100 — иначе «остался один боец, а дух как у полного взвода».
-const TACTICAL_MORALE_DEPLETED_CAP = 40;
-const TACTICAL_MORALE_DEPLETED_RATIO = 0.25;
-// Гибель соседнего отряда (в 2 гексах) — фиксированные −7 (⚡ v13.276: было −5).
+// ⚡ Тактические потери и мораль: каждая новая смерть снимает долю полного
+//    запаса духа по текущему числу живых бойцов. Смерть уже обработанного
+//    бойца учитывается в livingBefore: при пяти живых первого потерянного
+//    бойца стоимость 100/5=20, а следующего — 100/4=25. Командир сохраняет
+//    прежний особый вес (1,5×), но также в пропорциональных очках.
+//    Никакого потолка потерь за фазу и отдельного потолка для разреженного
+//    состава больше нет: все понесённые потери применяются полностью.
+// Гибель соседнего отряда (в 2 гексах) — фиксированные −7.
 // Тот же штраф срабатывает и при бегстве соседа по духу (reason='morale').
 const TACTICAL_MORALE_NEARBY_LOSS = 7;
 // Потеря штаба взвода — −10 всем живым отделениям.
@@ -18223,17 +18209,11 @@ function tacticalChangeMoralePoints(squad, points) {
 }
 function tacticalApplyCasualtyMoraleLoss(squad, points) {
   if (!squad || !(Number(points) > 0)) return 0;
-  const key = tacticalMoralePhaseKey();
-  if (String(squad.tacticalMoraleCasualtyPhase || '') !== key) {
-    squad.tacticalMoraleCasualtyPhase = key;
-    squad.tacticalMoraleCasualtySpent = 0;
-  }
-  const spent = Math.max(0, Number(squad.tacticalMoraleCasualtySpent) || 0);
-  const allowed = Math.max(0, Math.min(Number(points), TACTICAL_MORALE_CASUALTY_CAP - spent));
-  if (allowed <= 0) return 0;
-  squad.tacticalMoraleCasualtySpent = spent + allowed;
-  tacticalChangeMoralePoints(squad, -allowed);
-  return allowed;
+  const before = tacticalMoraleCurrent(squad);
+  tacticalChangeMoralePoints(squad, -Number(points));
+  // Возвращаем фактическое списание, а не запрашиваемое значение: при духе
+  // близком к нулю потери не могут уйти ниже нулевой границы шкалы.
+  return Math.max(0, before - tacticalMoraleCurrent(squad));
 }
 function tacticalChangeMorale(squad, delta) {
   if (!squad) return 0;
@@ -18409,31 +18389,34 @@ function tacticalRecordNearbyMoraleLoss(source, side) {
   return true;
 }
 function tacticalApplyFighterMoraleLoss(squad, fighter, side) {
-  if (!squad || !fighter || Number(fighter.hp) > 0) return false;
+  if (!squad || !fighter || fighter.hp === undefined || Number(fighter.hp) > 0) return false;
   const battleKey = tacticalMoraleBattleKey();
   if (String(fighter.tacticalMoraleLossBattleId || '') === battleKey) return false;
   fighter.tacticalMoraleLossBattleId = battleKey;
   if (side !== 'player' && side !== 'enemy') {
     side = appData && (appData.squads || []).includes(squad) ? 'player' : 'enemy';
   }
-  // ⚡ v13.257 (тактика п.8): фиксированные очки с потолком на фазу.
-  const lossPoints = fighter.isCommander ? TACTICAL_MORALE_COMMANDER_LOSS : TACTICAL_MORALE_CASUALTY_LOSS;
+  // fighter.hp уже равно нулю на момент вызова. Считаем живых после
+  // потери и прибавляем этого бойца: знаменатель — текущее число живых
+  // непосредственно перед ней, независимо от объекта в массиве.
+  const fighters = Array.isArray(squad.fighters) ? squad.fighters : [];
+  const isLiving = f => f && (f.hp === undefined || Number(f.hp) > 0);
+  const livingAfter = fighters.filter(isLiving).length;
+  // При массовой гибели hp уже обнулён у нескольких бойцов перед вызовом
+  // обработчика. Пока их смерть не обработана, каждый такой боец ещё входит
+  // в состав перед текущей потерей: иначе все погибшие в одном залпе получили
+  // одинаковую долю вместо 100/N, 100/(N-1), 100/(N-2)...
+  const pendingDeaths = fighters.filter(f => f && f !== fighter && Number(f.hp) <= 0 &&
+    String(f.tacticalMoraleLossBattleId || '') !== battleKey).length;
+  const livingBefore = Math.max(1, livingAfter + 1 + pendingDeaths);
+  const baseLoss = 100 / livingBefore;
+  const lossPoints = Math.max(1, Math.round(baseLoss * (fighter.isCommander ? 1.5 : 1)));
   try { tacticalApplyCasualtyMoraleLoss(squad, lossPoints); }
-  catch (e) { tacticalChangeMorale(squad, fighter.isCommander ? -2 : -1); }
-  // ⚡ v13.258 (тактика п.5): отделение, потерявшее не больше четверти штатного
-  //    состава, не может держать дух выше 40/100 — иначе «остался один боец,
-  //    а дух 80/100». Потолок применяется после очередной потери.
-  try {
-    const roster = Math.max(1, Number(squad.tacticalOriginalRosterSize) || (squad.fighters || []).length || 1);
-    const livingNow = (squad.fighters || []).filter(f => f && Number(f.hp) > 0).length;
-    if (livingNow > 0 && livingNow <= roster * TACTICAL_MORALE_DEPLETED_RATIO) {
-      const curNow = tacticalMoraleCurrent(squad);
-      if (curNow > TACTICAL_MORALE_DEPLETED_CAP) {
-        tacticalChangeMoralePoints(squad, TACTICAL_MORALE_DEPLETED_CAP - curNow);
-      }
-    }
-  } catch (e) {}
-  const alive = (squad.fighters || []).some(f => f && Number(f.hp) > 0);
+  catch (e) {
+    if (typeof tacticalChangeMoralePoints === 'function') tacticalChangeMoralePoints(squad, -lossPoints);
+    else squad.currentMorale = Math.max(0, tacticalMoraleCurrent(squad) - lossPoints);
+  }
+  const alive = fighters.some(isLiving);
   if (alive) {
     if (typeof tacticalMaybeAutoRetreat === 'function') {
       const squads = side === 'enemy' ? (appData.map && appData.map.enemySquads || []) : (appData.squads || []);
@@ -18655,7 +18638,7 @@ function processTacticalRouts(side) {
   const map = appData.map;
   if (!map || !map.grid) return;
   tacticalCheckRoutExitZones();
-  // Потеря штаба даёт живым отделениям взвода разовый штраф −2 к морали.
+  // Потеря штаба даёт живым отделениям взвода разовый штраф −10 к морали.
   // Проверяем обе стороны, чтобы потеря штаба от огня врага применялась сразу.
   tacticalApplyHeadquartersLossMoralePenalties();
   // ⚡ v13.257 (тактика п.10): бегущий отряд у своего штаба останавливается и восстанавливает дух.
@@ -19721,17 +19704,19 @@ function tacticalSquadsInSameHex(squad) {
   if (!pos) return [];
   const players = appData.squads || [];
   const enemies = (appData.map && appData.map.enemySquads) || [];
-  const opponents = pos.isEnemy ? players : enemies;
-  const ownSide = pos.isEnemy ? enemies : players;
+  // tacticalSquadHexPosition возвращает только координаты, без isEnemy.
+  // Определяем сторону по живому списку отрядов, иначе contacts для enemy
+  // смотрели бы в enemySquads вместо player и автоматическая рукопашная не шла.
+  const squadIsEnemy = enemies.includes(squad) && !players.includes(squad);
+  const opponents = squadIsEnemy ? players : enemies;
   if (squad.armor) return []; // техника в рукопашной не участвует
   const out = [];
   opponents.forEach((other, idx) => {
     if (!other || other === squad || other.armor) return;
     if (!tacticalSquadIsAlive(other)) return;
     if (tacticalSquadsDistance(squad, other) !== 0) return;
-    out.push({ squad: other, idx, isEnemy: !pos.isEnemy });
+    out.push({ squad: other, idx, isEnemy: !squadIsEnemy });
   });
-  void ownSide;
   return out;
 }
 // ⚡ v13.065: АВТОМАТИЧЕСКОЕ НАЧАЛО РУКОПАШНОЙ при входе в гекс противника.
@@ -19748,6 +19733,10 @@ function tacticalAutoEngageMelee(squad) {
   }
   const contacts = tacticalSquadsInSameHex(squad);
   if (!contacts.length) return null;
+  // Низкий дух запрещает именно начало рукопашной, включая автоматическое
+  // engagement после движения. Уже существующая связь выше сохраняется:
+  // отряд не обязан разрывать её сам; высокий дух противника может атаковать.
+  if (typeof tacticalMoraleIsSuppressed === 'function' && tacticalMoraleIsSuppressed(squad)) return null;
   // ⚡ v13.100 (п.9): отряд, вошедший в гекс ДОТа с ЦЕЛОЙ дверью, в рукопашную
   //    с ним не вступает — ДОТ остаётся в боевом расчёте и стреляет дальше.
   const doorIntact = (c => !!(c && c.squad) && /дот|дзот|бункер/i.test(String(c.squad.name || '')) && !c.squad.dotDoorDestroyed);
@@ -24960,6 +24949,13 @@ function tacticalMoveAlongPath(squadIndex, path, targetKey) {
   const squad = (appData && appData.squads || [])[squadIndex];
   if (typeof releaseStaleTacticalMovementLock === 'function') releaseStaleTacticalMovementLock();
   if (!map || !map.grid || !squad || !Array.isArray(path) || !path.length || __tacticalMovement) return false;
+  // Это нижний уровень движения: кроме клика по карте его вызывают
+  // автономные анархисты и рывок. Гейт tacticalActionAllowed один не
+  // покрывает их, поэтому подавление огнём и низкий дух блокируют и их.
+  if (typeof tacticalSquadIsSuppressed === 'function' && tacticalSquadIsSuppressed(squad)) {
+    try { log('⛔ Отряд подавлен: движение запрещено.'); } catch (e) {}
+    return false;
+  }
   const route = path.map(String);
   const freeStepKey = path.freeStepKey ? String(path.freeStepKey) : null;
   // ⚡ v13.148 (п.2): бесплатный шаг бывает не только «собачьей упряжкой», но и
@@ -26037,7 +26033,13 @@ function recordTacticalShotLine(shooter, target, shooterIndex, targetIndex, shoo
   if (duplicate) duplicate.count = (Number(duplicate.count) || 1) + 1;
   else lines.push({ from: from.key, to: to.key, side: shooterSide, shooter: String(shooter.name || 'Отряд'), target: String(target.name || 'Цель'), count: 1, turn: (typeof currentTurn !== 'undefined' ? Number(currentTurn) : 1) || 1 });
   if (lines.length > 40) lines.splice(0, lines.length - 40);
-  return duplicate || lines[lines.length - 1];
+  const recorded = duplicate || lines[lines.length - 1];
+  // Сетевой снимок получает отдельное событие выстрела, а не агрегированный
+  // локальный count: повторный снапшот тогда не увеличит счётчик дважды.
+  try {
+    if (typeof onlineRecordTacticalShotLine === 'function') onlineRecordTacticalShotLine(recorded);
+  } catch (e) {}
+  return recorded;
 }
 function drawTacticalShotLines(ctx, size) {
   const lines = appData && appData.map && appData.map.tacticalShotLines;
@@ -26093,7 +26095,7 @@ function spawnTacticalCombatFx(fromKey, toKey, opts) {
     const toKeyResolved = resolveFxKey(toKey);
     if (!fromKeyResolved || !toKeyResolved) return;
     if (!Array.isArray(map.tacticalCombatFx)) map.tacticalCombatFx = [];
-    map.tacticalCombatFx.push({
+    const fxEvent = {
       born: Number.isFinite(opts.born) ? opts.born : Date.now(), // ⚡ v13.272: тесты могут задавать возраст эффекта
       from: String(fromKeyResolved),
       to: String(toKeyResolved),
@@ -26102,7 +26104,12 @@ function spawnTacticalCombatFx(fromKey, toKey, opts) {
       label: String(opts.label || ''),
       tone: opts.tone === 'miss' ? 'miss' : (opts.tone === 'crit' ? 'crit' : (opts.tone === 'heal' ? 'heal' : 'hit')),
       phosphorus: !!opts.phosphorus
-    });
+    };
+    map.tacticalCombatFx.push(fxEvent);
+    // Локальный FX также является событием онлайн-боя. Чужие события
+    // применяются onlineApplyTacticalVisualEvents напрямую и не проходят
+    // через этот recorder, поэтому эхо в очередь не попадает.
+    if (typeof onlineRecordTacticalFx === 'function') onlineRecordTacticalFx(fxEvent);
     if (map.tacticalCombatFx.length > 24) map.tacticalCombatFx.splice(0, map.tacticalCombatFx.length - 24);
     tacticalCombatFxAnimate();
   } catch (e) {}
@@ -26821,11 +26828,17 @@ function tacticalFlareRecheckDetection(flareSide) {
 }
 
 function resolveTacticalMeleesForTurn(side) {
-  (appData.squads || []).forEach(player => {
-    if (!player || player.armor || player.isDestroyed || player.isRetreated || player.isSurrendered) return;
-    const contacts=tacticalSquadsInSameHex(player) || [];
-    contacts.forEach(contact=>{
-      if (contact && contact.isEnemy && contact.squad) tacticalResolveMeleePair(player,contact.squad);
+  // Инициатор — сторона, чья фаза завершилась. Контакты возвращает
+  // tacticalSquadsInSameHex уже только для противоположной стороны, поэтому
+  // не фильтруем их повторно по относительному флагу isEnemy.
+  const initiators = side === 'enemy'
+    ? ((appData.map && appData.map.enemySquads) || [])
+    : (appData.squads || []);
+  initiators.forEach(initiator => {
+    if (!initiator || initiator.armor || initiator.isDestroyed || initiator.isRetreated || initiator.isSurrendered) return;
+    const contacts = tacticalSquadsInSameHex(initiator) || [];
+    contacts.forEach(contact => {
+      if (contact && contact.squad) tacticalResolveMeleePair(initiator, contact.squad);
     });
   });
 }
@@ -30062,8 +30075,9 @@ function addCardMedicToSquad(squad, cardName) {
     return true;
 }
 // Один раненый боец за фазу игрока (убитых не оживляет).
-function tacticalMedicHealPhase() {
-    const squads = (appData && appData.squads) || [];
+function tacticalMedicHealPhase(squadList, options) {
+    const squads = Array.isArray(squadList) ? squadList : ((appData && appData.squads) || []);
+    const spawnFx = !options || options.spawnFx !== false;
     let healed = 0;
     squads.forEach(squad => {
         if (!squad || squad.isDestroyed || squad.isSurrendered || squad.isRetreated) return;
@@ -30087,7 +30101,7 @@ function tacticalMedicHealPhase() {
         medic.healedThisTurn = true;
         healed++;
         // ⚡ v13.276 (ACTIVE11 п.4): анимация лечения санитаром и подпись «+N» на гексе
-        if (pick.fighter.hp > beforeHp && typeof tacticalSpawnHealFx === 'function') tacticalSpawnHealFx(pick.squad, pick.fighter.hp - beforeHp);
+        if (spawnFx && pick.fighter.hp > beforeHp && typeof tacticalSpawnHealFx === 'function') tacticalSpawnHealFx(pick.squad, pick.fighter.hp - beforeHp);
         try {
             log(`🚑 Санитар «${squad.name}» перевязал ${pick.fighter.name} («${pick.squad.name}»): ${pick.fighter.hp}/${maxHp} HP.`);
         } catch (e) {}

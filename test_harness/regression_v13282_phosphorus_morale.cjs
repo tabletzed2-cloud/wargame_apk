@@ -3,7 +3,7 @@
 // Здесь реальные функции событий, отложенного урона и морали; сеть не нужна.
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const {HTML, sliceFunction, sliceConst} = require('./extract');
+const {HTML, sliceFunction} = require('./extract');
 const fs = require('node:fs');
 const path = require('node:path');
 const ROOT = path.resolve(__dirname, '..');
@@ -48,13 +48,6 @@ for (const name of [
   'handleFighterDeath',
   'applyPhosphorusBurnDamage'
 ]) vm.runInContext(sliceFunction(HTML, name), ctx);
-for (const name of [
-  'TACTICAL_MORALE_CASUALTY_LOSS',
-  'TACTICAL_MORALE_COMMANDER_LOSS',
-  'TACTICAL_MORALE_CASUALTY_CAP',
-  'TACTICAL_MORALE_DEPLETED_CAP',
-  'TACTICAL_MORALE_DEPLETED_RATIO'
-]) vm.runInContext(sliceConst(HTML, name), ctx);
 vm.runInContext(sliceFunction(fs.readFileSync(path.join(ROOT, 'js/online_battles.js'), 'utf8'), 'onlineApplyPhosphorusBurnEvents'), ctx);
 
 const squad = {
@@ -95,14 +88,14 @@ vm.runInContext('applyPhosphorusBurnDamage()', ctx);
 assert.equal(squad.fighters[0].hp, 0);
 assert.equal(squad.fighters[0].phosphorusBurn, undefined);
 assert.equal(squad.pendingCombatLosses, 1);
-assert.equal(squad.currentMorale, 92, 'один погибший боец: ровно −8, без повторного события');
+assert.equal(squad.currentMorale, 80, 'один погибший из пяти: пропорционально −20, без повторного события');
 
 // Повторное применение фазы/события и повторный handleFighterDeath не меняют результат.
 assert.equal(vm.runInContext('onlineApplyPhosphorusBurnEvents(battle, [event], mySquads, 2)', ctx), false);
 vm.runInContext('applyPhosphorusBurnDamage(); handleFighterDeath(appData.squads[0]);', ctx);
 assert.equal(squad.fighters[0].hp, 0);
 assert.equal(squad.pendingCombatLosses, 1);
-assert.equal(squad.currentMorale, 92);
+assert.equal(squad.currentMorale, 80);
 
 // Порядок сети может быть обратным: фаза уже перешла, а событие пришло
 // позже. dueTurn берётся из event.turn, поэтому урон не откладывается на ход.

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.281
+// ⚡ BUILD-МАРКЕР: v13.282
 // Separate online battle: lobby transactions + the existing tactical merge/damage engine.
 // Client role checks are UX/concurrency guarantees, not a replacement for server authentication.
 function onlineStandaloneRoom(room) {
@@ -557,7 +557,7 @@ function onlineStandaloneCreateBattle() {
     const cbStart=Number(setup&&setup.startTime);
     const cbMin=Number.isFinite(cbStart)&&cbStart>=0&&cbStart<1440?Math.round(cbStart):840;
     appData.currentTime=cbMin;
-    if(appData.campaign){appData.campaign.currentTime=cbMin;appData.campaign.opTurnStartTime=cbMin;}
+    if(appData.campaign){appData.campaign.currentTime=cbMin;appData.campaign.opTurnStartTime=cbMin;appData.campaign.tacticalClockMin=0;}
     const own=onlineStandaloneValidateDraft(JSON.parse(room.players[role].battleDraft),room.players[role].faction);
     const enemy=onlineStandaloneValidateDraft(JSON.parse(room.players[other].battleDraft),room.players[other].faction);
     const units=(draft,side)=>draft.units.map(u=>({...deepCloneGameData(u),col:0,row:0,inBattle:true,squads:u.squads.map(s=>({...deepCloneGameData(s),opSide:side}))}));

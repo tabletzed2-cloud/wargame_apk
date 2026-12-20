@@ -10,8 +10,8 @@
 //   3) полётные FX в реальных путях атак (ампула, бутылка бутылкомета,
 //      бросок бутылок КС);
 //   4) ИПП/лечение санитаром: зелёная анимация и подпись «+N»;
-//   5) дух: потери ужесточены (8/12/48, сосед −7), бегство своего
-//      соседа штрафует соседей.
+//   5) дух: потери пропорциональны текущему составу, потолков нет,
+//      бегство своего соседа штрафует соседей.
 // ══════════════════════════════════════════════════════════════════════
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
@@ -116,10 +116,9 @@ async function evalOk(page, name, fn, arg) {
   });
 
   // ── п.5: дух ──
-  ok('п.5: константы духа 8/12/48 и сосед −7', () => {
-    assert.match(HTML, /const TACTICAL_MORALE_CASUALTY_LOSS = 8;/);
-    assert.match(HTML, /const TACTICAL_MORALE_COMMANDER_LOSS = 12;/);
-    assert.match(HTML, /const TACTICAL_MORALE_CASUALTY_CAP = 48;/);
+  ok('п.5: пропорциональные потери без старых потолков и сосед −7', () => {
+    assert.match(HTML, /const baseLoss = 100 \/ livingBefore;/);
+    assert.doesNotMatch(HTML, /TACTICAL_MORALE_CASUALTY_CAP|TACTICAL_MORALE_DEPLETED_CAP/);
     assert.match(HTML, /const TACTICAL_MORALE_NEARBY_LOSS = 7;/);
   });
   ok('п.5: бегство СВОЕГО соседа по духу штрафует соседей', () => {
@@ -128,15 +127,15 @@ async function evalOk(page, name, fn, arg) {
   });
 
   // ── версия: исходные пины ──
-  ok('версия: APP_VERSION/titles/CACHE/BUILD v13.281', () => {
-    assert.match(HTML, /var APP_VERSION = 'v13\.281';/);
-    assert.match(HTML, /<title>Боевой модуль v13\.281/);
+  ok('версия: APP_VERSION/titles/CACHE/BUILD v13.282', () => {
+    assert.match(HTML, /var APP_VERSION = 'v13\.282';/);
+    assert.match(HTML, /<title>Боевой модуль v13\.282/);
     assert.doesNotMatch(HTML, /wargame-v13\.275/);
     const sw = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
-    assert.match(sw, /CACHE_NAME = 'wargame-v13\.281'/);
+    assert.match(sw, /CACHE_NAME = 'wargame-v13\.282'/);
     for (const f of ['tactical_ai.js', 'tactical_run.js', 'map_actions.js', 'placement.js', 'cards.js']) {
       const first = fs.readFileSync(path.join(root, 'js', f), 'utf8').split('\n')[0];
-      assert.match(first, /BUILD-МАРКЕР: v13\.281/, `${f}: ${first}`);
+      assert.match(first, /BUILD-МАРКЕР: v13\.282/, `${f}: ${first}`);
     }
   });
 
@@ -447,12 +446,12 @@ async function evalOk(page, name, fn, arg) {
       const page = await browser.newPage({ serviceWorkers: 'block' });
       await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'load' });
       await page.waitForFunction(() => document.querySelector('#mainMenu h1'), null, { timeout: 15000 });
-      await evalOk(page, 'версия в главном меню v13.281', () => {
+      await evalOk(page, 'версия в главном меню v13.282', () => {
         const t = document.querySelector('#mainMenu h1').textContent;
-        if (!t.includes('v13.281')) throw new Error('h1: ' + t);
+        if (!t.includes('v13.282')) throw new Error('h1: ' + t);
         const badge = document.getElementById('appVersionBadge');
-        if (!badge || !badge.textContent.includes('v13.281')) throw new Error('бейдж не v13.281');
-        if (!document.title.includes('v13.281')) throw new Error(document.title);
+        if (!badge || !badge.textContent.includes('v13.282')) throw new Error('бейдж не v13.282');
+        if (!document.title.includes('v13.282')) throw new Error(document.title);
       });
     }
   } finally {
