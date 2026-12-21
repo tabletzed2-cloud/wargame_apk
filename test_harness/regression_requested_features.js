@@ -399,6 +399,7 @@ test('дым скрывает отряд, блокирует обнаружен�
     appData.squads = [observer];
     appData.map = { grid: smokeGrid, enemySquads: [smokedEnemy], smokeClouds: [] };
     var cloud = tacticalCreateSmokeCloud('2,2', 'player');
+    var windCloud = tacticalCreateSmokeCloud('2,2', 'player', false, 3);
     var lineBlocked = tacticalSmokeBlocksSight('0,2', '4,2', appData.map);
     var enemyHidden = smokedEnemy.detected === false;
     autoDetectOneSquad(smokedEnemy, 'враг');
@@ -409,7 +410,9 @@ test('дым скрывает отряд, блокирует обнаружен�
     var smokeGone = !tacticalHexIsSmoky('2,2', appData.map, 3);
   `);
   equal(s.evalCtx('cloud.center'), '2,2', 'облако привязано к целевому гексу');
-  assert(s.evalCtx('cloud.hexes.length') > 1, 'дым покрывает несколько соседних гексов');
+  assert(s.evalCtx('cloud.hexes.length') > 1, 'старые вызовы создания облака сохраняют прежний формат');
+  equal(s.evalCtx('windCloud.hexes.length'), 4, 'дымовая граната покрывает ровно четыре гекса');
+  assert(s.evalCtx("windCloud.hexes.includes('2,2')"), 'ромб включает гекс отряда');
   equal(s.evalCtx('lineBlocked'), true, 'дым на линии блокирует обзор');
   equal(s.evalCtx('enemyHidden'), true, 'отряд за дымом скрывается сразу');
   equal(s.evalCtx('hiddenAfterDetection'), true, 'автообнаружение не раскрывает отряд в дыму');

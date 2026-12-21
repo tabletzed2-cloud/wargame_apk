@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.283
+// ⚡ BUILD-МАРКЕР: v13.284
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -1894,8 +1894,8 @@
     if (!spendTacticalSideAP(squad, 1, 'utility', context)) return false;
     squad.smokeGrenades -= 3;
     const wind = rollD12();
-    const center = tacticalSmokeWindDestination(pos.key, wind, map);
-    const cloud = tacticalCreateSmokeCloud(center, 'enemy');
+    const center = pos.key;
+    const cloud = tacticalCreateSmokeCloud(center, 'enemy', false, wind);
     if (!cloud) {
       squad.smokeGrenades += 3;
       squad.tacticalAP = (Number(squad.tacticalAP) || 0) + 1;
@@ -1922,8 +1922,8 @@
     if (!spendTacticalSideAP(squad, 1, 'utility', context)) return false;
     squad.smokeGrenades -= 3;
     const wind = rollD12();
-    const center = tacticalSmokeWindDestination(pos.key, wind, map);
-    const cloud = tacticalCreateSmokeCloud(center, 'enemy');
+    const center = pos.key;
+    const cloud = tacticalCreateSmokeCloud(center, 'enemy', false, wind);
     if (!cloud) {
       squad.smokeGrenades += 3;
       squad.tacticalAP = (Number(squad.tacticalAP) || 0) + 1;

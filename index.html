@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.283 — операция</title>
+  <title>Боевой модуль v13.284 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
 <link rel="stylesheet" href="css/player_ui.css">
+<link rel="stylesheet" href="css/main_menu.css">
   <!-- ⚡ v13.031: Firebase (онлайн-матчи). Конфиг — в блоке ONLINE_CONFIG ниже. -->
 <!-- Local SDK: online lobby also opens in installed/offline builds without a CDN. -->
 <script src="js/firebase-offline.js"></script>
@@ -27,7 +28,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.283</h1>
+    <h1>⚔️ Боевой модуль v13.284</h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -47,7 +48,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#c77f35;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.283</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.284</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -121,7 +122,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.283 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.284 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -800,7 +801,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.283';
+var APP_VERSION = 'v13.284';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -18310,11 +18311,15 @@ function tacticalMarkTacticalSquadDestroyedHex(squad, side) {
   if (!Array.isArray(cell.tacticalLossMarks)) cell.tacticalLossMarks = [];
   const turn = Number.isFinite(Number(currentTurn)) ? Number(currentTurn) : 1;
   const name = String(squad.name || 'отряд');
-  const already = cell.tacticalLossMarks.some(mark => mark && mark.side === side && mark.name === name && mark.turn === turn);
+  const already = cell.tacticalLossMarks.some(mark => mark && mark.side === side && mark.turn === turn &&
+    (Number.isInteger(mark.squadIndex) ? mark.squadIndex === index : mark.name === name));
   if (!already) {
-    cell.tacticalLossMarks.push({ side, name, turn,
+    cell.tacticalLossMarks.push({ side, name, turn, squadIndex: index,
       commander: !!(squad.fighters || []).some(f => f && f.isCommander && Number(f.hp) <= 0),
       armor: !!(squad.armor || squad.isVehicle),
+      wreckX: squad.armor || squad.isVehicle ? (Math.random() * 0.36 - 0.18) : null,
+      wreckY: squad.armor || squad.isVehicle ? (Math.random() * 0.32 - 0.16) : null,
+      wreckRotation: squad.armor || squad.isVehicle ? (Math.random() * Math.PI * 2) : null,
       time: Date.now() });
     if (cell.tacticalLossMarks.length > 6) cell.tacticalLossMarks = cell.tacticalLossMarks.slice(-6);
   }
@@ -18327,6 +18332,27 @@ function drawTacticalLossMark(ctx, x, y, size, cell) {
   if (!marks.length) return;
   const playerLosses = marks.filter(mark => mark.side === 'player').length;
   const enemyLosses = marks.filter(mark => mark.side === 'enemy').length;
+  // Остовы машин — отдельная подложка: рисуется в базовом проходе карты,
+  // прежде чем drawHexUnits положит поверх иконки живых подразделений.
+  const wreckMarks = marks.filter(mark => mark && mark.armor);
+  if (wreckMarks.length && typeof getTacticalIconImage === 'function') {
+    const wreckImage = getTacticalIconImage('images/подбитый танк аирф.png');
+    if (wreckImage && wreckImage.complete && wreckImage.naturalWidth > 0) {
+      ctx.save();
+      wreckMarks.slice(-3).forEach((mark, index) => {
+        const wreckSize = size * (wreckMarks.length > 1 ? 0.42 : 0.50);
+        const wx = x + size * (Number.isFinite(Number(mark.wreckX)) ? Number(mark.wreckX) : ((index % 2) ? 0.12 : -0.12));
+        const wy = y + size * (Number.isFinite(Number(mark.wreckY)) ? Number(mark.wreckY) : (index ? 0.12 : -0.10));
+        ctx.save();
+        ctx.translate(wx, wy);
+        ctx.rotate(Number.isFinite(Number(mark.wreckRotation)) ? Number(mark.wreckRotation) : 0);
+        ctx.globalAlpha = 0.82;
+        ctx.drawImage(wreckImage, -wreckSize / 2, -wreckSize / 2, wreckSize, wreckSize);
+        ctx.restore();
+      });
+      ctx.restore();
+    }
+  }
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -21542,6 +21568,7 @@ function tacticalSquadIsPlayerSide(squad) {
 function tacticalSelectedTargetHexKey(forSquad) {
     const map = (typeof appData !== 'undefined' && appData) ? appData.map : null;
     if (!map || !map.grid) return null;
+    if (map.tacticalAreaTargetHex) return String(map.tacticalAreaTargetHex);
     const idx = map.attackTargetEnemyIdx;
     if (idx === null || idx === undefined || idx < 0) return null;
     const targetIsEnemy = tacticalSquadIsPlayerSide(forSquad);
@@ -21559,17 +21586,28 @@ function tacticalSelectedTargetSquad(forSquad) {
 function tacticalCanFireAreaHex(squad) {
   if (!squad) return false;
   const name = String(squad.name || '');
-  if (/миномет|миномёт|артиллер|САУ/i.test(name)) return true;
+  if (/миномет|миномёт|артиллер|САУ|танк|бронемашин|БТР/i.test(name) || !!squad.armor) return true;
   const crewWeapons = (typeof getFactionCrewWeapons === 'function') ? getFactionCrewWeapons(squad.faction) : [];
   return (squad.crewInstances || []).some(ci => {
     if (!ci || ci.active === false || ci.deployed === false || ci.status === 'destroyed' || ci.status === 'blinded') return false;
     const weapon = crewWeapons.find(w => w && w.name === ci.weaponName);
-    return !!weapon && weapon.type === 'mortar';
+    return !!weapon && ['mortar', 'at_gun', 'tank_gun'].includes(weapon.type);
   });
 }
 function tacticalAreaOccupantsAtTarget(shooter, targetIdx) {
   const map = appData && appData.map;
-  if (!map || !map.grid || !Number.isInteger(targetIdx)) return [];
+  if (!map || !map.grid) return [];
+  const explicitHex = map.tacticalAreaTargetHex ? String(map.tacticalAreaTargetHex) : null;
+  if (explicitHex) {
+    const targetSideIsEnemy = tacticalSquadIsPlayerSide(shooter);
+    const targetList = targetSideIsEnemy ? (map.enemySquads || []) : (appData.squads || []);
+    return targetList.filter((squad, index) => {
+      if (!squad || squad.isDestroyed || squad.isRetreated || squad.isSurrendered) return false;
+      const pos = typeof getBattleSquadHex === 'function' ? getBattleSquadHex(map.grid, index, targetSideIsEnemy) : null;
+      return !!(pos && String(pos.key) === explicitHex);
+    });
+  }
+  if (!Number.isInteger(targetIdx)) return [];
   const targetSideIsEnemy = tacticalSquadIsPlayerSide(shooter);
   const targetList = targetSideIsEnemy ? (map.enemySquads || []) : (appData.squads || []);
   const targetPos = typeof getBattleSquadHex === 'function' ? getBattleSquadHex(map.grid, targetIdx, targetSideIsEnemy) : null;
@@ -21585,7 +21623,7 @@ function toggleTacticalAreaFire() {
   if (!tacticalCanFireAreaHex(currentSquad)) return;
   appData.map.tacticalAreaFireMode = !appData.map.tacticalAreaFireMode;
   const msg = appData.map.tacticalAreaFireMode
-    ? '🎯 Режим обстрела гекса включён: попадания распределятся по подразделениям в выбранном гексе.'
+    ? '🎯 Режим «Огонь по квадрату» включён: выберите любой гекс на карте, даже без обнаруженной цели.'
     : '🎯 Режим обстрела гекса выключен.';
   if (typeof log === 'function') log(msg);
   if (typeof updateUI === 'function') updateUI();
@@ -22075,7 +22113,7 @@ function renderActiveCardButtons() {
   }
   if (typeof tacticalCanFireAreaHex === 'function' && tacticalCanFireAreaHex(currentSquad)) {
     const areaOn = !!(appData.map && appData.map.tacticalAreaFireMode);
-    shootHtml += `<button onclick="toggleTacticalAreaFire()" style="background:${areaOn ? '#9c3527' : '#555'};">${areaOn ? '🎯 Обстрел гекса: ВКЛ' : '🎯 Обстрелить гекс'}</button> `;
+    shootHtml += `<button onclick="toggleTacticalAreaFire()" style="background:${areaOn ? '#9c3527' : '#555'};">${areaOn ? '🎯 Огонь по квадрату: ВКЛ' : '🎯 Огонь по квадрату'}</button> `;
   }
   const showAntiTankButton = !currentSquad.armor && squadHasAntiTankCrew;
   if (showAntiTankButton) {
@@ -23950,12 +23988,12 @@ function deploySmokeScreen() {
   }
   currentSquad.smokeGrenades -= 3;
   const wind = rollD12();
-  const center = tacticalSmokeWindDestination(position.key, wind, map);
+  const center = position.key;
   const directionText = wind === 12
-    ? 'Штиль — завеса остаётся на месте.'
-    : `Ветер в направлении ${wind === 1 ? 12 : wind - 1} часов — ${center === position.key ? 'снос остановил край карты' : `облако смещено в гекс ${center}`}.`;
+    ? 'Штиль — ромб ориентирован на восток.'
+    : `Ветер в направлении ${wind === 1 ? 12 : wind - 1} часов — облако вытянуто по ветру.`;
   const cloud = typeof tacticalCreateSmokeCloud === 'function'
-    ? tacticalCreateSmokeCloud(center, (typeof getTacticalActiveSide === 'function' && getTacticalActiveSide()) || 'player')
+    ? tacticalCreateSmokeCloud(center, (typeof getTacticalActiveSide === 'function' && getTacticalActiveSide()) || 'player', false, wind)
     : null;
   if (!cloud) {
     currentSquad.smokeGrenades += 3;
@@ -23987,6 +24025,29 @@ function tacticalEnemySquadsOnTacticalHex(hexKey) {
     }
   });
   return out;
+}
+function tacticalSuppressHexForSide(hexKey, shooterSide, hits, shots) {
+  const map = appData && appData.map;
+  if (!map || !map.grid || !map.grid[String(hexKey)]) return [];
+  const targetList = shooterSide === 'enemy' ? (appData.squads || []) : (map.enemySquads || []);
+  const targetIsEnemy = shooterSide !== 'enemy';
+  const suppressed = [];
+  targetList.forEach((squad, index) => {
+    if (!squad || squad.isDestroyed || squad.isRetreated || squad.isSurrendered || squad.armor || squad.isVehicle ||
+        (typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(squad))) return;
+    const pos = typeof getBattleSquadHex === 'function' ? getBattleSquadHex(map.grid, index, targetIsEnemy) : null;
+    if (!pos || String(pos.key) !== String(hexKey) || !(squad.fighters || []).some(f => f && f.hp > 0)) return;
+    if (typeof markTacticalSuppressed === 'function') markTacticalSuppressed(squad, shooterSide);
+    else { squad.suppressed = true; squad.suppressedBySide = shooterSide; }
+    suppressed.push(squad);
+    log(`💫 Огонь на подавление: «${squad.name}» подавлен в гексе ${hexKey} (выстрелов ${shots}, попаданий ${hits}).`);
+  });
+  if (!suppressed.length) log(`💫 Огонь на подавление по гексу ${hexKey}: противник не обнаружен; зона огня отмечена.`);
+  map.tacticalSuppressionFireFields = Array.isArray(map.tacticalSuppressionFireFields) ? map.tacticalSuppressionFireFields : [];
+  map.tacticalSuppressionFireFields = map.tacticalSuppressionFireFields.filter(f => f && !(String(f.hexKey) === String(hexKey) && f.bySide === shooterSide));
+  map.tacticalSuppressionFireFields.push({ hexKey: String(hexKey), bySide: shooterSide, turn: Number(currentTurn) || 1 });
+  try { saveData(); } catch (e) {}
+  return suppressed;
 }
 function tacticalSuppressCoordinatedHexes(hexKeys, hits, shots) {
   const hexes = (hexKeys || []).map(String).filter(Boolean).slice(0, COORDINATED_SUPPRESSION_HEXES);
@@ -25383,7 +25444,7 @@ function tacticalApplySmokeConcealment(mapLike) {
   });
   return changed;
 }
-function tacticalCreateSmokeCloud(centerKey, sourceSide, singleHex) {
+function tacticalCreateSmokeCloud(centerKey, sourceSide, singleHex, windRoll) {
   const map = appData && appData.map;
   if (!map || !map.grid || !map.grid[centerKey]) return null;
   const center = String(centerKey).split(',').map(Number);
@@ -25391,14 +25452,36 @@ function tacticalCreateSmokeCloud(centerKey, sourceSide, singleHex) {
   if (!Array.isArray(map.smokeClouds)) map.smokeClouds = [];
   const cube = _hexCubeCoords(center[0], center[1]);
   const keys = [String(centerKey)];
-  // ⚡ v13.132 (п.7): singleHex=true — облако только на гексе попадания (1 гекс).
-  if (!singleHex) (TACTICAL_FIRE_SECTOR_OPTIONS || []).forEach(option => {
-    const c = option.cube;
-    const row = cube.z + c.z;
-    const col = cube.x + c.x + (row - (row & 1)) / 2;
-    const key = `${col},${row}`;
-    if (map.grid[key]) keys.push(key);
-  });
+  // Фосфорная/прицельная завеса остаётся ровно в гексе попадания.
+  if (!singleHex && Number.isInteger(Number(windRoll))) {
+    // Дымовая граната: исходный гекс отряда и три соседних в направлении ветра:
+    // подветренный гекс и два его боковых соседа образуют компактный ромб.
+    const roll = Number(windRoll);
+    const clockSectors = ['ne', 'ne', 'e', 'e', 'se', 'se', 'sw', 'sw', 'w', 'w', 'nw'];
+    const windId = roll === 12 ? 'e' : clockSectors[roll - 1];
+    const options = TACTICAL_FIRE_SECTOR_OPTIONS || [];
+    const windIndex = options.findIndex(option => option.id === windId);
+    if (windIndex >= 0) {
+      const offsets = [0, (windIndex + 1) % options.length, (windIndex + options.length - 1) % options.length];
+      offsets.forEach(index => {
+        const c = options[index].cube;
+        const row = cube.z + c.z;
+        const col = cube.x + c.x + (row - (row & 1)) / 2;
+        const key = `${col},${row}`;
+        if (map.grid[key]) keys.push(key);
+      });
+    }
+  } else if (!singleHex) {
+    // Другие источники дыма (например, дымовой снаряд) сохраняют свою прежнюю
+    // семигексовую зону, если не передают ветер.
+    (TACTICAL_FIRE_SECTOR_OPTIONS || []).forEach(option => {
+      const c = option.cube;
+      const row = cube.z + c.z;
+      const col = cube.x + c.x + (row - (row & 1)) / 2;
+      const key = `${col},${row}`;
+      if (map.grid[key]) keys.push(key);
+    });
+  }
   const turn = (typeof currentTurn === 'number' && currentTurn) || Number(appData.currentTurn) || 1;
   const cloud = {
     id: `smoke-${sourceSide || 'player'}-${turn}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -25713,6 +25796,22 @@ function tacticalApplyFireFieldDamage(squad, points) {
   return result;
 }
 function tacticalMaybeTriggerFireField(squad, enteringSide, fromKey, toKey, mapLike, battleRecord) {
+  // Заранее назначенный огонь на подавление срабатывает при входе в гекс.
+  try {
+    const suppressionMap = mapLike || (appData && appData.map);
+    const fields = suppressionMap && suppressionMap.tacticalSuppressionFireFields;
+    if (Array.isArray(fields) && String(fromKey || '') !== String(toKey || '')) {
+      const field = fields.find(f => f && String(f.hexKey) === String(toKey) && f.bySide !== enteringSide && Number(f.turn) === (Number(currentTurn) || 1));
+      const alive = squad && !squad.armor && !squad.isVehicle && !(typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(squad)) &&
+        (squad.fighters || []).some(f => f && f.hp > 0);
+      if (field && alive) {
+        if (typeof markTacticalSuppressed === 'function') markTacticalSuppressed(squad, field.bySide);
+        else { squad.suppressed = true; squad.suppressedBySide = field.bySide; }
+        fields.splice(fields.indexOf(field), 1);
+        try { log(`💫 Заградительный огонь: «${squad.name}» подавлен при входе в гекс ${toKey}.`); } catch (e) {}
+      }
+    }
+  } catch (e) { console.warn('suppression fire field:', e); }
   const map = mapLike || (appData && appData.map) || {};
   if (!squad || !fromKey || !toKey || String(fromKey) === String(toKey) || !map.grid || !map.grid[toKey]) return false;
   const fields = tacticalEnsureFireFields(map);
@@ -28866,7 +28965,11 @@ function attackOrdnance() {
   const crewWeapons = getFactionCrewWeapons(currentSquad.faction);
   const activeMods = getScopedActiveModifiersForSquad(currentSquad);
   const shotMod = activeMods.reduce((s, m) => s + (m.shotMod || 0), 0);
-  const dist = getTacticalTargetDistance(5);
+  const areaTargetHex = appData.map && appData.map.tacticalAreaTargetHex ? String(appData.map.tacticalAreaTargetHex) : null;
+  const areaCoords = areaTargetHex ? areaTargetHex.split(',').map(Number) : null;
+  const dist = areaTargetHex && currentSquad.hexPos && areaCoords && areaCoords.length === 2 && typeof hexGridDistance === 'function'
+    ? Math.max(1, hexGridDistance(Number(currentSquad.hexPos[0]), Number(currentSquad.hexPos[1]), areaCoords[0], areaCoords[1]))
+    : getTacticalTargetDistance(5);
   const dotTargetIdx = appData.map && appData.map.attackTargetEnemyIdx;
   const allTargetHexOccupants = (Number.isInteger(dotTargetIdx) && dotTargetIdx >= 0 && typeof tacticalAreaOccupantsAtTarget === 'function')
     ? tacticalAreaOccupantsAtTarget(currentSquad, dotTargetIdx) : [];
@@ -28898,14 +29001,14 @@ function attackOrdnance() {
   const areaOccupants = areaFireMode ? allTargetHexOccupants.filter(s => !ordnanceSkipsDot(s)) : [];
   const areaMortarOnly = areaFireMode && isMortarShooter;
   const areaEligibleOccupants = areaMortarOnly ? eligibleTargetHexOccupants : areaOccupants;
-  if (areaFireMode && areaEligibleOccupants.length === 0) {
+  if (areaFireMode && areaEligibleOccupants.length === 0 && !areaTargetHex) {
     log(areaOccupants.length
       ? '⛔ Миномёт не может накрывать гекс, где находятся только бронетехника/неподходящие цели.'
       : '⛔ В выбранном гексе нет доступных целей для площадного огня.');
     return;
   }
   const areaDensityBonus = areaFireMode ? Math.min(0.60, Math.max(0, areaEligibleOccupants.length - 1) * 0.15) : 0;
-  if (Number.isInteger(dotTargetIdx) && dotTargetIdx >= 0 && typeof tacticalSmokeBlocksAttack === 'function' &&
+  if (!areaTargetHex && Number.isInteger(dotTargetIdx) && dotTargetIdx >= 0 && typeof tacticalSmokeBlocksAttack === 'function' &&
       tacticalSmokeBlocksAttack(currentSquadIndex, dotTargetIdx)) {
     log('⛔ Дымовая завеса блокирует обнаружение и обстрел цели.');
     return;
@@ -34013,6 +34116,29 @@ function handleHexAction(key, point) {
   // ======== ⚡ v13.054 (R39#4): ждём выбор цели для действия с карты ========
   if (appData.map.pendingMapAttack && typeof mapHexClickDuringAttack === 'function') {
     if (mapHexClickDuringAttack(key)) return;
+  }
+  // Площадной огонь выбирает координату напрямую; обнаруженная цель не обязательна.
+  if (appData.map.tacticalAreaFireMode && currentSquad && hex && typeof attackOrdnance === 'function') {
+    const playerSide = typeof tacticalSquadIsPlayerSide === 'function' ? tacticalSquadIsPlayerSide(currentSquad) : true;
+    const targetList = playerSide ? (appData.map.enemySquads || []) : (appData.squads || []);
+    const targetIndex = targetList.findIndex((sq, i) => {
+      if (!sq || sq.isDestroyed || sq.isRetreated || sq.isSurrendered) return false;
+      const pos = typeof getBattleSquadHex === 'function' ? getBattleSquadHex(appData.map.grid, i, playerSide) : null;
+      return !!(pos && String(pos.key) === String(key));
+    });
+    appData.map.tacticalAreaTargetHex = String(key);
+    appData.map.attackTargetEnemyIdx = targetIndex >= 0 ? targetIndex : null;
+    if (targetIndex >= 0) {
+      const opponent = targetList[targetIndex];
+      const smokeBlocked = typeof tacticalSmokeBlocksAttack === 'function' && tacticalSmokeBlocksAttack(currentSquadIndex, targetIndex);
+      if (smokeBlocked) { log('🎯 Огонь по координате через дым: цель не обнаруживается, поражение рассчитывается как площадное.'); }
+    }
+    attackOrdnance();
+    appData.map.tacticalAreaTargetHex = null;
+    appData.map.attackTargetEnemyIdx = null;
+    renderMapActionPanel();
+    if (typeof redrawMap === 'function') redrawMap();
+    return;
   }
   // ⚡ v13.054 (R39#4): в режиме «Просмотр» клик по своему отряду сразу выбирает его
   //    (режим движения + панель действий под картой)
