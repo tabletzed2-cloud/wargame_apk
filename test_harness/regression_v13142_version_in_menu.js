@@ -24,9 +24,11 @@ console.log('Проверка версии ' + VERSION + ' в начальном
 
 // ─── статическая разметка (видна до выполнения JS) ───
 ok('заголовок главного меню содержит актуальную версию', () => {
-  const m = /<div id="mainMenu"[^>]*>\s*<h1>([^<]*)<\/h1>/.exec(HTML);
-  assert(m, 'h1 главного меню найден');
-  assert(m[1].indexOf(VERSION) >= 0, 'h1 = "' + m[1] + '", ожидалась ' + VERSION);
+  const start = HTML.indexOf('<div id="mainMenu"');
+  const end = HTML.indexOf('</h1>', start);
+  assert(start >= 0 && end > start, 'h1 главного меню найден');
+  const h1 = HTML.slice(start, end);
+  assert(h1.indexOf(VERSION) >= 0, 'h1 = "' + h1 + '", ожидалась ' + VERSION);
 });
 
 ok('бейдж версии под кнопками меню показывает актуальную версию', () => {
@@ -52,7 +54,7 @@ ok('рантайм подставляет APP_VERSION в меню, шапку и
   const runtime = [
     "document.title = '⚔️ Боевой модуль ' + APP_VERSION",
     "document.querySelector('#mainMenu h1')",
-    "h1m.innerHTML = '⚔️ Боевой модуль <b style=\"color:#f1c40f;\">' + APP_VERSION + '</b>'",
+    "h1m.innerHTML = '<span class=\"main-menu-emblem\" aria-hidden=\"true\"></span><span>Боевой модуль <b style=\"color:#f1c40f;\">' + APP_VERSION + '</b></span>'",
     "document.getElementById('battleModuleTitle')",
     "h2b.textContent = '⚔️ Боевой модуль ' + APP_VERSION + ' — операция'",
     "document.getElementById('appVersionBadge')",

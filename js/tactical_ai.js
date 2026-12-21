@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.290
+// ⚡ BUILD-МАРКЕР: v13.291
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -2084,7 +2084,9 @@
     //    правило то же, что у игрока (см. tacticalBatteryBusyReason).
     if (typeof tacticalAICallArtillery === 'function' &&
         tacticalAICallArtillery(squad, index, { side:'enemy', ai:true, squad, index })) stats.artillery=(stats.artillery||0)+1;
-    if (chooseDoctrine(squad) === 'stealth') {
+    // Стационарный ДОТ не может выполнять скрытный манёвр; не позволяем
+    // доктрине «stealth» завершить его ход до выбора огневой цели.
+    if (chooseDoctrine(squad) === 'stealth' && !(typeof tacticalIsDotSquad === 'function' && tacticalIsDotSquad(squad))) {
       prepareStealthManeuver(squad, index);
       return;
     }

@@ -42,8 +42,16 @@ const root = path.resolve(__dirname, '..');
 
       // 2. Menu layout: three big entries (+ Continue when there is something to continue), the rest in «Ещё».
       assert.equal(await page.locator('#btnContinueMenu').isVisible(), false, 'nothing to continue on a fresh profile');
-      for (const name of ['⚡ Бой', '🎖️ Кампания', '⚔️ Играть онлайн'])
-        assert(await page.locator('#mainMenu').getByRole('button', {name, exact: true}).isVisible(), name + ' visible');
+      for (const [selector, name] of [
+        ['#btnNewBattleMenu', 'Бой'],
+        ['#btnNewCampaignMenu', 'Кампания'],
+        ['#mainMenu button[onclick="openOnlineMenu()"]', 'Играть онлайн']
+      ]) {
+        const button = page.locator(selector);
+        assert(await button.isVisible(), name + ' visible');
+        const label = (await button.locator('span').last().innerText()).trim();
+        assert.equal(label, name.toUpperCase(), name + ' label');
+      }
       assert.equal(await page.locator('#mainMenu').getByRole('button', {name: '📖 Правила'}).isVisible(), false, 'rules collapsed');
       assert.equal(await page.locator('#mainMenu').getByText('Быстрый старт').count(), 0, 'quick start moved out of the menu');
       await page.locator('#mainMenuMore > summary').click();

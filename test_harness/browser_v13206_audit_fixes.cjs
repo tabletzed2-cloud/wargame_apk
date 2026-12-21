@@ -47,12 +47,12 @@ const root = path.resolve(__dirname, '..');
       s.isRouting=true;s.retreatReason='morale';s.currentMorale=5;s.suppressed=true;
       // Actual generated DOM control, not a direct call to a stubbed executor.
       renderActiveCardButtons();
-      const btn=document.querySelector('#specialPanel button[onclick="tacticalRegroupSquadAtHQ()"]');
+      const btn=document.querySelector('#shootingPanel .tactical-extra-actions button[onclick="tacticalRegroupSquadAtHQ()"]');
       check(btn&&btn.disabled,'v13.207: routing squad cannot use HQ rest');
       check(!tacticalRegroupSquadAtHQ(),'routing squad cannot bypass HQ button');
       s.isRouting=false;renderActiveCardButtons();
       check(!document.querySelector('[onclick^="moveSquad("]'),'obsolete movement buttons removed');
-      document.querySelector('#specialPanel button[onclick="tacticalRegroupSquadAtHQ()"]').click();
+      document.querySelector('#shootingPanel .tactical-extra-actions button[onclick="tacticalRegroupSquadAtHQ()"]').click();
       check(!s.isRouting&&!s.suppressed&&s.currentMorale===50,'HQ click restores suppressed non-routing squad '+JSON.stringify({morale:s.currentMorale,routing:s.isRouting,suppressed:s.suppressed,refusal:__tacticalActionRefusal,info:document.getElementById('mapInfo').textContent,hq:tacticalIsHeadquartersSquad(hq)}));
       check(getBattleSquadHex(appData.map.grid,0,false).key==='7,5','skips unplaced first HQ');
       check(getAP(0)===0,'HQ rest spends remaining AP');

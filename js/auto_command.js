@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.290 — autonomous company command manager (M1 defend_zone, M2 capture_sector, M3 multi-company, M4 occupy_line+polish).
+// ⚡ BUILD-МАРКЕР: v13.291 — autonomous company command manager (M1 defend_zone, M2 capture_sector, M3 multi-company, M4 occupy_line+polish).
 // ============================================================================
 // ТЗ: docs/AUTO_COMMAND_COMPANY_SPEC.md (v2). M1 — менеджер defend_zone;
 // M2 — задача capture_sector, РОЕ (5 контрактов), автопереключение
