@@ -1,6 +1,6 @@
 'use strict';
-// v13.234: открытая рубка — сильный удар на 8+ (бутылка КС и бутылкомёт 2d3,
-// ампуломёт 2d4, связка гранат 3d4); ИИ бьёт машины с открытой рубкой первыми,
+// Regression coverage: incendiary open-top strikes stay capped at one die per hit;
+// other existing heavy-hit tables and AI open-top targeting remain covered.
 // огнемёт ИИ может бить по рубке; прогоны ИИ против ИИ с Llanero и Brugge.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -25,22 +25,38 @@ function ctxWith(d10) {
   return ctx;
 }
 
-ok('сильный удар на 8+: бутылки 2d3, ампуломёт 2d4, связка 3d4; ниже 8 — один кубик', () => {
+ok('ампуломёт и бутылкомёт наносят не более одного кубика урона за попадание в открытую рубку', () => {
   const ctx = ctxWith(1);
   const run = s => vm.runInContext(s, ctx);
   const dice = (src, roll) => run(`armorOpenTopCabinDice(ARMOR_OPEN_TOP_CABIN_HITS.${src}, ${roll})`);
-  assert.equal(dice('molotov', 7), 1); assert.equal(dice('molotov', 8), 2); assert.equal(dice('molotov', 10), 2);
-  assert.equal(dice('molotovCrew', 7), 1); assert.equal(dice('molotovCrew', 8), 2);
-  assert.equal(dice('ampulomet', 7), 1); assert.equal(dice('ampulomet', 9), 2);
-  assert.equal(dice('satchel', 6), 1); assert.equal(dice('satchel', 7), 1); assert.equal(dice('satchel', 8), 3);
+  assert.equal(dice('molotovCrew', 7), 1); assert.equal(dice('molotovCrew', 8), 1);
+  assert.equal(dice('ampulomet', 7), 1); assert.equal(dice('ampulomet', 9), 1);
+  assert.equal(dice('molotov', 8), 2, 'обычная брошенная бутылка сохраняет прежнее правило');
+  assert.equal(dice('satchel', 8), 3);
   assert.equal(dice('flamethrower', 9), 0, 'у огнемёта своя модель');
   assert.equal(run("armorOpenTopCabinDamageText(ARMOR_OPEN_TOP_CABIN_HITS.satchel, 8)"), '3d4');
-  assert.equal(run("armorOpenTopCabinDamageText(ARMOR_OPEN_TOP_CABIN_HITS.ampulomet, 8)"), '2d4');
-  assert.equal(run("armorOpenTopCabinDamageText(ARMOR_OPEN_TOP_CABIN_HITS.molotov, 7)"), 'd3');
+  assert.equal(run("armorOpenTopCabinDamageText(ARMOR_OPEN_TOP_CABIN_HITS.ampulomet, 8)"), 'd4');
+  assert.equal(run("armorOpenTopCabinDamageText(ARMOR_OPEN_TOP_CABIN_HITS.molotovCrew, 8)"), 'd3');
+  assert.equal(run('ARMOR_OPEN_TOP_CABIN_HITS.ampulomet.maxDamage'),12);
+  assert.equal(run('ARMOR_OPEN_TOP_CABIN_HITS.molotovCrew.maxDamage'),9);
+});
+
+ok('много попаданий не превышает лимит урона за одну атаку', () => {
+  for (const [src, cap] of [['ampulomet',12],['molotovCrew',9]]) {
+    const ctx = ctxWith(10);
+    ctx.Math = Object.create(Math);
+    ctx.Math.random = () => 0.999;
+    ctx.appData.squads = [
+      {name:'БТР Llanero №1', armor:{front:25}, fighters:people(4), embarkedSquadIndex:1},
+      {name:'Десант', hidden:true, fighters:people(20)}
+    ];
+    const result = vm.runInContext(`armorOpenTopCabinStrike(appData.squads[0], '${src}', 10)`,ctx);
+    assert.equal(result.damage,cap,`${src} max damage`);
+  }
 });
 
 ok('урон сильного удара в границах кубиков и делится между экипажем и десантом', () => {
-  for (const [src, roll, min, max] of [['molotov', 8, 2, 6], ['ampulomet', 8, 2, 8], ['satchel', 8, 3, 12], ['satchel', 6, 1, 4], ['molotov', 7, 1, 3]]) {
+  for (const [src, roll, min, max, heavyExpected] of [['molotov', 8, 2, 6, 1], ['molotovCrew', 8, 1, 3, 0], ['ampulomet', 8, 1, 4, 0], ['satchel', 8, 3, 12, 1], ['satchel', 6, 1, 4, 0], ['molotov', 7, 1, 3, 0]]) {
     let lo = 99, hi = 0;
     for (let i = 0; i < 60; i++) {
       const ctx = ctxWith(roll);
@@ -49,8 +65,8 @@ ok('урон сильного удара в границах кубиков и �
       ctx.appData.squads = [btr, desant]; ctx.btr = btr;
       const r = vm.runInContext(`armorOpenTopCabinStrike(btr, '${src}', 1)`, ctx);
       lo = Math.min(lo, r.damage); hi = Math.max(hi, r.damage);
-      assert.equal(r.heavy, roll >= 8 ? 1 : 0);
-      if (roll >= 8) assert.match(ctx.logs[0], /сильный удар/);
+      assert.equal(r.heavy, heavyExpected);
+      if (heavyExpected) assert.match(ctx.logs[0], /сильный удар/);
     }
     assert.ok(lo >= min && hi <= max, `${src} ${roll}: ${lo}..${hi} вне ${min}..${max}`);
     assert.ok(hi > (roll >= 8 ? min : 0), `${src} ${roll}: урон не случайный (${lo}..${hi})`);
@@ -89,7 +105,10 @@ ok('справка по бронетехнике и предпросмотр а�
   assert.match(text, /очередь 1d10/);
   assert.match(text, /связка гранат 6\+ — d4, на 8\+ — 3d4/);
   assert.match(text, /бутылка КС 7\+ — d3, на 8\+ — 2d3/);
-  assert.match(text, /ампуломёт 7\+ — d4, на 8\+ — 2d4/);
+  assert.match(text, /ампуломёт 7\+ — d4/);
+  assert.doesNotMatch(text, /ампуломёт 7\+ — d4, на 8\+ — 2d4/);
+  assert.match(text, /бутылкомёт 7\+ — d3/);
+  assert.doesNotMatch(text, /бутылкомёт 7\+ — d3, на 8\+ — 2d3/);
   assert.match(text, /у этой машины рубка открыта/);
   assert.match(vm.runInContext('armorRulesHelpHtml(btr)', ctx), /<details class="armor-rules-help"/);
   assert.match(vm.runInContext("armorOpenTopPreviewText(btr, 'satchel')", ctx), /6\+ — урон d4 людям внутри, на 8\+ — 3d4 \(в рубке 8 чел\.\)/);
@@ -99,4 +118,4 @@ ok('справка по бронетехнике и предпросмотр а�
   assert.match(read('js/action_preview.js'), /const cabinText = armorOpenTopPreviewText\(target, type\);/);
 });
 
-console.log(`${passed}/5 v13.234 checks passed`);
+console.log(`${passed}/6 open-top checks passed`);

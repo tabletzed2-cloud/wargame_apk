@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.286 — операция</title>
+  <title>Боевой модуль v13.289 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -28,7 +28,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>Боевой модуль v13.286</span></h1>
+    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>Боевой модуль v13.289</span></h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()"><span class="menu-glyph" aria-hidden="true">↻</span><span>Продолжить</span></button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -48,7 +48,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#c77f35;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.286</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.289</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -122,7 +122,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.286 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.289 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -801,7 +801,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.286';
+var APP_VERSION = 'v13.289';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -19116,9 +19116,45 @@ function tacticalPlaceSurrenderMarker(squad, side) {
   if (!cell.markers.includes(marker)) cell.markers.push(marker);
   return key;
 }
+function tacticalCaptureProposalChance(target) {
+  const morale = Number(tacticalMoraleCurrent(target));
+  if (morale < 5) return 90;
+  if (morale < 10) return 70;
+  if (morale < 15) return 50;
+  return 0;
+}
+function tacticalCaptureProposalStatus(target) {
+  if (!target || target.isDestroyed || target.isSurrendered || target.isRetreated || target.isRouting) return {ok:false, reason:'цель уже выбыла или отступает'};
+  const chance = tacticalCaptureProposalChance(target);
+  if (!chance) return {ok:false, reason:'дух цели должен быть ниже 15'};
+  const exitKeys = tacticalRoutExitZoneKeys('enemy');
+  const exitBlocked = exitKeys.some(key => {
+    const ids = appData.map.grid[key]?.squadIds || [];
+    return ids.some(i => { const s=(appData.squads||[])[i]; return s && tacticalSquadIsAlive(s); });
+  });
+  if (!exitBlocked) return {ok:false, reason:'путь отхода к выходу ещё не перекрыт'};
+  const nearby = (appData.squads || []).some(s => tacticalSquadIsAlive(s) && tacticalSquadsDistance(s,target) !== null && tacticalSquadsDistance(s,target) <= 3);
+  if (!nearby) return {ok:false, reason:'нет противника в пределах 3 гексов'};
+  return {ok:true,chance};
+}
+function tacticalOfferSurrender() {
+  const idx = appData?.map?.attackTargetEnemyIdx;
+  const target = Number.isInteger(idx) ? (appData.map.enemySquads || [])[idx] : null;
+  const status = tacticalCaptureProposalStatus(target);
+  if (!status.ok) { log(`🏳️ Предложение сдаться невозможно: ${status.reason}.`); return false; }
+  if (!tacticalActionAllowed(currentSquad,'utility')) return false;
+  if (!spendAP(currentSquadIndex,getActionCost(currentSquad,'special'))) { log('Недостаточно ОД для предложения сдаться.'); return false; }
+  const roll = Math.floor(Math.random()*100)+1;
+  if (roll <= status.chance) {
+    tacticalSurrenderUnit(target,'enemy',idx,'capture_offer');
+    log(`🏳️ «${target.name}» принял предложение сдаться: ${roll}/100, шанс ${status.chance}%.`);
+  } else log(`🏳️ «${target.name}» отказался сдаться: ${roll}/100, шанс ${status.chance}%.`);
+  saveData(); updateUI(); redrawMap();
+  return roll <= status.chance;
+}
 function tacticalSurrenderUnit(squad, side, index, reason) {
   if (!squad || squad.isDestroyed || squad.isSurrendered || squad.isRetreated || squad.status === 'retreated' || squad.status === 'surrendered') return false;
-  const exitCutOff = reason === 'rout_exit_occupied' && tacticalRoutExitIsOccupied(squad,side);
+  const exitCutOff = reason === 'capture_offer' || (reason === 'rout_exit_occupied' && tacticalRoutExitIsOccupied(squad,side));
   if (!exitCutOff && !tacticalSurrenderEligible(tacticalSideSquads(side),tacticalSideSquads(side==='player'?'enemy':'player'))) return false;
   // ⚡ v13.208 (п.9): бронетехника не сдаётся только потому, что путь отхода
   //    перекрыт. Машина продолжает отход (isRouting сохраняется) и выйдет,
@@ -22027,6 +22063,12 @@ function renderActiveCardButtons() {
     moveHtml += `<button onclick="setTacticalVehicleManeuvering(${!maneuvering})" ${lockedOn ? 'disabled' : ''} style="background:${maneuvering ? '#8e44ad' : '#555'};font-weight:700;border:2px solid ${maneuvering ? '#d7a4ff' : '#8e44ad'};" title="Зигзаг и смена скорости: ход ×1,5 ОД (≈ 2/3 дальности), вражеские орудия ${typeof armorManeuverPenaltyText === 'function' ? armorManeuverPenaltyText() : '−3'} к меткости. Включается до начала движения; остановка прерывает манёвр.">${maneuvering ? '↪️ Маневрирование: ВКЛ (ход ×1,5, орудия врага ' + (typeof armorManeuverPenaltyText === 'function' ? armorManeuverPenaltyText() : '−3') + ')' : lockedOn ? '↪️ Маневрирование — только до начала движения' : '↪️ Маневрирование (ход ×1,5, орудия врага ' + (typeof armorManeuverPenaltyText === 'function' ? armorManeuverPenaltyText() : '−3') + ')'}</button> `;
   }
   let specialHtml = '';
+  {
+    const captureIdx = appData.map && appData.map.attackTargetEnemyIdx;
+    const captureTarget = Number.isInteger(captureIdx) ? (appData.map.enemySquads || [])[captureIdx] : null;
+    const captureStatus = tacticalCaptureProposalStatus(captureTarget);
+    if (captureTarget) specialHtml += `<button onclick="tacticalOfferSurrender()" ${captureStatus.ok ? '' : 'disabled'} title="${captureStatus.ok ? `Шанс ${captureStatus.chance}%` : captureStatus.reason}">🏳️ Предложить сдаться${captureStatus.ok ? ` (${captureStatus.chance}%)` : ''}</button> `;
+  }
   if (!currentSquad.armor && tacticalIsPtoCrewSquad(currentSquad) && !currentSquad.tacticalPtoAbandoned) {
     const ptoCrewCount = tacticalPtoCrewState(currentSquad).crewCount;
     if (ptoCrewCount < 3) specialHtml += `<button onclick="tacticalPtoReinforceFromAdjacent()" style="background:#8e44ad" title="Выберите дружественный пехотный отряд на соседнем гексе; пополнение нужно довести расчёт до 3 живых бойцов">👥 Пополнить расчёт ПТО (${ptoCrewCount}/3)</button> `;
@@ -22133,14 +22175,13 @@ function renderActiveCardButtons() {
       } else {
         shootHtml += `<button id="throwGrenades" onclick="openTargetModal('grenades')"><img src="images/btn_grenades.png" alt="" style="width:14px;height:14px;vertical-align:-2px;object-fit:contain;"> Бросок гранат${Number(currentSquad.grenades) > 0 ? ` (${Number(currentSquad.grenades)})` : ''}</button> `;
       }
-      // ⚡ v13.272: бутылки КС — ОТДЕЛЬНЫЙ запас и отдельная кнопка (дополняют гранаты)
+      // ⚡ v13.272: бутылки КС — отдельная кнопка и отдельный запас.
       if (typeof molotovBottlesStock === 'function' && molotovBottlesStock(currentSquad) > 0) {
         shootHtml += `<button id="throwMolotovBottles" onclick="openTargetModal('molotovBottles')" title="Бутылки с зажигательной смесью: отдельный запас (${Number(currentSquad.molotovBottles)} шт.), дополняют обычные гранаты"><img src="images/бутылки с зажигательной смесью.png" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;object-fit:contain;" onerror="this.style.display='none'"> Бросок бутылок (${Number(currentSquad.molotovBottles)})</button> `;
       }
-      // ⚡ v13.132 (п.7): фосфорные гранаты — отдельный запас и отдельная кнопка;
-      //    в связках не участвуют (связка тратит только обычные гранаты).
+      // Фосфор — самостоятельный тип боеприпаса, отдельная кнопка и запас.
       if (Number(currentSquad.phosphorusGrenades) > 0) {
-        shootHtml += `<button id="throwPhosphorusGrenades" onclick="openTargetModal('phosphorusGrenades')" title="Фосфорные гранаты: отдельный запас (${Number(currentSquad.phosphorusGrenades)} шт.). При ≥4 брошенных в цель — дымовая завеса в гексе попадания и горение у раненых бойцов до следующего хода"><img src="images/фосфорная граната аирф.png" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;object-fit:contain;" onerror="this.style.display='none'"> Бросок фосфорных (${Number(currentSquad.phosphorusGrenades)})</button> `;
+        shootHtml += `<button id="throwPhosphorusGrenades" onclick="openTargetModal('phosphorusGrenades')" title="Фосфорные гранаты: отдельный запас (${Number(currentSquad.phosphorusGrenades)} шт.)"><img src="images/фосфорная граната аирф.png" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;object-fit:contain;" onerror="this.style.display='none'"> Бросок фосфорных (${Number(currentSquad.phosphorusGrenades)})</button> `;
       }
     }
     shootHtml += `<button id="satchelCharge" onclick="satchelCharge()"><img src="images/btn_grenades.png" alt="" style="width:14px;height:14px;vertical-align:-2px;object-fit:contain;"> Связка гранат</button> `;
@@ -22341,13 +22382,13 @@ function renderActiveCardButtons() {
   if (appData.fireFieldHex) {
     specialHtml += `<button onclick="useFireField()">🔥 Поджечь огненное поле (${appData.fireFieldHex})</button> `;
   }
-  // ⚡ v13.148 (п.2): «Адреналин» — рывок на 1 гекс, один раз за бой на отряд.
+  // «Адреналин»: +1 ОД в этой фазе, затем −2 ОД в следующей фазе игрока.
   {
     const dashPending = !!(appData.map && appData.map.pendingAdrenalineDash);
     if (dashPending) {
       specialHtml += `<button onclick="tacticalAdrenalineCancel('Рывок отменён.')" style="background:#4f5147;">✖ Отменить рывок</button> `;
     } else if (typeof tacticalAdrenalineAvailable === 'function' && tacticalAdrenalineAvailable(currentSquad)) {
-      specialHtml += `<button onclick="tacticalAdrenalineArm()" style="background:#9c3527;" title="Один раз за бой: отряд проходит на 1 гекс больше (любая проходимая местность) без затрат ОД. В следующей вашей фазе у отряда −2 ОД.">💉 Рывок (+1 гекс, затем −2 ОД)</button> `;
+      specialHtml += `<button onclick="tacticalAdrenalineUse()" style="background:#9c3527;" title="Один раз за бой: +1 ОД сейчас; в следующей вашей фазе −2 ОД.">💉 Адреналин (+1 ОД, затем −2)</button> `;
     } else if (typeof tacticalAdrenalineCardActive === 'function' && tacticalAdrenalineCardActive(currentSquad) &&
                typeof tacticalAdrenalineUsedThisBattle === 'function' && tacticalAdrenalineUsedThisBattle(currentSquad)) {
       specialHtml += `<span style="display:inline-block; color:#8f8; font-size:0.85rem; margin-right:6px;">💉 Рывок использован в этом бою</span> `;
@@ -27595,10 +27636,19 @@ if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`
   saveData();
 }
 
+function tacticalIncendiaryTargetRange(squad, target, crews, crewWeapons, defaultRange) {
+  const distance = typeof tacticalSquadsDistance === 'function' ? tacticalSquadsDistance(squad, target) : null;
+  if (distance === null || !Number.isFinite(distance)) return {ok:false, reason:'невозможно определить дистанцию по гексам'};
+  const range = Math.max(0, ...(crews || []).map(ci => {
+    const weapon = (crewWeapons || []).find(w => w && w.name === ci.weaponName);
+    return Number(weapon && weapon.effectiveRange) || defaultRange;
+  }));
+  return {ok:distance <= range, distance, range};
+}
     function attackAmpulometAtVehicle() {
   if (!currentSquad || !tacticalActionAllowed(currentSquad, 'shoot')) return;
   const crewWeapons = getFactionCrewWeapons(currentSquad.faction);
-  const dist = getTacticalTargetDistance(5);
+  let dist = getTacticalTargetDistance(5);
   const isSuppressed = tacticalMoraleIsSuppressed(currentSquad);
   const activeMods = getScopedActiveModifiersForSquad(currentSquad);
   const shotMod = activeMods.reduce((s, m) => s + (m.shotMod || 0), 0);
@@ -27617,6 +27667,11 @@ if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`
     log('Нет активных расчётов ампуломёта.');
     return;
   }
+  const ampTarget = tacticalVehicleThrowTarget();
+  if (!ampTarget) { log('Выберите технику для ампуломёта.'); return; }
+  const ampRange = tacticalIncendiaryTargetRange(currentSquad, ampTarget, ampulometCrews, crewWeapons, 8);
+  if (!ampRange.ok) { log(`Ампуломёт не может стрелять: ${ampRange.reason || `цель в ${ampRange.distance} гексах, дальность ${ampRange.range}`}.`); return; }
+  dist = ampRange.distance;
   if (Number(currentSquad.ammoOrdnance) <= 0 || !ampulometCrews.some(ci => ci.fighterIndices.some(idx => currentSquad.fighters[idx]?.hp > 0 && !currentSquad.fighters[idx].isAway))) {
     log('Нет активного расчёта или снарядов для ампуломёта — ОД не потрачены.');
     return;
@@ -28621,7 +28676,7 @@ function rollD4() {
       if (!tacticalVehicleThrowTarget()) { log('Выберите технику для бутылкомёта.'); return; }
 
   const crewWeapons = getFactionCrewWeapons(currentSquad.faction);
-  const dist = getTacticalTargetDistance(5);
+  let dist = getTacticalTargetDistance(5);
   const isSuppressed = tacticalMoraleIsSuppressed(currentSquad);
   const activeMods = getScopedActiveModifiersForSquad(currentSquad);
   const shotMod = activeMods.reduce((s, m) => s + (m.shotMod || 0), 0);
@@ -28638,6 +28693,11 @@ function rollD4() {
     log('Нет активных расчётов бутылкомёта.');
     return;
   }
+  const molotovTarget = tacticalVehicleThrowTarget();
+  if (!molotovTarget) { log('Выберите технику для бутылкомёта.'); return; }
+  const molotovRange = tacticalIncendiaryTargetRange(currentSquad, molotovTarget, molotovCrews, crewWeapons, 3);
+  if (!molotovRange.ok) { log(`Бутылкомёт не может стрелять: ${molotovRange.reason || `цель в ${molotovRange.distance} гексах, дальность ${molotovRange.range}`}.`); return; }
+  dist = molotovRange.distance;
   if (Number(currentSquad.ammoOrdnance) <= 0 || !molotovCrews.some(ci => ci.fighterIndices.some(idx => currentSquad.fighters[idx]?.hp > 0 && !currentSquad.fighters[idx].isAway))) {
     log('Нет активного расчёта или снарядов для бутылкомёта — ОД не потрачены.');
     return;
@@ -30028,7 +30088,7 @@ function applyBicycleBlitzToSquad(squad) {
 // ═══════════════════════════════════════════════════════════════════════════
 // ⚡ v13.148 (п.2–5): новые и переработанные карточки.
 //    • «Небоевая потеря» — один случайный отряд взвода теряет одного бойца;
-//    • «Адреналин» — рывок на 1 гекс сверх обычного (1 раз за бой на отряд),
+//    • «Адреналин» — +1 ОД в текущей фазе (1 раз за бой на отряд),
 //      в следующей фазе игрока отряд получает −2 ОД;
 //    • «Geen Duibreed Terug!» — активная способность штаба: +20 духа всем живым
 //      отрядам своей стороны, 1 раз за бой (нужен живой командир);
@@ -30149,6 +30209,19 @@ function tacticalAdrenalineAvailable(squad) {
     if (tacticalAdrenalineUsedThisBattle(squad)) return false;
     if (squad.isDestroyed || squad.isSurrendered || squad.isRetreated) return false;
     return (squad.fighters || []).some(f => f && Number(f.hp) > 0);
+}
+function tacticalAdrenalineUse() {
+    const squad = currentSquad;
+    if (!squad || !tacticalAdrenalineAvailable(squad)) return false;
+    if (typeof tacticalActionAllowed === 'function' && !tacticalActionAllowed(squad, 'utility')) return false;
+    const ap = actionPoints && actionPoints[currentSquadIndex];
+    if (!ap) return false;
+    squad.adrenalineUsedBattleKey = tacticalAdrenalineBattleKey();
+    squad.adrenalineApPenaltyPending = true;
+    ap.ap += 2; // тактические ОД хранятся в половинных единицах
+    try { log(`💉 «${squad.name}»: Адреналин — +1 ОД в этой фазе; в следующей вашей фазе −2 ОД.`); } catch (e) {}
+    try { saveData(); updateUI(); renderActiveCardButtons(); } catch (e) {}
+    return true;
 }
 function tacticalAdrenalineArm() {
     if (!currentSquad || !tacticalAdrenalineAvailable(currentSquad)) return;
@@ -30627,7 +30700,7 @@ function applyCardToPlatoon(card, faction, unit, squads, targetNames, options) {
             s.effects = s.effects || {};
             s.effects.adrenaline = { active: true };
         });
-        log('💉 «Адреналин»: у каждого отряда взвода есть один рывок на 1 гекс за бой (в следующей фазе −2 ОД).');
+        log('💉 «Адреналин»: каждый отряд взвода один раз за бой может получить +1 ОД сейчас; в следующей фазе −2 ОД.');
     } else if (card.name === 'Длинное дыхание') {
         living.forEach(s => { s.effects = s.effects || {}; s.effects.lastBreath = true; });
     } else if (card.name === 'Огненное поле' || card.name === 'Талреп-якорь' || card.name === 'Собачья упряжка' || card.name === 'Велоблиц' || card.name === 'Скоординированный заградительный огонь' || card.name === 'Упрямство' || card.name === 'Бюрократия' || card.name === 'Taalkwetie (Языковой вопрос)' || card.name === 'Торговый дух' || card.name === 'Горное пончо' || card.name === 'Мародёрство' || card.name === 'Длинное дыхание') {
@@ -31741,7 +31814,7 @@ case 'Оружие солидарности': {
           if (!s.appliedCards) s.appliedCards = [];
           s.appliedCards.push(card.name);
         });
-        log('Все отряды получили «Адреналин»: один рывок на 1 гекс за бой (в следующей фазе −2 ОД).');
+        log('Все отряды получили «Адреналин»: один раз за бой +1 ОД сейчас, в следующей фазе −2 ОД.');
         break;
 
       case 'Плохой порох':
