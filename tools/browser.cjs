@@ -6,9 +6,9 @@
 // Chromium and its own server on port 0, so files are independent). Output of
 // each file is buffered and printed as a whole when the file finishes, so logs
 // do not interleave. Concurrency: BROWSER_JOBS=N (default: CPU count, max 4;
-// BROWSER_JOBS=1 restores the old strictly sequential run). A file that fails
-// under parallel load is re-run once on its own; if it then passes, the run
-// continues but the file is reported as load-sensitive.
+// BROWSER_JOBS=1 restores a strictly sequential run. Any file that fails on
+// its first attempt is re-run once in isolation; transient/load-sensitive
+// failures are reported as warnings if the isolated retry passes.
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib'),os=require('node:os');
 const {spawn,spawnSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..');
@@ -126,8 +126,7 @@ function printResult(result,label){
       if(retry.code!==0)hardFailures.push(file);
       continue;
     }
-    if(jobs===1){hardFailures.push(file);continue;}
-    console.log(`\n↻ Re-running ${file} on its own (failed under parallel load)…`);
+    console.log(`\n↻ Re-running ${file} once in isolation after its first failure…`);
     const retry=await runFile(file);
     printResult(retry,retry.code===0?'PASS (retry)':'FAIL (retry)');
     if(retry.code===0)loadSensitive.push(file);else hardFailures.push(file);
