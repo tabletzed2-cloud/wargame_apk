@@ -124,6 +124,18 @@ ok('«🎯 На карте»: ось точно на гекс, гекс ДОТа
   assert.equal(run(ctx, `standaloneDotSectorPickActive()`), false, 'после подготовки режим не действует');
 });
 
+ok('сектора амбразур настраиваются в placement UI онлайн-отдельного боя', () => {
+  const ctx = harness();
+  run(ctx, `standaloneWizardActive = () => false; appData.campaign = {standaloneOnline:true}; appData.currentBattleId = 41;
+    var onlineBattle = {placement:{phase:'placing',playerReady:false}}; function getCurrentBattleRecord(){return onlineBattle;}
+    appData.map.dotSectorPick = {side:'player',idx:0,crew:0};`);
+  assert.equal(run(ctx, 'standaloneDotSectorPickActive()'), true);
+  run(ctx, 'onlineBattle.placement.playerReady = true');
+  assert.equal(run(ctx, 'standaloneDotSectorPickActive()'), false, 'после готовности своей расстановки сектор уже не меняется');
+  assert.match(PLACEMENT, /standaloneWizardRenderDotSectors\(el\)/);
+  assert.match(SETUP, /const onlineStandalone = !!appData\?\.campaign\?\.standaloneOnline/);
+});
+
 ok('связка: клик карты, расстановка, старт боя, слой карты', () => {
   assert.match(HTML, /if \(typeof standaloneDotSectorPickApply === 'function' && standaloneDotSectorPickApply\(key\)\) return;/);
   assert.match(HTML, /standaloneEnsureAllDotSectors\(\)/);

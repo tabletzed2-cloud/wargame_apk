@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.289
+// ⚡ BUILD-МАРКЕР: v13.290
 // Standalone preparation only. Campaign rosters are never reused as draft storage.
 function standaloneMapEditable() {
     if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) return onlineStandaloneCanDraft() && ONLINE.role === 'p1';
@@ -972,12 +972,20 @@ function standaloneEnsureAllDotSectors() {
 }
 function standaloneDotSectorPickActive() {
     const pick = appData && appData.map && appData.map.dotSectorPick;
-    return !!(pick && standaloneWizardActive() && standaloneWizardStep() === 'placement');
+    let battle = null;
+    try { battle = typeof getCurrentBattleRecord === 'function' ? getCurrentBattleRecord() : null; } catch (e) {}
+    const onlinePlacing = !!(appData?.campaign?.standaloneOnline && appData.currentBattleId &&
+        battle?.placement?.phase === 'placing' && !battle?.placement?.playerReady);
+    return !!(pick && ((standaloneWizardActive() && standaloneWizardStep() === 'placement') || onlinePlacing));
 }
 function standaloneDotSectorRefresh() {
     try { saveData(); } catch (e) {}
     try { redrawMap(); } catch (e) {}
-    try { renderStandaloneSetupPanel(); } catch (e) {}
+    if (appData?.campaign?.standaloneOnline && appData.currentBattleId) {
+        try { renderPlacementPanel(); } catch (e) {}
+    } else {
+        try { renderStandaloneSetupPanel(); } catch (e) {}
+    }
 }
 function standaloneSetDotSector(side, idx, crewIndex, value) {
     const squad = standaloneDotSquad(side, idx);
@@ -1097,11 +1105,15 @@ function standaloneWizardRenderDotSectors(container) {
 //    амбразура закрашена;
 //  • бой — свои ДОТы (линии), выбранный свой ДОТ — с заливкой.
 function drawStandaloneDotSectorOverlay(ctx, size) {
-    if (typeof inStandaloneBattle === 'undefined' || !inStandaloneBattle || !ctx || !appData.map || !appData.map.centers) return;
+    const onlineStandalone = !!appData?.campaign?.standaloneOnline;
+    if ((typeof inStandaloneBattle === 'undefined' || !inStandaloneBattle) && !onlineStandalone) return;
+    if (!ctx || !appData.map || !appData.map.centers) return;
     if (typeof dotSectorAxisVector !== 'function' || typeof tacticalHexInFireSector !== 'function') return;
     const setup = appData._standaloneSetup || {};
-    const preparing = standaloneWizardActive() && standaloneWizardStep() === 'placement' && !setup.started;
-    const live = !!setup.started;
+    const onlineBattle = onlineStandalone && !!appData.currentBattleId ? getCurrentBattleRecord() : null;
+    const preparing = (standaloneWizardActive() && standaloneWizardStep() === 'placement' && !setup.started) ||
+        !!(onlineBattle?.placement && onlineBattle.placement.phase !== 'done');
+    const live = !!setup.started || !!(onlineBattle?.placement && onlineBattle.placement.phase === 'done');
     if (!preparing && !live) return;
     const centers = appData.map.centers;
     const pick = appData.map.dotSectorPick, hl = pick || appData.map.dotSectorHighlight;
