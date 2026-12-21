@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.290
+// ⚡ BUILD-МАРКЕР: v13.291
 // Standalone preparation only. Campaign rosters are never reused as draft storage.
 function standaloneMapEditable() {
     if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) return onlineStandaloneCanDraft() && ONLINE.role === 'p1';
@@ -679,6 +679,32 @@ function standaloneOwnHexKey(index) {
     return Object.keys(grid).find(k => grid[k] && (grid[k].squadIds || []).includes(index)) || null;
 }
 function standaloneWizardNeedsHex(squad) { return !!squad && !squad.embarkedInBtr && !squad.isDestroyed; }
+function standaloneWizardToggleDismount(side, index) {
+    const list = side === 'enemy' ? ((appData.map && appData.map.enemySquads) || []) : (appData.squads || []);
+    const squad = list[index];
+    if (!squad || !['bicycle', 'motorcycle'].includes(String(squad.mobilityType || squad.mobility || '').toLowerCase())) return false;
+    squad.dismounted = !squad.dismounted;
+    if (squad.dismounted) squad.dismountedFromMobility = squad.mobilityType || squad.mobility;
+    else delete squad.dismountedFromMobility;
+    const grid = appData.map && appData.map.grid;
+    const field = side === 'enemy' ? 'enemySquadIds' : 'squadIds';
+    if (grid) {
+        const key = Object.keys(grid).find(k => Array.isArray(grid[k] && grid[k][field]) && grid[k][field].includes(Number(index)));
+        const cell = key && grid[key];
+        if (cell) {
+            cell.markers = Array.isArray(cell.markers) ? cell.markers : [];
+            if (squad.dismounted && !cell.markers.includes('bicyclePark')) cell.markers.push('bicyclePark');
+            if (!squad.dismounted) {
+                const occupants = field === 'enemySquadIds' ? ((appData.map.enemySquads || [])) : (appData.squads || []);
+                const anotherDismounted = (cell[field] || []).some(i => Number(i) !== Number(index) && occupants[Number(i)] && occupants[Number(i)].dismounted && ['bicycle', 'motorcycle'].includes(String(occupants[Number(i)].mobilityType || occupants[Number(i)].mobility || '').toLowerCase()));
+                if (!anotherDismounted) cell.markers = cell.markers.filter(m => m !== 'bicyclePark');
+            }
+        }
+    }
+    if (typeof saveData === 'function') saveData();
+    try { renderStandaloneSetupPanel(); renderStandaloneEnemyRoster(); standaloneWizardRenderOwnTray(); } catch (e) {}
+    return true;
+}
 function standaloneWizardUnplaced(side) {
     const list = side === 'enemy' ? ((appData.map && appData.map.enemySquads) || []) : (appData.squads || []);
     const keyOf = side === 'enemy' ? standaloneEnemyHexKey : standaloneOwnHexKey;
@@ -880,6 +906,10 @@ function standaloneWizardRenderOwnTray() {
             chip.classList.toggle('is-selected', selected); chip.setAttribute('aria-pressed', String(selected));
         });
     }
+    (appData.squads || []).forEach((s, i) => {
+        if (!standaloneWizardNeedsHex(s) || !['bicycle', 'motorcycle'].includes(String(s.mobilityType || s.mobility || '').toLowerCase())) return;
+        tray.append(standaloneWizardButton(`${s.dismounted ? '↗️ Посадить' : '🪖 Спешить'} · ${s.name}`, () => standaloneWizardToggleDismount('player', i), 'standalone-dismount-toggle'));
+    });
     const row = document.createElement('div'); row.className = 'standalone-wizard-row';
     row.append(standaloneWizardButton('🤖 Расставить мои автоматически', () => { standaloneAutoPlacePlayer(); standaloneWizardSelectNext(); renderStandaloneSetupPanel(); }));
     box.append(title, hint, tray, row);

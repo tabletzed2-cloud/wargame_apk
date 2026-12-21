@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.290 — операция</title>
+  <title>Боевой модуль v13.291 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -28,7 +28,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>Боевой модуль v13.290</span></h1>
+    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>Боевой модуль v13.291</span></h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()"><span class="menu-glyph" aria-hidden="true">↻</span><span>Продолжить</span></button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -48,7 +48,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#c77f35;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.290</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.291</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -122,7 +122,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.290 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.291 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -801,7 +801,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.290';
+var APP_VERSION = 'v13.291';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -21619,6 +21619,16 @@ function tacticalSelectedTargetSquad(forSquad) {
   const list = tacticalSquadIsPlayerSide(forSquad) ? (map.enemySquads || []) : ((appData.squads) || []);
   return list[idx] || null;
 }
+function tacticalDotWeaponCanTargetHex(squad, crewIndex, hexKey) {
+  if (!squad || !hexKey) return false;
+  const sector = typeof tacticalWeaponFireSector === 'function' ? tacticalWeaponFireSector(squad, crewIndex) : null;
+  if (!sector) return true;
+  const side = typeof mapActionSideOfSquad === 'function' && mapActionSideOfSquad(squad) === 'enemy' ? 'enemy' : 'player';
+  const idx = side === 'enemy' ? (appData.map.enemySquads || []).indexOf(squad) : (appData.squads || []).indexOf(squad);
+  const from = idx >= 0 && typeof getBattleSquadHex === 'function' ? getBattleSquadHex(appData.map.grid, idx, side === 'enemy') : null;
+  const width = typeof dotSectorWidthDeg === 'function' ? dotSectorWidthDeg(squad, crewIndex) : 60;
+  return !!(from && typeof tacticalHexInFireSector === 'function' && tacticalHexInFireSector(from.key, String(hexKey), sector, width));
+}
 function tacticalCanFireAreaHex(squad) {
   if (!squad) return false;
   const name = String(squad.name || '');
@@ -22063,6 +22073,11 @@ function renderActiveCardButtons() {
     moveHtml += `<button onclick="setTacticalVehicleManeuvering(${!maneuvering})" ${lockedOn ? 'disabled' : ''} style="background:${maneuvering ? '#8e44ad' : '#555'};font-weight:700;border:2px solid ${maneuvering ? '#d7a4ff' : '#8e44ad'};" title="Зигзаг и смена скорости: ход ×1,5 ОД (≈ 2/3 дальности), вражеские орудия ${typeof armorManeuverPenaltyText === 'function' ? armorManeuverPenaltyText() : '−3'} к меткости. Включается до начала движения; остановка прерывает манёвр.">${maneuvering ? '↪️ Маневрирование: ВКЛ (ход ×1,5, орудия врага ' + (typeof armorManeuverPenaltyText === 'function' ? armorManeuverPenaltyText() : '−3') + ')' : lockedOn ? '↪️ Маневрирование — только до начала движения' : '↪️ Маневрирование (ход ×1,5, орудия врага ' + (typeof armorManeuverPenaltyText === 'function' ? armorManeuverPenaltyText() : '−3') + ')'}</button> `;
   }
   let specialHtml = '';
+  // Термитный заряд доступен сапёру прямо в панели действий, если есть запас.
+  if (Number(currentSquad.thermiteCharges) > 0 && typeof thermiteEligibleTargets === 'function' &&
+      thermiteEligibleTargets(currentSquad).length > 0) {
+    specialHtml += `<button id="btnThermiteCharge" onclick="useThermiteCharge()" style="background:#8e44ad;" title="Выберите бронетехнику или часть ДОТа на своём/соседнем гексе">🧨 Термитный заряд (${Number(currentSquad.thermiteCharges)})</button> `;
+  }
   {
     const captureIdx = appData.map && appData.map.attackTargetEnemyIdx;
     const captureTarget = Number.isInteger(captureIdx) ? (appData.map.enemySquads || [])[captureIdx] : null;
@@ -22450,14 +22465,17 @@ function renderActiveCardButtons() {
     specialHtml += `<button onclick="enemyFlare()">🚀 Осветительная ракета противника!</button> `;
   }
 
-  setStableTacticalHtml(shootDiv, shootHtml || '—');
+  const combinedActions = specialHtml ? `<div class="tactical-extra-actions"><hr><small>Дополнительные действия</small><br>${specialHtml}</div>` : '';
+  setStableTacticalHtml(shootDiv, (shootHtml || '—') + combinedActions);
   setStableTacticalHtml(moveDiv, moveHtml || '—');
-  setStableTacticalHtml(specialDiv, specialHtml || '—');
+  setStableTacticalHtml(specialDiv, '');
+  specialDiv.style.display = 'none';
   renderFieldVehiclePanel();
   // v13.062: generated controls must reflect the same guard as their executors.
-  document.querySelectorAll('#shootingPanel button, #movementPanel button, #movementPanel input, #specialPanel button').forEach(button => {
+  document.querySelectorAll('#shootingPanel button, #movementPanel button, #movementPanel input').forEach(button => {
     const handler = button.getAttribute('onclick') || '';
-    const action = /tacticalRegroupSquadAtHQ/.test(handler) ? 'regroup' : /retreatFromMelee/.test(handler) ? 'retreatMelee' : /melee/i.test(handler) ? 'melee' : button.closest('#shootingPanel') ? 'shoot' : 'utility';
+    const inExtra = !!button.closest('.tactical-extra-actions');
+    const action = /tacticalRegroupSquadAtHQ/.test(handler) ? 'regroup' : /retreatFromMelee/.test(handler) ? 'retreatMelee' : /melee/i.test(handler) ? 'melee' : inExtra ? 'utility' : button.closest('#shootingPanel') ? 'shoot' : 'utility';
     if (button.__tacticalBaseDisabled === undefined) button.__tacticalBaseDisabled = button.disabled;
     button.disabled = button.__tacticalBaseDisabled || !tacticalActionAllowed(currentSquad, action, true);
   });
@@ -24083,6 +24101,9 @@ function tacticalSuppressHexForSide(hexKey, shooterSide, hits, shots) {
     suppressed.push(squad);
     log(`💫 Огонь на подавление: «${squad.name}» подавлен в гексе ${hexKey} (выстрелов ${shots}, попаданий ${hits}).`);
   });
+  // Визуально отметить подавляющий огонь даже если на гексе никого не видно.
+  // FX точечно привязан к целевому гексу и использует короткие трассеры/пыль.
+  try { if (typeof spawnTacticalCombatFx === 'function') spawnTacticalCombatFx(String(hexKey), String(hexKey), { kind: 'suppression', side: shooterSide, tone: 'hit' }); } catch (e) {}
   if (!suppressed.length) log(`💫 Огонь на подавление по гексу ${hexKey}: противник не обнаружен; зона огня отмечена.`);
   map.tacticalSuppressionFireFields = Array.isArray(map.tacticalSuppressionFireFields) ? map.tacticalSuppressionFireFields : [];
   map.tacticalSuppressionFireFields = map.tacticalSuppressionFireFields.filter(f => f && !(String(f.hexKey) === String(hexKey) && f.bySide === shooterSide));
@@ -24111,6 +24132,9 @@ function tacticalSuppressCoordinatedHexes(hexKeys, hits, shots) {
       suppressed.push(sq);
       log(`💫 Скоординированное подавление: «${sq.name}» подавлен в гексе ${hexKey} (выстрелов ${shots}, попаданий ${hits}).`);
     });
+  });
+  hexes.forEach(hexKey => {
+    try { if (typeof spawnTacticalCombatFx === 'function') spawnTacticalCombatFx(hexKey, hexKey, { kind: 'suppression', side: 'player', tone: 'hit' }); } catch (e) {}
   });
   if (!suppressed.length) log('💫 Скоординированное подавление: в выбранных гексах некого подавлять.');
   else {
@@ -25368,10 +25392,11 @@ function fireAmpulometSmokeShell(hexKey) {
     return false;
   }
   const wind = (typeof rollD12 === 'function') ? rollD12() : 12;
-  const center = (typeof tacticalSmokeWindDestination === 'function')
-    ? tacticalSmokeWindDestination(hexKey, wind, map) : String(hexKey);
+  // Как и обычные дымовые гранаты, ветром разворачивается компактный ромб
+  // вокруг точки падения; сам центр снаряда заранее не смещаем.
+  const center = String(hexKey);
   const cloud = (typeof tacticalCreateSmokeCloud === 'function')
-    ? tacticalCreateSmokeCloud(center, (typeof getTacticalActiveSide === 'function' && getTacticalActiveSide()) || 'player')
+    ? tacticalCreateSmokeCloud(center, (typeof getTacticalActiveSide === 'function' && getTacticalActiveSide()) || 'player', false, wind)
     : null;
   if (!cloud) {
     if (typeof actionPoints !== 'undefined' && actionPoints[idx]) actionPoints[idx].ap += 1;
@@ -27637,7 +27662,15 @@ if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`
 }
 
 function tacticalIncendiaryTargetRange(squad, target, crews, crewWeapons, defaultRange) {
-  const distance = typeof tacticalSquadsDistance === 'function' ? tacticalSquadsDistance(squad, target) : null;
+  // Для оружия с жёсткой дальностью сверяем именно координаты двух отрядов на
+  // тактической карте, а не устаревшую дистанцию из модального ввода/цели.
+  let distance = null;
+  try {
+    const from = typeof tacticalSquadHexPosition === 'function' ? tacticalSquadHexPosition(squad) : null;
+    const to = typeof tacticalSquadHexPosition === 'function' ? tacticalSquadHexPosition(target) : null;
+    if (from && to && typeof hexGridDistance === 'function') distance = hexGridDistance(from.col, from.row, to.col, to.row);
+  } catch (e) {}
+  if (!Number.isFinite(distance)) distance = typeof tacticalSquadsDistance === 'function' ? tacticalSquadsDistance(squad, target) : null;
   if (distance === null || !Number.isFinite(distance)) return {ok:false, reason:'невозможно определить дистанцию по гексам'};
   const range = Math.max(0, ...(crews || []).map(ci => {
     const weapon = (crewWeapons || []).find(w => w && w.name === ci.weaponName);
@@ -27671,8 +27704,13 @@ function tacticalIncendiaryTargetRange(squad, target, crews, crewWeapons, defaul
   if (!ampTarget) { log('Выберите технику для ампуломёта.'); return; }
   const ampRange = tacticalIncendiaryTargetRange(currentSquad, ampTarget, ampulometCrews, crewWeapons, 8);
   if (!ampRange.ok) { log(`Ампуломёт не может стрелять: ${ampRange.reason || `цель в ${ampRange.distance} гексах, дальность ${ampRange.range}`}.`); return; }
+  const inRangeAmpulometCrews = ampulometCrews.filter(ci => {
+    const cw = crewWeapons.find(w => w.name === ci.weaponName);
+    return ampRange.distance <= (Number(cw && cw.effectiveRange) || 8);
+  });
+  if (!inRangeAmpulometCrews.length) { log(`Ампуломёт не может стрелять: цель в ${ampRange.distance} гексах, дальность ${ampRange.range}. ОД и боеприпасы не потрачены.`); return; }
   dist = ampRange.distance;
-  if (Number(currentSquad.ammoOrdnance) <= 0 || !ampulometCrews.some(ci => ci.fighterIndices.some(idx => currentSquad.fighters[idx]?.hp > 0 && !currentSquad.fighters[idx].isAway))) {
+  if (Number(currentSquad.ammoOrdnance) <= 0 || !inRangeAmpulometCrews.some(ci => ci.fighterIndices.some(idx => currentSquad.fighters[idx]?.hp > 0 && !currentSquad.fighters[idx].isAway))) {
     log('Нет активного расчёта или снарядов для ампуломёта — ОД не потрачены.');
     return;
   }
@@ -27687,7 +27725,7 @@ function tacticalIncendiaryTargetRange(squad, target, crews, crewWeapons, defaul
   let totalShots = 0, totalHits = 0;
   let fireCount = 0;
 
-  ampulometCrews.forEach(ci => {
+  inRangeAmpulometCrews.forEach(ci => {
     const cw = crewWeapons.find(w => w.name === ci.weaponName);
     if (!cw) return;
     const alive = ci.fighterIndices.filter(idx => currentSquad.fighters[idx]?.hp > 0 && !currentSquad.fighters[idx].isAway).length;
@@ -29027,8 +29065,9 @@ function attackOrdnance() {
   const shotMod = activeMods.reduce((s, m) => s + (m.shotMod || 0), 0);
   const areaTargetHex = appData.map && appData.map.tacticalAreaTargetHex ? String(appData.map.tacticalAreaTargetHex) : null;
   const areaCoords = areaTargetHex ? areaTargetHex.split(',').map(Number) : null;
-  const dist = areaTargetHex && currentSquad.hexPos && areaCoords && areaCoords.length === 2 && typeof hexGridDistance === 'function'
-    ? Math.max(1, hexGridDistance(Number(currentSquad.hexPos[0]), Number(currentSquad.hexPos[1]), areaCoords[0], areaCoords[1]))
+  const shooterHex = areaTargetHex && typeof tacticalSquadHexPosition === 'function' ? tacticalSquadHexPosition(currentSquad) : null;
+  const dist = areaTargetHex && shooterHex && areaCoords && areaCoords.length === 2 && typeof hexGridDistance === 'function'
+    ? Math.max(1, hexGridDistance(Number(shooterHex.col), Number(shooterHex.row), areaCoords[0], areaCoords[1]))
     : getTacticalTargetDistance(5);
   const dotTargetIdx = appData.map && appData.map.attackTargetEnemyIdx;
   const allTargetHexOccupants = (Number.isInteger(dotTargetIdx) && dotTargetIdx >= 0 && typeof tacticalAreaOccupantsAtTarget === 'function')
@@ -29112,7 +29151,9 @@ if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`
       if (currentSquad.armor && typeof tacticalTurretShareBlock === 'function' && tacticalTurretShareBlock(currentSquad, ci, cw)) { shareBlocked = tacticalTurretShareBlock(currentSquad, ci, cw); return; }
       if (/ДОТ/i.test(String(currentSquad.name || '')) && typeof tacticalWeaponFireSector === 'function' &&
           tacticalWeaponFireSector(currentSquad, ciIndex) && typeof tacticalDotWeaponCanTarget === 'function' &&
-          !tacticalDotWeaponCanTarget(currentSquadIndex, dotTargetIdx, ciIndex)) {
+          !(Number.isInteger(dotTargetIdx) && dotTargetIdx >= 0
+            ? tacticalDotWeaponCanTarget(currentSquadIndex, dotTargetIdx, ciIndex)
+            : (areaTargetHex && typeof tacticalDotWeaponCanTargetHex === 'function' && tacticalDotWeaponCanTargetHex(currentSquad, ciIndex, areaTargetHex)))) {
         sectorBlocked = true;
         return;
       }
@@ -29148,7 +29189,9 @@ if (!spendAP(currentSquadIndex, apCost)) {
     if (ci.deployed === false) return;
     if (/ДОТ/i.test(String(currentSquad.name || '')) && typeof tacticalWeaponFireSector === 'function' &&
         tacticalWeaponFireSector(currentSquad, ciIndex) && typeof tacticalDotWeaponCanTarget === 'function' &&
-        !tacticalDotWeaponCanTarget(currentSquadIndex, dotTargetIdx, ciIndex)) {
+        !(Number.isInteger(dotTargetIdx) && dotTargetIdx >= 0
+          ? tacticalDotWeaponCanTarget(currentSquadIndex, dotTargetIdx, ciIndex)
+          : (areaTargetHex && typeof tacticalDotWeaponCanTargetHex === 'function' && tacticalDotWeaponCanTargetHex(currentSquad, ciIndex, areaTargetHex)))) {
       log(`${cw.name}: цель вне сектора этого орудия.`);
       return;
     }
@@ -47353,7 +47396,14 @@ function renderStandaloneEnemyRoster() {
         place.addEventListener('click', () => standaloneSelectEnemyToPlace(index));
         const remove = document.createElement('button'); remove.type = 'button'; remove.textContent = 'Убрать';
         remove.addEventListener('click', () => standaloneRemoveEnemy(index));
-        row.append(label, place, remove); panel.append(row);
+        row.append(label, place);
+        if (['bicycle', 'motorcycle'].includes(String(enemy.mobilityType || enemy.mobility || '').toLowerCase())) {
+            const dismount = document.createElement('button'); dismount.type = 'button';
+            dismount.textContent = enemy.dismounted ? '↗️ Посадить' : '🪖 Спешить';
+            dismount.addEventListener('click', () => standaloneWizardToggleDismount('enemy', index));
+            row.append(dismount);
+        }
+        row.append(remove); panel.append(row);
     });
     if (enemies.length) {
         const status = document.createElement('p'); status.id = 'standaloneEnemyPlaceStatus';
