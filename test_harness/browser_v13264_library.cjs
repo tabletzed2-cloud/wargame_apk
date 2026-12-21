@@ -8,6 +8,7 @@ const pkg = require('@sparticuz/chromium');
 const portable = pkg.default || pkg;
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const root = path.resolve(__dirname, '..');
+const appVersion = require(path.join(root, 'package.json')).version.replace(/\.0$/, '');
 (async () => {
   const server = http.createServer((req, res) => {
     const file = path.resolve(root, '.' + (req.url.split('?')[0] === '/' ? '/index.html' : decodeURIComponent(req.url.split('?')[0])));
@@ -31,8 +32,8 @@ const root = path.resolve(__dirname, '..');
     // 1. Кнопка в главном меню.
     await page.evaluate(() => { setCampaignTutorialEnabled(false); });
     assert.equal(await page.locator('#btnLibraryMenu').isVisible(), true, 'кнопка «📚 Библиотека» видна');
-    // Правка №6: версия в главном меню обновлена.
-    assert((await page.locator('#mainMenu h1').textContent()).includes('v13.286'), 'версия в главном меню v13.286');
+    // Версия в меню должна оставаться синхронизированной с package.json.
+    assert((await page.locator('#mainMenu h1').textContent()).includes(`v${appVersion}`), `версия в главном меню v${appVersion}`);
 
     // 2. Открытие: модалка, две фракции, три вкладки, оружие BeVe отрендерено.
     await page.locator('#btnLibraryMenu').click();
