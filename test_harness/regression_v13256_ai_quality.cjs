@@ -290,6 +290,8 @@ function artillerySandbox(occupantsByHex, { turn = 3 } = {}) {
     appData: { currentTurn: turn, campaign: { active: true, enemyOpUnits: [] }, squads: [], map: { grid: {} } },
     TACTICAL_ARTY_ARRIVE_DELAY: 1,
     TACTICAL_ARTY_AP_COST: 1,
+    TACTICAL_ARTY_HEXES_PER_ROUND: 3,
+    TACTICAL_ARTY_ROUNDS: 3,
     tacticalArtilleryRecord: () => battle,
     tacticalAIArtillerySpotterStatus: () => ({ ok: true }),
     tacticalArtilleryStatus: () => ({ ok: true, hex: { col: 1, row: 1, key: '1,1' },
