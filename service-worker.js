@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.283 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.284 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ⚡ v13.106: маркеры сборки синхронизированы (index.html APP_VERSION и
 //    4 модуля ядра теперь v13.106). Раньше verifyCachedBuild() отменяла
 //    установку — старый SW оставался активен и отдавал из кэша прежние
@@ -50,7 +50,7 @@
 // ⚡ v13.257 (итерация 8): тактическая артиллерия ИИ считает своих на гексе
 //    цели и гексах сноса и отменяет вызов, чтобы не накрывать собственные
 //    отделения. Билд-маркер обновлён, номер версии прежний.
-const CACHE_NAME = 'wargame-v13.283';
+const CACHE_NAME = 'wargame-v13.284';
 
 const ASSETS = [
     './images/AIRF/Взвод снабжения АИРФ №1.png',
@@ -91,6 +91,7 @@ const ASSETS = [
     './js/player_ui.js',
     './js/battle_setup.js',
     './css/player_ui.css',
+    './css/main_menu.css',
     './css/operational_ui.css',
     './manifest.json',
 
@@ -513,6 +514,7 @@ const CORE_ASSETS = ['./',
     './js/player_ui.js',
     './js/battle_setup.js',
     './css/player_ui.css',
+    './css/main_menu.css',
     './css/operational_ui.css'];
 
 const HEX_MAP_INDEX = './maps/index.json';

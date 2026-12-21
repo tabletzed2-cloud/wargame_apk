@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.283
+// ⚡ BUILD-МАРКЕР: v13.284
 // ЯДРО: стрелковые атаки тактического боя (вынесены из index.html, п.5б).
 // Группа: снайперский выстрел, огонь на подавление, стрелковая атака.
 // Общая точность считается через tacticalShotBaseAccuracy (js/tactical_rules.js).
@@ -76,6 +76,7 @@ function suppressiveFire(hexKeys) {
   const coordinatedHexes = (Array.isArray(hexKeys) ? hexKeys : [])
     .map(String).filter(Boolean).slice(0, COORDINATED_SUPPRESSION_HEXES);
   const isCoordinated = coordinatedHexes.length > 1;
+  const targetHex = coordinatedHexes.length === 1 ? coordinatedHexes[0] : null;
   if (!currentSquad || !tacticalActionAllowed(currentSquad, 'shoot')) return;
   if (isCoordinated && !tacticalCanUseCoordinatedSuppression(currentSquad)) {
     log('⛔ Скоординированное подавление требует карточку «Скоординированный заградительный огонь» (штаб, ДОТ и бронетехника его не ведут).');
@@ -216,6 +217,10 @@ shots = Math.max(0, shots);
   if (isCoordinated) {
     // ⚡ v13.153 (п.24): подавляем оба выбранных гекса.
     try { if (typeof tacticalSuppressCoordinatedHexes === 'function') tacticalSuppressCoordinatedHexes(coordinatedHexes, totalHits, totalShots); } catch (e) { console.warn('coordinated suppression:', e.message); }
+  } else if (targetHex) {
+    // Подавление по координате: действует и по пустому/задымлённому гексу;
+    // если противник уже там — подавляем подходящую пехоту на месте.
+    try { tacticalSuppressHexForSide(targetHex, __supShooterSide, totalHits, totalShots); } catch (e) { console.warn('hex suppression:', e); }
   } else if (typeof reportAttackOutcome === 'function') {
     // ⚡ v13.108 (п.5): при 2+ отрядах противника в гексе подавление идёт на весь гекс
     reportAttackOutcome('suppressiveFire', { hits: totalHits, shots: totalShots, suppressive: true, areaFire: supAreaTargets.length > 1 });

@@ -76,19 +76,23 @@ ok(() => {
 }, 'иконки: уничтоженные, сдавшиеся и ушедшие отряды не занимают гекс');
 
 ok(() => {
-  const enemy = [live('Отряд А'), dead('Отряд Б'), dead('Отряд В')];
+  const armoredWreck = Object.assign(dead('Танк'), {armor: {front: 5}, isVehicle: true});
+  const enemy = [live('Отряд А'), dead('Отряд Б'), dead('Отряд В'), armoredWreck];
   const ctx = iconContext([], enemy);
-  ctx.appData.map.grid['0,0'] = {squadIds: [], enemySquadIds: [1, 2], markers: []};
+  ctx.appData.map.grid['0,0'] = {squadIds: [], enemySquadIds: [1, 2, 3], markers: []};
   const marked = vm.runInContext(`(() => {
     const a = tacticalMarkTacticalSquadDestroyedHex(appData.map.enemySquads[1], 'enemy');
     const b = tacticalMarkTacticalSquadDestroyedHex(appData.map.enemySquads[2], 'enemy');
     const again = tacticalMarkTacticalSquadDestroyedHex(appData.map.enemySquads[1], 'enemy');
-    return {a, b, again};
+    const tank = tacticalMarkTacticalSquadDestroyedHex(appData.map.enemySquads[3], 'enemy');
+    return {a, b, again, tank};
   })()`, ctx);
-  assert.ok(marked.a && marked.b, 'след потери записан для обоих отрядов');
+  assert.ok(marked.a && marked.b && marked.tank, 'след потери записан для всех отрядов, включая танк');
   const cell = ctx.appData.map.grid['0,0'];
   assert.ok(cell && Array.isArray(cell.tacticalLossMarks), 'на гексе есть журнал потерь');
-  assert.equal(cell.tacticalLossMarks.length, 2, 'повторный вызов не дублирует запись: ' + JSON.stringify(cell.tacticalLossMarks));
+  assert.equal(cell.tacticalLossMarks.length, 3, 'повторный вызов не дублирует запись, бронетехника добавляет отдельную: ' + JSON.stringify(cell.tacticalLossMarks));
+  const tankMark = cell.tacticalLossMarks.find(mark => mark.name === 'Танк');
+  assert.ok(tankMark && tankMark.armor && Number.isFinite(tankMark.wreckX) && Number.isFinite(tankMark.wreckY), 'позиция маркера остова сохранена в записи');
   assert.ok(cell.tacticalLossMarks.every(m => m.side === 'enemy' && Number(m.turn) === 5), 'в следе сторона и ход боя');
   assert.match(cell.tacticalLossMarks[0].name, /Отряд/, 'в следе название погибшего отряда');
   assert.equal(cell.tacticalDestroyedUnitSides.enemy, true, 'признак уничтоженного юнита на гексе сохранён');

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.283
+// ⚡ BUILD-МАРКЕР: v13.284
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1721,6 +1721,19 @@ function mapHexClickDuringAttack(key) {
     const hex = appData.map.grid[key];
     const ids = (hex && hex.enemySquadIds) ? hex.enemySquadIds.filter(i => mapActionEnemyTargetable((appData.map.enemySquads || [])[i])) : [];
     if (ids.length === 0) {
+        if (pa.type === 'suppressiveFire' && hex && typeof suppressiveFire === 'function') {
+            const shooterIdx = Number(pa.squadIdx);
+            if (Number.isInteger(shooterIdx) && shooterIdx >= 0 && appData.squads[shooterIdx]) {
+                if (typeof currentSquadIndex !== 'undefined' && currentSquadIndex !== shooterIdx && typeof selectSquad === 'function') selectSquad(shooterIdx);
+                appData.map.pendingMapAttack = null;
+                appData.map.attackTargetEnemyIdx = null;
+                suppressiveFire([String(key)]);
+                mapActionInfo(`💫 Огонь на подавление по гексу ${key} выполнен.`, '#2ecc71');
+                renderMapActionPanel();
+                if (typeof redrawMap === 'function') redrawMap();
+                return true;
+            }
+        }
         // клик по своему отряду — переключаем выбор
         if (hex && hex.squadIds && hex.squadIds.length > 0) {
             mapSelectSquadOnMap(hex.squadIds[0], key);
