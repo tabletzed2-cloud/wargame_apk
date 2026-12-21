@@ -187,6 +187,7 @@ test('артиллерия отдельно проверяет каждую ма
     var infantry={name:'Пехота',fighters:[{hp:3}]};
     var vehicleChecks=[], damagePoints=0; appData.map={grid:{'0,0':{}}};
     function tacticalArtilleryScatterHex(){return '0,0';}
+    function tacticalArtilleryPickRoundHexes(){return ['0,0'];}
     function tacticalArtilleryHexOccupants(){return [{squad:armored1,side:'enemy'},{squad:armored2,side:'enemy'},{squad:infantry,side:'enemy'}];}
     function tacticalArtilleryHexHasTrenches(){return false;}
     function tacticalIsDotSquad(){return false;}

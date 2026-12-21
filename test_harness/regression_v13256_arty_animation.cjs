@@ -34,7 +34,7 @@ ok(() => {
 // ── 2. вспышка после разбора залпа ─────────────────────────────────────────
 ok(() => {
   const resolve = sliceFunction(HTML, 'resolveTacticalArtilleryCalls');
-  assert.match(resolve, /tacticalRegisterArtyFlash\(call\.targetHex/, 'попадание залпа подсвечивается на карте');
+  assert.match(resolve, /tacticalRegisterArtyFlash\(hexKey, impactSide/, 'фактический гекс разрыва подсвечивается на карте');
 }, 'пришедший залп даёт вспышку гекса');
 
 // ── 3. сбор активных заявок и вспышек ──────────────────────────────────────
@@ -80,9 +80,12 @@ function ctx() {
 
 ok(() => {
   const c = ctx();
-  const list = vm.runInContext('tacticalArtilleryPendingCallList().map(c => c.arriveTurn)', c);
-  assert.deepEqual(list, [6], 'разобранная заявка в счёт не идёт');
-}, 'активные заявки = неразобранные записи pendingArtillery');
+  let list = vm.runInContext('tacticalArtilleryPendingCallList().map(c => c.arriveTurn)', c);
+  assert.deepEqual(list, [], 'цель вражеского заказа не раскрывается');
+  c.appData.campaign.activeBattles[0].pendingArtillery[0].side = 'player';
+  list = vm.runInContext('tacticalArtilleryPendingCallList().map(c => c.arriveTurn)', c);
+  assert.deepEqual(list, [6], 'заказчик видит только свой активный вызов');
+}, 'цель артобстрела видит только заказавшая его сторона');
 
 ok(() => {
   const c = ctx();
@@ -109,19 +112,23 @@ function fakeCtx() {
 ok(() => {
   const c = ctx();
   const g = fakeCtx();
-  // Заявка врага на гекс 2,2 → рамка + плашка «Обстрел через 2».
+  // Оппонент видит только реальный разрыв, без рамки и координаты заказанной цели.
   c.appData.campaign.activeBattles[0].pendingArtillery[0].side = 'enemy';
-  const pending = vm.runInContext('tacticalArtilleryPendingCallList()', c);
-  assert.equal(pending.length, 1, 'одна активная заявка');
   const fn = vm.runInContext('drawTacticalArtyPendingHexes', c);
-  // Мок вспышки: попадание уже пришло на 5,3.
   c.appData.map.artyImpactFlashes.push({ hexKey: '5,3', side: 'enemy', count: 3, until: Date.now() + 5000 });
   fn(g, 30);
-  const texts = g.calls.fillText.join(' | ');
-  assert.match(texts, /Обстрел через 2/, 'плашка отсчёта на гексе: ' + texts);
-  assert.match(texts, /×3/, 'вспышка показывает число снарядов');
-  assert.ok(g.calls.stroke >= 2, 'рамка заявки и вспышка нарисованы');
-}, 'тактическая карта: рамка заявки, отсчёт и вспышка залпа');
+  let texts = g.calls.fillText.join(' | ');
+  assert.doesNotMatch(texts, /Обстрел|Артналёт/, 'opponent is not shown the requested target');
+  assert.match(texts, /×3/, 'impact animation shows the number of shells');
+  assert.equal(g.calls.stroke, 1, 'only the actual impact is drawn');
+  // Заказчик видит прицельную рамку с обратным отсчётом.
+  c.appData.campaign.activeBattles[0].pendingArtillery[0].side = 'player';
+  const ownerCtx = fakeCtx();
+  fn(ownerCtx, 30);
+  texts = ownerCtx.calls.fillText.join(' | ');
+  assert.match(texts, /Артналёт через 2/, 'owner countdown marker is drawn on the target hex');
+  assert.ok(ownerCtx.calls.stroke >= 2, 'owner marker and impact are both visible');
+}, 'заказчик видит цель и отсчёт, соперник — только фактический разрыв');
 
 ok(() => {
   const c = ctx();

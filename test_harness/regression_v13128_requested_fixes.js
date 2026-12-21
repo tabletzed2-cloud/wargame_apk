@@ -4,12 +4,30 @@ const path = require('path');
 const { createSandbox, freshAppData } = require('./sandbox');
 const { sliceFunction, sliceConst, HTML, SRC, ROOT } = require('./extract');
 const mapActions = fs.readFileSync(path.join(ROOT, 'js/map_actions.js'), 'utf8');
+const hexmaps = fs.readFileSync(path.join(ROOT, 'js/hexmaps.js'), 'utf8');
 const online = fs.readFileSync(path.join(ROOT, 'js/online_battles.js'), 'utf8');
 const operationalUi = fs.readFileSync(path.join(ROOT, 'js/operational_ui.js'), 'utf8');
 const css = fs.readFileSync(path.join(ROOT, 'css/operational_ui.css'), 'utf8');
 let pass = 0, fail = 0;
 function test(name, fn) { try { fn(); pass++; console.log('✓ ' + name); } catch (e) { fail++; console.error('✗ ' + name + ' — ' + e.message); } }
 function assert(value, message) { if (!value) throw new Error(message || 'assertion failed'); }
+
+test('лёгкое укрытие даёт бронетехника и её уничтоженный корпус в том же гексе', () => {
+  const s = createSandbox(freshAppData());
+  s.run(sliceFunction(hexmaps, 'getTacticalCoverInfoForSquad'));
+  s.run(`function getBattleSquadHex(grid, idx, enemy) { return {key:'2,2',col:2,row:2}; }
+    function isForestHexType(t) { return t==='forest'||t==='shelled_forest'; }
+    function getTacticalCoverMod(t) { return t==='trenches'?2:(t==='rocks'||t==='craters'||t==='forest'||t==='shelled_forest'||t==='bushes'?1:0); }
+    function isArmoredTacticalSquad(s) { return !!s.armor; }
+    appData={squads:[{fighters:[{hp:10}]},{armor:true,fighters:[{hp:10}]}],map:{enemySquads:[]}};
+    var cell={type:'grass',squadIds:[0,1]}; var grid={'2,2':cell};
+    var liveCover=getTacticalCoverInfoForSquad(grid,0,'player').mod;
+    appData.squads=[{fighters:[{hp:10}]}]; cell.squadIds=[]; cell.tacticalDestroyedArmorSides={enemy:true};
+    var wreckCover=getTacticalCoverInfoForSquad(grid,0,'player').mod;
+    cell.tacticalDestroyedArmorSides=null; var noCover=getTacticalCoverInfoForSquad(grid,0,'player').mod;
+    appData.squads=[{armor:true,fighters:[{hp:10}]}]; cell.squadIds=[0]; var armorSelfCover=getTacticalCoverInfoForSquad(grid,0,'player').mod;`);
+  assert(s.evalCtx('liveCover===1 && wreckCover===1 && noCover===0 && armorSelfCover===0'), 'live friendly armor and a wreck grant +1, absent armor does not');
+});
 
 test('операционная карточка юнита — выдвижная, скрываемая, содержит иконку, состав, мораль и боезапас', () => {
   const s = createSandbox(freshAppData());
@@ -145,9 +163,9 @@ test('обстрел длится минимум 20 минут: 10 минут п
 });
 
 
-test('тактический артналёт: d10 задаёт снос, попадание по площади, окопы защищают', () => {
+test('тактический артналёт: три случайных гекса из семигексной зоны за раунд', () => {
   const s = createSandbox(freshAppData());
-  for (const fn of ['tacticalArtilleryScatterHex','tacticalArtilleryHexHasTrenches','tacticalArtilleryHexOccupants','tacticalArtilleryApplyDamage','tacticalArtilleryResolveCall',
+  for (const fn of ['tacticalArtilleryScatterHex','tacticalArtilleryZoneHexes','tacticalArtilleryPickRoundHexes','tacticalArtilleryHexHasTrenches','tacticalArtilleryHexOccupants','tacticalArtilleryApplyDamage','tacticalArtilleryResolveCall',
     // ⚡ v13.153 (п.23, 29): площадной урон и падение духа
     'tacticalMoralePercent','tacticalSetMoralePercent','tacticalShiftMoralePercent',
     'tacticalArtilleryFightersHit','tacticalArtillerySquadHitChance','tacticalArtilleryMoraleLoss',
@@ -155,22 +173,28 @@ test('тактический артналёт: d10 задаёт снос, поп
   for (const n of ['ARTY_AREA_HIT_CHANCE','ARTY_AREA_TRENCH_HIT_CHANCE','ARTY_AREA_MORALE_MIN','ARTY_AREA_MORALE_MAX','TACTICAL_MORALE_RETREAT_POINTS'])
     s.run(sliceConst(HTML, n));
   s.run(`
-    TACTICAL_ARTY_HIT_THRESHOLD=7;
-    appData.map={grid:{'5,5':{type:'trenches',squadIds:[0],enemySquadIds:[0]},'6,5':{},'6,4':{},'6,6':{},'4,5':{},'5,6':{},'5,4':{}},enemySquads:[]};
+    appData.map={grid:{'5,5':{type:'trenches',squadIds:[0],enemySquadIds:[0]},'6,5':{enemySquadIds:[0]},'6,4':{enemySquadIds:[0]},'6,6':{enemySquadIds:[0]},'4,5':{enemySquadIds:[0]},'5,6':{enemySquadIds:[0]},'5,4':{enemySquadIds:[0]}},enemySquads:[]};
     appData.squads=[{name:'Свой взвод',fighters:[{name:'свой',hp:100}]},{name:'Вражеский взвод',fighters:[{name:'враг',hp:100}]}];
     appData.map.grid['5,5'].enemySquadIds=[0]; appData.map.enemySquads=[appData.squads[1]];
     function tacticalIsDotSquad(){return false;}
     function applyDamagePointsToEnemy(squad,points,res){var f=squad.fighters.find(x=>x.hp>0);if(!f)return 0;f.hp-=points;res.damage+=points;if(f.hp<=0)res.killed.push(f.name);return points;}
     function rollD10(){return 7;} function rollD6(){return 5;} function log(){} function markTacticalSuppressed(){} function tacticalChangeMorale(){}
-    var seq=[0,.75,0,.75,0,.75,0,.75,0,.75],ix=0; Math.random=()=>seq[ix++%seq.length];
+    Math.random=()=>0;
     var scatter=[1,2,3,4,5,6].map(n=>tacticalArtilleryScatterHex('5,5',n,appData.map));
-    var resolved=tacticalArtilleryResolveCall({targetHex:'5,5',shells:1,isSau:false,batteryName:'82-мм миномёты'},{});
+    var zone=tacticalArtilleryZoneHexes('5,5',appData.map);
+    var selectedThree=tacticalArtilleryPickRoundHexes('5,5',appData.map,3);
+    Object.keys(appData.map.grid).forEach(k=>appData.map.grid[k].type='grass');
+    var resolved=tacticalArtilleryResolveCall({targetHex:'5,5',shells:10,shellsPerRound:1,roundsRemaining:1,isSau:false,batteryName:'82-мм миномёты'},{});
     var ownHp=appData.squads[0].fighters[0].hp, enemyHp=appData.squads[1].fighters[0].hp;
   `);
-  assert(s.evalCtx("scatter.join('|')==='6,5|6,4|6,6|4,5|5,6|5,4'"), 'd10=1–6 maps to the six fixed neighbouring cells; 7–10 stays on target');
-  // ⚡ v13.153 (п.23): каждый снаряд накрывает весь гекс, но по каждому отряду —
+  assert(s.evalCtx("scatter.join('|')==='6,5|6,4|6,6|4,5|5,6|5,4'"), 'zone geometry returns the six adjacent hexes');
+  assert(s.evalCtx('zone.length===7'), 'zone includes the aim hex and six neighbours');
+  assert(s.evalCtx('selectedThree.length===3 && new Set(selectedThree).size===3 && selectedThree.every(k=>zone.includes(k))'),
+    'round selects exactly three distinct hexes from the seven-hex zone');
+  assert(s.evalCtx('resolved.impactHexes.length===1 && zone.includes(resolved.impactHexes[0])'), 'one round resolves one distinct random zone hex per requested shell');
+  assert(s.evalCtx("resolved.impactHexes.every(k=>appData.map.grid[k].type==='craters') && zone.filter(k=>!resolved.impactHexes.includes(k)).every(k=>appData.map.grid[k].type==='grass')"), 'only actual impact hexes change from grass to craters');
+  // ⚡ v13.153 (п.23): каждый снаряд накрывает весь выбранный гекс, но по каждому отряду —
   //    своя проверка; внутрь попадает 1–3 бойца, в окопах шанс ниже и не больше двух.
-  assert(s.evalCtx('resolved.hits===1'), 'снаряд разобран как попадание в заданный гекс');
   assert(s.evalCtx('tacticalArtillerySquadHitChance(true) < tacticalArtillerySquadHitChance(false)'),
     'окопы снижают шанс попадания по отряду');
   assert(s.evalCtx('tacticalArtilleryFightersHit(true) <= 2 && tacticalArtilleryFightersHit(false) >= 1'),

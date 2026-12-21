@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.282 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.283 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ⚡ v13.066: start fortifications are DOT-only (trenches are standard on the
 //    maps), DOTs are placed as real units with their own icons, and every
 //    platoon HQ hex gets an ammo point marker.
@@ -1199,12 +1199,28 @@ function getTacticalCoverInfoForSquad(grid, targetIdx, targetSide) {
     const cell = grid[pos.key];
     // ⚡ v13.257 (тактика п.5): стоящий в поле отряд не требует перебора леса —
     //    оценка укрытия 0 для травы, дороги и прочих открытых типов.
-    const openNames = { rocks: 'камни', craters: 'воронки', forest: 'лес', shelled_forest: 'обстрелянный лес',
-                        bushes: 'кусты', trenches: 'окопы' };
-    if (cell && !isForestHexType(cell.type) && !(Number(cell.level) > 0) && !getTacticalCoverMod(cell.type)) {
-        return { pos, mod: 0, type: cell.type, label: openNames[cell.type] || cell.type };
-    }
     let mod = getTacticalCoverMod(cell ? cell.type : 'grass');
+    // Лёгкое укрытие: своя живая бронетехника либо уничтоженная бронемашина
+    // любого владельца в том же гексе (включая старые отметки потерь).
+    if (cell) {
+        const squads = targetSide === 'player'
+            ? ((typeof appData !== 'undefined' && appData && appData.squads) || [])
+            : ((typeof appData !== 'undefined' && appData && appData.map && appData.map.enemySquads) || []);
+        const targetSquad = squads[targetIdx];
+        // Бонус нужен только пехоте: сама бронемашина не получает укрытие от себя.
+        const infantryTarget = !(typeof isArmoredTacticalSquad === 'function' && isArmoredTacticalSquad(targetSquad));
+        let armorCover = infantryTarget && !!(cell.tacticalDestroyedArmorSides &&
+            Object.keys(cell.tacticalDestroyedArmorSides).some(side => cell.tacticalDestroyedArmorSides[side]));
+        const ids = cell[targetSide === 'player' ? 'squadIds' : 'enemySquadIds'] || [];
+        if (infantryTarget && !armorCover && typeof isArmoredTacticalSquad === 'function') {
+            armorCover = ids.some(index => {
+                const squad = squads[index];
+                return index !== targetIdx && squad && !squad.isDestroyed && !squad.isRetreated && !squad.isSurrendered &&
+                    (squad.fighters || []).some(f => f && (f.hp === undefined || Number(f.hp) > 0)) && isArmoredTacticalSquad(squad);
+            });
+        }
+        if (armorCover) mod += 1;
+    }
     // Глубокий лес даёт дополнительное укрытие, оцениваем его со стороны противника.
     try {
         if (isForestHexType(cell ? cell.type : null) && grid) {

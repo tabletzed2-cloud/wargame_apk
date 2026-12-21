@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.282
+// ⚡ BUILD-МАРКЕР: v13.283
 // v13.062: monotonic turn handoff; synchronize routing and melee without stale phase rollback.
 // ⚡ v13.061: sync retreat state and attacker/defender phase in online battle snapshots.
 // ============================================================
@@ -200,6 +200,31 @@ function onlineBattleGrid(battle) {
     return (battle.tacticalMap && battle.tacticalMap.grid) || {};
 }
 
+// Артиллерийская местность передаётся как идемпотентные фактические события:
+// получатель не повторяет случайный выбор, а применяет точные гексы отправителя.
+function onlineMergeTacticalTerrainChanges(tacticalMap, events) {
+    if (!tacticalMap || !tacticalMap.grid || !Array.isArray(events)) return false;
+    if (!Array.isArray(tacticalMap.onlineTerrainEventsSeen)) tacticalMap.onlineTerrainEventsSeen = [];
+    const seen = new Set(tacticalMap.onlineTerrainEventsSeen.map(String));
+    let changed = false;
+    events.forEach(event => {
+        if (!event || !event.id || !/^\d{1,3},\d{1,3}$/.test(String(event.key)) ||
+            !['craters', 'shelled_forest'].includes(event.type)) return;
+        const id = String(event.id);
+        if (seen.has(id)) return;
+        const cell = tacticalMap.grid[event.key];
+        if (!cell) return;
+        cell.type = event.type;
+        seen.add(id);
+        tacticalMap.onlineTerrainEventsSeen.push(id);
+        changed = true;
+    });
+    if (tacticalMap.onlineTerrainEventsSeen.length > 400) {
+        tacticalMap.onlineTerrainEventsSeen.splice(0, tacticalMap.onlineTerrainEventsSeen.length - 400);
+    }
+    return changed;
+}
+
 // позиции отрядов по сетке: индекс отряда → 'c,r'
 function onlineSquadPositions(grid, field) {
     const pos = {};
@@ -372,6 +397,9 @@ function onlineBattleSnapshot(battle, status) {
             owner: tacticalMap.illuminationFlare.owner || 'player',
             ownerRole: tacticalMap.illuminationFlare.ownerRole || null
         } : null,
+        tacticalTerrainChanges: (Array.isArray(tacticalMap.tacticalArtilleryTerrainChanges) ? tacticalMap.tacticalArtilleryTerrainChanges : [])
+            .slice(-200).filter(event => event && event.id && /^\d{1,3},\d{1,3}$/.test(String(event.key)) && ['craters', 'shelled_forest'].includes(event.type))
+            .map(event => ({ id: String(event.id), key: String(event.key), type: event.type })),
         noiseMarkers: (Array.isArray(tacticalMap.tacticalNoiseMarkers) ? tacticalMap.tacticalNoiseMarkers : [])
             .filter(marker => marker && marker.viewerSide === 'enemy' && Number(marker.expiresTurn) >= snapshotTurn)
             .map(marker => ({ col: Number(marker.col), row: Number(marker.row), label: 'Шум', turn: Number(marker.turn) || snapshotTurn, expiresTurn: Number(marker.expiresTurn) || snapshotTurn })),
@@ -1053,6 +1081,8 @@ function onlineMergeOppBattle(battle, e) {
     const enemies = onlineBattleEnemySquads(battle);
     const grid = onlineBattleGrid(battle);
     const tacticalMap = live ? ((typeof appData !== 'undefined' && appData.map) || null) : (battle.tacticalMap || null);
+    if (tacticalMap && Array.isArray(e.tacticalTerrainChanges) &&
+        onlineMergeTacticalTerrainChanges(tacticalMap, e.tacticalTerrainChanges)) changed = true;
     if (tacticalMap && typeof onlineApplyTacticalVisualEvents === 'function') {
         try {
             if (onlineApplyTacticalVisualEvents(battle, e, tacticalMap, live)) changed = true;
@@ -1288,12 +1318,27 @@ function onlineMergeOppBattle(battle, e) {
         const neutralized = destroyed || !!(cs.isSurrendered || cs.status === 'surrendered') || !!(cs.isRetreated || cs.status === 'retreated');
         const newPos = neutralized ? null : (cs.pos || null);
         if (curPos !== newPos) {
+            // Анимируем только живой онлайн-бой на открытой карте. Позиции и
+            // игровое состояние всё равно обновляются синхронно ниже; FX — лишь
+            // локальное представление подтверждённого перемещения соперника.
+            const destinationCell = newPos && grid[newPos];
+            const destinationIsSingleOccupant = destinationCell &&
+                (destinationCell.enemySquadIds || []).length === 1 &&
+                (destinationCell.squadIds || []).length === 0;
+            if (live && curPos && newPos && destinationIsSingleOccupant &&
+                typeof tacticalStartRemoteMoveAnimation === 'function') {
+                try { tacticalStartRemoteMoveAnimation('enemy', idx, curPos, newPos); } catch (err) {}
+            }
             if (curPos && grid[curPos]) {
                 if (typeof tacticalMarkTacticalHexOccupied === 'function') tacticalMarkTacticalHexOccupied(curPos, 'enemy', tacticalMap);
                 if (destroyed) {
                     const cell = grid[curPos];
                     if (!cell.tacticalDestroyedUnitSides || typeof cell.tacticalDestroyedUnitSides !== 'object') cell.tacticalDestroyedUnitSides = {};
                     cell.tacticalDestroyedUnitSides.enemy = true;
+                    if (typeof isArmoredTacticalSquad === 'function' && isArmoredTacticalSquad(s)) {
+                        if (!cell.tacticalDestroyedArmorSides || typeof cell.tacticalDestroyedArmorSides !== 'object') cell.tacticalDestroyedArmorSides = {};
+                        cell.tacticalDestroyedArmorSides.enemy = true;
+                    }
                 }
                 grid[curPos].enemySquadIds = grid[curPos].enemySquadIds.filter(x => x !== idx);
             }
