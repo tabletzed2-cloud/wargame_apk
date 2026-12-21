@@ -347,7 +347,7 @@ const BATTALION_PRESETS = {
               { name: "Отделение поддержки №2 Голландцы", templateName: "Отделение поддержки №2 Голландцы" },
               { name: "Миномётный расчёт №5", templateName: "Минометный расчёт 50-мм №5" },
               { name: "Штаб взвода №2 Голландцы", templateName: "Штаб взвода №5 Голландцы" },
-              { name: "Пулемётный расчёт №5", templateName: "Пулеметный расчёт №2", icon: "images/BeVe/отделение пуль5.jpg" }
+              { name: "Пулемётный расчёт №5", templateName: "Пулеметный расчёт №2", icon: "images/BeVe/отделение пуль2.jpg" }
             ]
           },
          { name: "3-й взвод (гол.)", icon: "images/BeVe/штаб гол взв 3.jpg", squads: [

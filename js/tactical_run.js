@@ -152,7 +152,6 @@ function nextTurn() {
   }
   if (typeof tacticalAdvanceStationaryPhase === 'function') tacticalAdvanceStationaryPhase(completedSide);
   try { resolveTacticalMeleesForTurn(completedSide); } catch (e) {console.warn('melee resolution:',e);}
-  tacticalApplySuperiorityPressure(completedSide);
   try { autoTacticalDetectionForTurn(completedSide); } catch (e) {}
   processTacticalRouts(completedSide);
   // Подавление действует весь следующий ход самого отряда; снимаем только
@@ -829,7 +828,18 @@ function runAnarchistAction(squad, squadIndex, targetIndex, actionId, extra) {
   return { ok: true, spentAP: spent, outcome };
 }
 
-// Самовольное движение анархистов: ближе к видимому врагу, предпочитая укрытия.
+function anarchistPlayerIsDefender() {
+  const map = appData && appData.map;
+  const battle = typeof getTacticalBattleRecord === 'function' ? getTacticalBattleRecord() : null;
+  if ((battle && (battle.battleMode === 'meeting' || (battle.placement && battle.placement.battleMode === 'meeting'))) ||
+      (map && map.battleMode === 'meeting')) return false;
+  const attacker = (battle && battle.placement && battle.placement.attackerSide) ||
+    (battle && battle.tacticalMap && battle.tacticalMap.attackerSide) || (map && map.attackerSide) || 'player';
+  return attacker !== 'player';
+}
+
+// Самовольное движение: атакующие сближаются с противником, обороняющиеся
+// занимают укрытия и огневые позиции, сохраняя дистанцию для отражения атаки.
 function runAnarchistMovement(squad, squadIndex) {
   const map = appData && appData.map;
   if (!map || !map.grid || typeof getMovementCost !== 'function' || typeof getHexNeighbors !== 'function') return false;
@@ -837,6 +847,7 @@ function runAnarchistMovement(squad, squadIndex) {
   if (!start) return false;
   const ap = (typeof getAP === 'function') ? getAP(squadIndex) : 0;
   if (!(ap > 0)) return false;
+  const defending = anarchistPlayerIsDefender();
   const targets = (map.enemySquads || []).map((e, i) => ({ e, pos: getBattleSquadHex(map.grid, i, true) }))
     .filter(x => x.pos && x.e && !x.e.isDestroyed && !x.e.isRetreated && !x.e.isSurrendered &&
       x.e.detected && !x.e.hidden && !x.e.camouflaged);
@@ -882,10 +893,25 @@ function runAnarchistMovement(squad, squadIndex) {
     if (targets.length) {
       const nearest = Math.min(...targets.map(x => hexGridDistance(col, row, x.pos.col, x.pos.row)));
       const before = Math.min(...targets.map(x => hexGridDistance(start.col, start.row, x.pos.col, x.pos.row)));
-      if (nearest >= before) return;
-      score += (before - nearest) * 1.2;
-    } else {
-      score -= 0.3; // без видимого врага анархисты держатся места (укрытие ценно)
+      if (defending) {
+        // Защитник выбирает укрытие в разумной близости от противника, но не
+        // сближается агрессивно: предпочтительная огневая дистанция 2–4 гекса.
+        if (nearest > 6) return;
+        score += Math.max(-1.5, 1.4 - Math.abs(nearest - 3) * 0.45);
+        if (nearest < 2) score -= 1.5;
+      } else {
+        if (nearest >= before) return;
+        score += (before - nearest) * 1.2;
+      }
+    } else if (!defending) {
+      score -= 0.3; // атакующий без видимой цели предпочитает укрытие на месте
+    }
+    if (defending) {
+      const current = map.grid[start.key] || {};
+      const currentCover = (typeof getTacticalCoverMod === 'function') ? getTacticalCoverMod(current.type) : 0;
+      const currentHeight = Math.min(2, Number(current.level) || 0);
+      const currentScore = currentCover * 0.55 + currentHeight * 0.2;
+      if (score <= currentScore + 0.15) return; // не покидать уже подходящую позицию
     }
     if (!chosen || score > chosen.score) chosen = { key, score, spent };
   });
@@ -951,7 +977,12 @@ function resolveAnarchistsAtTurnStart() {
   if (appData && appData.campaign && appData.campaign.online) return; // сетевой бой: без автономии
   (appData && appData.squads || []).forEach(squad => {
     if (!tacticalSquadIsAnarchist(squad) || squad.isDestroyed || squad.isRetreated || squad.isSurrendered || squad.isRouting) return;
-    if (anarchistPlatoonTookCommissar(squad)) return;
+    if (anarchistPlatoonTookCommissar(squad)) {
+      delete squad.effects.anarchists;
+      delete squad.anarchistAutonomous;
+      try { log(`🫡 «Комиссар» отменяет эффект «Анархисты» у «${squad.name}».`); } catch (e) {}
+      return;
+    }
     const idx = appData.squads.indexOf(squad);
     if (!(typeof getAP === 'function' && getAP(idx) > 0)) return;
     log(`🌀 Анархисты: «${squad.name}» не подчиняется приказам и действует сам.`);

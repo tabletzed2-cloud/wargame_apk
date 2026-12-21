@@ -72,7 +72,7 @@ for(const patch of ['loser.currentMorale=1','loser.ammoSmall=1','loser.ammoOrdna
 }
 run('foe.x=3;loser.currentMorale=0');assert.equal(run('tacticalSurrenderEligible([loser,{...loser,currentMorale:1}],[foe])'),false);
 load(HTML,['tacticalSideSquads']);run('appData.squads=[{currentMorale:100,fighters:[{hp:3}]}];appData.map.enemySquads=[{fighters:Array.from({length:8},()=>({hp:3}))}]');
-const pressure=run('tacticalApplySuperiorityPressure("player")');assert.equal(pressure.loss,12,'d6 pressure uses the numerical difference without the old fixed five-point loss');assert.equal(run('appData.squads[0].currentMorale'),88);
+const pressure=run('tacticalApplySuperiorityPressure("player")');assert.equal(pressure,null,'численный перевес больше не снижает боевой дух');assert.equal(run('appData.squads[0].currentMorale'),100);
 // 12. ⚡ v13.229: fire mode of THIS phase — stationary 0, short halt −1, on the move
 //     gun −3 / turret MG −2 / bow MG −3; the old «moved last phase» MG penalty is gone.
 load(HTML,['tacticalVehicleMovementAccuracyPenalty','tacticalAdvanceStationaryPhase']);run(source('js/armor_rules.js'));
