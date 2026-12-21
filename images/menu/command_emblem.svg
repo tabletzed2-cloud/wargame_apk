@@ -1,14 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Эмблема боевого модуля">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Скрещённые мечи в шестерне">
   <defs>
-    <linearGradient id="steel" x2="0" y2="1"><stop stop-color="#e0d8c8"/><stop offset=".48" stop-color="#827d72"/><stop offset="1" stop-color="#373a39"/></linearGradient>
-    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="2.4"/><feOffset dy="3"/><feComponentTransfer><feFuncA type="linear" slope=".7"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#eee8dc"/><stop offset=".46" stop-color="#a7a093"/><stop offset="1" stop-color="#555650"/></linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="1.6"/><feOffset dy="2"/><feComponentTransfer><feFuncA type="linear" slope=".65"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
   </defs>
-  <g fill="none" stroke="url(#steel)" stroke-linecap="round" stroke-linejoin="round" filter="url(#shadow)">
-    <path stroke-width="9" d="M64 7l8 7 11-3 6 10 12 2 2 12 10 7-3 12 7 9-7 10 3 12-10 7-2 12-12 2-6 10-11-3-8 7-9-7-11 3-6-10-12-2-2-12-10-7 3-12-7-10 7-9-3-12 10-7 2-12 12-2 6-10 11 3z"/>
-    <circle cx="64" cy="63" r="42" stroke-width="3" opacity=".75"/>
-    <circle cx="64" cy="63" r="31" stroke-width="3"/>
-    <path stroke-width="9" d="M28 96l69-69M31 28l68 68"/>
-    <path stroke="#282a29" stroke-width="3" d="M24 100l12 12M104 20l-12-12M24 24l12-12M104 104l-12 12"/>
-    <path stroke-width="4" d="M43 79l-13 21 20-10M85 47l13-21-20 10M44 47L31 26l21 12M84 79l13 21-21-10"/>
+  <g filter="url(#shadow)" fill="url(#metal)" stroke="#272927" stroke-width="1.5">
+    <g transform="translate(50 50)">
+      <rect x="-4" y="-48" width="8" height="12" rx="1"/><rect x="-4" y="36" width="8" height="12" rx="1"/>
+      <rect x="-48" y="-4" width="12" height="8" rx="1"/><rect x="36" y="-4" width="12" height="8" rx="1"/>
+      <rect x="-4" y="-48" width="8" height="12" rx="1" transform="rotate(45)"/><rect x="-4" y="36" width="8" height="12" rx="1" transform="rotate(45)"/>
+      <rect x="-48" y="-4" width="12" height="8" rx="1" transform="rotate(45)"/><rect x="36" y="-4" width="12" height="8" rx="1" transform="rotate(45)"/>
+      <circle r="37" fill="#353734" stroke="url(#metal)" stroke-width="5"/><circle r="27" fill="#171a19" stroke="#8c887d" stroke-width="2"/>
+    </g>
+    <!-- blade one -->
+    <path d="M25 17 71 63 66 68 20 22Z"/><path d="m22 28 7-7m-1 16 8-8" stroke="#ddd6c8" stroke-width="2"/>
+    <path d="m66 60 13 13-5 5-13-13"/><path d="m76 76 7 7m-10-13 7-7" stroke="#d8d1c4" stroke-width="3"/>
+    <path d="M75 17 29 63l5 5 46-46Z"/><path d="m78 28-7-7m1 16-8-8" stroke="#ddd6c8" stroke-width="2"/>
+    <path d="M34 60 21 73l5 5 13-13"/><path d="m24 76-7 7m10-13-7-7" stroke="#d8d1c4" stroke-width="3"/>
   </g>
 </svg>

@@ -12,6 +12,7 @@ const placementJs = read('js/placement.js');
 const battleSetupJs = read('js/battle_setup.js');
 const mapActionsJs = read('js/map_actions.js');
 const playerCss = read('css/player_ui.css');
+const menuCss = read('css/main_menu.css');
 let passed = 0;
 function ok(name, fn) { fn(); passed++; console.log('PASS', name); }
 const json = value => JSON.parse(JSON.stringify(value));
@@ -31,7 +32,7 @@ ok('main menu: Continue + new Battle/Campaign + Online, the rest under «Ещё�
   // ⚡ v13.247: вместо двух кнопок обучения — одна, открывающая меню двух курсов.
   // ⚡ v13.263: в главном меню появилась «📚 Библиотека» (вооружение, техника,
   //    награды по фракциям) — инвентарь кнопок обновлён.
-  assert.deepEqual(topButtons, ['↻Продолжить', '◎Бой', '❯❯Обучение', '▤Библиотека', '★Кампания', '◎Играть онлайн']);
+  assert.deepEqual(topButtons, ['↻Продолжить', '⌖Бой', '❯❯Обучение', '▤Библиотека', '★Кампания', '◉Играть онлайн']);
   assert.match(topLevel, /id="btnContinueMenu"[^>]*onclick="continueLastSession\(\)"/);
   assert.match(topLevel, /onclick="newStandaloneBattleFromMenu\(\)"/);
   assert.match(topLevel, /onclick="newCampaignFromMenu\(\)"/);
@@ -45,6 +46,9 @@ ok('main menu: Continue + new Battle/Campaign + Online, the rest under «Ещё�
   for (const label of ['📖 Правила', '📜 История', '🔄 Обновить игру (свежая версия)', '🗑️ Сбросить все данные', '🚪 Выход'])
     assert.ok(more.includes(label), label + ' under «Ещё»');
   assert.ok(!visibleButtons.some(t => /Быстрый старт|Командный режим|Вернуться к кампании/.test(t)), 'no legacy buttons visible');
+  assert.match(menuCss, /#mainMenu::before,\s*#mainMenu::after \{ display: none !important; \}/, 'декоративные боковые панели отключены');
+  assert.match(menuCss, /#mainMenu \.main-menu-more-body \.menu-btn\s*\{\s*display: block;/, 'служебные кнопки имеют блочную верстку и не попадают в сетку пиктограммы');
+  assert.match(HTML, /class="main-menu-emblem"/, 'эмблема вынесена в явный элемент шапки');
   // Legacy ids remain for old handlers, hidden.
   assert.match(menu, /<button[^>]*id="hardModeBtn"[^>]*hidden[^>]*onclick="toggleHardMode\(\)"/);
   assert.match(menu, /<button[^>]*id="btnReturnToCampaignMenu"[^>]*hidden/);
