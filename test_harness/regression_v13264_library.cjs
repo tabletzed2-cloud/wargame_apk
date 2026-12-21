@@ -38,8 +38,8 @@ function makeWorld() {
 }
 
 test('Библиотека: статика — кнопка в главном меню, модалка, обработчики, вкладки', () => {
-  assert.match(HTML, /id="btnLibraryMenu"[^>]*onclick="openLibraryMenu\(\)">📚 Библиотека/,
-    'кнопка «📚 Библиотека» в главном меню');
+  assert.match(HTML, /id="btnLibraryMenu"[^>]*onclick="openLibraryMenu\(\)"><span class="menu-glyph"[^>]*>▤<\/span><span>Библиотека<\/span>/,
+    'кнопка «Библиотека» с пиктограммой в главном меню');
   assert.match(HTML, /id="libraryModal"/, 'модалка библиотеки');
   assert.match(HTML, /id="libraryFactionBar"/, 'переключатель фракций');
   assert.match(HTML, /id="libraryTabBar"/, 'вкладки разделов');

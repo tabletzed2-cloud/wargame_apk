@@ -23,14 +23,15 @@ function run(ctx, sources) {
 
 ok('main menu: Continue + new Battle/Campaign + Online, the rest under «Ещё»', () => {
   const menu = HTML.slice(HTML.indexOf('<div id="mainMenu"'), HTML.indexOf('<div id="factionModal"'));
-  const visibleButtons = [...menu.matchAll(/<button[^>]*>([^<]*)<\/button>/g)]
-    .filter(m => !/hidden/.test(m[0])).map(m => m[1].trim());
+  const visibleButtons = [...menu.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)]
+    .filter(m => !/hidden/.test(m[0])).map(m => m[1].replace(/<[^>]*>/g, '').trim());
   const topLevel = menu.slice(0, menu.indexOf('<details'));
-  const topButtons = [...topLevel.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map(m => m[1].trim());
+  const topButtons = [...topLevel.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)]
+    .map(m => m[1].replace(/<[^>]*>/g, '').trim());
   // ⚡ v13.247: вместо двух кнопок обучения — одна, открывающая меню двух курсов.
   // ⚡ v13.263: в главном меню появилась «📚 Библиотека» (вооружение, техника,
   //    награды по фракциям) — инвентарь кнопок обновлён.
-  assert.deepEqual(topButtons, ['▶ Продолжить', '⚡ Бой', '🎓 Обучение', '📚 Библиотека', '🎖️ Кампания', '⚔️ Играть онлайн']);
+  assert.deepEqual(topButtons, ['↻Продолжить', '◎Бой', '❯❯Обучение', '▤Библиотека', '★Кампания', '◎Играть онлайн']);
   assert.match(topLevel, /id="btnContinueMenu"[^>]*onclick="continueLastSession\(\)"/);
   assert.match(topLevel, /onclick="newStandaloneBattleFromMenu\(\)"/);
   assert.match(topLevel, /onclick="newCampaignFromMenu\(\)"/);

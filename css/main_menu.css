@@ -1,9 +1,7 @@
-/* Industrial field-command menu: steel panels, stamped type, field-map side details. */
+/* Cinematic field-command menu inspired by the supplied steel-panel reference. */
 #mainMenu {
-  --menu-ink: #e7e1d3;
-  --menu-muted: #b8ad97;
-  --menu-steel: #282b28;
-  --menu-edge: #090b0a;
+  --menu-ink: #d7d2c7;
+  --menu-muted: #aaa293;
   box-sizing: border-box;
   position: relative;
   isolation: isolate;
@@ -12,24 +10,29 @@
   min-height: 100svh;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: clamp(18px, 4vh, 52px) 14px 36px !important;
+  padding: clamp(16px, 4vh, 48px) 14px 34px !important;
   color: var(--menu-ink);
-  background:
-    radial-gradient(ellipse at 50% 32%, rgba(123, 108, 75, .27), transparent 52%),
-    linear-gradient(90deg, transparent 0 24%, rgba(5,7,6,.35) 24.2%, transparent 25%, transparent 74.5%, rgba(5,7,6,.4) 75%, transparent 76%),
+  background-image:
+    linear-gradient(180deg, rgba(5,7,8,.46), rgba(7,8,8,.70) 56%, rgba(5,6,6,.88)),
+    url('../images/menu/main_menu_battle.png'),
+    radial-gradient(ellipse at 50% 35%, rgba(123,108,75,.18), transparent 52%),
     repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 118px),
     repeating-linear-gradient(90deg, #252825 0 2px, #30322d 2px 118px, #1c201e 120px 123px),
     linear-gradient(145deg, #45463d, #171a19 62%, #292922);
+  background-size: cover, cover, auto, auto, 122px 122px, auto;
+  background-position: center, center, center, center, center, center;
+  background-repeat: no-repeat, no-repeat, repeat, repeat, repeat, no-repeat;
+  background-attachment: scroll, fixed, scroll, scroll, scroll, scroll;
 }
 #mainMenu::before,
 #mainMenu::after {
   content: "";
   position: absolute;
-  z-index: -1;
-  top: 20%;
-  width: min(19vw, 260px);
-  height: 43vh;
-  opacity: .58;
+  z-index: 0;
+  top: 21%;
+  width: min(18vw, 250px);
+  height: min(45vh, 520px);
+  opacity: .55;
   pointer-events: none;
   border: 7px solid #191b18;
   box-shadow: inset 0 0 0 2px #827964, 0 8px 20px #000b;
@@ -54,17 +57,32 @@
 #mainMenu h1 {
   position: relative;
   z-index: 1;
-  width: min(100%, 920px);
-  margin: 0 auto clamp(14px, 3vh, 34px);
-  color: #e2dccd;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 2vw, 24px);
+  width: min(100%, 1020px);
+  margin: 0 auto clamp(16px, 3.2vh, 36px);
+  color: #d9d3c7;
   font-family: Impact, "Arial Narrow", system-ui, sans-serif;
-  font-size: clamp(1.7rem, 5.2vw, 4.6rem);
+  font-size: clamp(1.55rem, 5.3vw, 4.5rem);
   font-weight: 900;
-  letter-spacing: .035em;
-  line-height: 1.08;
+  letter-spacing: .045em;
+  line-height: 1.05;
+  text-align: center;
   text-transform: uppercase;
-  text-shadow: 0 2px 0 #756b58, 0 5px 0 #171816, 0 9px 12px #000;
+  text-shadow: 0 2px 0 #756b58, 0 5px 0 #171816, 0 9px 14px #000;
 }
+#mainMenu .main-menu-emblem {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: clamp(42px, 9vw, 118px);
+  height: clamp(42px, 9vw, 118px);
+  background: url('../images/menu/command_emblem.svg') center / contain no-repeat;
+  filter: drop-shadow(0 3px 2px #000) drop-shadow(0 0 2px #b7ad98);
+}
+#mainMenu h1 > span:last-child { display: inline-block; }
+#mainMenu h1 b { color: #b9b2a6 !important; }
 #mainMenu .main-menu-stack {
   position: relative;
   z-index: 1;
@@ -72,7 +90,7 @@
   flex-direction: column;
   align-items: center;
   gap: clamp(2px, .65vh, 8px);
-  width: min(100%, 390px);
+  width: min(100%, 440px);
   margin: 0 auto;
 }
 #mainMenu .main-menu-stack > .menu-btn,
@@ -84,58 +102,55 @@
 }
 #mainMenu .menu-btn {
   position: relative;
-  min-height: clamp(48px, 6.4vh, 72px);
-  margin: 3px auto;
-  padding: 10px 18px;
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) 58px;
+  align-items: center;
+  min-height: clamp(48px, 6.7vh, 76px);
+  margin: 4px auto;
+  padding: 9px 13px;
   overflow: hidden;
   border: 2px solid #101311;
   border-radius: 5px;
-  color: #d8d3c6;
-  background:
-    radial-gradient(circle at 12px 12px, #171916 0 3px, #817a68 3.5px 4.5px, transparent 5px),
-    radial-gradient(circle at calc(100% - 12px) 12px, #171916 0 3px, #817a68 3.5px 4.5px, transparent 5px),
-    radial-gradient(circle at 12px calc(100% - 12px), #171916 0 3px, #817a68 3.5px 4.5px, transparent 5px),
-    radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), #171916 0 3px, #817a68 3.5px 4.5px, transparent 5px),
-    linear-gradient(180deg, #474943 0%, #292c29 18%, #202320 78%, #363833 100%);
-  box-shadow: inset 0 1px 0 #aaa18a66, inset 0 -3px 0 #080a09, 0 4px 0 #101210, 0 8px 14px #0008;
   color: var(--menu-ink);
   background:
     radial-gradient(circle at 12px 12px, #171916 0 3px, #817a68 3.5px 4.5px, transparent 5px),
     radial-gradient(circle at calc(100% - 12px) 12px, #171916 0 3px, #817a68 3.5px 4.5px, transparent 5px),
     radial-gradient(circle at 12px calc(100% - 12px), #171916 0 3px, #817a68 3.5px 4.5px, transparent 5px),
     radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), #171916 0 3px, #817a68 3.5px 4.5px, transparent 5px),
-    linear-gradient(180deg, #474943 0%, #292c29 18%, #202320 78%, #363833 100%) !important;
+    linear-gradient(180deg, #3a3b37 0%, #292c29 17%, #202320 76%, #33352f 100%) !important;
+  box-shadow: inset 0 1px 0 #aaa18a66, inset 0 -3px 0 #080a09, 0 4px 0 #101210, 0 8px 14px #0009;
   font-family: Impact, "Arial Narrow", system-ui, sans-serif;
-  font-size: clamp(1.05rem, 3vw, 1.55rem);
+  font-size: clamp(1rem, 3vw, 1.52rem);
   font-weight: 800;
   letter-spacing: .055em;
-  line-height: 1.15;
+  line-height: 1.12;
   text-align: center;
   text-shadow: 0 2px 2px #000, 0 0 1px #fff8;
   text-transform: uppercase;
   transition: filter .15s ease, transform .15s ease, box-shadow .15s ease;
 }
+#mainMenu .menu-btn > .menu-glyph { grid-column: 1; grid-row: 1; color: #9f9d94; font-family: Georgia, serif; font-size: clamp(1.45rem, 4vw, 2rem); font-weight: 400; line-height: 1; text-shadow: 0 2px 2px #000; }
+#mainMenu .menu-btn > .menu-glyph + span { grid-column: 2; grid-row: 1; }
 #mainMenu .menu-btn:hover:not(:disabled),
 #mainMenu .main-menu-more > summary:hover {
-  filter: brightness(1.2);
+  filter: brightness(1.18);
   transform: translateY(-1px);
   box-shadow: inset 0 1px 0 #c1b79d88, inset 0 -3px 0 #080a09, 0 5px 0 #101210, 0 12px 18px #0009;
 }
 #mainMenu .menu-btn:active:not(:disabled) { transform: translateY(2px); }
-#mainMenu .menu-btn-continue {
-  border-color: #596344;
-  color: #e2e8d6;
-  background: linear-gradient(180deg, #56654b, #28362a 80%, #1c251e) !important;
-}
-#mainMenu .main-menu-more { margin-top: 3px; }
+#mainMenu .menu-btn-continue { border-color: #596344; color: #e2e8d6; background: linear-gradient(180deg, #56654b, #28362a 80%, #1c251e) !important; }
+#mainMenu .main-menu-more { margin-top: 4px; }
 #mainMenu .main-menu-more > summary {
   box-sizing: border-box;
-  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 54px;
   padding: 12px 18px;
   border: 2px solid #101311;
   border-radius: 5px;
   color: #d8d3c6;
-  background: linear-gradient(180deg, #474943, #252825 80%, #191b19);
+  background: linear-gradient(180deg, #3a3b37, #252825 80%, #191b19);
   box-shadow: inset 0 1px #aaa18a66, 0 4px 0 #101210, 0 8px 14px #0008;
   cursor: pointer;
   font-family: Impact, "Arial Narrow", system-ui, sans-serif;
@@ -148,19 +163,17 @@
 #mainMenu .main-menu-more-body .menu-btn { min-height: 42px; margin: 4px auto; font-size: .95rem; }
 #mainMenu .menu-continue-hint,
 #mainMenu .menu-more-note,
-#mainMenu .menu-more-option {
-  color: var(--menu-muted);
-  text-shadow: 0 1px 2px #000;
-}
+#mainMenu .menu-more-option { color: var(--menu-muted); text-shadow: 0 1px 2px #000; }
 #mainMenu .menu-continue-hint { max-width: 390px; }
 #mainMenu .menu-more-option { justify-content: center; padding: 8px; }
 #mainMenu #appVersionBadge { color: #d6bd7d !important; }
 @media (max-width: 680px) {
   #mainMenu::before, #mainMenu::after { display: none; }
-  #mainMenu { background-size: auto, auto, auto, 84px 84px, auto; }
+  #mainMenu { background-attachment: scroll, scroll, scroll, scroll, scroll, scroll; background-position: center, 52% center, center, center, center, center; }
   #mainMenu h1 { margin-bottom: 12px; }
-  #mainMenu .main-menu-stack { max-width: 390px; }
-  #mainMenu .menu-btn { min-height: 48px; }
+  #mainMenu .main-menu-stack { max-width: 440px; }
+  #mainMenu .menu-btn { min-height: 48px; grid-template-columns: 46px minmax(0, 1fr) 46px; }
+  #mainMenu .main-menu-emblem { width: clamp(38px, 10vw, 58px); height: clamp(38px, 10vw, 58px); }
 }
 @media (max-height: 720px) {
   #mainMenu { padding-top: 12px !important; }

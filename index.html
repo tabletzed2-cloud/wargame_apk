@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.284 — операция</title>
+  <title>Боевой модуль v13.285 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -28,15 +28,15 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1>⚔️ Боевой модуль v13.284</h1>
+    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>Боевой модуль v13.285</span></h1>
     <div class="main-menu-stack">
-      <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()">▶ Продолжить</button>
+      <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()"><span class="menu-glyph" aria-hidden="true">↻</span><span>Продолжить</span></button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
-      <button class="menu-btn menu-btn-main" id="btnNewBattleMenu" onclick="newStandaloneBattleFromMenu()">⚡ Бой</button>
-      <button class="menu-btn menu-btn-main" id="btnTrainingMenu" style="background:#4f8a3e;" onclick="openTrainingMenu()">🎓 Обучение</button>
-      <button class="menu-btn menu-btn-main" id="btnLibraryMenu" style="background:#8e44ad;" onclick="openLibraryMenu()">📚 Библиотека</button>
-      <button class="menu-btn menu-btn-main" id="btnNewCampaignMenu" onclick="newCampaignFromMenu()">🎖️ Кампания</button>
-      <button class="menu-btn menu-btn-main" onclick="openOnlineMenu()" style="background:#4a7c59;">⚔️ Играть онлайн</button>
+      <button class="menu-btn menu-btn-main" id="btnNewBattleMenu" onclick="newStandaloneBattleFromMenu()"><span class="menu-glyph" aria-hidden="true">◎</span><span>Бой</span></button>
+      <button class="menu-btn menu-btn-main" id="btnTrainingMenu" style="background:#4f8a3e;" onclick="openTrainingMenu()"><span class="menu-glyph" aria-hidden="true">❯❯</span><span>Обучение</span></button>
+      <button class="menu-btn menu-btn-main" id="btnLibraryMenu" style="background:#8e44ad;" onclick="openLibraryMenu()"><span class="menu-glyph" aria-hidden="true">▤</span><span>Библиотека</span></button>
+      <button class="menu-btn menu-btn-main" id="btnNewCampaignMenu" onclick="newCampaignFromMenu()"><span class="menu-glyph" aria-hidden="true">★</span><span>Кампания</span></button>
+      <button class="menu-btn menu-btn-main" onclick="openOnlineMenu()" style="background:#4a7c59;"><span class="menu-glyph" aria-hidden="true">◎</span><span>Играть онлайн</span></button>
       <details id="mainMenuMore" class="main-menu-more">
         <summary>☰ Ещё</summary>
         <div class="main-menu-more-body">
@@ -48,7 +48,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#c77f35;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.284</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.285</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -122,7 +122,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.284 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.285 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -801,7 +801,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.284';
+var APP_VERSION = 'v13.285';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -9586,7 +9586,7 @@ try {
 try {
   document.title = '⚔️ Боевой модуль ' + APP_VERSION;
   const h1m = document.querySelector('#mainMenu h1');
-  if (h1m) h1m.innerHTML = '⚔️ Боевой модуль <b style="color:#f1c40f;">' + APP_VERSION + '</b>';
+  if (h1m) h1m.innerHTML = '<span class="main-menu-emblem" aria-hidden="true"></span><span>Боевой модуль <b style="color:#f1c40f;">' + APP_VERSION + '</b></span>';
   const h2b = document.getElementById('battleModuleTitle');
   if (h2b) h2b.textContent = '⚔️ Боевой модуль ' + APP_VERSION + ' — операция';
   const vBadge = document.getElementById('appVersionBadge');
