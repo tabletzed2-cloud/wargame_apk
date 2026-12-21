@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.286
+// ⚡ BUILD-МАРКЕР: v13.290
 // Separate online battle: lobby transactions + the existing tactical merge/damage engine.
 // Client role checks are UX/concurrency guarantees, not a replacement for server authentication.
 function onlineStandaloneRoom(room) {
@@ -253,7 +253,19 @@ async function onlineStandaloneSetMapReady() {
             });
             if(!(room.battleSetup?.terrainJson||payloadJson))throw Error('Выберите карту');
             patch.status='placing';patch.battleId=Date.now();
+            patch['players.p1.placementReady']=false;patch['players.p2.placementReady']=false;
         }
+        update(patch);return true;
+    }));
+}
+async function onlineStandaloneSetPlacementReady(ready=true) {
+    if(!onlineStandaloneSession() || !onlineStandaloneRoom()) return false;
+    return onlineStandaloneAttempt(()=>onlineStandaloneTransaction((room,role,update)=>{
+        if(!onlineStandaloneRoom(room) || !['placing','playing'].includes(room.status)) throw Error('Этап расстановки уже закончен');
+        const other=role==='p1'?'p2':'p1';
+        const mine=!!ready, theirs=!!room.players[other]?.placementReady;
+        const patch={['players.'+role+'.placementReady']:mine};
+        if(mine && theirs && room.status==='placing') patch.status='playing';
         update(patch);return true;
     }));
 }
@@ -641,7 +653,8 @@ function onlineStandaloneOnSnapshot() {
     if(_app&&_app.style.display==='none'&&prevOnlineStatus!==ONLINE.match.status
         &&['placing','playing'].includes(ONLINE.match.status)){
         onlineStandaloneOpenBattle();
-        return;
+        // Continue reconciliation in this same snapshot: `playing` can be the
+        // first signal received after both room-level placement-ready flags.
     }
     const battle=getTacticalBattleRecord(),other=ONLINE.role==='p1'?'p2':'p1';
     if(!battle){appData.currentBattleId=null;onlineStandaloneOpenBattle();return;}
@@ -652,6 +665,18 @@ function onlineStandaloneOnSnapshot() {
         onlineStandaloneOpenBattle();
         return;
     }
+    // Readiness is also stored on the room player record, independent of the
+    // tactical snapshot. This is the recovery path for dropped/stale placed flags.
+    const roomOpponentReady = !!ONLINE.match.players?.[other]?.placementReady;
+    let roomPlacementChanged = false;
+    if (battle.placement && roomOpponentReady && !battle.placement.enemyReady) {
+        battle.placement.enemyReady = true; roomPlacementChanged = true;
+    }
+    if (battle.placement && battle.placement.phase !== 'done' && battle.placement.playerReady && battle.placement.enemyReady) {
+        battle.placement.phase = 'done'; roomPlacementChanged = true;
+        try { if (typeof placementAnnounceDone === 'function') placementAnnounceDone(battle); } catch (e) {}
+    }
+    if (roomPlacementChanged) { saveData(); renderPlacementPanel(); updateUI(); redrawMap(); }
     const entry=ONLINE.match.state?.[other]?.battles?.[onlineBattleKey('0,0')];
     if(entry && entry.id===battle.id){
         const sig=JSON.stringify(entry);

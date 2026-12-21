@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.286
+// ⚡ BUILD-МАРКЕР: v13.290
 // TACTICAL RUN — СЧЁТ РАУНДОВ И ФАЗ ТАКТИЧЕСКОГО БОЯ (вынесено из index.html).
 //
 // Зачем: логика счётчика раундов (1/5 … 5/5), окна оперативного хода и
@@ -1088,8 +1088,10 @@ function runTacticalAIAction(squad, targetIndex, actionId, extra) {
   appData.squads.forEach((s, idx) => {
     // ⚡ v13.227: наведение (подсветка зоны и +1 башенному оружию) не спадает в новой
     //    фазе — его снимает только новое наведение или начало движения машины.
+    const penalty = s && s.adrenalineApPenaltyPending ? ADRENALINE_AP_PENALTY : 0;
+    if (penalty) s.adrenalineApPenaltyPending = false;
     actionPoints[idx] = {
-      ap: getMaxAP(s),
+      ap: Math.max(0, getMaxAP(s) - penalty),
       maxAp: getMaxAP(s)
     };
   });

@@ -66,7 +66,7 @@ assert.equal(run('tacticalResolveMeleePair(b,a)'),true);assert.equal(run('a.figh
 // 11. Every conjunct, every squad, proximity to each — numbers cannot surrender.
 run("var loser={x:0,currentMorale:0,ammoSmall:0,ammoOrdnance:0,grenades:0,fighters:[{hp:3}]},foe={x:3,currentMorale:100,fighters:[{hp:3}]}");
 assert.equal(run('tacticalSurrenderEligible([loser],[foe])'),true);
-for(const patch of ['loser.currentMorale=1','loser.ammoSmall=1','loser.ammoOrdnance=1','loser.grenades=1','foe.x=4']) {
+for(const patch of ['loser.currentMorale=1','foe.x=4']) {
   run('loser.currentMorale=0;loser.ammoSmall=0;loser.ammoOrdnance=0;loser.grenades=0;foe.x=3;'+patch);
   assert.equal(run('tacticalSurrenderEligible([loser],[foe])'),false,patch);
 }
@@ -93,4 +93,16 @@ run("var shooter={name:'rifles',fighters:[{hp:3}]},armor={name:'tank',armor:{fro
 run('reportAttackOutcome("smallArms",{hits:99,shots:99});reportAttackOutcome("sniper",{hits:1,damage:99})');assert.equal(run('armor.fighters[0].hp'),3);
 run('appData.squads=[armor];appData.map.enemySquads=[shooter];currentSquad=shooter;reportAttackOutcome("smallArms",{hits:99,shots:99})');assert.equal(run('armor.fighters[0].hp'),3);
 assert.match(actions,/mapVehicleFireButtons\(squad,idx/);
-console.log('PASS v13.203: all 14 gameplay regressions, symmetric melee, surrender conjunction, previous-own-turn MG penalty, passenger distribution, saved ambush positions and armored crew immunity.');
+// 15. Capture-offer probabilities use the explicitly requested morale bands.
+load(HTML,['tacticalCaptureProposalChance']);
+assert.equal(run('tacticalCaptureProposalChance({currentMorale:14})'),50);
+assert.equal(run('tacticalCaptureProposalChance({currentMorale:9})'),70);
+assert.equal(run('tacticalCaptureProposalChance({currentMorale:4})'),90);
+assert.equal(run('tacticalCaptureProposalChance({currentMorale:15})'),0);
+load(HTML,['tacticalIncendiaryTargetRange']);
+assert.equal(run('tacticalIncendiaryTargetRange({x:0},{x:4},[{weaponName:"short"}],[{name:"short",effectiveRange:3}],3).ok'),false);
+assert.equal(run('tacticalIncendiaryTargetRange({x:0},{x:8},[{weaponName:"long"}],[{name:"long",effectiveRange:8}],8).ok'),true);
+assert.equal(run('tacticalIncendiaryTargetRange({x:0},{x:9},[{weaponName:"long"}],[{name:"long",effectiveRange:8}],8).ok'),false);
+assert.match(HTML,/id="throwPhosphorusGrenades" onclick="openTargetModal\('phosphorusGrenades'\)"/);
+assert.match(HTML,/id="throwMolotovBottles" onclick="openTargetModal\('molotovBottles'\)"/);
+console.log('PASS v13.203: all gameplay regressions, capture morale bands, separate grenade-type buttons and armored crew immunity.');

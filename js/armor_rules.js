@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.286 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.290 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ═══════════════════════════════════════════════════════════════════════════
 // v13.229: БРОНЕТЕХНИКА И ДОТЫ — ХОД, ЭКИПАЖ, РЕЖИМЫ ОГНЯ
 //
@@ -413,12 +413,12 @@ const ARMOR_OPEN_TOP_FAMILIES = ['llanero', 'brugge'];
 //    связка гранат 3d4 (решение игрока: на 8+ больше урона, связке — ещё больше).
 const ARMOR_OPEN_TOP_CABIN_HITS = {
   molotov: { roll: 7, die: 3, label: 'бутылка КС', heavy: { roll: 8, dice: 2 } },
-  molotovCrew: { roll: 7, die: 3, label: 'бутылкомёт', heavy: { roll: 8, dice: 2 } },
-  ampulomet: { roll: 7, die: 4, label: 'ампуломёт', heavy: { roll: 8, dice: 2 } },
+  molotovCrew: { roll: 7, die: 3, label: 'бутылкомёт', maxDamage: 9 },
+  ampulomet: { roll: 7, die: 4, label: 'ампуломёт', maxDamage: 12 },
   satchel: { roll: 6, die: 4, label: 'связка гранат', heavy: { roll: 8, dice: 3 } },
   flamethrower: { roll: 4, flame: true, label: 'огнемёт' }
 };
-// Урон одного удара в рубку: обычный — 1 кубик, на 8+ — rule.heavy.dice кубиков.
+// Урон одного удара: один кубик; только записи с rule.heavy используют усиленный вариант.
 function armorOpenTopCabinDice(rule, roll) {
   if (!rule || rule.flame) return 0;
   return rule.heavy && Number(roll) >= rule.heavy.roll ? rule.heavy.dice : 1;
@@ -477,6 +477,7 @@ function armorOpenTopCabinStrike(vehicle, source, hits, res) {
   const damagedSquads = new Set();
   const details = [];
   for (let i = 0; i < hits; i++) {
+    if (rule.maxDamage && damage >= rule.maxDamage) break;
     const roll = d10();
     rolls.push(roll);
     if (roll < rule.roll) continue;
@@ -498,7 +499,7 @@ function armorOpenTopCabinStrike(vehicle, source, hits, res) {
       let points = 0;
       for (let j = 0; j < dice; j++) points += 1 + Math.floor(Math.random() * rule.die);
       details.push(`d10=${roll}: ${armorOpenTopCabinDamageText(rule, roll)}=${points}${dice > 1 ? ' (сильный удар)' : ''}`);
-      for (let j = 0; j < points; j++) {
+      for (let j = 0; j < points && (!rule.maxDamage || damage < rule.maxDamage); j++) {
         const left = armorOpenTopOccupants(vehicle);
         if (!left.length) break;
         const entry = left[Math.floor(Math.random() * left.length)];
@@ -541,7 +542,7 @@ function armorRulesHelpRows(squad) {
   }
   const cabin = Object.values(ARMOR_OPEN_TOP_CABIN_HITS).map(rule => rule.flame
     ? `${rule.label} ${rule.roll}+ — струя в рубку (50–90 % людей, по 2–3 урона)`
-    : `${rule.label} ${rule.roll}+ — d${rule.die}, на ${rule.heavy.roll}+ — ${rule.heavy.dice}d${rule.die}`).join('; ');
+    : `${rule.label} ${rule.roll}+ — d${rule.die}${rule.heavy ? `, на ${rule.heavy.roll}+ — ${rule.heavy.dice}d${rule.die}` : ''}${rule.maxDamage ? `, максимум ${rule.maxDamage} за атаку` : ''}`).join('; ');
   rows.push(['Открытая рубка (БТР Llanero, САУ Brugge)', (squad && armorIsOpenTop(squad) ? 'у этой машины рубка открыта: ' : 'у закрытых машин экипаж от огня и связок не страдает; у открытых: ') +
     `бросок d10 на каждое попадание — ${cabin}. Урон делится между экипажем и десантом. Снайпер в рубку не стреляет.`]);
   // ⚡ v13.238: прицельный выстрел орудия и снайпер по мехводу.
@@ -596,7 +597,7 @@ function armorOpenTopPreviewText(target, actionId) {
   const inside = armorOpenTopOccupants(target).length;
   return rule.flame
     ? `Открытая рубка: на ${rule.roll}+ струя заливает рубку — в рубке ${inside} чел.`
-    : `Открытая рубка: на каждое попадание d10 ${rule.roll}+ — урон d${rule.die} людям внутри, на ${rule.heavy.roll}+ — ${rule.heavy.dice}d${rule.die} (в рубке ${inside} чел.)`;
+    : `Открытая рубка: на каждое попадание d10 ${rule.roll}+ — урон d${rule.die} людям внутри${rule.heavy ? `, на ${rule.heavy.roll}+ — ${rule.heavy.dice}d${rule.die}` : ''}${rule.maxDamage ? `; максимум ${rule.maxDamage} за атаку` : ''} (в рубке ${inside} чел.)`;
 }
 
 // «Остановка/наведение» (3 ОД хода): после движения — огонь с короткой остановки

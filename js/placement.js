@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.286
+// ⚡ BUILD-МАРКЕР: v13.290
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
@@ -1325,6 +1325,12 @@ function renderPlacementPanel() {
         }
     }
     el.innerHTML = html + placementVehicleFacingHtml() + cardHtml;
+    // Online standalone uses the live placement panel rather than the offline
+    // wizard; expose the same per-embrasure controls here before the battle starts.
+    if (appData.campaign?.standaloneOnline && p && p.phase === 'placing' && !p.playerReady &&
+        typeof standaloneWizardRenderDotSectors === 'function') {
+        try { standaloneWizardRenderDotSectors(el); } catch (e) { console.warn('online DOT sectors:', e); }
+    }
     try { if (typeof installBattlePlacementTray === 'function') installBattlePlacementTray(); } catch (e) {}
     el.style.display = 'block';
 }
@@ -1405,6 +1411,10 @@ function placementFinish() {
     try { log(`📍 Размещение: вы готовы (${mine.placed.length} отр.)${p.phase === 'done' ? ' — бой начинается!' : ' — ждём противника.'}`); } catch (e) {}
     try { saveData(); } catch (e) {}
     if (online) {
+        // Separate-online battle uses a room-level readiness flag as a durable
+        // fallback to the battle snapshot; this avoids a lost placed:true push
+        // leaving both clients waiting forever at the deployment screen.
+        try { if (appData.campaign?.standaloneOnline && typeof onlineStandaloneSetPlacementReady === 'function') onlineStandaloneSetPlacementReady(true); } catch (e) {}
         try { if (typeof onlinePushBattles === 'function') onlinePushBattles(true); } catch (e) { console.warn('onlinePushBattles:', e); }
         // ⚡ v13.281: сброс дедупликации — слияние готовности противника
         //    должно перепровериться сразу после нашей готовности, иначе

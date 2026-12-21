@@ -248,6 +248,16 @@ ok(B.appData.map.enemySquads.length === 1 && B.appData.map.enemySquads[0].opUnit
     '7b. гость видит отряды хоста как противника');
 ok(A.appData.map.enemySquads[0].fighters[0].hp === 3, '7c. бойцы оппонента с hp пришли в слияние');
 
+// Room-level placement readiness survives a lost/late battle-state snapshot.
+A.appData.campaign.activeBattles[0].placement.playerReady = true;
+ok(await A.eval('onlineStandaloneSetPlacementReady(true)'), '7d. хост сохраняет готовность расстановки в записи комнаты');
+ok(DOC.status === 'placing' && DOC.players.p1.placementReady === true, '7e. ожидаем готовность второго игрока');
+B.appData.campaign.activeBattles[0].placement.playerReady = true;
+ok(await B.eval('onlineStandaloneSetPlacementReady(true)'), '7f. гость сохраняет готовность расстановки');
+ok(DOC.status === 'playing' && DOC.players.p2.placementReady === true, '7g. комната запускает бой после готовности обоих');
+A.applySnapshot(); B.applySnapshot();
+ok(A.appData.campaign.activeBattles[0].placement.phase === 'done' && B.appData.campaign.activeBattles[0].placement.phase === 'done', '7h. оба клиента завершают фазу размещения');
+
 // 7. Ограничения действий в бою
 ok(A.eval('onlineStandaloneMapActionAllowed("placeEnemy")') === false, '8. хост не может размещать противника');
 ok(A.eval('onlineStandaloneMapActionAllowed("moveEnemy")') === false, '8b. хост не может двигать противника');

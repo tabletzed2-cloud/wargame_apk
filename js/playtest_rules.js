@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.286
+// ⚡ BUILD-МАРКЕР: v13.290
 // Shared operational playtest rules. No timers or hidden mission entities.
 function reconRouteCheckpoint(unit, order) {
     if (!unit || !order || !order.reconRoute || unit.isInBattle) return false;
@@ -218,7 +218,6 @@ function tacticalSurrenderEligible(losers, opponents) {
     const surrendering = living(losers), foes = living(opponents);
     return surrendering.length > 0 && surrendering.every(s =>
         tacticalMoraleCurrent(s) === 0 &&
-        ['ammoSmall','ammoOrdnance','grenades'].every(key => !(Number(s[key]) > 0)) &&
         foes.some(enemy => {const d=tacticalSquadsDistance(s,enemy);return d !== null && d <= 3;}));
 }
 // Численный перевес больше не снижает боевой дух автоматически.
