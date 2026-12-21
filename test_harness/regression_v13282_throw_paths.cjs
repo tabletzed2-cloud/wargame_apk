@@ -32,6 +32,7 @@ function vehicleContext() {
     spendAP: (index, cost) => { calls.push(['ap', cost]); return true; },
     getActionCost: () => 1,
     getTacticalTargetDistance: () => 2,
+    tacticalSquadsDistance: () => 2,
     getScopedActiveModifiersForSquad: () => [],
     tacticalMoraleIsSuppressed: () => false,
     rollD10: () => 10,
@@ -73,6 +74,7 @@ function vehicleContext() {
   ctx.spendTacticalAmmo = (squad, field, count) => { squad[field] -= count; calls.push(['ammo', field, count]); };
   ctx.tacticalDistancePenalty = () => 0;
   ctx.tacticalBreakCamouflage = () => {};
+  vm.runInContext(sliceFunction(HTML, 'tacticalIncendiaryTargetRange'), ctx);
   vm.runInContext(sliceFunction(HTML, 'attackMolotovCrew'), ctx);
   vm.runInContext('attackMolotovCrew()', ctx);
   assert.equal(shooter.ammoOrdnance, 4, 'расчёт тратит ordnance, а не пехотный stock');
@@ -94,6 +96,7 @@ function vehicleContext() {
 {
   const {ctx, shooter, calls} = vehicleContext();
   ctx.appData.map.attackTargetEnemyIdx = null;
+  vm.runInContext(sliceFunction(HTML, 'tacticalIncendiaryTargetRange'), ctx);
   vm.runInContext(sliceFunction(HTML, 'attackMolotovCrew'), ctx);
   vm.runInContext('attackMolotovCrew()', ctx);
   assert.equal(shooter.molotovBottles, 3, 'бутылкомёт без цели не тронул пехотный stock');

@@ -28,8 +28,8 @@ test('1: дымовые снаряды ампуломёта — отдельны
     const fire = sliceFunction(HTML, 'fireAmpulometSmokeShell');
     assert.ok(/squad\.ampulometSmoke = charges - 1;/.test(fire), 'тратится запас дымовых снарядов');
     assert.ok(!/ammoOrdnance\s*-=/.test(fire), 'основной боезапас ампуломёта не расходуется');
-    assert.ok(/tacticalSmokeWindDestination/.test(fire) && /tacticalCreateSmokeCloud/.test(fire),
-        'завеса ставится по тем же правилам, что и дымовые гранаты (d12 на ветер)');
+    assert.ok(/const center = String\(hexKey\)/.test(fire) && /tacticalCreateSmokeCloud\(center,[\s\S]*false, wind\)/.test(fire),
+        'завеса строится компактным ветровым ромбом вокруг выбранного гекса, как у дымовых гранат');
     assert.ok(/dist > range/.test(fire), 'гекс вне дальности ампуломёта отклоняется');
     assert.ok(/spendAP\(idx, 1\)/.test(fire), 'стоимость — 0,5 ОД, как у дымовых гранат');
 });
