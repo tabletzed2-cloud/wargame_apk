@@ -65,9 +65,11 @@ const root = path.resolve(__dirname, '..');
         // Все снаряды — прямое попадание (d10 ≥ 7); тот же d10 идёт и в бросок по амбразуре.
         let roll = 10; window.rollD10 = () => roll; const realRandom = Math.random; Math.random = () => 0;
         const battle = {pendingArtillery: []};
+        // Этот сценарий проверяет правило амбразуры, не случайный выбор зоны налёта.
+        window.tacticalArtilleryPickRoundHexes = (center, map, count) => Array(Math.max(1, Number(count) || 1)).fill(String(center));
         const strike = (label, batteryName, isSau, shells, r) => {
           roll = r;
-          tacticalArtilleryResolveCall({id: 'test-' + label, batteryName, isSau, shells, targetHex: '10,5', calledTurn: 1, arriveTurn: 1, resolved: false}, battle);
+          tacticalArtilleryResolveCall({id: 'test-' + label, batteryName, isSau, shells, shellsPerRound: shells, targetHex: '10,5', calledTurn: 1, arriveTurn: 1, resolved: false}, battle);
           out.rows.push(Object.assign({label}, snap()));
         };
         strike('mortar10', 'Миномет 82-мм №1', false, 6, 10);

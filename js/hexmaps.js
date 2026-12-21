@@ -1203,16 +1203,19 @@ function getTacticalCoverInfoForSquad(grid, targetIdx, targetSide) {
     // Лёгкое укрытие: своя живая бронетехника либо уничтоженная бронемашина
     // любого владельца в том же гексе (включая старые отметки потерь).
     if (cell) {
-        let armorCover = !!(cell.tacticalDestroyedArmorSides &&
-            Object.keys(cell.tacticalDestroyedArmorSides).some(side => cell.tacticalDestroyedArmorSides[side]));
         const squads = targetSide === 'player'
             ? ((typeof appData !== 'undefined' && appData && appData.squads) || [])
             : ((typeof appData !== 'undefined' && appData && appData.map && appData.map.enemySquads) || []);
+        const targetSquad = squads[targetIdx];
+        // Бонус нужен только пехоте: сама бронемашина не получает укрытие от себя.
+        const infantryTarget = !(typeof isArmoredTacticalSquad === 'function' && isArmoredTacticalSquad(targetSquad));
+        let armorCover = infantryTarget && !!(cell.tacticalDestroyedArmorSides &&
+            Object.keys(cell.tacticalDestroyedArmorSides).some(side => cell.tacticalDestroyedArmorSides[side]));
         const ids = cell[targetSide === 'player' ? 'squadIds' : 'enemySquadIds'] || [];
-        if (!armorCover && typeof isArmoredTacticalSquad === 'function') {
+        if (infantryTarget && !armorCover && typeof isArmoredTacticalSquad === 'function') {
             armorCover = ids.some(index => {
                 const squad = squads[index];
-                return squad && !squad.isDestroyed && !squad.isRetreated && !squad.isSurrendered &&
+                return index !== targetIdx && squad && !squad.isDestroyed && !squad.isRetreated && !squad.isSurrendered &&
                     (squad.fighters || []).some(f => f && (f.hp === undefined || Number(f.hp) > 0)) && isArmoredTacticalSquad(squad);
             });
         }

@@ -19,13 +19,14 @@ test('лёгкое укрытие даёт бронетехника и её ун
     function isForestHexType(t) { return t==='forest'||t==='shelled_forest'; }
     function getTacticalCoverMod(t) { return t==='trenches'?2:(t==='rocks'||t==='craters'||t==='forest'||t==='shelled_forest'||t==='bushes'?1:0); }
     function isArmoredTacticalSquad(s) { return !!s.armor; }
-    appData={squads:[{armor:true,fighters:[{hp:10}]}],map:{enemySquads:[]}};
-    var cell={type:'grass',squadIds:[0]}; var grid={'2,2':cell};
+    appData={squads:[{fighters:[{hp:10}]},{armor:true,fighters:[{hp:10}]}],map:{enemySquads:[]}};
+    var cell={type:'grass',squadIds:[0,1]}; var grid={'2,2':cell};
     var liveCover=getTacticalCoverInfoForSquad(grid,0,'player').mod;
     appData.squads=[{fighters:[{hp:10}]}]; cell.squadIds=[]; cell.tacticalDestroyedArmorSides={enemy:true};
     var wreckCover=getTacticalCoverInfoForSquad(grid,0,'player').mod;
-    cell.tacticalDestroyedArmorSides=null; var noCover=getTacticalCoverInfoForSquad(grid,0,'player').mod;`);
-  assert(s.evalCtx('liveCover===1 && wreckCover===1 && noCover===0'), 'live friendly armor and a wreck grant +1, absent armor does not');
+    cell.tacticalDestroyedArmorSides=null; var noCover=getTacticalCoverInfoForSquad(grid,0,'player').mod;
+    appData.squads=[{armor:true,fighters:[{hp:10}]}]; cell.squadIds=[0]; var armorSelfCover=getTacticalCoverInfoForSquad(grid,0,'player').mod;`);
+  assert(s.evalCtx('liveCover===1 && wreckCover===1 && noCover===0 && armorSelfCover===0'), 'live friendly armor and a wreck grant +1, absent armor does not');
 });
 
 test('операционная карточка юнита — выдвижная, скрываемая, содержит иконку, состав, мораль и боезапас', () => {
