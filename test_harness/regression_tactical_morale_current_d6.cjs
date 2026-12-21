@@ -1,6 +1,6 @@
 'use strict';
-// Tactical morale: casualties are proportional to the CURRENT living roster,
-// and numerical pressure is a d6 morale check with no casualty/phase ceiling.
+// Tactical morale: casualties are proportional to the CURRENT living roster;
+// numerical advantage does not apply automatic morale pressure.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -129,89 +129,17 @@ function kill(s, index) {
   assert.equal(s.currentMorale, 50, '100/2 = 50; потолок 40 не применяется');
 }
 
-// A 1.5x numerical advantage causes a d6 check. A failed check
-// costs 5 + numerical difference; a successful check holds morale.
+// Численный перевес сам по себе никогда не снижает дух: ни атакующий, ни
+// обороняющийся не теряют мораль только из-за соотношения бойцов.
 {
-  const weak = squad('Слабее', 2);
-  const strong = squad('Сильнее', 3);
-  resetBattle([weak], [strong], 'enemy'); // weak side is the defender: +1 role
+  const outnumbered = squad('Меньшая сторона', 2);
+  const larger = squad('Большая сторона', 8);
+  resetBattle([outnumbered], [larger], 'enemy');
   ctx.rolls = [1];
-  const result = ctx.tacticalApplySuperiorityPressure('player');
-  assert.equal(result.roll, 1);
-  assert.equal(result.difference, 1);
-  assert.equal(result.roleMod, 1);
-  assert.equal(result.held, false);
-  assert.equal(result.loss, 6);
-  assert.equal(weak.currentMorale, 94);
-
-  weak.currentMorale = 100;
-  ctx.rolls = [4];
-  const held = ctx.tacticalApplySuperiorityPressure('player');
-  assert.equal(held.total, 5, 'd6=4 + оборонительный +1: оборона действительно может устоять');
-  assert.equal(held.held, true);
-  assert.equal(held.loss, 0);
-  assert.equal(weak.currentMorale, 100);
-}
-
-// If the defender has the numerical majority, the outnumbered attacker can
-// be broken by the same d6 pressure instead of needing another successful shot.
-{
-  const defender = squad('Оборона', 3);
-  const attacker = squad('Атакующий', 2);
-  resetBattle([defender], [attacker], 'enemy');
-  ctx.rolls = [1];
-  const result = ctx.tacticalApplySuperiorityPressure('enemy');
-  assert.equal(result.side, 'enemy');
-  assert.equal(result.held, false);
-  assert.equal(attacker.currentMorale, 94);
-  assert.equal(defender.currentMorale, 100);
-
-  // При численном большинстве обороны сломленный атакующий отряд доходит
-  // до нулевого духа без дополнительной успешной стрельбы обороны.
-  attacker.currentMorale = 6;
-  ctx.rolls = [1];
-  const broken = ctx.tacticalApplySuperiorityPressure('enemy');
-  assert.equal(broken.held, false);
-  assert.equal(broken.loss, 6);
-  assert.equal(attacker.currentMorale, 0, 'численное большинство обороны может сломить мораль атакующего');
-  assert.equal(defender.currentMorale, 100);
-}
-
-// A marginal numerical edge is not enough for pressure. In particular,
-// 51 against 50 must not start draining morale every phase.
-{
-  const minority = squad('Почти равные', 50);
-  const majority = squad('Почти равные', 51);
-  resetBattle([minority], [majority]);
   assert.equal(ctx.tacticalApplySuperiorityPressure('player'), null);
-  assert.equal(ctx.rollCalls, 0, 'при перевесе меньше 1,5× d6 не бросается');
-  assert.equal(minority.currentMorale, 100);
-  assert.equal(majority.currentMorale, 100);
-
-  const three = squad('Три', 3);
-  const four = squad('Четыре', 4);
-  resetBattle([three], [four]);
-  assert.equal(ctx.tacticalApplySuperiorityPressure('player'), null,
-    '4 / 3 = 1,33× — проверки тоже нет');
+  assert.equal(outnumbered.currentMorale, 100);
+  assert.equal(larger.currentMorale, 100);
+  assert.equal(ctx.rollCalls, 0, 'проверки и броска за численный перевес нет');
 }
 
-// Equal forces do not roll; pressure itself is not capped at the old five points.
-{
-  const a = squad('Равные A', 2);
-  const b = squad('Равные B', 2);
-  resetBattle([a], [b]);
-  assert.equal(ctx.tacticalApplySuperiorityPressure('player'), null);
-  assert.equal(ctx.rollCalls, 0);
-  assert.equal(a.currentMorale, 100);
-
-  const weak = squad('Низкий дух', 1, 5);
-  const strong = squad('Превосходство', 5, 100);
-  resetBattle([weak], [strong], 'player');
-  ctx.rolls = [1];
-  const result = ctx.tacticalApplySuperiorityPressure('player');
-  assert.equal(result.difference, 4);
-  assert.equal(result.loss, 9);
-  assert.equal(weak.currentMorale, 0, 'давление не обрезается прежними 5 очками');
-}
-
-console.log('tactical morale current-living proportional losses + d6 pressure: PASS');
+console.log('tactical morale proportional casualty losses; numerical superiority morale pressure disabled: PASS');

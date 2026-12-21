@@ -36,6 +36,21 @@ const ok = (cond, label) => { assert.ok(cond, label); passed++; console.log(`✓
   ok(/function runAnarchistAction/.test(SRC) && /function runAnarchistMovement/.test(SRC) &&
      /function runAnarchistSquadTurn/.test(SRC) && /function anarchistActionOptions/.test(SRC),
     'анархисты: автономный ход (огонь → движение → огонь) реализован');
+  ok(/function anarchistPlayerIsDefender/.test(SRC) && /сохраняя дистанцию для отражения атаки/.test(SRC),
+    'анархисты: атакующие сближаются, защитники занимают укрытия и огневые позиции');
+  ok(/if \(hasCommissioner\)[\s\S]*delete s\.effects\.anarchists/.test(HTML),
+    'карта «Комиссар» отменяет «Анархистов» независимо от порядка применения карт');
+  const cancelCtx = { console, Math, log: () => {} };
+  vm.createContext(cancelCtx);
+  vm.runInContext(sliceFunction(HTML, 'applyCardToPlatoon'), cancelCtx);
+  const anarchist = { name: 'Стрелковое отделение', faction: 'A.I.R.F.', effects: { anarchists: true }, fighters: [{ hp: 3 }] };
+  cancelCtx.unit = { name: 'AIRF 1-й взвод', cardSelection: { cards: [{ name: 'Комиссар' }, { name: 'Анархисты' }] } };
+  cancelCtx.live = anarchist;
+  vm.runInContext("applyCardToPlatoon({name:'Анархисты'},'A.I.R.F.',unit,[live],[],{})", cancelCtx);
+  assert.equal(anarchist.effects.anarchists, undefined, 'если комиссар выбран, карта анархистов не должна назначать автономию');
+  const dataSource = fs.readFileSync(ROOT + '/js/data.js', 'utf8');
+  ok(/Пулемётный расчёт №5", templateName: "Пулеметный расчёт №2", icon: "images\/BeVe\/отделение пуль2\.jpg"/.test(dataSource),
+    'у пулемётного отделения 2-го голландского взвода задана новая иконка');
 }
 
 // ───────────── живой тест: автономный ход + шлюз приказов игрока ─────────────
@@ -161,8 +176,37 @@ const ok = (cond, label) => { assert.ok(cond, label); passed++; console.log(`✓
   ctx.appData.campaign.opUnits[0].cardSelection = { cards: [{ name: 'Комиссар' }] };
   const shotsBefore = ctx.shots.length;
   vm.runInContext('resolveAnarchistsAtTurnStart()', ctx);
-  ok(ctx.shots.length === shotsBefore,
-    'анархисты: с «Комиссаром» во взводе автономия не запускается');
+  ok(ctx.shots.length === shotsBefore && !ctx.appData.squads[0].effects.anarchists && !ctx.appData.squads[0].anarchistAutonomous,
+    'анархисты: «Комиссар» отменяет эффект, а не только отключает автономный ход');
+  ok(gate(`tacticalActionAllowed(appData.squads[0], 'move', true)`) === true,
+    'анархисты: после отмены эффекта игрок снова может отдавать обычные приказы');
+}
+
+// ───────────── атакующий анархист сближается, защитник занимает укрытие ─────────────
+{
+  const moved = [];
+  const squad = { name: 'Анархисты', effects: { anarchists: true }, hexPos: [0, 0], fighters: [{ hp: 3 }] };
+  const enemy = { name: 'Противник', detected: true, hexPos: [3, 0], fighters: [{ hp: 3 }] };
+  const grid = { '0,0': { type: 'grass' }, '1,0': { type: 'grass' }, '0,1': { type: 'trenches' }, '3,0': { type: 'grass' } };
+  const battle = { placement: { attackerSide: 'enemy' } };
+  const ctx = { console, appData: { squads: [squad], map: { grid, enemySquads: [enemy], attackerSide: 'enemy' } },
+    getTacticalBattleRecord: () => battle, getAP: () => 3,
+    getBattleSquadHex: (g, i, isEnemy) => { const p = (isEnemy ? ctx.appData.map.enemySquads[i] : ctx.appData.squads[i]).hexPos; return { key: p.join(','), col: p[0], row: p[1] }; },
+    getMovementCost: () => 1, getHexNeighbors: key => key === '0,0' ? ['1,0', '0,1'] : [],
+    hexGridDistance: (a,b,c,d) => Math.max(Math.abs(a-c), Math.abs(b-d), Math.abs((a+b)-(c+d))),
+    getTacticalCoverMod: type => type === 'trenches' ? 2 : 0,
+    tacticalMoveAlongPath: (_i, path) => { moved.push(path[path.length - 1]); return true; },
+    log: () => {}, __tacticalAIActionContext: null };
+  vm.createContext(ctx);
+  for (const name of ['anarchistPlayerIsDefender', 'runAnarchistMovement']) vm.runInContext(sliceFunction(SRC, name), ctx);
+  assert.equal(ctx.anarchistPlayerIsDefender(), true);
+  assert.equal(ctx.runAnarchistMovement(squad, 0), true);
+  assert.equal(moved.pop(), '0,1', 'защитник выбирает окоп, а не сближается по открытой траве');
+  battle.placement.attackerSide = 'player'; ctx.appData.map.attackerSide = 'player';
+  assert.equal(ctx.anarchistPlayerIsDefender(), false);
+  assert.equal(ctx.runAnarchistMovement(squad, 0), true);
+  assert.equal(moved.pop(), '1,0', 'атакующий выбирает сближение с противником');
+  console.log('✓ анархисты: атакующий движется к врагу, обороняющийся занимает укрытие');
 }
 
 // ───────────── проверка: ИИ использует гранаты/связку против бронетехники ─────────────
