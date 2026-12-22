@@ -51,7 +51,7 @@ const root = path.resolve(__dirname, '..');
         appData.map.grid[key][side==='enemy'?'enemySquadIds':'squadIds'].push(i);s.hexPos=key.split(',').map(Number);return i;}
       setup();let s=foot('Бегущее отделение','player',true);place(s,'player','18,10');currentSquad=s;currentSquadIndex=0;morale=5;ensureAP(0);
       renderActiveCardButtons();
-      const btn=document.querySelector('#shootingPanel .tactical-extra-actions button[onclick="tacticalRegroupSquadAtHQ()"]');
+      const btn=document.querySelector('#shootingPanel button[onclick="tacticalRegroupSquadAtHQ()"]');
       check(btn&&btn.disabled,'HQ button remains unavailable during rout');check(!tacticalRegroupSquadAtHQ(),'direct HQ invocation also refused');
       check(!document.querySelector('[onclick*="showDetectionDialog"]')&&!document.getElementById('detectionModal'),'manual hide controls and modal removed');
       check(typeof executeDetectionCheck==='undefined','no hidden old execution API');
