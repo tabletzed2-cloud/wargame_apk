@@ -348,6 +348,8 @@ const UNIT = name => ({
       console.error('ДИАЛОГИ:', dialogs.join(' | ') || '(нет)');
     }
     assert(defenderGotTurn, 'обороняющийся получил ход после завершения фазы атакующим');
+    await defenderPage.waitForFunction(() => document.getElementById('tacticalTurnStatus')?.textContent.includes('ВАШ ХОД'), null, {timeout: 5000});
+    await attackerPage.waitForFunction(() => document.getElementById('tacticalTurnStatus')?.textContent.includes('ХОД ПРОТИВНИКА'), null, {timeout: 5000});
     const defBtns = await defenderPage.evaluate(() => [...document.querySelectorAll('button[onclick^="nextTurn"]')]
       .filter(b => b.offsetParent !== null).map(b => ({disabled: b.disabled, text: b.textContent.slice(0, 60)})));
     assert(defBtns.some(b => !b.disabled && b.text.includes('Завершить фазу')),
@@ -360,6 +362,25 @@ const UNIT = name => ({
       await attackerPage.waitForFunction(() => getTacticalActiveSide(getCurrentBattleRecord()) === 'player', null, {timeout: 12000});
     } catch (e) { attackerBack = false; }
     assert(attackerBack, 'ход вернулся атакующему после фазы обороняющегося');
+
+    // Visual attack events travel through the same live battle snapshot and
+    // must animate on the peer, not only on the firing device.
+    const fxId = await attackerPage.evaluate(() => {
+      const id = 'online-fx-' + Date.now();
+      spawnTacticalCombatFx('0,0', '1,0', {kind:'smallArms', side:'player', label:'тест', born:Date.now()});
+      const battle = getCurrentBattleRecord();
+      const event = battle.onlineCombatFxOut[battle.onlineCombatFxOut.length - 1];
+      onlineScheduleBattlePush(0);
+      return event && event.id;
+    });
+    assert.ok(fxId, 'attacker queued a visual event');
+    await defenderPage.waitForFunction(id => {
+      const events = appData.map && appData.map.tacticalCombatFx || [];
+      return events.some(event => event.id === id && event.side === 'enemy');
+    }, fxId, {timeout: 5000});
+    const peerFx = await defenderPage.evaluate(id => (appData.map.tacticalCombatFx || []).find(event => event.id === id), fxId);
+    assert.ok(peerFx, 'opponent received and rendered the remote shot FX');
+    assert.ok(peerFx.born <= Date.now() && Date.now() - peerFx.born < 1600, 'peer FX age is rebased to local clock');
 
     // ══════ Перезагрузка хоста посреди сессии (реальный путь юзера) ══════
     //    Раньше: сейв с standalone-сессией + hardMode.enabled=true → крах
