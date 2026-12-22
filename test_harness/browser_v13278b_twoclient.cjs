@@ -304,6 +304,18 @@ const UNIT = name => ({
       });
       assert(stepHtml.includes('Шаг 5 из 5'), tag + ': панель показывает «Шаг 5 из 5» (бой), а не расстановку');
     }
+    const hoverInfo = await pageA.evaluate(() => {
+      const enemyIdx = (appData.map.enemySquads || []).findIndex(s => s && !s.hidden);
+      const pos = enemyIdx >= 0 ? getBattleSquadHex(appData.map.grid, enemyIdx, true) : null;
+      const center = pos && appData.map.centers.find(c => c.key === pos.key);
+      const canvas = document.getElementById('gameMap');
+      if (!center || !canvas || typeof canvas.onmousemove !== 'function') return JSON.stringify({enemyIdx, pos, center:!!center, canvas:!!canvas, move:typeof canvas?.onmousemove});
+      const rect = canvas.getBoundingClientRect(), dpr = canvasBackingScale(canvas);
+      canvas.onmousemove({clientX:rect.left + center.x * rect.width / (canvas.width / dpr),
+        clientY:rect.top + center.y * rect.height / (canvas.height / dpr)});
+      return canvas.title;
+    });
+    assert.match(hoverInfo, /Пехотное|отряд|взвод|бойцов/i, 'hovering an enemy reports the unit identity: ' + hoverInfo);
 
     // ══════ Ход: атакующий завершает фазу → ход переходит к обороняющемуся ══════
     console.log('STAGE: attacker ends phase');
@@ -381,6 +393,20 @@ const UNIT = name => ({
     const peerFx = await defenderPage.evaluate(id => (appData.map.tacticalCombatFx || []).find(event => event.id === id), fxId);
     assert.ok(peerFx, 'opponent received and rendered the remote shot FX');
     assert.ok(peerFx.born <= Date.now() && Date.now() - peerFx.born < 1600, 'peer FX age is rebased to local clock');
+    const ridgeSight = await attackerPage.evaluate(() => {
+      if (typeof tacticalHasLineOfSight !== 'function') return null;
+      for (let col=2; col<=8; col++) appData.map.grid[`${col},5`] = {type:'grass',level:0,markers:[]};
+      appData.map.grid['2,5'].level=2;
+      // The observer crosses the ridge after >3 hexes: the far-side target is hidden.
+      appData.map.grid['3,5'].level=2; appData.map.grid['4,5'].level=2; appData.map.grid['5,5'].level=2;
+      appData.map.grid['6,5'].level=1;
+      const far = tacticalHasLineOfSight({col:2,row:5},{col:8,row:5});
+      // Same height change close to the observer leaves the shallow near-slope view open.
+      appData.map.grid['3,5'].level=1; appData.map.grid['4,5'].level=0;
+      const near = tacticalHasLineOfSight({col:2,row:5},{col:5,row:5});
+      return {far,near};
+    });
+    assert.deepEqual(ridgeSight, {far:false,near:true}, 'distant summit slope blocks sight behind the ridge');
 
     // ══════ Перезагрузка хоста посреди сессии (реальный путь юзера) ══════
     //    Раньше: сейв с standalone-сессией + hardMode.enabled=true → крах

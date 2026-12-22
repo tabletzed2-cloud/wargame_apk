@@ -392,4 +392,26 @@ test('campaign tactical clock remains on the operational ten-minute grid', () =>
   assert.equal(sandbox.evalCtx('appData.campaign.currentTurn'), 4);
 });
 
+test('online standalone anarchist squads act on their local player phase', () => {
+  const runSource = fs.readFileSync(path.join(ROOT, 'js', 'tactical_run.js'), 'utf8');
+  const squad = { name: 'Анархисты', effects: { anarchists: true }, fighters: [{ hp: 2 }] };
+  const ctx = {
+    console, appData: { campaign: { online: true, standaloneOnline: true }, squads: [squad] },
+    tacticalSquadIsAnarchist: s => !!s.effects?.anarchists,
+    anarchistPlatoonTookCommissar: () => false,
+    getAP: () => 4,
+    runAnarchistSquadTurn: (s, i) => { ctx.runs.push([s.name, i]); },
+    log: () => {}, runs: []
+  };
+  ctx.onlineStandaloneSession = () => !!ctx.appData.campaign.standaloneOnline;
+  vm.createContext(ctx);
+  vm.runInContext(sliceFunction(runSource, 'resolveAnarchistsAtTurnStart', { fallback: false }), ctx);
+  ctx.resolveAnarchistsAtTurnStart();
+  assert.deepEqual(ctx.runs, [['Анархисты', 0]], 'the local autonomous squad gets its online standalone phase');
+  ctx.runs.length = 0;
+  ctx.appData.campaign.standaloneOnline = false;
+  ctx.resolveAnarchistsAtTurnStart();
+  assert.deepEqual(ctx.runs, [], 'regular online campaign retains its existing no-autonomy policy');
+});
+
 console.log(`online visual/medic/melee/clock regressions: ${passed} passed`);

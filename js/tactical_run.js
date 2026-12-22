@@ -759,7 +759,8 @@ function anarchistSatchelExtra(squad, target) {
 // Автономное действие отряда игрока: тот же общий диспетчер (mapRunAttack),
 // но стрелок — из appData.squads, цель — из enemySquads.
 function runAnarchistAction(squad, squadIndex, targetIndex, actionId, extra) {
-  if (!appData || !appData.map || !appData.map.grid || (appData.campaign && appData.campaign.online) ||
+  const onlineStandalone = typeof onlineStandaloneSession === 'function' && onlineStandaloneSession();
+  if (!appData || !appData.map || !appData.map.grid || (appData.campaign && appData.campaign.online && !onlineStandalone) ||
       getTacticalActiveSide() !== 'player' || !Array.isArray(appData.squads)) {
     return { ok: false, reason: 'Автономное действие анархистов доступно только в офлайн-фазе игрока.' };
   }
@@ -974,7 +975,8 @@ function runAnarchistSquadTurn(squad, squadIndex) {
 // ⚡ v13.213: в начале фазы игрока отряды-анархисты (без «Комиссара» во взводе)
 //    действуют автономно — сами стреляют и сами двигаются.
 function resolveAnarchistsAtTurnStart() {
-  if (appData && appData.campaign && appData.campaign.online) return; // сетевой бой: без автономии
+  const onlineStandalone = typeof onlineStandaloneSession === 'function' && onlineStandaloneSession();
+  if (appData && appData.campaign && appData.campaign.online && !onlineStandalone) return; // кампания онлайн сохраняет автономные ходы игроков
   (appData && appData.squads || []).forEach(squad => {
     if (!tacticalSquadIsAnarchist(squad) || squad.isDestroyed || squad.isRetreated || squad.isSurrendered || squad.isRouting) return;
     if (anarchistPlatoonTookCommissar(squad)) {
