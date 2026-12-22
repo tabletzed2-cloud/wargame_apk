@@ -8,8 +8,8 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const setup = fs.readFileSync(path.join(root, 'js/battle_setup.js'), 'utf8');
 const ai = fs.readFileSync(path.join(root, 'js/tactical_ai.js'), 'utf8');
 
-assert.match(html, /spawnTacticalCombatFx\(String\(hexKey\), String\(hexKey\), \{ kind: 'suppression'/,
-  'suppression must render an FX on the fired-at hex');
+assert.match(html, /for \(let i = 0; i < 4; i\+\+\) spawnTacticalCombatFx\(String\(hexKey\), String\(hexKey\), \{ kind: 'suppression'/,
+  'suppression must produce several visual FX events on the fired-at hex');
 assert.match(html, /tacticalCreateSmokeCloud\(center,[\s\S]{0,160}false, wind\)/,
   'ampulomet smoke must pass wind to the compact standard cloud builder');
 assert.match(html, /function tacticalIncendiaryTargetRange\([\s\S]{0,700}tacticalSquadHexPosition\(squad\)[\s\S]{0,250}hexGridDistance/,
@@ -18,8 +18,12 @@ assert.match(html, /const inRangeAmpulometCrews = ampulometCrews\.filter\([\s\S]
   'ampulomet must not let shorter-range crews fire because another crew has longer reach');
 assert.match(html, /id="btnThermiteCharge" onclick="useThermiteCharge\(\)"/,
   'available thermite must have an action button');
-assert.match(html, /const combinedActions = specialHtml \? `<div class="tactical-extra-actions">/,
-  'additional actions must be wrapped as part of the main action panel');
+assert.match(html, /const combinedActions = specialHtml \? ` \$\{specialHtml\}` : '';/,
+  'additional actions must be rendered as ordinary buttons in the main attack panel');
+assert.match(html, /cw\.type === 'mortar' && dist > getTacticalCrewWeaponRange\(cw, currentSquad\)\) \{ rangeBlocked = true; return; \}/,
+  'mortar range must be checked before AP/ammo is spent');
+assert.match(html, /rangeBlocked \? `⛔ Цель вне дальности миномёта/,
+  'out-of-range mortar must report a refusal rather than a zero-damage volley');
 assert.match(html, /setStableTacticalHtml\(shootDiv, \(shootHtml \|\| '—'\) \+ combinedActions\);[\s\S]{0,120}specialDiv\.style\.display = 'none'/,
   'the old separate additional-action panel must be hidden');
 assert.match(setup, /function standaloneWizardToggleDismount\([\s\S]{0,450}squad\.dismounted = !squad\.dismounted/,

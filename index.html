@@ -22465,7 +22465,9 @@ function renderActiveCardButtons() {
     specialHtml += `<button onclick="enemyFlare()">🚀 Осветительная ракета противника!</button> `;
   }
 
-  const combinedActions = specialHtml ? `<div class="tactical-extra-actions"><hr><small>Дополнительные действия</small><br>${specialHtml}</div>` : '';
+  // Дополнительные команды — обычные кнопки в той же панели атаки, без
+  // отдельной секции/контейнера, чтобы действия были доступны рядом с атаками.
+  const combinedActions = specialHtml ? ` ${specialHtml}` : '';
   setStableTacticalHtml(shootDiv, (shootHtml || '—') + combinedActions);
   setStableTacticalHtml(moveDiv, moveHtml || '—');
   setStableTacticalHtml(specialDiv, '');
@@ -24101,9 +24103,13 @@ function tacticalSuppressHexForSide(hexKey, shooterSide, hits, shots) {
     suppressed.push(squad);
     log(`💫 Огонь на подавление: «${squad.name}» подавлен в гексе ${hexKey} (выстрелов ${shots}, попаданий ${hits}).`);
   });
-  // Визуально отметить подавляющий огонь даже если на гексе никого не видно.
-  // FX точечно привязан к целевому гексу и использует короткие трассеры/пыль.
-  try { if (typeof spawnTacticalCombatFx === 'function') spawnTacticalCombatFx(String(hexKey), String(hexKey), { kind: 'suppression', side: shooterSide, tone: 'hit' }); } catch (e) {}
+  // Несколько дымовых облаков делают подавляемый гекс визуально читаемым
+  // как зону огня, а не одиночный слабый эффект.
+  try {
+    if (typeof spawnTacticalCombatFx === 'function') {
+      for (let i = 0; i < 4; i++) spawnTacticalCombatFx(String(hexKey), String(hexKey), { kind: 'suppression', side: shooterSide, tone: 'hit', burstIndex: i });
+    }
+  } catch (e) {}
   if (!suppressed.length) log(`💫 Огонь на подавление по гексу ${hexKey}: противник не обнаружен; зона огня отмечена.`);
   map.tacticalSuppressionFireFields = Array.isArray(map.tacticalSuppressionFireFields) ? map.tacticalSuppressionFireFields : [];
   map.tacticalSuppressionFireFields = map.tacticalSuppressionFireFields.filter(f => f && !(String(f.hexKey) === String(hexKey) && f.bySide === shooterSide));
@@ -24134,7 +24140,11 @@ function tacticalSuppressCoordinatedHexes(hexKeys, hits, shots) {
     });
   });
   hexes.forEach(hexKey => {
-    try { if (typeof spawnTacticalCombatFx === 'function') spawnTacticalCombatFx(hexKey, hexKey, { kind: 'suppression', side: 'player', tone: 'hit' }); } catch (e) {}
+    try {
+      if (typeof spawnTacticalCombatFx === 'function') {
+        for (let i = 0; i < 4; i++) spawnTacticalCombatFx(hexKey, hexKey, { kind: 'suppression', side: 'player', tone: 'hit', burstIndex: i });
+      }
+    } catch (e) {}
   });
   if (!suppressed.length) log('💫 Скоординированное подавление: в выбранных гексах некого подавлять.');
   else {
@@ -29138,6 +29148,7 @@ if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`
   //    при расчёте попадания ниже).
   let anyAvailable = false;
   let sectorBlocked = false;
+  let rangeBlocked = false;
   let shareBlocked = null;
   if (currentSquad.crewInstances) {
     currentSquad.crewInstances.forEach((ci, ciIndex) => {
@@ -29146,6 +29157,9 @@ if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`
       const cw = crewWeapons.find(w => w.name === ci.weaponName);
       if (!cw || (cw.type !== 'at_gun' && cw.type !== 'mortar' && cw.type !== 'tank_gun')) return;
       if (ci.deployed === false) return;
+      // Миномётная дальность — жёсткий предел. Не разрешать пустой залп с
+      // расходом ОД/БК за пределами дальности конкретного расчёта.
+      if (cw.type === 'mortar' && dist > getTacticalCrewWeaponRange(cw, currentSquad)) { rangeBlocked = true; return; }
       const alive = (ci.fighterIndices || []).filter(idx => currentSquad.fighters[idx]?.hp > 0 && !currentSquad.fighters[idx].isAway).length;
       if (alive === 0) return;
       if (currentSquad.armor && typeof tacticalTurretShareBlock === 'function' && tacticalTurretShareBlock(currentSquad, ci, cw)) { shareBlocked = tacticalTurretShareBlock(currentSquad, ci, cw); return; }
@@ -29164,7 +29178,8 @@ if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`
   }
   if (!anyAvailable) {
     log(sectorBlocked ? '⛔ Цель вне секторов всех доступных орудий ДОТа.' :
-      (shareBlocked ? `⛔ Орудие: ${shareBlocked}.` : 'Нет доступных орудий (лимит выстрелов исчерпан или нет снарядов).'));
+      (rangeBlocked ? `⛔ Цель вне дальности миномёта (${dist} гекс.). ОД и боеприпасы не потрачены.` :
+      (shareBlocked ? `⛔ Орудие: ${shareBlocked}.` : 'Нет доступных орудий (лимит выстрелов исчерпан или нет снарядов).')));
     updateUI();
     return;
   }
@@ -29187,6 +29202,10 @@ if (!spendAP(currentSquadIndex, apCost)) {
     if (!cw || (cw.type !== 'at_gun' && cw.type !== 'mortar' && cw.type !== 'tank_gun')) return;
     if (areaFireMode && /миномет|миномёт/i.test(String(currentSquad.name || '')) && cw.type !== 'mortar') return;
     if (ci.deployed === false) return;
+    if (cw.type === 'mortar' && dist > getTacticalCrewWeaponRange(cw, currentSquad)) {
+      log(`⛔ ${cw.name}: цель вне дальности (${dist} гекс.), этот расчёт не стреляет.`);
+      return;
+    }
     if (/ДОТ/i.test(String(currentSquad.name || '')) && typeof tacticalWeaponFireSector === 'function' &&
         tacticalWeaponFireSector(currentSquad, ciIndex) && typeof tacticalDotWeaponCanTarget === 'function' &&
         !(Number.isInteger(dotTargetIdx) && dotTargetIdx >= 0
