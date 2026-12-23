@@ -2286,10 +2286,15 @@ function mapShowFieldNotice(text, tone) {
         root.style.cssText = 'position:fixed;z-index:10005;right:10px;top:calc(env(safe-area-inset-top,0px) + 82px);width:min(300px,72vw);display:flex;flex-direction:column;gap:6px;pointer-events:none';
         document.body.appendChild(root);
     }
+    // Lightweight VM/test DOM stubs may expose createElement/appendChild without
+    // an actual child collection; skip presentation there instead of throwing.
+    if (!root.children || typeof root.children.length !== 'number') return;
     const item = document.createElement('div');
     item.textContent = text;
     item.style.cssText = `padding:7px 10px;border-left:3px solid ${tone === 'loss' ? '#e85d50' : '#e3b84d'};border-radius:4px;background:rgba(18,22,25,.9);color:#fff;font:600 12px/1.35 system-ui,sans-serif;box-shadow:0 3px 12px #0007;opacity:0;transform:translateX(8px);transition:opacity .16s,transform .16s`;
-    root.appendChild(item); requestAnimationFrame(() => { item.style.opacity = '1'; item.style.transform = 'translateX(0)'; });
+    root.appendChild(item);
+    const reveal = () => { item.style.opacity = '1'; item.style.transform = 'translateX(0)'; };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(reveal); else reveal();
     while (root.children.length > 3) root.firstElementChild.remove();
     setTimeout(() => { item.style.opacity = '0'; item.style.transform = 'translateX(8px)'; setTimeout(() => item.remove(), 220); }, 2600);
 }
@@ -2565,9 +2570,11 @@ function reportAttackOutcome(kind, data) {
     appData.map.lastAttackOutcome = res;
     try { log(`🎯 Итог: ${text}`); } catch (e) {}
     mapActionInfo(text, res.killed.length || res.damage ? '#2ecc71' : '#f1c40f');
-    if (res.killed.length) mapShowFieldNotice(`Потери: ${enemy.name} — ${res.killed.length} бойц.`, 'loss');
-    else if (res.wounded.length) mapShowFieldNotice(`Раненые: ${enemy.name} — ${res.wounded.length}`, 'loss');
-    if (kind === 'suppressiveFire' && res.hits > 0) mapShowFieldNotice(`Подавлен: ${enemy.name}`, 'warn');
+    if (typeof mapShowFieldNotice === 'function') {
+        if (res.killed.length) mapShowFieldNotice(`Потери: ${enemy.name} — ${res.killed.length} бойц.`, 'loss');
+        else if (res.wounded.length) mapShowFieldNotice(`Раненые: ${enemy.name} — ${res.wounded.length}`, 'loss');
+        if (kind === 'suppressiveFire' && res.hits > 0) mapShowFieldNotice(`Подавлен: ${enemy.name}`, 'warn');
+    }
     if (shooterSide === 'player' && typeof recordCombatFeedback === 'function') recordCombatFeedback(label, {text, shooterName:shooter && shooter.name, targets:enemy.name, distance:shooterPos && targetPos ? mapActionHexDistance(shooterPos,targetPos) : null, shots:data.shots, hits:res.hits, damage:res.damage, killed:res.killed.length, wounded:res.wounded.length, notes:res.notes, vehicleResults:res.vehicleResults}, {alreadyLogged:true});
     return res;
 }
