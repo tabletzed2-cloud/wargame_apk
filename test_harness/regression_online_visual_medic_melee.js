@@ -60,6 +60,8 @@ test('snapshot preserves medic flag and carries visual event queues', () => {
   snap = ctx.onlineBattleSnapshot(battle);
   assert.equal(snap.combatFxOut.length, 1);
   assert.ok(snap.combatFxOut[0].id);
+  assert.ok(Number.isFinite(snap.combatFxOut[0].ageMs) && snap.combatFxOut[0].ageMs < 1600,
+    'FX snapshot carries sender-relative age, not a cross-device wall clock');
   assert.equal(snap.shotLinesOut.length, 1);
   // A local aggregate count is not a network delta: each call is one shot.
   assert.equal(snap.shotLinesOut[0].count, 1);
@@ -103,6 +105,20 @@ test('remote FX/lines are inverted, deduplicated and never echoed', () => {
 
   ctx.onlineApplyTacticalVisualEvents(receiver, { shotLinesOut: [{ ...line, id: 'line-test-2' }] }, map, false);
   assert.equal(map.tacticalShotLines[0].count, 2, 'two distinct shots aggregate once each');
+});
+
+test('remote FX survives device clock skew and expires by sender-relative age', () => {
+  const { ctx } = onlineFixture();
+  const remoteNow = Date.now() + 24 * 60 * 60 * 1000;
+  ctx.Date = { now: () => remoteNow };
+  const map = { tacticalCombatFx: [] };
+  const fresh = { id: 'skew-fresh', born: 1, ageMs: 350, from: '0,0', to: '1,0', side: 'player', kind: 'smallArms' };
+  assert.equal(ctx.onlineApplyTacticalVisualEvents({ id: 8 }, { combatFxOut: [fresh] }, map, false), true);
+  assert.equal(map.tacticalCombatFx.length, 1, 'a different device clock must not discard a fresh shot');
+  assert.equal(map.tacticalCombatFx[0].born, remoteNow - 350, 'receiver rebases event age to its local clock');
+  const stale = { ...fresh, id: 'skew-stale', ageMs: 1700 };
+  assert.equal(ctx.onlineApplyTacticalVisualEvents({ id: 8 }, { combatFxOut: [stale] }, map, false), false);
+  assert.equal(map.tacticalCombatFx.length, 1, 'already expired effects are ignored');
 });
 
 test('live online receiver redraws remote FX immediately without creating an outgoing echo', () => {
@@ -374,6 +390,28 @@ test('campaign tactical clock remains on the operational ten-minute grid', () =>
   assert.equal(sandbox.evalCtx('appData.campaign.currentTime'), 1370);
   assert.equal(sandbox.evalCtx('appData.campaign.tacticalClockMin'), 10);
   assert.equal(sandbox.evalCtx('appData.campaign.currentTurn'), 4);
+});
+
+test('online standalone anarchist squads act on their local player phase', () => {
+  const runSource = fs.readFileSync(path.join(ROOT, 'js', 'tactical_run.js'), 'utf8');
+  const squad = { name: 'Анархисты', effects: { anarchists: true }, fighters: [{ hp: 2 }] };
+  const ctx = {
+    console, appData: { campaign: { online: true, standaloneOnline: true }, squads: [squad] },
+    tacticalSquadIsAnarchist: s => !!s.effects?.anarchists,
+    anarchistPlatoonTookCommissar: () => false,
+    getAP: () => 4,
+    runAnarchistSquadTurn: (s, i) => { ctx.runs.push([s.name, i]); },
+    log: () => {}, runs: []
+  };
+  ctx.onlineStandaloneSession = () => !!ctx.appData.campaign.standaloneOnline;
+  vm.createContext(ctx);
+  vm.runInContext(sliceFunction(runSource, 'resolveAnarchistsAtTurnStart', { fallback: false }), ctx);
+  ctx.resolveAnarchistsAtTurnStart();
+  assert.deepEqual(ctx.runs, [['Анархисты', 0]], 'the local autonomous squad gets its online standalone phase');
+  ctx.runs.length = 0;
+  ctx.appData.campaign.standaloneOnline = false;
+  ctx.resolveAnarchistsAtTurnStart();
+  assert.deepEqual(ctx.runs, [], 'regular online campaign retains its existing no-autonomy policy');
 });
 
 console.log(`online visual/medic/melee/clock regressions: ${passed} passed`);

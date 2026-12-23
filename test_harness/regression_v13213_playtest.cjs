@@ -31,8 +31,8 @@ const ok = (cond, label) => { assert.ok(cond, label); passed++; console.log(`✓
     'анархисты: игроку запрещены движение/стрельба/рукопашная (и орудие бронетехники)');
   ok(/Доступны только спецдействия \(гранаты, дымы\)\./.test(HTML),
     'анархисты: в отказе объяснено, что доступны спецдействия');
-  ok(/if \(appData && appData\.campaign && appData\.campaign\.online\) return; \/\/ сетевой бой: без автономии/.test(SRC),
-    'анархисты: в сетевом бою автономия отключена');
+  ok(/const onlineStandalone = typeof onlineStandaloneSession === 'function' && onlineStandaloneSession\(\);[\s\S]{0,180}appData\.campaign\.online && !onlineStandalone/.test(SRC),
+    'анархисты: автономия разрешена в отдельном онлайн-бою, но отключена в онлайн-кампании');
   ok(/function runAnarchistAction/.test(SRC) && /function runAnarchistMovement/.test(SRC) &&
      /function runAnarchistSquadTurn/.test(SRC) && /function anarchistActionOptions/.test(SRC),
     'анархисты: автономный ход (огонь → движение → огонь) реализован');

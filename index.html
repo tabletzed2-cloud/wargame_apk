@@ -32955,6 +32955,10 @@ function setupTacticalMapPanning() {
         const type=String(cell.type || 'grass');
         const height=tacticalCellHeight(cell);
         const forest=(type === 'forest' || type === 'shelled_forest');
+        // С вершины обзор за удалённый склон не проходит: если линия выходит
+        // с высотного плато на уровень ниже дальше 3 гексов от наблюдателя,
+        // склон закрывает всё, что расположено за ним.
+        if (eye > 0 && height < eye && i > 3) return false;
         // Лес закрывает обзор всегда (высота тут не спасает).
         if (forest && height >= eye) return false;
         if (height > eye) {
@@ -33108,6 +33112,21 @@ function setupTacticalMapPanning() {
       } catch (e) { console.warn('relief overlay:', e); }
       const tacticalCanvas = document.getElementById('gameMap');
       if (tacticalCanvas) {
+        tacticalCanvas.onmousemove = function(e) {
+          const key = tacticalCanvasHexAt(e.clientX, e.clientY, this);
+          const labels = key ? (appData.map.enemySquads || []).filter((s, i) => {
+            const onlineStandalone = typeof onlineStandaloneSession === 'function' && onlineStandaloneSession();
+            if (!s || s.hidden || s.isDestroyed || s.isRetreated ||
+                !onlineStandalone && tacticalFogIsActive() && !s.detected && !(Number(s.revealedUntilTurn) >= Number(currentTurn))) return false;
+            const pos = typeof getBattleSquadHex === 'function' ? getBattleSquadHex(appData.map.grid, i, true) : null;
+            return !!(pos && String(pos.key) === String(key));
+          }).map(s => {
+              const alive = (s.fighters || []).filter(f => f && Number(f.hp) > 0).length;
+              return `${s.name || 'Вражеский отряд'}${s.type ? ` · ${s.type}` : ''} · бойцов: ${alive}`;
+            }) : [];
+          this.title = labels.join('\n');
+        };
+        tacticalCanvas.onmouseleave = function() { this.title = ''; };
         tacticalCanvas.onclick = function(e) {
           if (e.detail > 1) {
             if (tacticalMapClickTimer !== null) clearTimeout(tacticalMapClickTimer);

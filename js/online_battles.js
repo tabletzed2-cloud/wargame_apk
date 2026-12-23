@@ -22,6 +22,7 @@
 // ============================================================
 
 let __onlineBattlePushTimer = null;
+let __onlineBattlePushDueAt = 0;
 let __onlineBattleLastJson = null;
 let __onlineReturningToCampaignForTacticalPause = false;
 // ⚡ v13.052 (R37#4): отметка времени каждой записи меняется ТОЛЬКО когда меняется
@@ -112,12 +113,16 @@ function onlineApplyTacticalVisualEvents(battle, e, tacticalMap, live) {
             const id = String(event.id);
             if (!remember(fxSeen, id)) return;
             if (!event.from || !event.to) return;
-            const born = Number(event.born);
-            // Не показываем старый эффект спустя секунды после reconnect.
-            if (Number.isFinite(born) && born < now - 1600) return;
+            const sentAge = Number(event.ageMs);
+            const remoteBorn = Number(event.born);
+            // Длительность переносится относительно часов отправителя, а не
+            // сравнением wall-clock разных устройств (они могут расходиться).
+            const ageMs = Number.isFinite(sentAge) ? sentAge :
+                (Number.isFinite(remoteBorn) ? Math.max(0, now - remoteBorn) : 0);
+            if (ageMs >= 1600) return;
             tacticalMap.tacticalCombatFx.push({
                 id,
-                born: Number.isFinite(born) && born <= now ? born : now,
+                born: now - Math.max(0, ageMs),
                 from: String(event.from), to: String(event.to),
                 // Стороны в снимке относительны отправителю; у получателя они инвертированы.
                 side: event.side === 'enemy' ? 'player' : 'enemy',
@@ -371,7 +376,11 @@ function onlineBattleSnapshot(battle, status) {
         dmgIn: onlineDmgPlain(battle.onlineDmgIn),
         phosphorusBurnOut: onlinePhosphorusBurnPlain(battle.onlinePhosphorusBurnOut),
         // Визуальные события передаются отдельно от урона и состояния отрядов.
-        combatFxOut: (Array.isArray(battle.onlineCombatFxOut) ? battle.onlineCombatFxOut : []).slice(-40).map(event => Object.assign({}, event)),
+        // Wall-clock timestamps are not comparable across two players' devices.
+        // Carry elapsed age relative to the sender's clock; the receiver rebuilds
+        // born from its own clock so skew cannot discard otherwise fresh effects.
+        combatFxOut: (Array.isArray(battle.onlineCombatFxOut) ? battle.onlineCombatFxOut : []).slice(-40).map(event =>
+            Object.assign({}, event, { ageMs: Math.max(0, Date.now() - Number(event.born || 0)) })),
         shotLinesOut: (Array.isArray(battle.onlineShotLinesOut) ? battle.onlineShotLinesOut : []).slice(-40).map(event => Object.assign({}, event)),
         // ⚡ v13.232: орудия соперника, выбитые нашими осколочными (идемпотентно).
         crewOut: onlineCrewOutPlain(battle.onlineCrewOut),
@@ -559,11 +568,18 @@ function onlinePushBattles(immediate) {
 
 function onlineScheduleBattlePush(delayMs) {
     if (!onlineBattlesEnabled()) return;
-    if (__onlineBattlePushTimer) return;
+    const delay = Math.max(0, (delayMs === undefined) ? 1000 : Number(delayMs) || 0);
+    const dueAt = Date.now() + delay;
+    // Visual events request a fast push; do not let a pre-existing ordinary
+    // autosave debounce hold the attack animation in the sender's queue.
+    if (__onlineBattlePushTimer && __onlineBattlePushDueAt <= dueAt) return;
+    if (__onlineBattlePushTimer) clearTimeout(__onlineBattlePushTimer);
+    __onlineBattlePushDueAt = dueAt;
     __onlineBattlePushTimer = setTimeout(() => {
         __onlineBattlePushTimer = null;
+        __onlineBattlePushDueAt = 0;
         try { onlinePushBattles(); } catch (e) { console.warn('onlinePushBattles:', e.message); }
-    }, (delayMs === undefined) ? 1000 : delayMs);
+    }, delay);
 }
 
 // Вызывается из saveData(): открытый бой → отправка с задержкой
