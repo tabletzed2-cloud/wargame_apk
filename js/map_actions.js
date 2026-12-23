@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.291
+// ⚡ BUILD-МАРКЕР: v13.292
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -88,6 +88,10 @@ var MAP_ACTION_DEFS = [
     { id: 'grenades',        label: '💣 Гранаты (до 1 гекса)', targets: 'infantry', maxDist: 1,
       icon: 'images/btn_grenades.png',
       show: s => !s.armor },
+    { id: 'phosphorusGrenades', label: '☄️ Фосфорные гранаты (до 1 гекса)', targets: 'infantry', maxDist: 1,
+      show: s => !s.armor && Number(s.phosphorusGrenades) > 0 },
+    { id: 'molotovBottles', label: '🍾 Бутылки с зажигательной смесью (до 1 гекса)', targets: 'infantry', maxDist: 1,
+      show: s => !s.armor && typeof molotovBottlesStock === 'function' && molotovBottlesStock(s) > 0 },
     // ⚡ v13.238: связка по ДОТу — 10 гранат, 60 % (d10 5+), игрок выбирает амбразуру или дверь.
     { id: 'satchel',         label: '🧨 Связка гранат (техника рядом)', targets: 'vehicle', maxDist: 1, dotOk: true,
       icon: 'images/btn_satchel.png',
@@ -487,7 +491,7 @@ function mapActionEvalTarget(def, shooterIdx, enemyIdx, extra, shooterSide) {
     //    термитным зарядом или огнем САУ; после подрыва двери расчёт уязвим и
     //    обычный огонь снова имеет смысл.
     if (mapActionEnemyIsDot(enemy) && !enemy.dotDoorDestroyed &&
-        ['smallArms', 'dotmg', 'sniper', 'sniperDriver', 'suppressiveFire', 'grenades', 'melee',
+        ['smallArms', 'dotmg', 'sniper', 'sniperDriver', 'suppressiveFire', 'grenades', 'phosphorusGrenades', 'molotovBottles', 'melee',
          'atGrenade', 'molotovThrow', 'molotovCrew', 'ampulomet', 'panzerblinde'].includes(def.id)) {
         out.reason = 'бетон: расчёт ДОТа не уязвим до подрыва двери — нужна связка/термит'; return out;
     }
@@ -1340,6 +1344,23 @@ function mapActionInfo(msg, color) {
 }
 
 // Кнопка действия нажата — ждём выбор цели
+function mapBeginInfantryThrow(type) {
+    if (!['grenades', 'phosphorusGrenades', 'molotovBottles'].includes(String(type))) return false;
+    const squad = typeof currentSquad !== 'undefined' ? currentSquad : null;
+    let idx = squad && Array.isArray(appData.squads) ? appData.squads.indexOf(squad) : -1;
+    if (idx < 0) idx = mapActionSelectedIdx();
+    if (idx < 0 || !appData.squads[idx]) { mapActionInfo('⚠️ Сначала выберите свой отряд на карте.', '#e74c3c'); return false; }
+    const own = appData.squads[idx];
+    if (own.armor) { mapActionInfo('⛔ Техника не бросает пехотные гранаты.', '#e67e22'); return false; }
+    if (type === 'grenades' && !(Number(own.grenades) > 0)) { mapActionInfo('Нет обычных гранат.', '#e67e22'); return false; }
+    if (type === 'phosphorusGrenades' && !(Number(own.phosphorusGrenades) > 0)) { mapActionInfo('Нет фосфорных гранат.', '#e67e22'); return false; }
+    if (type === 'molotovBottles' && !(typeof molotovBottlesStock === 'function' && molotovBottlesStock(own) > 0)) { mapActionInfo('Нет бутылок с зажигательной смесью.', '#e67e22'); return false; }
+    appData.map.selectedMoveSquadIdx = idx;
+    if (typeof currentSquadIndex !== 'undefined' && currentSquadIndex !== idx && typeof selectSquad === 'function') selectSquad(idx);
+    mapAction(type);
+    return true;
+}
+
 function mapAction(type, extra) {
     // ⚡ v13.055 (R39#3): пока не завершено размещение — действий нет
     if (typeof placementPendingReason === 'function') {
@@ -1926,6 +1947,7 @@ function tacticalRevealShooterByFire(shooter) {
         .filter(item => item && Number(item.expiresTurn) >= turn && !(String(item.key) === key && item.byFire));
     map.reconRevealedHexes.push({ key, expiresTurn: turn + 1, byFire: true });
     if (!alreadyVisible || wasHidden) {
+        try { if (typeof mapShowFieldNotice === 'function') mapShowFieldNotice(`Обнаружен огнём: ${shooter.name || 'отряд противника'}`, 'warn'); } catch (e) {}
         try { log(`💥 Вспышки выстрелов выдали «${shooter.name || 'отряд противника'}» (гекс ${key}) — виден до конца вашей следующей фазы.`); } catch (e) {}
     }
     return true;
@@ -2002,6 +2024,8 @@ function mapRunAttackResolve(type, extra) {
         case 'atGrenade': return useATGrenade();
         case 'suppressiveFire': return suppressiveFire();
         case 'grenades': return throwGrenades();
+        case 'phosphorusGrenades': return throwPhosphorusGrenades();
+        case 'molotovBottles': return throwMolotovBottles();
         case 'satchel': return satchelCharge(extra);
         case 'melee': return meleeAttack();
         case 'dotmg': return fireDOTMG(extra);
@@ -2254,6 +2278,22 @@ function mapActionOpenTopStrike(enemy, source, hits, res) {
     if (res && Array.isArray(res.notes)) res.notes.push('закрытая машина — экипаж не задет');
     return null;
 }
+function mapShowFieldNotice(text, tone) {
+    if (typeof document === 'undefined' || !document.body || !text) return;
+    let root = document.getElementById('tacticalFieldNotices');
+    if (!root) {
+        root = document.createElement('div'); root.id = 'tacticalFieldNotices'; root.setAttribute('aria-live', 'polite');
+        root.style.cssText = 'position:fixed;z-index:10005;right:10px;top:calc(env(safe-area-inset-top,0px) + 82px);width:min(300px,72vw);display:flex;flex-direction:column;gap:6px;pointer-events:none';
+        document.body.appendChild(root);
+    }
+    const item = document.createElement('div');
+    item.textContent = text;
+    item.style.cssText = `padding:7px 10px;border-left:3px solid ${tone === 'loss' ? '#e85d50' : '#e3b84d'};border-radius:4px;background:rgba(18,22,25,.9);color:#fff;font:600 12px/1.35 system-ui,sans-serif;box-shadow:0 3px 12px #0007;opacity:0;transform:translateX(8px);transition:opacity .16s,transform .16s`;
+    root.appendChild(item); requestAnimationFrame(() => { item.style.opacity = '1'; item.style.transform = 'translateX(0)'; });
+    while (root.children.length > 3) root.firstElementChild.remove();
+    setTimeout(() => { item.style.opacity = '0'; item.style.transform = 'translateX(8px)'; setTimeout(() => item.remove(), 220); }, 2600);
+}
+
 function reportAttackOutcome(kind, data) {
     data = data || {};
     if (!appData || !appData.map) return null;
@@ -2287,6 +2327,8 @@ function reportAttackOutcome(kind, data) {
                 side: shooterSide === 'enemy' ? 'enemy' : 'player',
                 label: label,
                 tone: label ? 'hit' : 'miss',
+                burst: Number(d.shots) > 1 ? Math.min(8, Number(d.shots)) : 1,
+                vehicleImpact: Array.isArray(d.vehicleHits) ? d.vehicleHits.map(h => h && (h.loc || h.location || h.result) || '').join('|') : '',
                 phosphorus: d.phosphorusBurn === true && hits > 0 // фосфор зажигает гекс при попадании
             });
         }
@@ -2523,6 +2565,9 @@ function reportAttackOutcome(kind, data) {
     appData.map.lastAttackOutcome = res;
     try { log(`🎯 Итог: ${text}`); } catch (e) {}
     mapActionInfo(text, res.killed.length || res.damage ? '#2ecc71' : '#f1c40f');
+    if (res.killed.length) mapShowFieldNotice(`Потери: ${enemy.name} — ${res.killed.length} бойц.`, 'loss');
+    else if (res.wounded.length) mapShowFieldNotice(`Раненые: ${enemy.name} — ${res.wounded.length}`, 'loss');
+    if (kind === 'suppressiveFire' && res.hits > 0) mapShowFieldNotice(`Подавлен: ${enemy.name}`, 'warn');
     if (shooterSide === 'player' && typeof recordCombatFeedback === 'function') recordCombatFeedback(label, {text, shooterName:shooter && shooter.name, targets:enemy.name, distance:shooterPos && targetPos ? mapActionHexDistance(shooterPos,targetPos) : null, shots:data.shots, hits:res.hits, damage:res.damage, killed:res.killed.length, wounded:res.wounded.length, notes:res.notes, vehicleResults:res.vehicleResults}, {alreadyLogged:true});
     return res;
 }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.291 — операция</title>
+  <title>Боевой модуль v13.292 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -28,7 +28,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>Боевой модуль v13.291</span></h1>
+    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>Боевой модуль v13.292</span></h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()"><span class="menu-glyph" aria-hidden="true">↻</span><span>Продолжить</span></button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -48,7 +48,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#c77f35;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.291</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.292</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -122,7 +122,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.291 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.292 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -801,14 +801,14 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.291';
+var APP_VERSION = 'v13.292';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
 // ⚡ v13.109 (п.1): запас дымовых снарядов ампуломёта (отдельный боекомплект,
 //    основной ammoOrdnance не расходуется). Константа — ВЫШЕ миграций сейвов,
 //    иначе при загрузке старого сохранения срабатывает TDZ.
-const AMPULOMET_SMOKE_CHARGES = 3;
+const AMPULOMET_SMOKE_CHARGES = 4;
 // v13.097: миграции/Hard Mode могут сохранять данные ещё до возврата на сохранённый экран.
 var uiRestorePending = true;
 
@@ -22186,17 +22186,17 @@ function renderActiveCardButtons() {
     {
       const grenInfo = typeof getSquadGrenadeReplacementInfo === 'function' ? getSquadGrenadeReplacementInfo(currentSquad) : null;
       if (grenInfo) {
-        shootHtml += `<button id="throwGrenades" data-grenade-replacement-card="${escapeCardHtml(grenInfo.cardName)}" title="Боеприпас заменён картой «${escapeCardHtml(grenInfo.cardName)}»" onclick="openTargetModal('grenades')">${grenInfo.icon ? `<img class="grenade-card-btn-icon" src="${escapeCardHtml(grenInfo.icon)}" alt="${escapeCardHtml(grenInfo.cardName)}" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;border-radius:3px;object-fit:contain;">` : '<img src="images/btn_grenades.png" alt="" style="width:14px;height:14px;vertical-align:-2px;object-fit:contain;">'}${escapeCardHtml(grenInfo.buttonLabel)}</button> `;
+        shootHtml += `<button id="throwGrenades" data-grenade-replacement-card="${escapeCardHtml(grenInfo.cardName)}" title="Боеприпас заменён картой «${escapeCardHtml(grenInfo.cardName)}»" onclick="mapBeginInfantryThrow('grenades')">${grenInfo.icon ? `<img class="grenade-card-btn-icon" src="${escapeCardHtml(grenInfo.icon)}" alt="${escapeCardHtml(grenInfo.cardName)}" style="width:20px;height:20px;vertical-align:middle;margin-right:4px;border-radius:3px;object-fit:contain;">` : '<img src="images/btn_grenades.png" alt="" style="width:14px;height:14px;vertical-align:-2px;object-fit:contain;">'}${escapeCardHtml(grenInfo.buttonLabel)}</button> `;
       } else {
-        shootHtml += `<button id="throwGrenades" onclick="openTargetModal('grenades')"><img src="images/btn_grenades.png" alt="" style="width:14px;height:14px;vertical-align:-2px;object-fit:contain;"> Бросок гранат${Number(currentSquad.grenades) > 0 ? ` (${Number(currentSquad.grenades)})` : ''}</button> `;
+        shootHtml += `<button id="throwGrenades" onclick="mapBeginInfantryThrow('grenades')"><img src="images/btn_grenades.png" alt="" style="width:14px;height:14px;vertical-align:-2px;object-fit:contain;"> Бросок гранат${Number(currentSquad.grenades) > 0 ? ` (${Number(currentSquad.grenades)})` : ''}</button> `;
       }
       // ⚡ v13.272: бутылки КС — отдельная кнопка и отдельный запас.
       if (typeof molotovBottlesStock === 'function' && molotovBottlesStock(currentSquad) > 0) {
-        shootHtml += `<button id="throwMolotovBottles" onclick="openTargetModal('molotovBottles')" title="Бутылки с зажигательной смесью: отдельный запас (${Number(currentSquad.molotovBottles)} шт.), дополняют обычные гранаты"><img src="images/бутылки с зажигательной смесью.png" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;object-fit:contain;" onerror="this.style.display='none'"> Бросок бутылок (${Number(currentSquad.molotovBottles)})</button> `;
+        shootHtml += `<button id="throwMolotovBottles" onclick="mapBeginInfantryThrow('molotovBottles')" title="Бутылки с зажигательной смесью: отдельный запас (${Number(currentSquad.molotovBottles)} шт.), дополняют обычные гранаты"><img src="images/бутылки с зажигательной смесью.png" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;object-fit:contain;" onerror="this.style.display='none'"> Бросок бутылок (${Number(currentSquad.molotovBottles)})</button> `;
       }
       // Фосфор — самостоятельный тип боеприпаса, отдельная кнопка и запас.
       if (Number(currentSquad.phosphorusGrenades) > 0) {
-        shootHtml += `<button id="throwPhosphorusGrenades" onclick="openTargetModal('phosphorusGrenades')" title="Фосфорные гранаты: отдельный запас (${Number(currentSquad.phosphorusGrenades)} шт.)"><img src="images/фосфорная граната аирф.png" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;object-fit:contain;" onerror="this.style.display='none'"> Бросок фосфорных (${Number(currentSquad.phosphorusGrenades)})</button> `;
+        shootHtml += `<button id="throwPhosphorusGrenades" onclick="mapBeginInfantryThrow('phosphorusGrenades')" title="Фосфорные гранаты: отдельный запас (${Number(currentSquad.phosphorusGrenades)} шт.)"><img src="images/фосфорная граната аирф.png" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;object-fit:contain;" onerror="this.style.display='none'"> Бросок фосфорных (${Number(currentSquad.phosphorusGrenades)})</button> `;
       }
     }
     shootHtml += `<button id="satchelCharge" onclick="satchelCharge()"><img src="images/btn_grenades.png" alt="" style="width:14px;height:14px;vertical-align:-2px;object-fit:contain;"> Связка гранат</button> `;
@@ -25397,8 +25397,8 @@ function fireAmpulometSmokeShell(hexKey) {
     try { if (typeof window !== 'undefined' && typeof window.toast === 'function') window.toast(`🌫️ Далеко для ампуломёта: ${dist} из ${range} гексов`, 'warn'); } catch (e) {}
     return false;
   }
-  if (typeof spendAP === 'function' && !spendAP(idx, 1)) { // 0,5 ОД — как дымовые гранаты
-    log('⛔ Недостаточно ОД (требуется 0.5 ОД).');
+  if (typeof spendAP === 'function' && !spendAP(idx, 3)) { // 1,5 ОД (полу-ОД units)
+    log('⛔ Недостаточно ОД (требуется 1,5 ОД).');
     return false;
   }
   const wind = (typeof rollD12 === 'function') ? rollD12() : 12;
@@ -26338,6 +26338,8 @@ function spawnTacticalCombatFx(fromKey, toKey, opts) {
       kind: String(opts.kind || ''),
       label: String(opts.label || ''),
       tone: opts.tone === 'miss' ? 'miss' : (opts.tone === 'crit' ? 'crit' : (opts.tone === 'heal' ? 'heal' : 'hit')),
+      burst: Math.max(1, Math.min(8, Number(opts.burst) || 1)),
+      vehicleImpact: String(opts.vehicleImpact || ''),
       phosphorus: !!opts.phosphorus
     };
     map.tacticalCombatFx.push(fxEvent);
@@ -26492,6 +26494,14 @@ function drawTacticalCombatFx(ctx, size) {
       ctx.beginPath(); ctx.arc(from.x, from.y, Math.max(2, r), 0, Math.PI * 2); ctx.fill();
     }
     if (to) {
+      if (e.vehicleImpact && /engine|suspension|immobiliz|ricochet|no_penetration/i.test(e.vehicleImpact) && p < 0.78) {
+        const q = p / 0.78, x = to.x + size * 0.12, y = to.y - size * (0.18 + q * 0.42), r = size * (0.12 + q * 0.13);
+        ctx.globalAlpha = (1 - q) * 0.52;
+        const smoke = ctx.createRadialGradient(x, y, 0, x, y, r);
+        smoke.addColorStop(0, /ricochet|no_penetration/i.test(e.vehicleImpact) ? 'rgba(255,211,116,.9)' : 'rgba(100,105,104,.7)');
+        smoke.addColorStop(1, 'rgba(70,74,74,0)'); ctx.fillStyle = smoke;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      }
       if (fam === 'bullet' || fam === 'melee') {
         // ⚡ v13.272: трассеры — три стержня вдоль линии выстрела со сдвигом старта
         if (fam === 'bullet' && from && p < 0.72) {
@@ -26500,11 +26510,12 @@ function drawTacticalCombatFx(ctx, size) {
           const nx = -dy / len, ny = dx / len;
           // Несколько коротких очередей идут параллельными, слегка сходящимися
           // трассами; каждая линия завершает путь попаданием в общий гекс.
-          for (let i = 0; i < 6; i++) {
-            const delay = i * 0.075;
+          const tracerCount = Math.max(1, Math.min(6, Number(e.burst) || 1));
+          for (let i = 0; i < tracerCount; i++) {
+            const delay = i * (tracerCount > 1 ? 0.075 : 0);
             const qi = (p - delay) / 0.24;
             if (qi <= 0 || qi >= 1) continue;
-            const spread = (i - 2.5) * size * 0.095;
+            const spread = (i - (tracerCount - 1) / 2) * size * (tracerCount > 1 ? 0.095 : 0.018);
             const curve = Math.sin(qi * Math.PI) * spread * 0.34;
             const at = q => ({
               x: from.x + dx * q + nx * (spread * (1 - q) + curve * q),
@@ -27487,6 +27498,12 @@ function vehicleDeploy() {
 let pendingAttack = null;
 
 function openTargetModal(attackType) {
+  // Hard guard for legacy/duplicate attack buttons: infantry-special throws are
+  // always armed on the map and resolved by tapping an enemy hex, never dialog.
+  if (['phosphorusGrenades', 'molotovBottles'].includes(String(attackType))) {
+    if (typeof mapBeginInfantryThrow === 'function') mapBeginInfantryThrow(attackType);
+    return;
+  }
   if (currentSquad && currentSquad.armor && ['smallArms','ordnance','vehicle'].includes(attackType)) {
     appData.map.selectedMoveSquadIdx = currentSquadIndex;
     mapAction(attackType, {vehicleWeaponKey:appData.map.selectedVehicleFireWeaponKey || null}); return;

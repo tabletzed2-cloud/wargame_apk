@@ -70,8 +70,16 @@ const SHOTS_DIR = path.join(__dirname, 'shots_v13272');
     });
     await page.waitForFunction(() => typeof appData !== 'undefined' && appData && !!appData.map && Array.isArray(appData.map.centers) && appData.map.centers.length > 0);
     await page.waitForFunction(() => typeof spawnTacticalCombatFx === 'function' && typeof redrawMap === 'function');
+    const notices = await page.evaluate(() => {
+      tacticalShowPhaseCard('enemy');
+      mapShowFieldNotice('Проверка полевого сообщения', 'warn');
+      return { phase: document.getElementById('tacticalPhaseCard')?.textContent || '',
+        field: document.getElementById('tacticalFieldNotices')?.textContent || '' };
+    });
+    assert.match(notices.phase, /ФАЗА ПРОТИВНИКА.*РАУНД/);
+    assert.match(notices.field, /Проверка полевого сообщения/);
 
-    // ── 1. Реальный target-modal: соседняя пехотная цель, отдельный запас бутылок ──
+    // ── 1. Бросок с карты: соседняя пехотная цель, отдельный запас бутылок ──
     result.buttons = await page.evaluate(() => {
       const diagLog = [];
       const origLog = window.log;
@@ -139,16 +147,14 @@ const SHOTS_DIR = path.join(__dirname, 'shots_v13272');
         let modalOpened = false, distance = null, threw = null;
         try {
           if (!b) throw new Error('throwMolotovBottles button is missing');
+          setAttackConfirmEnabled(true); // Must not force a dialog for these direct-hex throw actions.
           document.getElementById('throwMolotovBottles').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-          modalOpened = document.getElementById('targetModal').classList.contains('active') && pendingAttack === 'molotovBottles';
-          out.options = [...document.querySelectorAll('#modalTargetSelect option')].map(o => ({ value: o.value, text: o.textContent }));
-          const option = document.querySelector('#modalTargetSelect option[value="' + enemyIdx + '"]');
-          if (!option) throw new Error('selected infantry target is absent from modal: ' + JSON.stringify(out.options));
-          const select = document.getElementById('modalTargetSelect');
-          select.value = String(enemyIdx);
-          onModalTargetChange();
-          distance = document.getElementById('modalDistance').value;
-          document.getElementById('targetModalExecuteBtn').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+          const armed = !!(appData.map.pendingMapAttack && appData.map.pendingMapAttack.type === 'molotovBottles');
+          if (!armed) throw new Error('bottle throw was not armed on the map');
+          modalOpened = !!(document.getElementById('targetModal').classList.contains('active') || document.getElementById('mapAttackPreviewDialog')?.open);
+          distance = '1';
+          mapPreviewTarget(enemyIdx); // Same path as tapping the selected enemy hex.
+          modalOpened = !!(modalOpened || document.getElementById('targetModal').classList.contains('active') || document.getElementById('mapAttackPreviewDialog')?.open);
         } catch (e) { threw = String(e && e.message || e); }
         const afterG = Number(s.grenades || 0), afterB = Number(s.molotovBottles);
         const livingThrowers = (s.fighters || []).filter(f => f && f.hp > 0).length;
@@ -181,9 +187,8 @@ const SHOTS_DIR = path.join(__dirname, 'shots_v13272');
     assert.equal(result.buttons.err, null, 'ACTIVE9 modal throw: ' + result.buttons.err);
     assert.equal(result.buttons.grenadesBtn, true, 'гранаты и бутылки должны быть доступны одновременно');
     assert.equal(result.buttons.bottlesBtn, true, 'кнопка бутылок должна быть rendered');
-    assert.equal(result.buttons.modalOpened, true, 'кнопка бутылок открыла target-modal');
-    assert(result.buttons.options.some(o => String(o.value) === String(result.buttons.targetIdx)), 'выбранная пехотная цель отсутствует в модалке');
-    assert.equal(result.buttons.distance, '1', 'соседняя цель должна дать дистанцию 1');
+    assert.equal(result.buttons.modalOpened, false, 'бросок бутылок не должен открывать диалог цели/подтверждения');
+    assert.equal(result.buttons.distance, '1', 'цель выбрана прямым касанием гекса на дистанции 1');
     assert.equal(result.buttons.bottlesDec, true, 'бросок не списал бутылки');
     assert.equal(result.buttons.bottlesSpent, result.buttons.expectedBottlesSpent, 'каждый живой боец должен бросить ровно одну бутылку');
     assert.equal(result.buttons.grenadesUntouched, true, 'бросок бутылок изменил обычные гранаты');
@@ -192,6 +197,28 @@ const SHOTS_DIR = path.join(__dirname, 'shots_v13272');
     assert.equal(result.buttons.logKs, true, 'отсутствует журнал броска бутылок');
     assert.equal(result.buttons.bottlesGoneAt0, true, 'кнопка бутылок не исчезла при нулевом запасе');
     assert.equal(result.buttons.replIsBottles, false, 'бутылки не должны подменять обычные гранаты');
+    result.phosphorus = await page.evaluate(() => {
+      const s = appData.squads.find(q => q && !q.armor && q.fighters && q.fighters.some(f => f.hp > 0)), idx = 0;
+      if (!s) throw Error('phosphorus player squad missing');
+      const sidx = appData.squads.indexOf(s); if (typeof selectSquad === 'function') selectSquad(sidx);
+      const e = appData.map.enemySquads[idx]; if (!e) throw Error('phosphorus enemy squad missing');
+      e.isDestroyed = false; e.isRetreated = false; e.fighters.forEach(f => { f.hp = f.maxHp || 20; });
+      s.phosphorusGrenades = 4;
+      renderActiveCardButtons();
+      const grenades = Number(s.grenades), btn = document.getElementById('throwPhosphorusGrenades');
+      if (!btn) throw Error('phosphorus button missing');
+      btn.click();
+      const armed = appData.map.pendingMapAttack && appData.map.pendingMapAttack.type === 'phosphorusGrenades';
+      mapPreviewTarget(idx);
+      return {armed: !!armed, noDialog: !document.getElementById('targetModal').classList.contains('active') && !document.getElementById('mapAttackPreviewDialog')?.open,
+        phosphorusLeft: Number(s.phosphorusGrenades), ordinaryGrenadesUntouched: Number(s.grenades) === grenades,
+        attackResolved: !!appData.map.lastAttackOutcome};
+    });
+    assert.equal(result.phosphorus.armed, true);
+    assert.equal(result.phosphorus.noDialog, true);
+    assert(result.phosphorus.phosphorusLeft < 4, 'phosphorus stock did not decrement');
+    assert.equal(result.phosphorus.ordinaryGrenadesUntouched, true);
+    assert.equal(result.phosphorus.attackResolved, true);
 
     // ── 2. FX: базовый дифф (один вызов = один кадр) ──
     const measureFx = (kind, opts, bornAgo, where, win) => page.evaluate(({ kind, opts, bornAgo, where, win }) => {

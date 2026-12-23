@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.291
+// ⚡ BUILD-МАРКЕР: v13.292
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -2032,6 +2032,20 @@
   function takeSquadTurn(squad, index, stats) {
     const squadPos = position(squad, 'enemy');
     if (!alive(squad) || squad.hidden || !squadPos) return;
+    // Mounted bicycle/motorcycle infantry cannot use its weapons. The player
+    // has an explicit dismount action; AI must perform the same state change
+    // before selecting fire or the squad can spend the entire duel retreating.
+    if (!squad.dismounted && typeof isBicycleTacticalSquad === 'function' &&
+        (isBicycleTacticalSquad(squad) || (typeof isMotorcycleTacticalSquad === 'function' && isMotorcycleTacticalSquad(squad))) &&
+        tacticalActionAllowed(squad, 'utility', true, { side: 'enemy', ai: true, index, squad })) {
+      squad.dismounted = true;
+      const cell = tacticalEngineMap().grid[squadPos.key];
+      if (cell) {
+        if (!Array.isArray(cell.markers)) cell.markers = [];
+        if (!cell.markers.includes('bicyclePark')) cell.markers.push('bicyclePark');
+      }
+      try { log(`🚲 «${squad.name}» спешился для ведения огня.`); } catch (e) {}
+    }
     disembarkBtrPassengerWhenUseful(squad);
     ensurePhasePlan(tacticalEngineEnemySquads());
     // ⚡ v13.257 (п.4): с этого места и до конца хода отряда действует ОДНА

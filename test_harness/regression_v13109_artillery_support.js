@@ -18,8 +18,8 @@ function test(name, fn) {
 }
 
 // ─── 1. Дымовые снаряды ампуломёта ───
-test('1: дымовые снаряды ампуломёта — отдельный запас в 3 заряда', () => {
-    assert.ok(/const AMPULOMET_SMOKE_CHARGES = 3;/.test(HTML), 'константа запаса = 3');
+test('1: дымовые снаряды ампуломёта — отдельный запас в 4 заряда', () => {
+    assert.ok(/const AMPULOMET_SMOKE_CHARGES = 4;/.test(HTML), 'константа запаса = 4');
     assert.ok(/if \(s\.ampulometSmoke === undefined\) s\.ampulometSmoke = AMPULOMET_SMOKE_CHARGES;/.test(HTML),
         'миграция выдаёт запас старым сохранениям');
     assert.ok(/if \(t\.ampulometSmoke === undefined\) t\.ampulometSmoke = AMPULOMET_SMOKE_CHARGES;/.test(HTML),
@@ -31,7 +31,7 @@ test('1: дымовые снаряды ампуломёта — отдельны
     assert.ok(/const center = String\(hexKey\)/.test(fire) && /tacticalCreateSmokeCloud\(center,[\s\S]*false, wind\)/.test(fire),
         'завеса строится компактным ветровым ромбом вокруг выбранного гекса, как у дымовых гранат');
     assert.ok(/dist > range/.test(fire), 'гекс вне дальности ампуломёта отклоняется');
-    assert.ok(/spendAP\(idx, 1\)/.test(fire), 'стоимость — 0,5 ОД, как у дымовых гранат');
+    assert.ok(/spendAP\(idx, 3\)/.test(fire), 'стоимость — 1,5 ОД');
 });
 
 test('1б: кнопка дымового снаряда и выбор гекса на карте', () => {
@@ -47,12 +47,12 @@ test('sandbox: дымовой снаряд ставит завесу, не тр�
     const app = freshAppData();
     app.map = { grid: { '2,2': { squadIds: [0], enemySquadIds: [] } } };
     app.squads = [{
-        name: 'Расчёт ампуломёта', faction: 'A.I.R.F.', ammoOrdnance: 12, ampulometSmoke: 3,
+        name: 'Расчёт ампуломёта', faction: 'A.I.R.F.', ammoOrdnance: 12, ampulometSmoke: 4,
         crewInstances: [{ weaponName: 'Ампуломёт АМ-1', fighterIndices: [0], deployed: true }],
         fighters: [{ name: 'Боец', hp: 3 }]
     }];
     const s = createSandbox(app);
-    s.run('var AMPULOMET_SMOKE_CHARGES = 3;');
+    s.run('var AMPULOMET_SMOKE_CHARGES = 4;');
     s.run(sliceFunction(HTML, 'ampulometActiveCrews'));
     s.run(sliceFunction(HTML, 'ampulometSmokeChargesLeft'));
     s.run(sliceFunction(HTML, 'ampulometSmokeRange'));
@@ -74,14 +74,14 @@ test('sandbox: дымовой снаряд ставит завесу, не тр�
         var ok = fireAmpulometSmokeShell('2,2');
     `);
     assert.equal(s.evalCtx('ok'), true, 'залп дымовым снарядом выполнен');
-    assert.equal(s.evalCtx('appData.squads[0].ampulometSmoke'), 2, 'израсходован 1 заряд из 3');
+    assert.equal(s.evalCtx('appData.squads[0].ampulometSmoke'), 3, 'израсходован 1 заряд из 4');
     assert.equal(s.evalCtx('appData.squads[0].ammoOrdnance'), 12, 'боекомплект ампуломёта не тронут');
     assert.equal(s.evalCtx('SMOKE_CALLS.join("|")'), '2,2', 'завеса поставлена в выбранном гексе');
-    assert.equal(s.evalCtx('AP_SPENT'), 1, 'списано 0,5 ОД');
+    assert.equal(s.evalCtx('AP_SPENT'), 3, 'списано 1,5 ОД');
     // вне дальности — отказ без расхода заряда
     s.run(`var far = fireAmpulometSmokeShell('9,9');`);
     assert.equal(s.evalCtx('far'), false, 'гекс вне дальности отклонён');
-    assert.equal(s.evalCtx('appData.squads[0].ampulometSmoke'), 2, 'заряд не списан за отклонённый выстрел');
+    assert.equal(s.evalCtx('appData.squads[0].ampulometSmoke'), 3, 'заряд не списан за отклонённый выстрел');
     // заряды кончились — отказ
     s.run(`appData.squads[0].ampulometSmoke = 0; var empty = fireAmpulometSmokeShell('2,2');`);
     assert.equal(s.evalCtx('empty'), false, 'без зарядов дым поставить нельзя');
