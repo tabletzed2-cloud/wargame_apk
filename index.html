@@ -26424,7 +26424,7 @@ function tacticalCombatFxAnimate() {
       const map = appData && appData.map;
       const now = Date.now();
       if (map && Array.isArray(map.tacticalCombatFx)) {
-        map.tacticalCombatFx = map.tacticalCombatFx.filter(e => e && now - e.born < 1600);
+        map.tacticalCombatFx = map.tacticalCombatFx.filter(e => e && now - e.born < 2800);
         if (typeof redrawMap === 'function') redrawMap();
         if (map.tacticalCombatFx.length) __tacticalFxRaf = requestAnimationFrame(step);
       }
@@ -26441,7 +26441,7 @@ function tacticalFxProfile(kind) {
   if (k === 'artillery') return { family: 'blast', flash: 1.8, fire: 2.2, ring: 2.3, debris: 16, dark: 1, smoke: 2.0, flame: 0, shock: 1 };
   if (k === 'satchel' || k === 'vehicle') return { family: 'blast', flash: 1.4, fire: 1.9, ring: 1.9, debris: 12, dark: 1, smoke: 1.4, flame: 0, shock: 1 };
   if (k === 'grenades' || k === 'atGrenade') return { family: 'blast', flash: 1.2, fire: 1.5, ring: 1.5, debris: 8, dark: 1, smoke: 1.0, flame: 0, shock: 0 };
-  if (k === 'ampulomet') return { family: 'shot', shape: 'ball', flash: 0.8, fire: 0, ring: 0, debris: 0, dark: 0, smoke: 0.7, flame: 1, shock: 0 }; // шарик → пламя
+  if (k === 'ampulomet') return { family: 'shot', shape: 'glassBall', flash: 0.8, fire: 0, ring: 0, debris: 0, dark: 0, smoke: 0.7, flame: 1, shock: 0 }; // тёмно-зелёный стеклянный шарик → пламя
   if (k === 'molotovBottles' || k === 'molotovThrow' || k === 'molotovCrew') return { family: 'shot', shape: 'bottle', flash: 0.8, fire: 0, ring: 0, debris: 0, dark: 0, smoke: 0.7, flame: 1, shock: 0 }; // бутылочка → пламя
   if (k === 'flamethrower') return { family: 'flame', flash: 0.9, fire: 0, ring: 0, debris: 0, dark: 0, smoke: 0.7, flame: 1, shock: 0 }; // огненная струя
   if (k === 'ordnance' || k === 'panzerblinde') return { family: 'blast', flash: 1.3, fire: 1.6, ring: 1.5, debris: 9, dark: 1, smoke: 1.1, flame: 0, shock: 0 };
@@ -26460,10 +26460,10 @@ function drawTacticalCombatFx(ctx, size) {
   const centers = map.centers || [];
   for (const e of fx) {
     const age = now - e.born;
-    if (!(age >= 0) || age > 1600) continue;
-    const p = age / 1600;
+    if (!(age >= 0) || age > 2800) continue;
+    const p = age / 2800;
     const pr = tacticalFxProfile(e.kind);
-    const fam = pr.family || 'blast'; // bullet/tracer, shot (снаряд→пламя), flame (струя), blast, melee, smoke
+    const fam = e.phosphorus ? 'phosphorus' : (pr.family || 'blast'); // bullet/tracer, shot (снаряд→пламя), flame (струя), blast, melee, smoke
     const from = centers.find(c => c.key === e.from);
     const to = centers.find(c => c.key === e.to);
     ctx.save();
@@ -26494,25 +26494,36 @@ function drawTacticalCombatFx(ctx, size) {
     if (to) {
       if (fam === 'bullet' || fam === 'melee') {
         // ⚡ v13.272: трассеры — три стержня вдоль линии выстрела со сдвигом старта
-        if (fam === 'bullet' && from && p < 0.30) {
-          for (let i = 0; i < 3; i++) {
-            const qi = (p - i * 0.055) / 0.17;
+        if (fam === 'bullet' && from && p < 0.72) {
+          const dx = to.x - from.x, dy = to.y - from.y;
+          const len = Math.max(1, Math.hypot(dx, dy));
+          const nx = -dy / len, ny = dx / len;
+          // Несколько коротких очередей идут параллельными, слегка сходящимися
+          // трассами; каждая линия завершает путь попаданием в общий гекс.
+          for (let i = 0; i < 6; i++) {
+            const delay = i * 0.075;
+            const qi = (p - delay) / 0.24;
             if (qi <= 0 || qi >= 1) continue;
-            const at = q => ({ x: from.x + (to.x - from.x) * q, y: from.y + (to.y - from.y) * q });
-            const h = at(qi), t = at(Math.max(0, qi - 0.32));
-            const a = qi < 0.5 ? qi * 2 : (1 - qi) * 2;
-            ctx.globalAlpha = a * 0.5;
-            ctx.strokeStyle = 'rgba(255,168,60,0.95)';
-            ctx.lineWidth = Math.max(2.5, size * 0.06);
-            ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(h.x, h.y); ctx.stroke();
-            ctx.globalAlpha = a;
-            ctx.strokeStyle = 'rgba(255,244,200,0.98)';
-            ctx.lineWidth = Math.max(1.2, size * 0.025);
-            ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(h.x, h.y); ctx.stroke();
+            const spread = (i - 2.5) * size * 0.095;
+            const curve = Math.sin(qi * Math.PI) * spread * 0.34;
+            const at = q => ({
+              x: from.x + dx * q + nx * (spread * (1 - q) + curve * q),
+              y: from.y + dy * q + ny * (spread * (1 - q) + curve * q)
+            });
+            const head = at(qi), tail = at(Math.max(0, qi - 0.25));
+            const alpha = Math.sin(qi * Math.PI) * 0.88;
+            ctx.globalAlpha = alpha * 0.48;
+            ctx.strokeStyle = 'rgba(255,151,47,0.98)';
+            ctx.lineWidth = Math.max(2.2, size * 0.055);
+            ctx.beginPath(); ctx.moveTo(tail.x, tail.y); ctx.lineTo(head.x, head.y); ctx.stroke();
+            ctx.globalAlpha = alpha;
+            ctx.strokeStyle = 'rgba(255,247,211,0.99)';
+            ctx.lineWidth = Math.max(1, size * 0.023);
+            ctx.beginPath(); ctx.moveTo(tail.x, tail.y); ctx.lineTo(head.x, head.y); ctx.stroke();
           }
         }
         // ⚡ v13.271: пыль попадания и искры. Ядро взрыва, кольцо и осколки НЕ рисуются.
-        const life = fam === 'melee' ? 0.35 : 0.5;
+        const life = fam === 'melee' ? 0.35 : 0.58;
         if (p < life) {
           const q = p / life;
           const r = size * (0.16 + q * 0.42) * (fam === 'melee' ? 0.8 : 1);
@@ -26524,6 +26535,27 @@ function drawTacticalCombatFx(ctx, size) {
           g.addColorStop(1, 'rgba(170,164,150,0)');
           ctx.fillStyle = g;
           ctx.beginPath(); ctx.arc(to.x, cy, r, 0, Math.PI * 2); ctx.fill();
+          if (fam === 'bullet') {
+            // Земля поднимается несколькими раздельными пыльными выбросами,
+            // хорошо заметными поверх иконки цели, затем оседает.
+            const dustP = Math.max(0, Math.min(1, (p - 0.08) / 0.5));
+            for (let i = 0; i < 7; i++) {
+              const phase = (dustP * 1.15 + i * 0.143) % 1;
+              if (phase > 0.78) continue;
+              const angle = i * 2.39996 + 0.35;
+              const spread = size * (0.12 + phase * (0.28 + (i % 3) * 0.08));
+              const x = to.x + Math.cos(angle) * spread;
+              const y = to.y + Math.sin(angle) * spread * 0.42 - phase * size * 0.5;
+              const puffR = size * (0.07 + 0.09 * Math.sin(Math.PI * phase));
+              ctx.globalAlpha = (1 - phase / 0.78) * 0.68;
+              const dust = ctx.createRadialGradient(x - puffR * 0.2, y - puffR * 0.2, 0, x, y, puffR);
+              dust.addColorStop(0, 'rgba(226,211,177,0.92)');
+              dust.addColorStop(0.55, 'rgba(176,157,125,0.72)');
+              dust.addColorStop(1, 'rgba(126,111,92,0)');
+              ctx.fillStyle = dust;
+              ctx.beginPath(); ctx.arc(x, y, puffR, 0, Math.PI * 2); ctx.fill();
+            }
+          }
         }
         if (p < 0.45) { // искры — короткие, детерминированные
           const q = p / 0.45;
@@ -26563,7 +26595,41 @@ function drawTacticalCombatFx(ctx, size) {
             ctx.beginPath(); ctx.ellipse(0, bh * 0.2, bw, bh * 0.68, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
             ctx.fillStyle = 'rgba(74,60,34,0.95)';
             ctx.fillRect(-bw * 0.32, -bh * 0.95, bw * 0.64, bh * 0.5);
+            // Отблеск на стекле и пробка делают траекторию бутылки читаемой.
+            ctx.strokeStyle = 'rgba(255,226,150,0.9)';
+            ctx.lineWidth = Math.max(1, size * 0.025);
+            ctx.beginPath(); ctx.moveTo(-bw * 0.55, 0); ctx.lineTo(-bw * 0.1, bh * 0.42); ctx.stroke();
+            ctx.fillStyle = 'rgba(190,154,92,0.95)'; ctx.fillRect(-bw * 0.22, -bh * 1.05, bw * 0.44, bh * 0.13);
             ctx.restore();
+          } else if (pr.shape === 'glassBall') {
+            const r = Math.max(3.5, size * 0.13);
+            const angle = Math.atan2(to.y - from.y, to.x - from.x);
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.rotate(angle);
+            ctx.globalAlpha = Math.min(1, (1 - q) * 0.5 + 0.75);
+            // Тяжёлый тёмно-зелёный стеклянный шар с ярким бликом и стеклянной каймой.
+            const glass = ctx.createRadialGradient(-r * 0.35, -r * 0.38, r * 0.05, r * 0.1, r * 0.1, r * 1.2);
+            glass.addColorStop(0, 'rgba(173,210,151,0.98)');
+            glass.addColorStop(0.18, 'rgba(48,91,52,0.98)');
+            glass.addColorStop(0.68, 'rgba(13,54,35,0.99)');
+            glass.addColorStop(0.9, 'rgba(5,29,23,0.98)');
+            glass.addColorStop(1, 'rgba(174,208,150,0.92)');
+            ctx.fillStyle = glass;
+            ctx.strokeStyle = 'rgba(205,226,177,0.95)';
+            ctx.lineWidth = Math.max(1, size * 0.025);
+            ctx.beginPath(); ctx.ellipse(0, 0, r * 1.3, r, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.globalAlpha *= 0.9;
+            ctx.fillStyle = 'rgba(235,249,200,0.95)';
+            ctx.beginPath(); ctx.ellipse(-r * 0.35, -r * 0.36, r * 0.3, r * 0.14, -0.45, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+            const tq = Math.max(0, q - 0.12);
+            const tx = from.x + (to.x - from.x) * tq;
+            const ty = from.y + (to.y - from.y) * tq - Math.sin(Math.PI * tq) * size * 0.22;
+            ctx.globalAlpha = (1 - q) * 0.5;
+            ctx.strokeStyle = 'rgba(56,112,66,0.72)';
+            ctx.lineWidth = Math.max(1.5, size * 0.045);
+            ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(px, py); ctx.stroke();
           } else {
             const r = Math.max(3, size * 0.12);
             ctx.globalAlpha = Math.min(1, (1 - q) * 1.4 + 0.5);
@@ -26619,20 +26685,47 @@ function drawTacticalCombatFx(ctx, size) {
         }
       } else if (fam === 'flame') {
         // ⚡ v13.272: ОГНЕМЁТ — при пуске по атакуемому гексу пускается огненная струя
-        if (from && p < 0.40) {
-          const q = p / 0.40;
-          ctx.globalAlpha = (1 - q) * 0.9;
-          const grad = ctx.createLinearGradient(from.x, from.y, to.x, to.y);
-          grad.addColorStop(0, 'rgba(255,200,90,0.9)');
-          grad.addColorStop(0.5, 'rgba(255,150,50,0.85)');
-          grad.addColorStop(1, 'rgba(240,90,30,0.9)');
-          ctx.strokeStyle = grad;
-          ctx.lineCap = 'round';
-          ctx.lineWidth = Math.max(2, size * 0.30 * (1 - q));
-          ctx.beginPath();
-          ctx.moveTo(from.x, from.y);
-          ctx.quadraticCurveTo((from.x + to.x) / 2, (from.y + to.y) / 2 - size * 0.18, to.x, to.y);
-          ctx.stroke();
+        if (from && p < 0.42) {
+          const q = p / 0.42;
+          const dx = to.x - from.x, dy = to.y - from.y, len = Math.max(1, Math.hypot(dx, dy));
+          const nx = -dy / len, ny = dx / len;
+          // Огнемёт: широкая полупрозрачная оболочка, яркое ядро и два
+          // рваных боковых языка с пульсацией — не плоская одноцветная линия.
+          for (let strand=0; strand<3; strand++) {
+            const offset = (strand-1) * size * 0.075;
+            const flick = Math.sin(now / 47 + strand * 2.4) * size * 0.09;
+            const grad = ctx.createLinearGradient(from.x, from.y, to.x, to.y);
+            if (strand === 0) {
+              grad.addColorStop(0, 'rgba(255,246,185,0.95)');
+              grad.addColorStop(0.42, 'rgba(255,210,89,0.94)');
+              grad.addColorStop(1, 'rgba(255,82,24,0.78)');
+            } else {
+              grad.addColorStop(0, 'rgba(255,197,75,0.15)');
+              grad.addColorStop(0.45, 'rgba(255,119,34,0.72)');
+              grad.addColorStop(1, 'rgba(195,37,17,0.2)');
+            }
+            ctx.globalAlpha = (1-q) * (strand === 0 ? 0.98 : 0.62);
+            ctx.strokeStyle = grad; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ctx.lineWidth = Math.max(strand === 0 ? 2.4 : 1.4, size * (strand === 0 ? 0.115 : 0.24) * (1-q));
+            ctx.beginPath(); ctx.moveTo(from.x, from.y);
+            ctx.quadraticCurveTo((from.x+to.x)/2 + nx*(offset+flick), (from.y+to.y)/2 + ny*(offset+flick) - size*0.14,
+              to.x + nx*offset*0.3, to.y + ny*offset*0.3);
+            ctx.stroke();
+          }
+          // Горящие капли/искры бегут вдоль струи к цели.
+          for (let i=0; i<9; i++) {
+            const qx = Math.max(0, Math.min(1, q - i*0.075));
+            const wobble = Math.sin(now/55 + i*1.7) * size*0.045;
+            const x = from.x + dx*qx + nx*wobble;
+            const y = from.y + dy*qx + ny*wobble - Math.sin(Math.PI*qx)*size*0.12;
+            const r = Math.max(1.3, size*(0.035 + (i%3)*0.012)*(1-q*0.35));
+            ctx.globalAlpha = (1-q)*0.9;
+            const spark = ctx.createRadialGradient(x,y,0,x,y,r*2.1);
+            spark.addColorStop(0,'rgba(255,255,221,0.98)');
+            spark.addColorStop(0.4,'rgba(255,180,55,0.9)');
+            spark.addColorStop(1,'rgba(255,68,20,0)');
+            ctx.fillStyle=spark; ctx.beginPath(); ctx.arc(x,y,r*2.1,0,Math.PI*2); ctx.fill();
+          }
         }
         if (p >= 0.10 && p < 0.95) { // зарево у земли + мерцающие языки пламени
           const q = (p - 0.10) / 0.85;
@@ -26726,6 +26819,30 @@ function drawTacticalCombatFx(ctx, size) {
           g.addColorStop(1, 'rgba(220,220,216,0)');
           ctx.fillStyle = g;
           ctx.beginPath(); ctx.arc(to.x, to.y - q * size * 0.5, r, 0, Math.PI * 2); ctx.fill();
+        }
+        // При попадании фосфорный гекс загорается после белой вспышки;
+        // пламя неровно мерцает и гаснет примерно за две секунды.
+        if (p >= 0.20 && p < 0.96) {
+          const q = (p - 0.20) / 0.76;
+          ctx.globalAlpha = (1 - q) * 0.78;
+          const glowR = size * (0.45 + 0.18 * Math.sin(p * 31));
+          const glow = ctx.createRadialGradient(to.x, to.y, 0, to.x, to.y, glowR);
+          glow.addColorStop(0, 'rgba(255,214,103,0.9)');
+          glow.addColorStop(0.55, 'rgba(245,94,30,0.62)');
+          glow.addColorStop(1, 'rgba(120,34,14,0)');
+          ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(to.x, to.y, glowR, 0, Math.PI * 2); ctx.fill();
+          for (let i=0; i<6; i++) {
+            const wobble = Math.sin(now / 85 + i * 2.3);
+            const x = to.x + Math.cos(i * Math.PI / 3) * size * 0.18;
+            const y = to.y + Math.sin(i * Math.PI / 3) * size * 0.08 - size * (0.18 + q * 0.28) * (0.75 + wobble * 0.25);
+            const r = size * (0.13 + 0.035 * wobble) * (1 - q * 0.35);
+            ctx.globalAlpha = (1-q) * 0.85;
+            const flame = ctx.createRadialGradient(x, y, 0, x, y, r);
+            flame.addColorStop(0, 'rgba(255,245,178,0.98)');
+            flame.addColorStop(0.45, 'rgba(255,151,42,0.88)');
+            flame.addColorStop(1, 'rgba(165,38,14,0)');
+            ctx.fillStyle = flame; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+          }
         }
       } else if (fam === 'heal') {
         // ⚡ v13.276 (ACTIVE11 п.4): лечение — зелёная пульсация, искры вверх и крестик

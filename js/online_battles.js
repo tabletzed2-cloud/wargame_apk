@@ -119,7 +119,7 @@ function onlineApplyTacticalVisualEvents(battle, e, tacticalMap, live) {
             // сравнением wall-clock разных устройств (они могут расходиться).
             const ageMs = Number.isFinite(sentAge) ? sentAge :
                 (Number.isFinite(remoteBorn) ? Math.max(0, now - remoteBorn) : 0);
-            if (ageMs >= 1600) return;
+            if (ageMs >= 2800) return;
             tacticalMap.tacticalCombatFx.push({
                 id,
                 born: now - Math.max(0, ageMs),

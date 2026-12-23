@@ -392,7 +392,7 @@ const UNIT = name => ({
     }, fxId, {timeout: 5000});
     const peerFx = await defenderPage.evaluate(id => (appData.map.tacticalCombatFx || []).find(event => event.id === id), fxId);
     assert.ok(peerFx, 'opponent received and rendered the remote shot FX');
-    assert.ok(peerFx.born <= Date.now() && Date.now() - peerFx.born < 1600, 'peer FX age is rebased to local clock');
+    assert.ok(peerFx.born <= Date.now() && Date.now() - peerFx.born < 2800, 'peer FX age is rebased to local clock');
     const ridgeSight = await attackerPage.evaluate(() => {
       if (typeof tacticalHasLineOfSight !== 'function') return null;
       for (let col=2; col<=8; col++) appData.map.grid[`${col},5`] = {type:'grass',level:0,markers:[]};

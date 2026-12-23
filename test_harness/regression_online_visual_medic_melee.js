@@ -60,7 +60,7 @@ test('snapshot preserves medic flag and carries visual event queues', () => {
   snap = ctx.onlineBattleSnapshot(battle);
   assert.equal(snap.combatFxOut.length, 1);
   assert.ok(snap.combatFxOut[0].id);
-  assert.ok(Number.isFinite(snap.combatFxOut[0].ageMs) && snap.combatFxOut[0].ageMs < 1600,
+  assert.ok(Number.isFinite(snap.combatFxOut[0].ageMs) && snap.combatFxOut[0].ageMs < 2800,
     'FX snapshot carries sender-relative age, not a cross-device wall clock');
   assert.equal(snap.shotLinesOut.length, 1);
   // A local aggregate count is not a network delta: each call is one shot.
@@ -116,7 +116,7 @@ test('remote FX survives device clock skew and expires by sender-relative age', 
   assert.equal(ctx.onlineApplyTacticalVisualEvents({ id: 8 }, { combatFxOut: [fresh] }, map, false), true);
   assert.equal(map.tacticalCombatFx.length, 1, 'a different device clock must not discard a fresh shot');
   assert.equal(map.tacticalCombatFx[0].born, remoteNow - 350, 'receiver rebases event age to its local clock');
-  const stale = { ...fresh, id: 'skew-stale', ageMs: 1700 };
+  const stale = { ...fresh, id: 'skew-stale', ageMs: 2900 };
   assert.equal(ctx.onlineApplyTacticalVisualEvents({ id: 8 }, { combatFxOut: [stale] }, map, false), false);
   assert.equal(map.tacticalCombatFx.length, 1, 'already expired effects are ignored');
 });
