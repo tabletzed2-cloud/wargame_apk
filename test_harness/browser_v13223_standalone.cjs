@@ -109,13 +109,17 @@ const root = path.resolve(__dirname,'..');
       });
       assert(ai.stats.moves>0,'attacker spent entire phase firing without approach');assert.notDeepEqual(ai.original,ai.after);assert(ai.ap<4);
       const defensive = await page.evaluate(()=>{
-        const support=generateBattalion('BeVe',[]).units.find(unit=>unit.type==='hq').squads[0];
+        // Use a deterministic actual HQ template. `generateBattalion().units.find(type==='hq')`
+        // can yield a reconnaissance squad in this fixture after the preceding AI scenario.
+        const hqTemplate=appData.templates.find(s=>s.faction==='BeVe'&&s.name==='Штаб взвода №7 Самокатный');
+        if(!hqTemplate)throw Error('BeVe HQ template missing');
+        const support=deepCloneGameData(hqTemplate);support.name='Штаб взвода №7 Самокатный';support.opUnitType='platoon_hq';
         support.hexPos=[5,5];support.tacticalAP=8;support.detected=true;support.hidden=false;support.currentMorale=100;support.baseMorale=100;support.tacticalMoraleScaleVersion=1;support.ammoSmall=100;
         Object.values(appData.map.grid).forEach(cell=>{cell.enemySquadIds=[];});
         appData.map.enemySquads=[support];appData.map.grid['5,5'].enemySquadIds=[0];appData.map.attackerSide='player';
-        const before=support.hexPos.slice();const stats=tacticalEnemyAI.runPhase();return {before,after:support.hexPos,stats};
+        const before=support.hexPos.slice();const stats=tacticalEnemyAI.runPhase();return {before,after:support.hexPos,stats,name:support.name,role:tacticalEnemyAI.squadRole(support),hq:typeof tacticalIsHeadquartersSquad==='function'&&tacticalIsHeadquartersSquad(support),bicycle:isBicycleTacticalSquad(support),dismounted:support.dismounted,doctrine:tacticalEnemyAI.chooseDoctrine(support)};
       });
-      assert.deepEqual(defensive.before,defensive.after,'defending HQ must retain its position');assert.equal(defensive.stats.moves,0);
+      assert.deepEqual(defensive.before,defensive.after,'defending HQ must retain its position: '+JSON.stringify(defensive));assert.equal(defensive.stats.moves,0);
       // Save/reload keeps constructor ownership/cards, and custom image edits are untouched.
       await page.evaluate(()=>{persistAppData(appData);});
       await page.reload({waitUntil:'load'});
