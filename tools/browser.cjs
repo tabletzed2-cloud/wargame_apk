@@ -98,7 +98,12 @@ function printResult(result,label){
   console.log(`Chromium ready: ${chromiumPath}`);
   // Longest files first so the pool does not end with one worker running a 30 s file alone.
   const SLOW_FIRST=['browser_v13226_menu_session.cjs','browser_v13228_playtest.cjs','browser_v13217_player_ui.cjs','browser_v13220_playtest.cjs','browser_v13219_playtest.cjs','browser_v13218_action_preview.cjs'];
-  const queue=files.slice().sort((a,b)=>{const ia=SLOW_FIRST.indexOf(a),ib=SLOW_FIRST.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib);});
+  // This campaign autonomy E2E is deterministic alone but CPU/load sensitive:
+  // it validates a multi-turn operational simulation immediately after turn ticks.
+  // Run it before starting the Chromium pool rather than relying on a flaky retry.
+  const SERIAL_BROWSER_TESTS = new Set(['browser_v13260_auto_command.cjs']);
+  const serialFiles = files.filter(file => SERIAL_BROWSER_TESTS.has(file));
+  const queue=files.filter(file => !SERIAL_BROWSER_TESTS.has(file)).sort((a,b)=>{const ia=SLOW_FIRST.indexOf(a),ib=SLOW_FIRST.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib);});
   const failed=[];
   const results=[];
   async function worker(){
@@ -112,6 +117,12 @@ function printResult(result,label){
       printResult(result);
       if(result.code!==0)failed.push(file);
     }
+  }
+  for (const file of serialFiles) {
+    const result = await runFile(file);
+    results.push(result);
+    printResult(result, result.code === 0 ? 'PASS (serialized)' : 'FAIL (serialized)');
+    if (result.code !== 0) failed.push(file);
   }
   await Promise.all(Array.from({length:jobs},worker));
   const loadSensitive=[];
