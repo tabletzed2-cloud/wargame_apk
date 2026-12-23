@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.291
+// ⚡ BUILD-МАРКЕР: v13.292
 // Read-only presentation of known consequences. Never roll dice or simulate combat.
 function attackPreviewCost(squad, type) {
     // ⚡ v13.229: оружие машины и амбразуры ДОТа стреляют без ОД — у каждого свой расчёт.
@@ -235,6 +235,12 @@ function mapPreviewTarget(enemyIdx) {
     closeMapAttackPreview();
     const shooter = appData.squads[idx], target = (map.enemySquads || [])[enemyIdx];
     const extra = pa.type === 'satchel' && pa.extra == null ? mapRecommendedSatchelCount(shooter, target) : pa.extra;
+    // These are direct hex throws: the clicked enemy squad is the target. Never
+    // interrupt them with the generic confirmation dialog / target-picker UI.
+    if (['phosphorusGrenades', 'molotovBottles'].includes(pa.type)) {
+        mapPickTarget(enemyIdx);
+        return;
+    }
     if (!attackConfirmEnabled()) {
         const model = buildMapAttackPreview(idx, enemyIdx, pa.type, extra);
         if (model.ok) {

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.291
+// ⚡ BUILD-МАРКЕР: v13.292
 // TACTICAL RUN — СЧЁТ РАУНДОВ И ФАЗ ТАКТИЧЕСКОГО БОЯ (вынесено из index.html).
 //
 // Зачем: логика счётчика раундов (1/5 … 5/5), окна оперативного хода и
@@ -29,6 +29,23 @@ function RPTX_PHASES_PER_WINDOW() {
   const PPR = (typeof TACTICAL_PHASES_PER_ROUND === 'number' && TACTICAL_PHASES_PER_ROUND > 0) ? TACTICAL_PHASES_PER_ROUND : 2;
   const RPT = (typeof TACTICAL_ROUNDS_PER_OPERATIONAL_TURN === 'number' && TACTICAL_ROUNDS_PER_OPERATIONAL_TURN > 0) ? TACTICAL_ROUNDS_PER_OPERATIONAL_TURN : 5;
   return RPT * PPR;
+}
+// Короткая фазовая заставка без блокировки управления и без перекрытия панели.
+function tacticalShowPhaseCard(side) {
+  if (typeof document === 'undefined' || !document.body) return;
+  let el = document.getElementById('tacticalPhaseCard');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'tacticalPhaseCard'; el.setAttribute('aria-live', 'polite');
+    el.style.cssText = 'position:fixed;z-index:10010;top:calc(env(safe-area-inset-top,0px) + 72px);left:50%;transform:translate(-50%,-8px);opacity:0;pointer-events:none;padding:10px 18px;border:1px solid #d7b765;border-radius:8px;background:rgba(20,25,28,.94);color:#fff;font:700 14px system-ui,sans-serif;letter-spacing:.06em;box-shadow:0 5px 22px #0009;transition:opacity .18s ease,transform .18s ease;text-align:center;white-space:nowrap';
+    document.body.appendChild(el);
+  }
+  const player = side !== 'enemy';
+  const round = typeof currentTurn !== 'undefined' ? Number(currentTurn) || 1 : 1;
+  el.textContent = `${player ? 'ВАША ФАЗА' : 'ФАЗА ПРОТИВНИКА'} · РАУНД ${round}`;
+  el.style.borderColor = player ? '#57bd79' : '#e29b56';
+  el.style.opacity = '1'; el.style.transform = 'translate(-50%,0)';
+  clearTimeout(el._hideTimer);
+  el._hideTimer = setTimeout(() => { if (!el.isConnected) return; el.style.opacity = '0'; el.style.transform = 'translate(-50%,-8px)'; }, 1150);
 }
 function tacticalPhasesPerRound() {
   return (typeof TACTICAL_PHASES_PER_ROUND === 'number' && TACTICAL_PHASES_PER_ROUND > 0) ? TACTICAL_PHASES_PER_ROUND : 2;
@@ -324,6 +341,7 @@ if (appData.currentBattleId) {
   if (nextSide === 'enemy' && appData && appData.map) appData.map.tacticalShotLines = [];
   if (typeof tacticalClearManeuveringForSide === 'function') tacticalClearManeuveringForSide(nextSide);
   setTacticalActiveSide(nextSide, tacticalBattle);
+  try { tacticalShowPhaseCard(nextSide); } catch (e) {}
   if (nextSide === 'player') {
     tacticalBeginPlayerTurn();
     resolveAnarchistsAtTurnStart();

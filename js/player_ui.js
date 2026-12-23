@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.291
+// ⚡ BUILD-МАРКЕР: v13.292
 // Map-first presentation. Reuses live controls; never copies game state or combat handlers.
 (function () {
   'use strict';
