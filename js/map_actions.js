@@ -2287,7 +2287,7 @@ function reportAttackOutcome(kind, data) {
                 side: shooterSide === 'enemy' ? 'enemy' : 'player',
                 label: label,
                 tone: label ? 'hit' : 'miss',
-                phosphorus: d.phosphorusBurn === true // ⚡ v13.272: белая вспышка с шариками
+                phosphorus: d.phosphorusBurn === true && hits > 0 // фосфор зажигает гекс при попадании
             });
         }
     } catch (e) {}
