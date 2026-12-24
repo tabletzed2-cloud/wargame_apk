@@ -270,7 +270,7 @@ async function evalOk(page, name, fn, arg) {
         const img = btn.querySelector('img');
         if (!img) throw new Error('нет значка у бутылок');
         const src = img.getAttribute('src') || '';
-        if (!src.includes('images/бутылки с зажигательной смесью.png')) throw new Error('путь значка: ' + src);
+        if (!src.includes('images/action_molotov_bottle.png')) throw new Error('путь значка: ' + src);
       });
 
       await evalOk(page, 'кнопка фосфорных гранат в панели со своим значком', () => {
@@ -279,7 +279,7 @@ async function evalOk(page, name, fn, arg) {
         const img = btn.querySelector('img');
         if (!img) throw new Error('нет значка у фосфора');
         const src = img.getAttribute('src') || '';
-        if (!src.includes('images/фосфорная граната аирф.png')) throw new Error('путь значка: ' + src);
+        if (!src.includes('images/action_phosphorus_grenade.png')) throw new Error('путь значка: ' + src);
       });
 
       await evalOk(page, 'лечение ИПП: FX heal с подписью «+1»', () => {

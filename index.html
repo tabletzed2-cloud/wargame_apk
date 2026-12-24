@@ -22192,11 +22192,11 @@ function renderActiveCardButtons() {
       }
       // ⚡ v13.272: бутылки КС — отдельная кнопка и отдельный запас.
       if (typeof molotovBottlesStock === 'function' && molotovBottlesStock(currentSquad) > 0) {
-        shootHtml += `<button id="throwMolotovBottles" onclick="mapBeginInfantryThrow('molotovBottles')" title="Бутылки с зажигательной смесью: отдельный запас (${Number(currentSquad.molotovBottles)} шт.), дополняют обычные гранаты"><img src="images/бутылки с зажигательной смесью.png" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;object-fit:contain;" onerror="this.style.display='none'"> Бросок бутылок (${Number(currentSquad.molotovBottles)})</button> `;
+        shootHtml += `<button id="throwMolotovBottles" onclick="mapBeginInfantryThrow('molotovBottles')" title="Бутылки с зажигательной смесью: отдельный запас (${Number(currentSquad.molotovBottles)} шт.), дополняют обычные гранаты"><img src="images/action_molotov_bottle.png" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;object-fit:contain;" onerror="this.style.display='none'"> Бросок бутылок (${Number(currentSquad.molotovBottles)})</button> `;
       }
       // Фосфор — самостоятельный тип боеприпаса, отдельная кнопка и запас.
       if (Number(currentSquad.phosphorusGrenades) > 0) {
-        shootHtml += `<button id="throwPhosphorusGrenades" onclick="mapBeginInfantryThrow('phosphorusGrenades')" title="Фосфорные гранаты: отдельный запас (${Number(currentSquad.phosphorusGrenades)} шт.)"><img src="images/фосфорная граната аирф.png" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;object-fit:contain;" onerror="this.style.display='none'"> Бросок фосфорных (${Number(currentSquad.phosphorusGrenades)})</button> `;
+        shootHtml += `<button id="throwPhosphorusGrenades" onclick="mapBeginInfantryThrow('phosphorusGrenades')" title="Фосфорные гранаты: отдельный запас (${Number(currentSquad.phosphorusGrenades)} шт.)"><img src="images/action_phosphorus_grenade.png" alt="" style="width:18px;height:18px;vertical-align:middle;margin-right:4px;object-fit:contain;" onerror="this.style.display='none'"> Бросок фосфорных (${Number(currentSquad.phosphorusGrenades)})</button> `;
       }
     }
     shootHtml += `<button id="satchelCharge" onclick="satchelCharge()"><img src="images/btn_grenades.png" alt="" style="width:14px;height:14px;vertical-align:-2px;object-fit:contain;"> Связка гранат</button> `;
