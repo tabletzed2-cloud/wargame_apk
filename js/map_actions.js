@@ -558,6 +558,12 @@ function mapActionDefById(id) {
     return MAP_ACTION_DEFS.find(d => d.id === id) || null;
 }
 
+// Dedicated stock-labelled throw buttons are rendered in index.html. Keep
+// definitions for targeting/dispatch, but omit duplicate generic picker buttons.
+function mapActionHasDedicatedThrowButton(def) {
+    return !!def && (def.id === 'molotovBottles' || def.id === 'phosphorusGrenades');
+}
+
 // «Подавить» может быть отрисован дважды с разной подписью: с карты —
 // mapAction('suppressiveFire'), во вкладке отряда — openTargetModal('suppressiveFire').
 // Ключ нужен только для этого действия: у smallArms/vehicle могут быть разные
@@ -827,6 +833,7 @@ function renderMapActionPanel() {
         // ⚡ v13.240: манёвр техники — прямо в панели, а не в свёрнутых «Дополнительных действиях».
         if (squad.armor) html += mapVehicleManeuverButton(squad, idx, { ap, routed, pos, phaseLocked, meleeEngaged });
         MAP_ACTION_DEFS.forEach(def => {
+            if (mapActionHasDedicatedThrowButton(def)) return;
         if ((squad.armor || squad.isVehicle) && ['smallArms','ordnance','vehicle'].includes(def.id)) return;
         // Player utility controls retain manual DOT-part / hex selection.
         if (def.aiOnly) return;
@@ -1033,6 +1040,7 @@ function renderTacticalActionBar() {
         html += mapVehicleFireButtons(squad, idx, ((!squad.armor && ap <= 0) || routed || !pos || phaseLocked || meleeEngaged));
     } else {
         MAP_ACTION_DEFS.forEach(def => {
+            if (mapActionHasDedicatedThrowButton(def)) return;
             if (def.aiOnly) return;
             if (!['smallArms','ordnance','vehicle'].includes(def.id)) return;
             let show = false;
@@ -1054,6 +1062,7 @@ function renderTacticalActionBar() {
     // Кнопки ядра действий (подавление, гранаты, рукопашная) — для пехоты и техники-без-ствола.
     if (!isArmor) {
         MAP_ACTION_DEFS.forEach(def => {
+            if (mapActionHasDedicatedThrowButton(def)) return;
             if (def.aiOnly || !['suppressiveFire','grenades','satchel','molotovThrow','melee'].includes(def.id)) return;
             if (TACTICAL_ACTION_BAR_CORE.indexOf(def.id) < 0) return;
             let show = false;
@@ -1121,6 +1130,7 @@ function mapShowQuickActionMenu(idx, hexKey, clientX, clientY) {
     html += '<div style="display:grid; gap:4px; max-height:50vh; overflow-y:auto;">';
     let actionCount = 0;
     MAP_ACTION_DEFS.forEach(def => {
+            if (mapActionHasDedicatedThrowButton(def)) return;
         // Player utility controls retain manual DOT-part / hex selection.
         if (def.aiOnly) return;
         let show = false;
