@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.293
+// ⚡ BUILD-МАРКЕР: v13.294
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -558,6 +558,12 @@ function mapActionDefById(id) {
     return MAP_ACTION_DEFS.find(d => d.id === id) || null;
 }
 
+// Dedicated stock-labelled throw buttons are rendered in index.html. Keep
+// definitions for targeting/dispatch, but omit duplicate generic picker buttons.
+function mapActionHasDedicatedThrowButton(def) {
+    return !!def && (def.id === 'molotovBottles' || def.id === 'phosphorusGrenades');
+}
+
 // «Подавить» может быть отрисован дважды с разной подписью: с карты —
 // mapAction('suppressiveFire'), во вкладке отряда — openTargetModal('suppressiveFire').
 // Ключ нужен только для этого действия: у smallArms/vehicle могут быть разные
@@ -827,6 +833,7 @@ function renderMapActionPanel() {
         // ⚡ v13.240: манёвр техники — прямо в панели, а не в свёрнутых «Дополнительных действиях».
         if (squad.armor) html += mapVehicleManeuverButton(squad, idx, { ap, routed, pos, phaseLocked, meleeEngaged });
         MAP_ACTION_DEFS.forEach(def => {
+            if (mapActionHasDedicatedThrowButton(def)) return;
         if ((squad.armor || squad.isVehicle) && ['smallArms','ordnance','vehicle'].includes(def.id)) return;
         // Player utility controls retain manual DOT-part / hex selection.
         if (def.aiOnly) return;
@@ -1033,6 +1040,7 @@ function renderTacticalActionBar() {
         html += mapVehicleFireButtons(squad, idx, ((!squad.armor && ap <= 0) || routed || !pos || phaseLocked || meleeEngaged));
     } else {
         MAP_ACTION_DEFS.forEach(def => {
+            if (mapActionHasDedicatedThrowButton(def)) return;
             if (def.aiOnly) return;
             if (!['smallArms','ordnance','vehicle'].includes(def.id)) return;
             let show = false;
@@ -1054,6 +1062,7 @@ function renderTacticalActionBar() {
     // Кнопки ядра действий (подавление, гранаты, рукопашная) — для пехоты и техники-без-ствола.
     if (!isArmor) {
         MAP_ACTION_DEFS.forEach(def => {
+            if (mapActionHasDedicatedThrowButton(def)) return;
             if (def.aiOnly || !['suppressiveFire','grenades','satchel','molotovThrow','melee'].includes(def.id)) return;
             if (TACTICAL_ACTION_BAR_CORE.indexOf(def.id) < 0) return;
             let show = false;
@@ -1121,6 +1130,7 @@ function mapShowQuickActionMenu(idx, hexKey, clientX, clientY) {
     html += '<div style="display:grid; gap:4px; max-height:50vh; overflow-y:auto;">';
     let actionCount = 0;
     MAP_ACTION_DEFS.forEach(def => {
+            if (mapActionHasDedicatedThrowButton(def)) return;
         // Player utility controls retain manual DOT-part / hex selection.
         if (def.aiOnly) return;
         let show = false;
@@ -2318,8 +2328,10 @@ function reportAttackOutcome(kind, data) {
     // ⚡ v13.267 (фаза4): боевые эффекты на канве — вспышка выстрела у стрелка,
     //    всплыш попадания у цели и всплывающий результат (урон/убийства/попадания).
     try {
-        if (typeof spawnTacticalCombatFx === 'function' && shooter && enemy) {
+        if (typeof spawnTacticalCombatFx === 'function' && shooter && enemy &&
+            !((data && data.visualKind === 'molotovCrew') && !(Number(data.hits) > 0))) {
             const d = data || {};
+            const visualKind = d.visualKind || kind;
             const dmg = Math.round(Number(d.damage ?? d.dmg ?? 0));
             const kills = Math.round(Number(d.kills ?? d.killed ?? 0));
             const hits = Math.round(Number(d.hits ?? d.vehicleHits ?? 0));
@@ -2328,7 +2340,7 @@ function reportAttackOutcome(kind, data) {
             else if (kills > 0) label = 'x' + kills;  // убито
             else if (hits > 0) label = '-' + hits;    // ⚡ v13.271: всегда «−» — цифра над целью это урон, а не лечение
             spawnTacticalCombatFx(shooter, enemy, {
-                kind: String(kind || ''),
+                kind: String(visualKind || ''),
                 side: shooterSide === 'enemy' ? 'enemy' : 'player',
                 label: label,
                 tone: label ? 'hit' : 'miss',

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.293 — операция</title>
+  <title>Боевой модуль v13.294 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -28,7 +28,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>Боевой модуль v13.293</span></h1>
+    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>Боевой модуль v13.294</span></h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()"><span class="menu-glyph" aria-hidden="true">↻</span><span>Продолжить</span></button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -48,7 +48,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#c77f35;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.293</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.294</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -122,7 +122,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.293 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.294 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -801,7 +801,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.293';
+var APP_VERSION = 'v13.294';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -24493,6 +24493,11 @@ function satchelCharge(countOverride) {
       return hasGun ? 4 : 2;
     } else if (squad.crewInstances && squad.crewInstances.some(ci => {
       const cw = getFactionCrewWeapons(squad.faction).find(w => w.name === ci.weaponName);
+      return cw && cw.isMolotov;
+    })) {
+      return 4; // бутылкомёт: 2 ОД = 4 полу-ОД
+    } else if (squad.crewInstances && squad.crewInstances.some(ci => {
+      const cw = getFactionCrewWeapons(squad.faction).find(w => w.name === ci.weaponName);
       return cw && (cw.type === 'mortar' || cw.type === 'at_gun');
     })) {
       return 6; // миномёт/ПТО: 3 ОД = 6 полу-ОД
@@ -26593,8 +26598,18 @@ function drawTacticalCombatFx(ctx, size) {
         if (from && p < flightEnd) {
           const q = p / flightEnd;
           const px = from.x + (to.x - from.x) * q;
-          const py = from.y + (to.y - from.y) * q - Math.sin(Math.PI * q) * size * 0.22;
+          const arcHeight = e.kind === 'molotovCrew' ? size * 0.62 : size * 0.22;
+          const py = from.y + (to.y - from.y) * q - Math.sin(Math.PI * q) * arcHeight;
           if (pr.shape === 'bottle') {
+            if (e.kind === 'molotovCrew') {
+              const trailQ = Math.max(0, q - 0.2);
+              const trailX = from.x + (to.x - from.x) * trailQ;
+              const trailY = from.y + (to.y - from.y) * trailQ - Math.sin(Math.PI * trailQ) * arcHeight;
+              ctx.globalAlpha *= 0.55;
+              ctx.strokeStyle = 'rgba(255,175,76,0.92)';
+              ctx.lineWidth = Math.max(1.5, size * 0.045);
+              ctx.beginPath(); ctx.moveTo(trailX, trailY); ctx.lineTo(px, py); ctx.stroke();
+            }
             ctx.globalAlpha = Math.min(1, (1 - q) * 1.4 + 0.45);
             ctx.save();
             ctx.translate(px, py);
@@ -29191,6 +29206,14 @@ function remountBicycle() {
 
 
 
+function tacticalRollCrewWeaponDamage(cw) {
+  if (cw && (cw.isMolotov || cw.isAmpulomet || cw.damageType === 'd4')) return rollD4();
+  const dice = Math.max(1, Number(cw && cw.splashDamageDice) || 1);
+  let damage = 0;
+  for (let i = 0; i < dice; i++) damage += rollD6();
+  return damage;
+}
+
 function attackOrdnance() {
   if (currentSquad && !tacticalBtrCanFire(currentSquad)) {log('⛔ Без десанта БТР не стреляет.');return;}
   if (!currentSquad || !tacticalActionAllowed(currentSquad, 'shoot')) return;
@@ -29397,11 +29420,11 @@ if (!spendAP(currentSquadIndex, apCost)) {
       const effRoll = roll + accMod + stationPenalty + aimBonus - rangePenalty - (isSuppressed ? 1 : 0);
       if (effRoll >= 7) {
         totalHits++;
-        let splashDice = cw.splashDamageDice || 1;
-        let damage = 0;
-        for (let d = 0; d < splashDice; d++) damage += rollD6();
+        const isD4CrewWeapon = !!(cw.isMolotov || cw.isAmpulomet || cw.damageType === 'd4');
+        const splashDice = isD4CrewWeapon ? 1 : (cw.splashDamageDice || 1);
+        const damage = tacticalRollCrewWeaponDamage(cw);
         totalDamage += damage;
-        log(`${cw.name}: попал (d10=${roll}, эффективно ${effRoll}) → урон ${damage} (${splashDice}d6)`);
+        log(`${cw.name}: попал (d10=${roll}, эффективно ${effRoll}) → урон ${damage} (${isD4CrewWeapon ? 'd4' : `${splashDice}d6`})`);
       } else {
         log(`${cw.name}: мимо (d10=${roll}, эффективно ${effRoll})`);
       }
@@ -29417,8 +29440,16 @@ if (!spendAP(currentSquadIndex, apCost)) {
     log(`───────────────`);
   }
   // ⚡ v13.054 (R39#4): цель выбрана на карте/в модалке — применяем результат к ней
-  if (typeof reportAttackOutcome === 'function') reportAttackOutcome('ordnance', { hits: totalHits, damage: totalDamage, shots: totalShots, areaFire: areaFireMode,
-    areaMortar: areaFireMode && /миномет|миномёт/i.test(String(currentSquad.name || '')) });
+  const bottleMortarFired = (currentSquad.crewInstances || []).some(ci => {
+    if (!ci || ci.active === false || ci.status === 'destroyed' || ci.status === 'blinded') return false;
+    const weapon = crewWeapons.find(w => w.name === ci.weaponName);
+    return !!(weapon && weapon.isMolotov && ci.deployed !== false);
+  });
+  if (typeof reportAttackOutcome === 'function') reportAttackOutcome('ordnance', {
+    hits: totalHits, damage: totalDamage, shots: totalShots, areaFire: areaFireMode,
+    areaMortar: areaFireMode && /миномет|миномёт/i.test(String(currentSquad.name || '')),
+    visualKind: bottleMortarFired ? 'molotovCrew' : undefined
+  });
 
 // Не увеличиваем общий счётчик для ДОТ/САУ, у них свои лимиты на каждое орудие
 if (currentSquad.actionsThisTurn && !currentSquad.name.includes('ДОТ') && !currentSquad.name.includes('САУ')) {
@@ -31814,7 +31845,7 @@ case 'Оружие солидарности': {
           appData.factions['A.I.R.F.'].crewWeapons.push({
             type: 'mortar', name: 'Бутылкомет Цукермана', crewSize: 2,
             shotRule: 'fixed_per_crew', shotsFull: 3, shotsReduced2: 2, shotsReduced1: 1,
-            effectiveRange: 3, splashDamageDice: 3, isMolotov: true
+            effectiveRange: 3, splashDamageDice: 1, damageType: 'd4', isMolotov: true
           });
         }
         log('Создан отдельный отряд "Расчёт бутылкомёта Цукермана" (2 бойца).');
