@@ -38,6 +38,9 @@ node "test_harness/regression_tactical_outcome_sides.js"
 node "test_harness/regression_tactical_side_action_context.js"
 node "test_harness/regression_tactical_targeting_sides.js"
 node "test_harness/regression_v13107_playtest_fixes.js"
+node "test_harness/regression_v13227_playtest.cjs"
+node "test_harness/regression_v13274_tank_ai_modes.cjs"
+node "test_harness/regression_v13294_hq_composition.js"
 ```
 
 ## v13.228: БТР и стрельба по технике
@@ -52,7 +55,8 @@ node "test_harness/regression_v13107_playtest_fixes.js"
 ## v13.227: ИИ без видимых целей
 
 - Обороняющийся занимает окопы, здания, лес и высоты в радиусе 6 гексов (`occupy`).
-- Атакующий наступает от укрытия к укрытию к противоположной стороне карты (`advance`), поддержка идёт следом (`advance-support`).
+- Атакующий наступает от укрытия к укрытию к противоположной стороне карты (`advance`). Поддержка (пулемёты, миномёты, штаб) и техника с задачей поддержки идут следом за пехотой (`advance-support`).
+- В обороне поддержка и техника при удалённой цели удерживают позицию. Видимая цель и огонь обрабатываются отдельными правилами; отход, наведение и манёвр не отменяются.
 - Пехота со связками, бутылками КС или кумулятивными гранатами сближается с видимой техникой и атакует её (`molotovThrow`, `satchel`, `atGrenade`).
 - «Высота 142», атакует ИИ, 6 фаз: 21 перемещение (было 0).
 
