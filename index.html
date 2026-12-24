@@ -24493,6 +24493,11 @@ function satchelCharge(countOverride) {
       return hasGun ? 4 : 2;
     } else if (squad.crewInstances && squad.crewInstances.some(ci => {
       const cw = getFactionCrewWeapons(squad.faction).find(w => w.name === ci.weaponName);
+      return cw && cw.isMolotov;
+    })) {
+      return 4; // бутылкомёт: 2 ОД = 4 полу-ОД
+    } else if (squad.crewInstances && squad.crewInstances.some(ci => {
+      const cw = getFactionCrewWeapons(squad.faction).find(w => w.name === ci.weaponName);
       return cw && (cw.type === 'mortar' || cw.type === 'at_gun');
     })) {
       return 6; // миномёт/ПТО: 3 ОД = 6 полу-ОД
@@ -29202,7 +29207,7 @@ function remountBicycle() {
 
 
 function tacticalRollCrewWeaponDamage(cw) {
-  if (cw && cw.isMolotov) return rollD4();
+  if (cw && (cw.isMolotov || cw.isAmpulomet || cw.damageType === 'd4')) return rollD4();
   const dice = Math.max(1, Number(cw && cw.splashDamageDice) || 1);
   let damage = 0;
   for (let i = 0; i < dice; i++) damage += rollD6();
@@ -29415,11 +29420,11 @@ if (!spendAP(currentSquadIndex, apCost)) {
       const effRoll = roll + accMod + stationPenalty + aimBonus - rangePenalty - (isSuppressed ? 1 : 0);
       if (effRoll >= 7) {
         totalHits++;
-        const isBottleMortar = !!cw.isMolotov;
-        const splashDice = isBottleMortar ? 1 : (cw.splashDamageDice || 1);
+        const isD4CrewWeapon = !!(cw.isMolotov || cw.isAmpulomet || cw.damageType === 'd4');
+        const splashDice = isD4CrewWeapon ? 1 : (cw.splashDamageDice || 1);
         const damage = tacticalRollCrewWeaponDamage(cw);
         totalDamage += damage;
-        log(`${cw.name}: попал (d10=${roll}, эффективно ${effRoll}) → урон ${damage} (${isBottleMortar ? 'd4' : `${splashDice}d6`})`);
+        log(`${cw.name}: попал (d10=${roll}, эффективно ${effRoll}) → урон ${damage} (${isD4CrewWeapon ? 'd4' : `${splashDice}d6`})`);
       } else {
         log(`${cw.name}: мимо (d10=${roll}, эффективно ${effRoll})`);
       }
