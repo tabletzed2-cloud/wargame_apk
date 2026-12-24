@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.293
+// ⚡ BUILD-МАРКЕР: v13.294
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -2328,8 +2328,10 @@ function reportAttackOutcome(kind, data) {
     // ⚡ v13.267 (фаза4): боевые эффекты на канве — вспышка выстрела у стрелка,
     //    всплыш попадания у цели и всплывающий результат (урон/убийства/попадания).
     try {
-        if (typeof spawnTacticalCombatFx === 'function' && shooter && enemy) {
+        if (typeof spawnTacticalCombatFx === 'function' && shooter && enemy &&
+            !((data && data.visualKind === 'molotovCrew') && !(Number(data.hits) > 0))) {
             const d = data || {};
+            const visualKind = d.visualKind || kind;
             const dmg = Math.round(Number(d.damage ?? d.dmg ?? 0));
             const kills = Math.round(Number(d.kills ?? d.killed ?? 0));
             const hits = Math.round(Number(d.hits ?? d.vehicleHits ?? 0));
@@ -2338,7 +2340,7 @@ function reportAttackOutcome(kind, data) {
             else if (kills > 0) label = 'x' + kills;  // убито
             else if (hits > 0) label = '-' + hits;    // ⚡ v13.271: всегда «−» — цифра над целью это урон, а не лечение
             spawnTacticalCombatFx(shooter, enemy, {
-                kind: String(kind || ''),
+                kind: String(visualKind || ''),
                 side: shooterSide === 'enemy' ? 'enemy' : 'player',
                 label: label,
                 tone: label ? 'hit' : 'miss',

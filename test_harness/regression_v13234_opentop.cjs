@@ -36,13 +36,13 @@ ok('ампуломёт и бутылкомёт наносят не более о
   assert.equal(dice('flamethrower', 9), 0, 'у огнемёта своя модель');
   assert.equal(run("armorOpenTopCabinDamageText(ARMOR_OPEN_TOP_CABIN_HITS.satchel, 8)"), '3d4');
   assert.equal(run("armorOpenTopCabinDamageText(ARMOR_OPEN_TOP_CABIN_HITS.ampulomet, 8)"), 'd4');
-  assert.equal(run("armorOpenTopCabinDamageText(ARMOR_OPEN_TOP_CABIN_HITS.molotovCrew, 8)"), 'd3');
+  assert.equal(run("armorOpenTopCabinDamageText(ARMOR_OPEN_TOP_CABIN_HITS.molotovCrew, 8)"), 'd4');
   assert.equal(run('ARMOR_OPEN_TOP_CABIN_HITS.ampulomet.maxDamage'),12);
-  assert.equal(run('ARMOR_OPEN_TOP_CABIN_HITS.molotovCrew.maxDamage'),9);
+  assert.equal(run('ARMOR_OPEN_TOP_CABIN_HITS.molotovCrew.maxDamage'),12);
 });
 
 ok('много попаданий не превышает лимит урона за одну атаку', () => {
-  for (const [src, cap] of [['ampulomet',12],['molotovCrew',9]]) {
+  for (const [src, cap] of [['ampulomet',12],['molotovCrew',12]]) {
     const ctx = ctxWith(10);
     ctx.Math = Object.create(Math);
     ctx.Math.random = () => 0.999;
@@ -56,7 +56,7 @@ ok('много попаданий не превышает лимит урона 
 });
 
 ok('урон сильного удара в границах кубиков и делится между экипажем и десантом', () => {
-  for (const [src, roll, min, max, heavyExpected] of [['molotov', 8, 2, 6, 1], ['molotovCrew', 8, 1, 3, 0], ['ampulomet', 8, 1, 4, 0], ['satchel', 8, 3, 12, 1], ['satchel', 6, 1, 4, 0], ['molotov', 7, 1, 3, 0]]) {
+  for (const [src, roll, min, max, heavyExpected] of [['molotov', 8, 2, 6, 1], ['molotovCrew', 8, 1, 4, 0], ['ampulomet', 8, 1, 4, 0], ['satchel', 8, 3, 12, 1], ['satchel', 6, 1, 4, 0], ['molotov', 7, 1, 3, 0]]) {
     let lo = 99, hi = 0;
     for (let i = 0; i < 60; i++) {
       const ctx = ctxWith(roll);
@@ -107,8 +107,8 @@ ok('справка по бронетехнике и предпросмотр а�
   assert.match(text, /бутылка КС 7\+ — d3, на 8\+ — 2d3/);
   assert.match(text, /ампуломёт 7\+ — d4/);
   assert.doesNotMatch(text, /ампуломёт 7\+ — d4, на 8\+ — 2d4/);
-  assert.match(text, /бутылкомёт 7\+ — d3/);
-  assert.doesNotMatch(text, /бутылкомёт 7\+ — d3, на 8\+ — 2d3/);
+  assert.match(text, /бутылкомёт 7\+ — d4/);
+  assert.doesNotMatch(text, /бутылкомёт 7\+ — d4, на 8\+ — 2d4/);
   assert.match(text, /у этой машины рубка открыта/);
   assert.match(vm.runInContext('armorRulesHelpHtml(btr)', ctx), /<details class="armor-rules-help"/);
   assert.match(vm.runInContext("armorOpenTopPreviewText(btr, 'satchel')", ctx), /6\+ — урон d4 людям внутри, на 8\+ — 3d4 \(в рубке 8 чел\.\)/);
