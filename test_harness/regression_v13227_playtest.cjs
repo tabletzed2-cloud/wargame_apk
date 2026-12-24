@@ -161,6 +161,56 @@ ok('атакующий ИИ без видимых целей выдвигает�
   const [dc] = mv.destination.split(',').map(Number);
   assert.ok(dc >= 1, 'продвинулся на восток');
 });
+ok('атакующая техника и поддержка выдвигаются следом за пехотой', () => {
+  for (const detected of [false, true]) {
+    const tank = unit('Легкий танк', [0, 5], {
+      tacticalAP: 4, armor: {front: 20}, ammoSmall: 20, ammoOrdnance: 3,
+      crewInstances: [{weaponName: 'ПКТ', fighterIndices: [0], active: true, deployed: true}]
+    });
+    const enemy = [
+      unit('Стрелковое отделение №1', [2, 4], {tacticalAP: 4}),
+      tank,
+      unit('Пулемётный расчёт №1', [0, 4], {tacticalAP: 4, ammoSmall: 20})
+    ];
+    const players = [unit('Пехота', [9, 4], {detected})];
+    const grid = makeGrid({
+      '2,4': {enemySquadIds: [0]}, '0,5': {enemySquadIds: [1]},
+      '0,4': {enemySquadIds: [2]}, '9,4': {squadIds: [0]}
+    });
+    const ctx = aiCtx({enemy, players, attackerSide: 'enemy', grid});
+    ctx.getFactionCrewWeapons = () => [{name: 'ПКТ', type: 'mg'}];
+    ctx.tacticalBtrCanFire = () => true;
+    const plan = run(ctx, 'tacticalEnemyAI.buildPhasePlan(appData.map.enemySquads)');
+    assert.equal(plan.attacking, true);
+    assert.equal(plan.assignments[1].doctrine, 'support', 'танк получает задачу поддержки');
+    assert.equal(plan.assignments[2].doctrine, 'support', 'пулемётный расчёт получает задачу поддержки');
+    const infantryMove = json(run(ctx, 'tacticalEnemyAI.movementPlan(appData.map.enemySquads[0], 0)'));
+    const tankMove = json(run(ctx, 'tacticalEnemyAI.movementPlan(appData.map.enemySquads[1], 1)'));
+    const gunMove = json(run(ctx, 'tacticalEnemyAI.movementPlan(appData.map.enemySquads[2], 2)'));
+    const contextLabel = detected ? 'цель видна' : 'цели нет';
+    assert.ok(infantryMove && infantryMove.path.length >= 1, 'пехота двигается (' + contextLabel + '): ' + JSON.stringify(infantryMove));
+    assert.ok(tankMove && tankMove.path.length >= 1 && tankMove.positional === 'advance-support',
+      'танк идёт вровень с пехотой (' + contextLabel + '): ' + JSON.stringify(tankMove));
+    assert.ok(gunMove && gunMove.path.length >= 1 && gunMove.positional === 'advance-support',
+      'расчёт поддержки идёт следом (' + contextLabel + '): ' + JSON.stringify(gunMove));
+  }
+});
+ok('обороняющаяся техника при удалённой цели остаётся на позиции', () => {
+  const tank = unit('Легкий танк', [7, 4], {
+    tacticalAP: 4, armor: {front: 20}, ammoSmall: 20, ammoOrdnance: 3,
+    crewInstances: [{weaponName: 'ПКТ', fighterIndices: [0], active: true, deployed: true}]
+  });
+  const players = [unit('Пехота', [0, 4], {detected: true})];
+  const grid = makeGrid({'7,4': {enemySquadIds: [0]}, '0,4': {squadIds: [0]}});
+  const ctx = aiCtx({enemy: [tank], players, attackerSide: 'player', grid});
+  ctx.getFactionCrewWeapons = () => [{name: 'ПКТ', type: 'mg'}];
+  ctx.tacticalBtrCanFire = () => true;
+  const plan = run(ctx, 'tacticalEnemyAI.buildPhasePlan(appData.map.enemySquads)');
+  assert.equal(plan.attacking, false);
+  assert.equal(plan.assignments[0].doctrine, 'hold');
+  assert.equal(run(ctx, 'tacticalEnemyAI.movementPlan(appData.map.enemySquads[0], 0)'), null,
+    'в обороне правило удержания позиции не отключается');
+});
 ok('маскировка атакующих — пауза только до 2-го раунда', () => {
   const enemy = [unit('Стрелковое отделение №1', [0, 4], {camouflaged: true})];
   const players = [unit('Пехота', [9, 4], {detected: false})];

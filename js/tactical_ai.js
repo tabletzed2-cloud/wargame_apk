@@ -1660,10 +1660,9 @@
     const supportRole = ['headquarters', 'fortification', 'machineGun', 'mortar', 'antiArmor', 'sniper', 'vehicle'].includes(role);
     if ((doctrine === 'fallback' || doctrine === 'delay') &&
         !allThreats.some(x => hexGridDistance(start.col, start.row, x.pos.col, x.pos.row) <= 3)) return null;
-    // Static weapons and HQs with a hold/support doctrine keep their established
-    // firing position. They only reposition through the explicit fallback /
-    // evasive branches when a nearby threat justifies leaving it.
-    if (supportRole && ['hold', 'support'].includes(doctrine) &&
+    // Only defensive support crews and HQs keep their established firing position.
+    // In an attack they must use the advance-support branch below, including vehicles.
+    if (!battleIsAttacker() && supportRole && ['hold', 'support'].includes(doctrine) &&
         !allThreats.some(x => hexGridDistance(start.col, start.row, x.pos.col, x.pos.row) <= 3)) return null;
     if (doctrine === 'breakthrough' && !exitKey) return null;
     // ⚡ v13.227: без видимой цели ИИ больше не стоит у края карты.

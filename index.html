@@ -2769,6 +2769,171 @@ function opHqReconSquadMatches(name) {
     return Object.keys(OP_HQ_RECON_SQUADS).some(faction =>
         OP_HQ_RECON_SQUADS[faction].some(spec => spec.re.test(text)));
 }
+// ⚡ v13.294: основной штаб и разведчики — разные отряды одного юнита.
+//    В старых сейвах v13.160–v13.164 основной шаблон мог быть потерян, а
+//    миграция штата записывала его должности в отряд разведчика. Возвращаем
+//    штат без пересборки всего батальона и не трогаем позиции/потери других
+//    юнитов. Повторный вызов идемпотентен.
+function repairBattalionHqComposition() {
+    if (typeof appData === 'undefined' || !appData || !appData.campaign) return 0;
+    const camp = appData.campaign;
+    const templateLists = [];
+    if (Array.isArray(appData.templates)) templateLists.push(appData.templates);
+    if (typeof SQUAD_TEMPLATES !== 'undefined' && Array.isArray(SQUAD_TEMPLATES)) templateLists.push(SQUAD_TEMPLATES);
+    const findTemplate = (faction, name) => {
+        for (const list of templateLists) {
+            const found = list.find(t => t && t.name === name &&
+                (!faction || !t.faction || String(t.faction) === String(faction)));
+            if (found) return found;
+        }
+        return null;
+    };
+    const cloneSquad = (unit, faction, name, templateName) => {
+        const template = findTemplate(faction, templateName);
+        if (!template) return null;
+        const squad = JSON.parse(JSON.stringify(template));
+        squad.name = name || unit.name || template.name;
+        squad.templateName = template.name;
+        squad.currentMorale = squad.baseMorale;
+        squad.hidden = false;
+        if (squad.embarkedSquadIndex === undefined) squad.embarkedSquadIndex = null;
+        if (squad.armor === undefined) squad.armor = null;
+        return squad;
+    };
+    const isBattalionHq = unit => {
+        if (!unit) return false;
+        if (typeof isBattalionHqUnit === 'function') return isBattalionHqUnit(unit);
+        return ['hq', 'battalion_hq'].includes(unit.type) &&
+            /^Штаб\s+батальона(?:\s|$)/i.test(String(unit.name || ''));
+    };
+    const isReconSquad = squad => {
+        if (!squad) return false;
+        const name = String(squad.name || squad.templateName || '');
+        return typeof opHqReconSquadMatches === 'function'
+            ? opHqReconSquadMatches(name)
+            : /^(?:Мотоциклист-(?:разведчик|посыльный)|AL-41 Hidalgo)/i.test(name);
+    };
+    const isStaffSquad = squad => {
+        if (!squad) return false;
+        return String(squad.templateName || '') === 'Штаб Батальона' ||
+            /^Штаб(?:\s+батальона)?(?:\s|$)/i.test(String(squad.name || ''));
+    };
+    const staffNamesFor = faction => {
+        const names = new Set(['Майор', 'Ком.Батальона', 'Командир']);
+        const template = findTemplate(faction, 'Штаб Батальона');
+        (template && template.fighters || []).forEach(f => { if (f && f.name) names.add(f.name); });
+        if (typeof hqStandardPositions === 'function') {
+            (hqStandardPositions({ name: 'Штаб батальона', type: 'battalion_hq' }) || [])
+                .forEach(p => { if (p && p.name) names.add(p.name); });
+        }
+        return names;
+    };
+    const fallbackStaff = (unit, faction) => {
+        if (typeof hqStandardPositions !== 'function') return null;
+        const staffUnit = { ...unit, type: 'battalion_hq', faction };
+        const positions = hqStandardPositions(staffUnit) || [];
+        if (!positions.length) return null;
+        const weapons = typeof hqStandardWeapons === 'function'
+            ? hqStandardWeapons(staffUnit, { fighters: [] }) : {};
+        const fighters = [{
+            name: faction === 'A.I.R.F.' ? 'Ком.Батальона' : 'Майор',
+            weapon: weapons.command || weapons.rifle || '', hp: 3, maxHp: 3, isCommander: true
+        }].concat(positions.map(p => ({
+            name: p.name, weapon: weapons[p.role] || weapons.rifle || '', hp: 3, maxHp: 3, isCommander: false
+        })));
+        return {
+            name: unit.name || 'Штаб Батальона', templateName: 'Штаб Батальона', faction,
+            icon: unit.icon || null, fighters, ammoSmall: 120, grenades: 30,
+            baseMorale: faction === 'A.I.R.F.' ? 6 : 4, currentMorale: faction === 'A.I.R.F.' ? 6 : 4,
+            embarkedSquadIndex: null, armor: null, crewInstances: []
+        };
+    };
+    const playerFaction = (camp.battalions && camp.battalions.player && camp.battalions.player.faction) || camp.playerFaction || 'BeVe';
+    const enemyFaction = (camp.battalions && camp.battalions.enemy && camp.battalions.enemy.faction) ||
+        (playerFaction === 'BeVe' ? 'A.I.R.F.' : 'BeVe');
+    const seen = new Set();
+    let changed = 0;
+    const repairUnit = (unit, fallbackFaction) => {
+        if (!unit || seen.has(unit) || !isBattalionHq(unit)) return;
+        seen.add(unit);
+        const faction = String(unit.faction || fallbackFaction || '');
+        if (!Array.isArray(unit.squads)) unit.squads = [];
+        const staffNames = staffNamesFor(faction);
+        let staff = unit.squads.find(sq => isStaffSquad(sq));
+        let createdStaff = false;
+        if (!staff) {
+            // Если должности уже лежат в обычном штабном отряде, сохраняем его;
+            // только полностью отсутствующий штат создаём из шаблона.
+            const candidate = unit.squads.find(sq => !isReconSquad(sq) && Array.isArray(sq.fighters) &&
+                sq.fighters.some(f => f && staffNames.has(f.name)));
+            if (candidate) {
+                candidate.name = unit.name || candidate.name;
+                candidate.templateName = 'Штаб Батальона';
+                staff = candidate;
+                changed++;
+            } else {
+                staff = cloneSquad(unit, faction, unit.name, 'Штаб Батальона') || fallbackStaff(unit, faction);
+                if (staff) {
+                    unit.squads.unshift(staff);
+                    changed++;
+                    createdStaff = true;
+                }
+            }
+        }
+        // Сохраняем состояние бойцов, которые старая миграция случайно
+        // записала в разведчиков, не создаём дублей должностей.
+        const savedStaff = new Map();
+        unit.squads.forEach(sq => {
+            if (!isReconSquad(sq) || !Array.isArray(sq.fighters)) return;
+            sq.fighters.forEach(f => {
+                if (f && staffNames.has(f.name) && !savedStaff.has(f.name)) savedStaff.set(f.name, f);
+            });
+        });
+        if (createdStaff && staff && Array.isArray(staff.fighters)) {
+            staff.fighters = staff.fighters.map(f => {
+                const old = savedStaff.get(f && f.name);
+                if (!old) return f;
+                const copy = { ...f };
+                // Это штатные должности, а не отдельная пара связистов:
+                // переносим только состояние бойца, без старых signalTeamId.
+                ['hp', 'maxHp'].forEach(key => {
+                    if (old[key] !== undefined) copy[key] = old[key];
+                });
+                return copy;
+            });
+        }
+        // В разведчиков не должны попадать штабные должности. Боевых бойцов
+        // разведчика (в том числе их потери) при этом сохраняем.
+        unit.squads.forEach(sq => {
+            if (!isReconSquad(sq) || !Array.isArray(sq.fighters)) return;
+            const template = findTemplate(faction, sq.templateName || sq.name);
+            const ownNames = new Set((template && template.fighters || []).map(f => f && f.name).filter(Boolean));
+            const before = sq.fighters.length;
+            sq.fighters = sq.fighters.filter(f => !f || !staffNames.has(f.name) || ownNames.has(f.name));
+            if (sq.fighters.length !== before) changed++;
+        });
+        // У оперативного юнита есть отдельная копия личного состава
+        // (unit.fighters — снимок первого отряда при создании). В старом
+        // сейве она могла остаться копией повреждённого развед-отряда:
+        // приводим её к восстановленному штабу, иначе счётчики живых
+        // бойцов будут показывать прежний состав.
+        if (staff && Array.isArray(staff.fighters) && staff.fighters.length &&
+            Array.isArray(unit.fighters) &&
+            JSON.stringify(unit.fighters) !== JSON.stringify(staff.fighters)) {
+            unit.fighters = JSON.parse(JSON.stringify(staff.fighters));
+            changed++;
+        }
+    };
+    const visit = (list, faction) => (list || []).forEach(unit => repairUnit(unit, faction));
+    visit(camp.opUnits, playerFaction);
+    visit(camp.enemyOpUnits, enemyFaction);
+    ['player', 'enemy'].forEach(side => {
+        const battalion = camp.battalions && camp.battalions[side];
+        if (battalion) visit(battalion.units, battalion.faction || (side === 'player' ? playerFaction : enemyFaction));
+    });
+    return changed;
+}
+
 // ⚡ v13.161: у начатых походов эти отряды остались в уже собранных юнитах
 //    оперативной карты (opUnits пересобираются только при смене состава).
 //    Чистка проходит при каждой загрузке: у штаба батальона нужные отряды есть
@@ -2776,6 +2941,11 @@ function opHqReconSquadMatches(name) {
 function pruneOpUnitRiders() {
     const camp = appData && appData.campaign;
     if (!camp) return 0;
+    // Сначала восстанавливаем основной штаб: иначе findUnitStaffSquad()
+    // может принять разведчика за штаб и снова записать туда должности.
+    if (typeof repairBattalionHqComposition === 'function') {
+        try { repairBattalionHqComposition(); } catch (e) { console.warn('repairBattalionHqComposition:', e && e.message); }
+    }
     let changed = 0;
     const ensure = (unit, spec, faction) => {
         if (!Array.isArray(unit.squads)) unit.squads = [];
@@ -3073,24 +3243,26 @@ function generateBattalion(faction, supportIds) {
   // Обработка стандартных подразделений
   preset.standard.forEach(item => {
     switch (item.type) {
-case "hq":
-    // ⚡ Если у HQ есть squads - клонируем каждый отряд
-    if (item.squads && item.squads.length > 0) {
-        const hqSquads = item.squads.map(s =>
-            cloneTemplate(faction, s.name, s.templateName, s.icon || item.icon || null)
-        ).filter(Boolean);
-        battalion.units.push({
-            type: "hq", name: item.name, icon: item.icon || null,
-            squads: hqSquads
-        });
-    } else {
-        // Обычный HQ с одним шаблоном
-        battalion.units.push({
-            type: "hq", name: item.name, icon: item.icon || null,
-            squads: [cloneTemplate(faction, item.name, item.templateName, item.icon || null)].filter(Boolean)
-        });
+case "hq": {
+    // templateName — основной штаб, а squads — его дополнительные отряды.
+    // Раньше при наличии squads основной шаблон игнорировался: у BeVe
+    // оставались только мотоциклисты, а у A.I.R.F. — только Hidalgo.
+    const hqSpecs = Array.isArray(item.squads) ? item.squads.slice() : [];
+    const hasMainHq = hqSpecs.some(s => s && (
+        s.templateName === item.templateName || (!s.templateName && s.name === item.name)
+    ));
+    if (item.templateName && !hasMainHq) {
+        hqSpecs.unshift({ name: item.name, templateName: item.templateName, icon: item.icon || null });
     }
+    const hqSquads = hqSpecs.map(s =>
+        cloneTemplate(faction, s.name, s.templateName, s.icon || item.icon || null)
+    ).filter(Boolean);
+    battalion.units.push({
+        type: "hq", name: item.name, icon: item.icon || null,
+        squads: hqSquads
+    });
     break;
+}
    case "mortar_battery":
    case "at_battery":
    battalion.units.push({
@@ -3733,6 +3905,17 @@ function refreshSquadToPlaceDropdown() {
   if (typeof battleStartUI === 'function') battleStartUI(battle);
   else if (!battle.cardsChosen && typeof openCardsTabForBattleStart === 'function') {
       openCardsTabForBattleStart();
+  }
+  // ⚡ fix (враг-first бой после паузы 5/5): бой мог возобновиться на ходу
+  //    противника. nextTurn() переключает сторону ДО паузы приказов, поэтому
+  //    для враг-first боя 10-я фаза окна (5/5 раундов) — вражеская, и после
+  //    возобновления фаза ИИ не планировалась никем → бой «висел». Здесь, при
+  //    входе в такой бой в офлайн-кампании, явно запускаем фазу ИИ.
+  if (!battle.pausedForOrders && appData.campaign && !appData.campaign.online &&
+      getTacticalActiveSide(battle) === 'enemy' &&
+      (!window.tacticalEnemyAI || !window.tacticalEnemyAI.isPhaseRunning()) &&
+      window.tacticalEnemyAI && typeof window.tacticalEnemyAI.schedulePhase === 'function') {
+    try { window.tacticalEnemyAI.schedulePhase(); } catch (e) { console.warn('resume enemy phase after orders pause:', e && e.message); }
   }
 }
 // ⚡ v13.031: fixedSupportIds — для онлайн-матча (поддержка берётся из лобби,
@@ -11050,6 +11233,16 @@ function advanceSignalTransfers() {
 function migrateSignalAssignments() {
     ensureSignalPlatoonState();
     const units = (appData.campaign && appData.campaign.opUnits) || [];
+    const builtInHqSignal = (unit, entry, kind) => {
+        const isHqAssignment = entry.isHQ ||
+            (typeof hardMode !== 'undefined' && hardMode && entry.unitId === hardMode.hqUnitId);
+        if (!isHqAssignment || typeof isBattalionHqUnit !== 'function' || !isBattalionHqUnit(unit)) return false;
+        const staff = findUnitStaffSquad(unit);
+        const rank = kind === 'radio' ? 'Радист' : 'Телефонист';
+        return !!(staff && Array.isArray(staff.fighters) && [1, 2].every(n =>
+            staff.fighters.some(f => f && f.name === `${rank} ${n}`)
+        ));
+    };
     const usedTeamIds = new Set();
     ['radio', 'phone'].forEach(kind => {
         const equipment = signalAssignmentsFor(kind);
@@ -11072,6 +11265,14 @@ function migrateSignalAssignments() {
                 entry.signalTeamId = id;
                 entry.type = kind;
                 if (getSignalTeam(unit, entry) || signalMergedFighters(unit, entry).length) { usedTeamIds.add(id); return; }
+            }
+            // Штатный штаб батальона уже содержит 2 радиста и 2 телефониста.
+            // Не создаём для его встроенной рации/телефона вторую пару.
+            if (builtInHqSignal(unit, entry, kind)) {
+                entry.signalTeamId = null;
+                entry.signalSquadName = findUnitStaffSquad(unit).name;
+                entry.type = kind;
+                return;
             }
             id = signalAssignmentId();
             entry.id = id;
@@ -11138,6 +11339,10 @@ function hqStandardWeapons(unit, squad) {
 }
 function ensureHQStaffComposition() {
     if (typeof appData === 'undefined' || !appData || !appData.campaign) return 0;
+    // В старых сейвах сначала отделяем основной штаб от разведчиков.
+    if (typeof repairBattalionHqComposition === 'function') {
+        try { repairBattalionHqComposition(); } catch (e) { console.warn('repairBattalionHqComposition:', e && e.message); }
+    }
     let added = 0;
     const all = [...(appData.campaign.opUnits || []), ...(appData.campaign.enemyOpUnits || [])];
     all.forEach(unit => {
