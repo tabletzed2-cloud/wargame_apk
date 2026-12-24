@@ -717,7 +717,7 @@ function anarchistActionOptions(squad) {
   const out = [];
   if (!squad.armor) {
     if (Number(squad.grenades) > 0) { out.push({ id: 'satchel' }); out.push({ id: 'grenades' }); }
-    if (Number(squad.grenades) > 0 && squad.effects && squad.effects.molotov) out.push({ id: 'molotovThrow' });
+    if (squad.effects && squad.effects.molotov && typeof molotovBottlesStock === 'function' && molotovBottlesStock(squad) > 0) out.push({ id: 'molotovThrow' });
     if (Number(squad.atRifleGrenades) > 0) out.push({ id: 'atGrenade' });
     if (Number(squad.ammoSmall) > 0) { out.push({ id: 'smallArms' }); out.push({ id: 'suppressiveFire' }); }
     if (Number(squad.ammoOrdnance) > 0) out.push({ id: 'ordnance' });

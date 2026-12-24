@@ -305,7 +305,7 @@ function tacticalResolveMeleePair(a,b) {
 // ⚡ v13.267 (доктрина, п.6): пехота у своих позиций бросает гранаты/бутылки КС
 //    в проезжающую мимо бронетехнику — кататься через оборону безнаказанно нельзя.
 //    Срабатывает при движении броны: на гексе отряда или на соседнем гексе.
-//    • бутылки КС (effects.molotov) —90 %, расход1 из grenades;
+//    • бутылки КС (effects.molotov) —90 %, расход 1 из отдельного запаса molotovBottles;
 //    • связка гранат —70 %, нужно ≥7 шт, расход7;
 //    • подавленный (suppressed) или сломленный духом (<45 %) отряд не бросает;
 //    • расчёты (пехота на броне/в машине) не бросают.
@@ -336,7 +336,8 @@ function tacticalVehiclePassGrenadeCheck(vehicle) {
             if (!iHex) return;
             if (hexGridDistance(vHex.col, vHex.row, iHex.col, iHex.row) > 1) return; // свой или соседний гекс
             const grenades = Number(inf.grenades || 0);
-            const hasBottle = !!(inf.effects && inf.effects.molotov) && grenades > 0;
+            const bottles = typeof molotovBottlesStock === 'function' ? molotovBottlesStock(inf) : Number(inf.molotovBottles || 0);
+            const hasBottle = !!(inf.effects && inf.effects.molotov) && bottles > 0;
             if (hasBottle) {
                 if (Math.random() < 0.9) hit = { inf, kind: 'molotov', cost: 1 };
             } else if (grenades >= 7) {
@@ -344,10 +345,14 @@ function tacticalVehiclePassGrenadeCheck(vehicle) {
             }
         });
         if (!hit) return false;
-        // Расход: бутылка или связка из7 гранат; не хватает — не бросили.
-        const left = Number(hit.inf.grenades || 0);
+        // Бутылки и обычные связки расходуются из независимых запасов.
+        const bottle = hit.kind === 'molotov';
+        const left = bottle
+            ? (typeof molotovBottlesStock === 'function' ? molotovBottlesStock(hit.inf) : Number(hit.inf.molotovBottles || 0))
+            : Number(hit.inf.grenades || 0);
         if (left < hit.cost) return false;
-        hit.inf.grenades = left - hit.cost;
+        if (bottle) hit.inf.molotovBottles = left - hit.cost;
+        else hit.inf.grenades = left - hit.cost;
         const res = { notes: [] };
         const source = hit.kind === 'molotov' ? 'molotov' : 'grenades';
         const openTop = typeof armorIsOpenTop === 'function' && armorIsOpenTop(vehicle);

@@ -9731,15 +9731,13 @@ appData.templates.forEach(t => {
     if (b.tacticalMap) fixList(b.tacticalMap.enemySquads);
   });
 })();
-// ⚡ v13.132 (п.7): фосфорные гранаты теперь отдельный запас (7 шт.), обычные
-//    остаются своими. В старых сейвах ВСЕ гранаты отряда были фосфорными
-//    (cards.js ставил grenades = 7) — переносим остаток в новый счётчик.
+// Фосфорные гранаты — отдельный запас (7 шт.); миграция старых сейвов никогда
+//    не списывает и не переносит обычные гранаты отряда.
 (function migratePhosphorusGrenadeStacks() {
   const fixSquad = (s) => {
     if (!s || !s.effects || !s.effects.phosphorusGrenades) return;
     if (s.phosphorusGrenades !== undefined) return;
-    s.phosphorusGrenades = Math.max(0, Math.round(Number(s.grenades) || 0));
-    s.grenades = 0;
+    s.phosphorusGrenades = 7;
   };
   const fixList = (list) => (list || []).forEach(fixSquad);
   fixList(appData.squads);
@@ -9767,7 +9765,9 @@ appData.templates.forEach(t => {
       if (!s || !s.effects || !s.effects.molotov) return;
       if (s.molotovBottles !== undefined) return;
       const alive = (s.fighters || []).filter(f => f && Number(f.hp) > 0).length;
-      s.molotovBottles = Math.max(0, alive || Math.round(Number(s.grenades) || 0));
+      // Old saves may have overwritten normal grenades; initialize bottle stock
+      // from living fighters only and never read or modify the grenade counter.
+      s.molotovBottles = Math.max(0, alive);
     };
     const fixList = (list) => (list || []).forEach(fixSquad);
     fixList(appData.squads);
@@ -30801,20 +30801,20 @@ function applyCardToPlatoon(card, faction, unit, squads, targetNames, options) {
         // ⚡ v13.276 (ACTIVE11 п.2): карта common — по описанию «всем небронированным отрядам
         //    взвода»; прежний фильтр требовал фракцию A.I.R.F. и для других фракций карта
         //    молча ничего не давала (кнопка бутылок не появлялась).
-        living.filter(s => !s.armor).forEach(s => { s.grenades = (s.fighters || []).filter(f => f.hp > 0).length; s.effects = s.effects || {}; s.effects.molotov = true; s.molotovBottles = (s.fighters || []).filter(f => f.hp > 0).length; if (!Array.isArray(s.appliedCards)) s.appliedCards = []; if (!s.appliedCards.includes(card.name)) s.appliedCards.push(card.name); });
+        living.filter(s => !s.armor).forEach(s => { s.effects = s.effects || {}; s.effects.molotov = true; s.molotovBottles = (s.fighters || []).filter(f => f.hp > 0).length; if (!Array.isArray(s.appliedCards)) s.appliedCards = []; if (!s.appliedCards.includes(card.name)) s.appliedCards.push(card.name); });
     } else if (card.name === 'Термитный заряд') {
         // ⚡ v13.094 (п.11): термитные заряды — ВСЕМ сапёрным отделениям взвода
         const thermiteTargets = hasExplicitTargets ? targeted.filter(s => isAirfSapperSquad(s)) : living.filter(s => isAirfSapperSquad(s));
         thermiteTargets.forEach(s => { s.thermiteCharges = 3; });
     } else if (card.name === 'Фосфорные гранаты') {
-        // ⚡ v13.132 (п.7): всегда 7 фосфорных гранат; обычные остаются только сверх 7.
+        // Отдельный запас из 7 штук; обычные гранаты сохраняются без изменений.
         //    Фосфорные — отдельный запас, в связках не участвуют.
         // ⚡ v13.276 (ACTIVE11 п.2): без явного выбора — все живые небронированные отряды
         //    (карта common); прежний узкий фильтр по названиям пехоты (infSupport) часто не
         //    совпадал с именами отрядов и карта молча ничего не раздавала (кнопки не было).
         (hasExplicitTargets ? targeted : living.filter(s => !s.armor)).forEach(s => {
             s.phosphorusGrenades = 7;
-            s.grenades = Math.max(0, (Number(s.grenades) || 0) - 7);
+            // обычные гранаты не расходуются при выдаче фосфора
         });
     } else if (card.name === 'Ранцевый огнемёт РОКС-3') {
         targeted.forEach(s => {
@@ -31815,7 +31815,6 @@ case 'Оружие солидарности': {
         if (list3.length === 0) { alert('Нет небронированных живых отрядов для бутылок.'); return; }
         list3.forEach(squad3 => {
           const fighters3 = squad3.fighters.filter(f => f.hp > 0).length;
-          squad3.grenades = fighters3;
           if (!squad3.effects) squad3.effects = {};
           squad3.effects.molotov = true;
           squad3.molotovBottles = fighters3; // ⚡ v13.272: отдельный запас — дополняет гранаты
@@ -31866,7 +31865,7 @@ case 'Оружие солидарности': {
       }
 
       case 'Фосфорные гранаты': {
-        // ⚡ v13.132 (п.7): всегда 7 фосфорных гранат; обычные остаются только сверх 7.
+        // Отдельный запас из 7 штук; обычные гранаты сохраняются без изменений.
         //    Фосфорные — отдельный запас, в связках не участвуют.
         // ⚡ v13.276 (ACTIVE11 п.2): карта common — все живые небронированные отряды
         //    (без фракционного и «пехотного» фильтров — кнопка должна появляться).
@@ -31874,7 +31873,7 @@ case 'Оружие солидарности': {
         if (list.length === 0) { alert('Нет подходящих отрядов: нужны живые небронированные.'); return; }
         list.forEach(squad => {
           squad.phosphorusGrenades = 7;
-          squad.grenades = Math.max(0, (Number(squad.grenades) || 0) - 7);
+          // обычные гранаты не расходуются при выдаче фосфора
           if (!squad.appliedCards) squad.appliedCards = [];
           if (!squad.appliedCards.includes(card.name)) squad.appliedCards.push(card.name);
           log(`Отряд "${squad.name}" получил 7 фосфорных гранат.`);

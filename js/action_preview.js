@@ -147,7 +147,7 @@ function buildMapAttackPreview(shooterIdx, enemyIdx, type, extra) {
     }
     if (type === 'molotovThrow') {
         model.facts.push('Расход: 1 бутылка КС. Попадание 5+, поджог техники 7+, ослепление 5–6; дальше 3 гексов — штраф.');
-        if (!(Number(squad.grenades) > 0)) model.reasons.push('Нет бутылок КС.');
+        if (!(typeof molotovBottlesStock === 'function' && molotovBottlesStock(squad) > 0)) model.reasons.push('Нет бутылок КС.');
     }
     // ⚡ v13.238: прицельный выстрел орудия по технике (долгое нажатие на кнопку).
     if (['ordnance', 'vehicle'].includes(type) && (target.armor || target.isVehicle) && typeof armorAimSpot === 'function') {

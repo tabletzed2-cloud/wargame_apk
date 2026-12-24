@@ -40,11 +40,14 @@ test('1: «Бутылки с зажигательной смесью» разд�
     applyCardToPlatoon(card, 'A.I.R.F.', unit, unit.squads, ['Стрелковое отделение №1'], { initial: true });
   `);
   assert.equal(s.evalCtx('unit.squads[0].effects && unit.squads[0].effects.molotov'), true);
-  assert.equal(s.evalCtx('unit.squads[0].grenades'), 3);
+  assert.equal(s.evalCtx('unit.squads[0].grenades'), 2, 'normal grenades remain unchanged');
+  assert.equal(s.evalCtx('unit.squads[0].molotovBottles'), 3, 'bottles use their own stock');
   assert.equal(s.evalCtx('unit.squads[1].effects && unit.squads[1].effects.molotov'), true);
-  assert.equal(s.evalCtx('unit.squads[1].grenades'), 4);
+  assert.equal(s.evalCtx('unit.squads[1].grenades'), 10, 'normal grenades remain unchanged');
+  assert.equal(s.evalCtx('unit.squads[1].molotovBottles'), 4, 'only living fighters receive bottles');
   assert.equal(s.evalCtx('unit.squads[2].effects && unit.squads[2].effects.molotov'), true);
-  assert.equal(s.evalCtx('unit.squads[2].grenades'), 2);
+  assert.equal(s.evalCtx('unit.squads[2].grenades'), 10, 'normal grenades remain unchanged');
+  assert.equal(s.evalCtx('unit.squads[2].molotovBottles'), 2, 'only living fighters receive bottles');
   assert.equal(s.evalCtx('Boolean(unit.squads[3].effects && unit.squads[3].effects.molotov)'), false);
 });
 

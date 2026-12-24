@@ -98,7 +98,7 @@ var MAP_ACTION_DEFS = [
       show: s => !s.armor },
     // ⚡ v13.227: бутылка с зажигательной смесью (карта «Коктейль Молотова») — с карты и для ИИ.
     { id: 'molotovThrow',    label: '🍾 Бутылка КС (техника до 2 гексов)', targets: 'vehicle', maxDist: 2,
-      show: s => !s.armor && !!(s.effects && s.effects.molotov) && (Number(s.grenades) || 0) > 0 },
+      show: s => !s.armor && !!(s.effects && s.effects.molotov) && typeof molotovBottlesStock === 'function' && molotovBottlesStock(s) > 0 },
     { id: 'melee',           label: '⚔️ Рукопашная (тот же гекс)',   targets: 'infantry', maxDist: 0,
       show: s => !s.armor },
     { id: 'molotovCrew',     label: '🍾 Бутылкомёт по технике', targets: 'vehicle',  small: true,
