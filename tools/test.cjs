@@ -54,6 +54,7 @@ const selected = [
   'regression_v13282_phosphorus_morale.cjs',
   'regression_v13291_tactical_fixes.cjs',
   'regression_v13294_bottle_mortar.cjs',
+  'regression_v13295_separate_special_grenades.cjs',
   'regression_v13281_shot_breakdown.js',
   'regression_online_visual_medic_melee.js',
   'regression_arena_playtest_vehicle_fixes.cjs', 'regression_v13115_vehicle_sectors.js',
