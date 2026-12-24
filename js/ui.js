@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.292
+// ⚡ BUILD-МАРКЕР: v13.293
 // js/ui.js — интерфейсные хелперы
 (function () {
   'use strict';
