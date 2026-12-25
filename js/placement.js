@@ -917,6 +917,7 @@ function installBattlePlacementTray() {
         //    семантика тапа сохраняется, а перетаскивание работает при d.moved.
         if (d.armedEnemyTap && !d.moved) {
             window.__battlePlacementSuppressUntil = Date.now() + 450;
+            window.__battlePlacementSuppressClick = { x: d.x, y: d.y, expires: Date.now() + 2500 };
             const canvasA = document.getElementById('gameMap');
             const keyA = canvasA && typeof tacticalCanvasHexAt === 'function'
                 ? tacticalCanvasHexAt(d.x, d.y, canvasA) : null;
@@ -949,6 +950,7 @@ function installBattlePlacementTray() {
                 // своего отряда и на метку погибшего; выбор другого — только если гекс
                 // недостижим (case2/case4 handleHexAction).
                 window.__battlePlacementSuppressUntil = Date.now() + 350; // не дать click продублировать
+                window.__battlePlacementSuppressClick = { x: event.clientX, y: event.clientY, expires: Date.now() + 2500 };
                 if (!keyD) return;
                 let pointD = null;
                 try {
@@ -963,6 +965,7 @@ function installBattlePlacementTray() {
                 return;
             }
             if (!keyD) return;
+            window.__battlePlacementSuppressClick = { x: event.clientX, y: event.clientY, expires: Date.now() + 2500 };
             if (typeof mapSelectSquadOnMap === 'function') mapSelectSquadOnMap(d.idx, (curKey && curKey.key) || keyD);
             try { if (typeof handleHexAction === 'function') handleHexAction(keyD, null); } catch (e) { console.warn('battle drag-move:', e && e.message); }
             return;
@@ -970,6 +973,7 @@ function installBattlePlacementTray() {
         if (!d.moved && d.pendingPlace && d.key) {
             // Отложенный click карты (220 мс) не должен поставить сюда же ещё и следующий отряд.
             window.__battlePlacementSuppressUntil = Date.now() + 450;
+            window.__battlePlacementSuppressClick = { x: event.clientX, y: event.clientY, expires: Date.now() + 2500 };
             placementApplyPendingTap(d.pendingPlace, d.key);
             return;
         }
