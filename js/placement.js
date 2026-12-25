@@ -917,6 +917,7 @@ function installBattlePlacementTray() {
         //    семантика тапа сохраняется, а перетаскивание работает при d.moved.
         if (d.armedEnemyTap && !d.moved) {
             window.__battlePlacementSuppressUntil = Date.now() + 450;
+            window.__battlePlacementSuppressClick = { x: d.x, y: d.y, expires: Date.now() + 2500 };
             const canvasA = document.getElementById('gameMap');
             const keyA = canvasA && typeof tacticalCanvasHexAt === 'function'
                 ? tacticalCanvasHexAt(d.x, d.y, canvasA) : null;
@@ -949,6 +950,7 @@ function installBattlePlacementTray() {
                 // своего отряда и на метку погибшего; выбор другого — только если гекс
                 // недостижим (case2/case4 handleHexAction).
                 window.__battlePlacementSuppressUntil = Date.now() + 350; // не дать click продублировать
+                window.__battlePlacementSuppressClick = { x: event.clientX, y: event.clientY, expires: Date.now() + 2500 };
                 if (!keyD) return;
                 let pointD = null;
                 try {
@@ -963,6 +965,7 @@ function installBattlePlacementTray() {
                 return;
             }
             if (!keyD) return;
+            window.__battlePlacementSuppressClick = { x: event.clientX, y: event.clientY, expires: Date.now() + 2500 };
             if (typeof mapSelectSquadOnMap === 'function') mapSelectSquadOnMap(d.idx, (curKey && curKey.key) || keyD);
             try { if (typeof handleHexAction === 'function') handleHexAction(keyD, null); } catch (e) { console.warn('battle drag-move:', e && e.message); }
             return;
@@ -970,10 +973,12 @@ function installBattlePlacementTray() {
         if (!d.moved && d.pendingPlace && d.key) {
             // Отложенный click карты (220 мс) не должен поставить сюда же ещё и следующий отряд.
             window.__battlePlacementSuppressUntil = Date.now() + 450;
+            window.__battlePlacementSuppressClick = { x: event.clientX, y: event.clientY, expires: Date.now() + 2500 };
             placementApplyPendingTap(d.pendingPlace, d.key);
             return;
         }
         if (d.ambush) {
+            window.__battlePlacementSuppressClick = { x: event.clientX, y: event.clientY, expires: Date.now() + 2500 };
             if (d.moved) {const canvas=document.getElementById('gameMap');const key=tacticalCanvasHexAt(event.clientX,event.clientY,canvas);if(key)ambushEditorClick(hexEditorState,key);}
             else showHexEditorBanner();
             return;
@@ -982,7 +987,7 @@ function installBattlePlacementTray() {
             if (!d.moved) return; // обработает click кнопки
             const canvasB = document.getElementById('gameMap');
             const keyB = canvasB && typeof tacticalCanvasHexAt === 'function' ? tacticalCanvasHexAt(event.clientX, event.clientY, canvasB) : null;
-            if (keyB) { try { standalonePlacementDropEnemy(d.idx, keyB); } catch (e) { console.warn('standalone enemy drop:', e && e.message); } }
+            if (keyB) { window.__battlePlacementSuppressClick = { x: event.clientX, y: event.clientY, expires: Date.now() + 2500 }; try { standalonePlacementDropEnemy(d.idx, keyB); } catch (e) { console.warn('standalone enemy drop:', e && e.message); } }
             try { if (typeof renderStandaloneEnemyRoster === 'function') renderStandaloneEnemyRoster(); } catch (e) {}
             return;
         }
@@ -990,6 +995,7 @@ function installBattlePlacementTray() {
             const enemySelect = document.getElementById('enemySquadToPlace');
             if (enemySelect) enemySelect.value = String(d.idx);
             if (!d.moved) {
+                window.__battlePlacementSuppressClick = { x: event.clientX, y: event.clientY, expires: Date.now() + 2500 };
                 try { if (typeof setMapMode === 'function') setMapMode('placeEnemy'); } catch (e) {}
                 if (enemySelect) enemySelect.value = String(d.idx);
                 appData.map.placementEnemyIdx = d.idx;
@@ -999,7 +1005,7 @@ function installBattlePlacementTray() {
             }
             const canvasE = document.getElementById('gameMap');
             const keyE = canvasE && typeof tacticalCanvasHexAt === 'function' ? tacticalCanvasHexAt(event.clientX, event.clientY, canvasE) : null;
-            if (keyE) { try { standalonePlacementDropEnemy(d.idx, keyE); } catch (e) { console.warn('standalone enemy drop:', e && e.message); } }
+            if (keyE) { window.__battlePlacementSuppressClick = { x: event.clientX, y: event.clientY, expires: Date.now() + 2500 }; try { standalonePlacementDropEnemy(d.idx, keyE); } catch (e) { console.warn('standalone enemy drop:', e && e.message); } }
             try { if (typeof renderStandaloneEnemyRoster === 'function') renderStandaloneEnemyRoster(); } catch (e) {}
             return;
         }
@@ -1012,6 +1018,7 @@ function installBattlePlacementTray() {
             const tapKey = tapCanvas && typeof tacticalCanvasHexAt === 'function'
                 ? tacticalCanvasHexAt(event.clientX, event.clientY, tapCanvas) : null;
             if (tapKey && typeof placementSelectPlacedSquad === 'function') {
+                window.__battlePlacementSuppressClick = { x: event.clientX, y: event.clientY, expires: Date.now() + 2500 };
                 placementDisarm();
                 placementSelectPlacedSquad(d.idx, tapKey);
                 return;
@@ -1042,6 +1049,7 @@ function installBattlePlacementTray() {
         if (select) select.value = String(d.idx);
         // ⚡ v13.266 (п.2): дроп на занятый гекс — укладка/перестановка, а не
         //    «выбор стоящего» (без force дроп не ставил отряд стопкой).
+        window.__battlePlacementSuppressClick = { x: event.clientX, y: event.clientY, expires: Date.now() + 2500 };
         appData.map.placementForcePlace = true;
         try {
             if (typeof handleHexAction === 'function') handleHexAction(key, null);
