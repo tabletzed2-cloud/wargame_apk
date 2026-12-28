@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.294
+// ⚡ BUILD-МАРКЕР: v13.296
 // v13.062: monotonic turn handoff; synchronize routing and melee without stale phase rollback.
 // ⚡ v13.061: sync retreat state and attacker/defender phase in online battle snapshots.
 // ============================================================
@@ -317,6 +317,30 @@ function onlineBattleSnapshot(battle, status) {
         pausedAtOperationalTurn: Number.isFinite(Number(battle.pausedAtOperationalTurn)) ? Number(battle.pausedAtOperationalTurn) : null,
         pausedCampaignTime: Number.isFinite(Number(battle.pausedCampaignTime)) ? Number(battle.pausedCampaignTime) : null,
         pausedCampaignTurn: Number.isFinite(Number(battle.pausedCampaignTurn)) ? Number(battle.pausedCampaignTurn) : null,
+        // ⚡ v13.296 (п.8): явные якоря пунктов боепитания МОЕЙ стороны по взводам —
+        //    переезд пункта (приказ за ОД) виден сопернику; маркеры у него
+        //    появятся на новой позиции при слиянии снимка.
+        supplyAnchors: (() => {
+            try {
+                const map = tacticalMap;
+                const mapSquads = onlineBattleMySquads(battle);
+                const seen = {};
+                (mapSquads || []).forEach((s, i) => {
+                    const unit = String(s.opUnitName || '').trim();
+                    if (!unit || seen[unit]) return;
+                    const origins = map[supplyPointOriginStateKey('player')] || {};
+                    const byUnit = map[supplyPointOriginKeyForSide('player')] || {};
+                    const fallback = map.supplyFallbackOriginsPlayer || {};
+                    const hqIdx = (mapSquads || []).findIndex(x => isPlatoonHQBattleSquad(x) && String(x.opUnitName || '').trim() === unit);
+                    const key = hqIdx >= 0 ? (origins[hqIdx] || byUnit[unit] || null) : (fallback[unit] || byUnit[unit] || null);
+                    if (key) seen[unit] = key;
+                });
+                const movedAt = (map.supplyMovedAt && typeof map.supplyMovedAt === 'object') ? map.supplyMovedAt : {};
+                const moved = {};
+                Object.keys(seen).forEach(u => { const v = movedAt['player:' + u]; if (Number.isFinite(Number(v))) moved[u] = Number(v); });
+                return Object.keys(seen).length ? { byUnit: seen, movedAt: moved } : null;
+            } catch (err) { return null; }
+        })(),
         pauseSourceBattleId: battle.pauseSourceBattleId || null,
         squads: squads.map((s, i) => ({
             name: s.name,
@@ -1088,6 +1112,51 @@ function onlineMergeOppBattle(battle, e) {
         changed = true;
         __onlineMergeMineChanged = true;
     }
+    // ⚡ v13.296 (п.8): переезд пункта боепитания оппонента — применяем его
+    //    явные якоря к МОЕЙ локальной записи оппонента (для отрядов enemySquads
+    //    и их маркеров), чтобы соперник видел, куда увезли обоз после приказа.
+    try {
+        const incomingMap = e && live ? ((typeof appData !== 'undefined' && appData.map) || null) : null;
+        if (incomingMap && e.supplyAnchors && e.supplyAnchors.byUnit) {
+            const applyAnchors = (mapLike, squads, field, side, byUnit, movedAt) => {
+                if (!mapLike || !Array.isArray(squads)) return false;
+                let touched = false;
+                const origins = mapLike[supplyPointOriginStateKey(side)] || (mapLike[supplyPointOriginStateKey(side)] = {});
+                const byUnitKey = supplyPointOriginKeyForSide(side);
+                const localByUnit = mapLike[byUnitKey] || (mapLike[byUnitKey] = {});
+                const fallbackKey = side === 'enemy' ? 'supplyFallbackOriginsEnemy' : 'supplyFallbackOriginsPlayer';
+                const fallback = mapLike[fallbackKey] || (mapLike[fallbackKey] = {});
+                Object.entries(byUnit).forEach(([unit, key]) => {
+                    if (!unit || !key || !mapLike.grid || !mapLike.grid[key]) return;
+                    if (localByUnit[unit] !== key) { localByUnit[unit] = key; touched = true; }
+                    const hqIdx = squads.findIndex(s => isPlatoonHQBattleSquad(s) && String(s.opUnitName || '').trim() === unit);
+                    if (hqIdx >= 0 && origins[hqIdx] !== key) { origins[hqIdx] = key; touched = true; }
+                    if (hqIdx < 0 && fallback[unit] !== key) { fallback[unit] = key; touched = true; }
+                    // marker согласованность: по умолчанию синк пересчитает из якорей.
+                });
+                if (movedAt && typeof movedAt === 'object') {
+                    if (!mapLike.supplyMovedAt || typeof mapLike.supplyMovedAt !== 'object') mapLike.supplyMovedAt = {};
+                    Object.entries(movedAt).forEach(([u, v]) => {
+                        const mk = side + ':' + u;
+                        if (Number.isFinite(Number(v)) && mapLike.supplyMovedAt[mk] !== Number(v)) { mapLike.supplyMovedAt[mk] = Number(v); touched = true; }
+                    });
+                }
+                if (touched && typeof syncSupplyPointsOnGrid === 'function') {
+                    try { syncSupplyPointsOnGrid(mapLike, squads, field, side); } catch (err) {}
+                }
+                return touched;
+            };
+            const enemySquadsNow = onlineBattleEnemySquads(battle);
+            const moved1 = applyAnchors(incomingMap, enemySquadsNow, 'enemySquads', 'enemy', e.supplyAnchors.byUnit, e.supplyAnchors.movedAt);
+            if (moved1) {
+                const rec = (typeof getCurrentBattleRecord === 'function') ? getCurrentBattleRecord() : null;
+                if (rec && rec !== battle && typeof syncBattleRecordSupplyPoints === 'function') {
+                    try { syncBattleRecordSupplyPoints(rec); } catch (err) {}
+                }
+                changed = true;
+            }
+        }
+    } catch (err) { /* снимок без якорей — мягкий пропуск */ }
     const live = onlineBattleIsLive(battle);
     // Запоминаем локальный ход ДО приёма фазы оппонента. dueTurn события
     // переводится относительно этого момента: если фаза уже перешла, горение
@@ -1337,11 +1406,11 @@ function onlineMergeOppBattle(battle, e) {
             // Анимируем только живой онлайн-бой на открытой карте. Позиции и
             // игровое состояние всё равно обновляются синхронно ниже; FX — лишь
             // локальное представление подтверждённого перемещения соперника.
-            const destinationCell = newPos && grid[newPos];
-            const destinationIsSingleOccupant = destinationCell &&
-                (destinationCell.enemySquadIds || []).length === 1 &&
-                (destinationCell.squadIds || []).length === 0;
-            if (live && curPos && newPos && destinationIsSingleOccupant &&
+            // ⚡ v13.296 (п.2): анимируем перемещение любого видимого отряда
+            //    противника (был одиночный гейт «целевой гекс пуст, кроме него» —
+            //    из-за него отряды, пришедшие в занятый гекс или группой, просто
+            //    телепортировались). Невидимые игроку отряды не анимируем.
+            if (live && curPos && newPos && !s.hidden && s.detected &&
                 typeof tacticalStartRemoteMoveAnimation === 'function') {
                 try { tacticalStartRemoteMoveAnimation('enemy', idx, curPos, newPos); } catch (err) {}
             }

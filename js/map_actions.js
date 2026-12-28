@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.294
+// ⚡ BUILD-МАРКЕР: v13.296
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -909,6 +909,7 @@ function renderMapActionPanel() {
         if (ammoRunners.length > 0) {
             html += `<button onclick="mapBeginAmmoRun()" ${ammoRunDisabled} title="Случайный боец вернётся с максимальным количеством выбранного боеприпаса">📦 За боеприпасами (${ammoRunners.length} бойц.)</button>`;
         }
+        html += mapSupplyPointRelocateMarkup(squad, ammoRunDisabled);
         // пулемёты ДОТа — по амбразурам
         if ((squad.name || '').includes('ДОТ') && squad.crewInstances) {
             const cws = mapActionCrewWeapons(squad);
@@ -1088,6 +1089,7 @@ function renderTacticalActionBar() {
     if (ammoRunners.length > 0) {
         html += `<button onclick="mapBeginAmmoRun()" ${ammoRunDisabled} title="Случайный боец вернётся с максимальным количеством выбранного боеприпаса">📦 За боеприпасами ·2ОД</button>`;
     }
+    html += mapSupplyPointRelocateMarkup(squad, ammoRunDisabled);
 
     // «⋯» — полная панель действий/редких возможностей выше.
     html += `<button onclick="document.getElementById('battleMapActionPanel').scrollIntoView({behavior:'smooth',block:'center'});try{document.getElementById('battleMapActionPanel').querySelector('details')&&(document.getElementById('battleMapActionPanel').querySelector('details').open=true);}catch(e){}" title="Полная панель действий и редких возможностей">⋯</button>`;
@@ -1479,6 +1481,54 @@ function mapDeselectSquad(options) {
     if (typeof redrawMap === 'function') redrawMap();
 }
 
+// ⚡ v13.296 (п.8): переезд пункта боепитания взвода в гекс выбранного отряда
+//    за ОД (1 раз за ход на взвод). Пункт закрепляется за взводом — отряд просто
+//    «привозит» обоз туда, где стоит сам; раньше пункт навсегда оставался в
+//    гексе первого размещения штаба и в наступлении/отступлении оказывался далеко.
+function mapSupplyPointRelocateMarkup(squad, disabledAttr) {
+    try {
+        if (!squad || squad.armor || squad.isVehicle) return '';
+        const info = (typeof supplyPointRelocationInfo === 'function') ? supplyPointRelocationInfo(squad, 'player') : null;
+        if (!info || !info.canMove) return '';
+        const esc = (typeof escapeCardHtml === 'function') ? escapeCardHtml : (s => String(s));
+        return `<button onclick="mapRelocateSupplyPoint()" ${disabledAttr || ''} title="${esc(info.title)}">📦 Переместить пункт боепитания ·2ОД</button>`;
+    } catch (e) { return ''; }
+}
+function mapRelocateSupplyPoint() {
+    if (typeof placementPendingReason === 'function') {
+        const reason = placementPendingReason();
+        if (reason) { mapActionInfo(reason, '#e67e22'); return; }
+    }
+    const idx = mapActionSelectedIdx();
+    if (idx < 0) { mapActionInfo('⚠️ Сначала выберите свой отряд на карте.', '#e74c3c'); return; }
+    const squad = appData.squads[idx];
+    if (!squad) return;
+    if (typeof tacticalActionAllowed === 'function' && !tacticalActionAllowed(squad, 'utility')) return;
+    if (typeof tacticalIsMeleeEngaged === 'function' && tacticalIsMeleeEngaged(squad)) {
+        mapActionInfo('⛔ Нельзя перемещать пункт во время рукопашной.', '#e67e22');
+        return;
+    }
+    const info = (typeof supplyPointRelocationInfo === 'function') ? supplyPointRelocationInfo(squad, 'player') : null;
+    if (!info || !info.canMove) {
+        mapActionInfo('📦 ' + ((info && info.reason) || 'пункт сейчас переместить нельзя'), '#e67e22');
+        return;
+    }
+    const cost = (typeof getActionCost === 'function') ? getActionCost(squad, 'special') : 2;
+    if (!spendAP(idx, cost, 'special')) { mapActionInfo('⛔ Недостаточно ОД для перемещения пункта.', '#e74c3c'); return; }
+    if (typeof syncLiveMapSupplyPoints === 'function') syncLiveMapSupplyPoints();
+    const res = (typeof relocateSupplyPointOnGrid === 'function')
+        ? relocateSupplyPointOnGrid(appData.map, appData.squads, 'squadIds', 'player', squad, currentTurn) : null;
+    if (!res || !res.ok) {
+        mapActionInfo('📦 ' + ((res && res.reason) || 'пункт переместить не удалось'), '#e74c3c');
+        return;
+    }
+    log(`📦 Пункт боепитания взвода перемещён приказом: ${res.from || '?'} → ${res.to} (затрачено ${cost} ОД). Теперь бойцы пополняют БК здесь.`);
+    try { saveData(); } catch (e) {}
+    try { if (typeof onlineScheduleBattlePush === 'function') onlineScheduleBattlePush(60); } catch (e) {}
+    try { updateUI(); } catch (e) {}
+    try { redrawMap(); } catch (e) {}
+    try { renderMapActionPanel(); } catch (e) {}
+}
 function mapBeginAmmoRun() {
     if (typeof placementPendingReason === 'function') {
         const reason = placementPendingReason();

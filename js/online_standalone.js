@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.294
+// ⚡ BUILD-МАРКЕР: v13.296
 // Separate online battle: lobby transactions + the existing tactical merge/damage engine.
 // Client role checks are UX/concurrency guarantees, not a replacement for server authentication.
 function onlineStandaloneRoom(room) {
@@ -406,7 +406,13 @@ function onlineStandaloneShowLobby() {
 }
 function onlineStandaloneResume() {
     if(!onlineEnsureSubscribed())return false;
-    if(!ONLINE.match){onlineStandaloneShowLobby();return true;}
+    if(!ONLINE.match){
+        // ⚡ v13.296 (п.7): снимок комнаты после восстановления ещё не дошёл —
+        //    честно показываем «подключение», а не пустое окно лобби.
+        onlineStandaloneShowLobby();
+        try{const lb=document.getElementById('onlineLobbyBox');if(lb&&!lb.innerHTML.trim())lb.innerHTML='<p>⏳ Подключение к комнате… Если это затянулось дольше пары секунд — проверьте сеть и нажмите кнопку входа ещё раз.</p>';}catch(e){}
+        return true;
+    }
     // ⚡ v13.278: лобби — экран комнаты (настройки + готовность); конструктор
     //    состава открывается только на этапе выбора юнитов.
     if(ONLINE.match.status==='lobby'){onlineStandaloneShowLobby();return true;}
@@ -499,6 +505,15 @@ function onlineStandaloneRenderPanel() {
     // ⚡ v13.295 (п.3): на этапе карты боковая панель поля боя обязана быть
     //    раскрыта — иначе слот библиотеки карт у хоста визуально «пропадает».
     if(status==='selecting'&&draftStage==='map'){try{const sidebar=document.getElementById('playerTacticalSidebar');if(sidebar){sidebar.classList.remove('is-collapsed');const tg=document.getElementById('playerTacticalSidebarToggle');if(tg)tg.setAttribute('aria-expanded','true');}}catch(e){}}
+    // ⚡ v13.296 (п.6): в идущем бою панель «Шаг 5 из 5 · Бой» со степпером не нужна —
+    //    она только занимала боковую панель. Скрываем её целиком (сдача/ничья
+    //    переехали в полосу раунда — см. onlineStandaloneUpdateBattleUI).
+    if(status==='playing'||status==='finished'){
+        panel.style.display='none';
+        try{renderBattleBuilder();}catch(e){}
+        return;
+    }
+    panel.style.display='';
     // Живая панель библиотеки карт не уничтожается перерисовкой панели.
     const repo=document.getElementById('repoMapLoadPanel');
     try{if(repo&&typeof panel.contains==='function'&&panel.contains(repo)&&repo.parentNode)repo.parentNode.removeChild(repo);}catch(e){}
@@ -718,6 +733,12 @@ function onlineStandaloneOnSnapshot() {
         }
     }
     onlineStandaloneUpdateBattleUI();onlineStandaloneRenderPanel();
+    // ⚡ v13.296 (п.7): кнопка конца фазы и статус хода синхронизируются с
+    //    КАЖДЫМ снимком, а не только при изменении записи противника. После
+    //    перезагрузки/восстановления боя запись могла не измениться (sig тот
+    //    же), и кнопка оставалась в до-снимковом состоянии («ходит противник»),
+    //    хотя фаза была своя.
+    try { if (typeof updateTacticalTurnUI === 'function') updateTacticalTurnUI(); } catch (e) {}
 }
 function onlineStandaloneMapActionAllowed(mode) {
     if(['placeEnemy','moveEnemy'].includes(mode))return false;
@@ -737,6 +758,14 @@ function onlineStandaloneUpdateBattleUI() {
     const max=document.getElementById('turnCounterMax');if(max)max.textContent='∞';
     const progress=document.getElementById('tacticalRoundProgress');if(progress)progress.textContent=ONLINE.match?.status==='finished'?onlineStandaloneResultText(ONLINE.match):'Без оперативных пауз';
     const bar=document.getElementById('tacticalRoundBar');if(bar)bar.style.display='flex';
+    // ⚡ v13.296 (п.6): сдача/ничья — компактные кнопки в полосе раунда (панель шага боя убрана).
+    let sur=document.getElementById('onlineStandaloneSurrenderBtn');
+    if(!sur&&bar){sur=document.createElement('button');sur.type='button';sur.id='onlineStandaloneSurrenderBtn';sur.textContent='🏳️ Сдаться';sur.title='Сдаться и завершить отдельный онлайн-бой';sur.onclick=()=>{onlineStandaloneFinish('surrender');};bar.appendChild(sur);}
+    let drw=document.getElementById('onlineStandaloneDrawBtn');
+    if(!drw&&bar){drw=document.createElement('button');drw.type='button';drw.id='onlineStandaloneDrawBtn';drw.textContent='🟰 Ничья';drw.title='Предложить / принять ничью в отдельном онлайн-бое';drw.onclick=()=>{onlineStandaloneFinish('draw');};bar.appendChild(drw);}
+    const showActionBtns=!!(battle&&ONLINE.match&&ONLINE.match.status==='playing');
+    if(sur)sur.style.display=showActionBtns?'inline-block':'none';
+    if(drw)drw.style.display=showActionBtns?'inline-block':'none';
     const prep=document.getElementById('standalonePrepPanel');if(prep)prep.style.display=battle?'none':'';
     const mini=document.getElementById('campaignMiniMap');if(mini)mini.style.display='none';
 }

@@ -400,7 +400,8 @@
   border-radius: 10px; padding: 12px 14px; box-shadow: 0 10px 30px #000;
   font-size: .88rem;
 }
-.training-guide-head { display: flex; align-items: center; gap: 8px; }
+.training-guide-head { display: flex; align-items: center; gap: 8px; touch-action: none; cursor: grab; }
+.training-guide-head:active { cursor: grabbing; }
 .training-guide-head b { color: #5f9e4a; font-size: .85rem; }
 .training-guide-dots { display: flex; gap: 4px; flex: 1; }
 .training-dot { width: 10px; height: 10px; border-radius: 50%; background: #4a5560; }

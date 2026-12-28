@@ -298,11 +298,13 @@ const UNIT = name => ({
     for (const [page, tag] of [[pageA, 'A'], [pageB, 'B']]) {
       await page.waitForFunction(() => ONLINE.match && ONLINE.match.status === 'playing', null, {timeout: 10000});
       await page.waitForFunction(() => document.body.classList.contains('standalone-live'), null, {timeout: 10000});
-      const stepHtml = await page.evaluate(() => {
+      // ⚡ v13.296 (п.6): standalone-панель шага убрана из идущего боя —
+      //    панель обязана быть скрыта (сдача/ничья живут в полосе раунда).
+      const stepState = await page.evaluate(() => {
         const el = document.getElementById('onlineStandalonePanel');
-        return el ? el.innerHTML : '';
+        return el ? {display: el.style.display || '', visible: el.offsetParent !== null} : null;
       });
-      assert(stepHtml.includes('Шаг 5 из 5'), tag + ': панель показывает «Шаг 5 из 5» (бой), а не расстановку');
+      assert(stepState && stepState.display === 'none' && !stepState.visible, tag + ': standalone-панель скрыта в идущем бою (шаг 5 убран)');
     }
     const hoverInfo = await pageA.evaluate(() => {
       const enemyIdx = (appData.map.enemySquads || []).findIndex(s => s && !s.hidden);

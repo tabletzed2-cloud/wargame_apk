@@ -30,7 +30,8 @@ function sandbox(extra) {
 
 test('1: связка гранат запрашивает целое количество, показывает доступный максимум и не расходует ОД при отмене', () => {
   const fn = sliceFunction(HTML, 'satchelCharge');
-  assert.match(fn, /Сколько гранат в связке\? \(1–\$\{currentSquad\.grenades\}\)/);
+  // ⚡ v13.296 (п.5): подсказка с пробитием/броней цели идёт после максимума в том же окне.
+  assert.match(fn, /Сколько гранат в связке\? \(1–\$\{currentSquad\.grenades\}/);
   assert.match(fn, /answer === null\) return/);
   assert.match(fn, /!Number\.isInteger\(count\)/);
   assert.match(fn, /count > currentSquad\.grenades/);

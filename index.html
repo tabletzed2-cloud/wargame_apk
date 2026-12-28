@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.294 — операция</title>
+  <title>Боевой модуль v13.296 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -28,7 +28,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>Боевой модуль v13.294</span></h1>
+    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>Боевой модуль v13.296</span></h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()"><span class="menu-glyph" aria-hidden="true">↻</span><span>Продолжить</span></button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -48,7 +48,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#c77f35;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.294</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.296</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -122,7 +122,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.294 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.296 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -801,7 +801,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.294';
+var APP_VERSION = 'v13.296';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -1487,6 +1487,36 @@ function trainingTick() {
         if (trainingGuide.idx < TRAINING_STEPS.length - 1) { trainingGuide.idx++; renderTrainingGuide(); }
     }
 }
+// ⚡ v13.296 (п.1): меню гида обучения можно перетаскивать за шапку по экрану,
+//    чтобы не перекрывало игровые кнопки. Клик по точкам/кнопкам не считается
+//    перетаскиванием (порог 4px).
+function makeTrainingGuideDraggable(panel) {
+    if (!panel || panel.__guideDragAttached) return;
+    panel.__guideDragAttached = true;
+    panel.addEventListener('pointerdown', e => {
+        const head = e.target.closest && e.target.closest('.training-guide-head');
+        if (!head || e.target.closest('button') || e.target.closest('.training-dot')) return;
+        const startX = e.clientX, startY = e.clientY;
+        const rect = panel.getBoundingClientRect();
+        const offX = startX - rect.left, offY = startY - rect.top;
+        let moved = false;
+        const move = ev => {
+            if (Math.abs(ev.clientX - startX) + Math.abs(ev.clientY - startY) > 4) moved = true;
+            if (!moved) return;
+            const x = Math.max(0, Math.min(window.innerWidth - 60, ev.clientX - offX));
+            const y = Math.max(0, Math.min(window.innerHeight - 40, ev.clientY - offY));
+            panel.style.left = x + 'px'; panel.style.top = y + 'px';
+            panel.style.right = 'auto'; panel.style.bottom = 'auto';
+        };
+        const up = ev => {
+            panel.removeEventListener('pointermove', move);
+            panel.removeEventListener('pointerup', up);
+            if (moved) ev.preventDefault();
+        };
+        panel.addEventListener('pointermove', move);
+        panel.addEventListener('pointerup', up);
+    });
+}
 function renderTrainingGuide() {
     if (!trainingGuide) return;
     let panel = document.getElementById('trainingGuidePanel');
@@ -1496,6 +1526,7 @@ function renderTrainingGuide() {
         panel.setAttribute('role', 'dialog');
         panel.setAttribute('aria-label', 'Обучение');
         document.body.appendChild(panel);
+        makeTrainingGuideDraggable(panel);
     }
     const step = TRAINING_STEPS[trainingGuide.idx];
     const total = TRAINING_STEPS.length;
@@ -1943,6 +1974,7 @@ function renderCampaignTrainingGuide() {
         panel.setAttribute('role', 'dialog');
         panel.setAttribute('aria-label', 'Обучение по кампании');
         document.body.appendChild(panel);
+        makeTrainingGuideDraggable(panel);
     }
     const step = CAMPAIGN_TRAINING_STEPS[campaignTrainingGuide.idx];
     const total = CAMPAIGN_TRAINING_STEPS.length;
@@ -18529,10 +18561,118 @@ function tacticalMarkTacticalSquadDestroyedHex(squad, side) {
       wreckX: squad.armor || squad.isVehicle ? (Math.random() * 0.36 - 0.18) : null,
       wreckY: squad.armor || squad.isVehicle ? (Math.random() * 0.32 - 0.16) : null,
       wreckRotation: squad.armor || squad.isVehicle ? (Math.random() * Math.PI * 2) : null,
+      // ⚡ v13.296 (п.4): тип обломка для силуэта сверху; у старых меток поля
+      //    нет — тип выводится из имени при отрисовке.
+      wreckKind: (squad.armor || squad.isVehicle) ? tacticalWreckKindOfSquad(squad) : null,
       time: Date.now() });
     if (cell.tacticalLossMarks.length > 6) cell.tacticalLossMarks = cell.tacticalLossMarks.slice(-6);
   }
   return true;
+}
+// ⚡ v13.296 (п.4): тип подбитой техники по имени/шаблону отряда — для
+//    собственной метки-обломка видом сверху (раньше у всей техники была одна
+//    картинка танка, повёрнутая на случайный угол).
+function tacticalWreckKindOfSquad(squad) {
+  const full = `${(squad && squad.templateName) || ''} ${(squad && squad.name) || ''}`;
+  if (/сау|spg|brugge/i.test(full)) return 'spg';
+  if (/бтр|llanero|\bbtr\b/i.test(full)) return 'btr';
+  if (/грузовик|тягач|викунья|trado|truck|повозка/i.test(full)) return 'truck';
+  if (/бронеавтомобиль|панцир|landsverk|mc-?v/i.test(full)) return 'armoredcar';
+  if (/танк|cl\/39|hotchkiss/i.test(full)) return 'tank';
+  if (squad && (squad.armor || squad.isVehicle)) return 'tank';
+  return null;
+}
+function tacticalWreckKindOfMark(mark) {
+  if (mark && mark.wreckKind) return mark.wreckKind;
+  return tacticalWreckKindOfSquad({ name: mark && mark.name, templateName: mark && mark.templateName });
+}
+// Силуэт обломка видом сверху в центре (0,0), нос машины — всегда вверх
+// (горизонтально, без поворота по гексу/курсу). u — размер гекса.
+function drawTacticalWreckSilhouette(ctx, kind, u) {
+  const hull = '#4a3826', burnt = '#2c2118', rust = '#7d4f27', ash = '#a2977f', trackC = '#1f1a15';
+  const rr = (x, y, w, h, r) => {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r);
+    ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r);
+    ctx.closePath();
+  };
+  const poly = pts => { ctx.beginPath(); pts.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); ctx.closePath(); };
+  const tracked = (kind === 'tank' || kind === 'spg');
+  const wheeled = (kind === 'btr' || kind === 'armoredcar' || kind === 'truck');
+  // тёмное пятно гари под обломком
+  ctx.fillStyle = 'rgba(12,8,5,.55)';
+  ctx.beginPath(); ctx.ellipse(0, 0, u * 0.46, u * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+  if (tracked) {
+    ctx.fillStyle = trackC;
+    rr(-u * 0.34, -u * 0.42, u * 0.15, u * 0.84, u * 0.05); ctx.fill();
+    rr(u * 0.19, -u * 0.42, u * 0.15, u * 0.84, u * 0.05); ctx.fill();
+    ctx.strokeStyle = ash; ctx.lineWidth = Math.max(1, u * 0.015);
+    [-0.18, 0, 0.18].forEach(dy => {
+      ctx.beginPath(); ctx.moveTo(-u * 0.34, u * dy); ctx.lineTo(-u * 0.19, u * dy);
+      ctx.moveTo(u * 0.19, u * dy); ctx.lineTo(u * 0.34, u * dy); ctx.stroke();
+    });
+  }
+  if (wheeled) {
+    ctx.fillStyle = trackC;
+    const wy = kind === 'truck' ? [-0.3, 0.24] : [-0.28, -0.02, 0.26];
+    wy.forEach(dy => {
+      rr(-u * 0.36, u * dy - u * 0.07, u * 0.11, u * 0.14, u * 0.03); ctx.fill();
+      rr(u * 0.25, u * dy - u * 0.07, u * 0.11, u * 0.14, u * 0.03); ctx.fill();
+    });
+  }
+  ctx.fillStyle = hull;
+  if (kind === 'spg') {
+    poly([[-u * 0.24, -u * 0.3], [u * 0.24, -u * 0.3], [u * 0.28, -u * 0.05], [u * 0.28, u * 0.42], [-u * 0.28, u * 0.42], [-u * 0.28, -u * 0.05]]);
+    ctx.fill();
+    ctx.fillStyle = burnt; ctx.fillRect(-u * 0.035, -u * 0.52, u * 0.07, u * 0.26); // ствол
+  } else if (kind === 'truck') {
+    rr(-u * 0.25, -u * 0.44, u * 0.5, u * 0.3, u * 0.05); ctx.fill();           // кабина
+    ctx.fillStyle = burnt;
+    rr(-u * 0.2, -u * 0.42, u * 0.4, u * 0.1, u * 0.03); ctx.fill();            // лобовое
+    ctx.fillStyle = hull;
+    rr(-u * 0.29, -u * 0.1, u * 0.58, u * 0.52, u * 0.04); ctx.fill();          // грузовой кузов
+    ctx.strokeStyle = rust; ctx.lineWidth = Math.max(1, u * 0.02);
+    ctx.strokeRect(-u * 0.29, -u * 0.1, u * 0.58, u * 0.52);
+  } else if (kind === 'btr') {
+    poly([[-u * 0.14, -u * 0.46], [u * 0.14, -u * 0.46], [u * 0.28, -u * 0.22], [u * 0.28, u * 0.44], [-u * 0.28, u * 0.44], [-u * 0.28, -u * 0.22]]);
+    ctx.fill();
+    ctx.fillStyle = burnt; rr(-u * 0.12, -u * 0.02, u * 0.24, u * 0.2, u * 0.04); ctx.fill(); // люк
+  } else if (kind === 'armoredcar') {
+    poly([[-u * 0.16, -u * 0.45], [u * 0.16, -u * 0.45], [u * 0.25, -u * 0.28], [u * 0.25, u * 0.44], [-u * 0.25, u * 0.44], [-u * 0.25, -u * 0.28]]);
+    ctx.fill();
+    ctx.fillStyle = burnt;
+    ctx.beginPath(); ctx.ellipse(0, u * 0.06, u * 0.17, u * 0.2, 0, 0, Math.PI * 2); ctx.fill(); // башня
+    ctx.fillRect(-u * 0.025, -u * 0.3, u * 0.05, u * 0.22);                                        // ствол
+  } else { // tank (и запасной вариант)
+    rr(-u * 0.24, -u * 0.42, u * 0.48, u * 0.84, u * 0.07); ctx.fill();
+    ctx.fillStyle = burnt;
+    rr(-u * 0.16, -u * 0.2, u * 0.32, u * 0.34, u * 0.08); ctx.fill();          // башня
+    ctx.fillRect(-u * 0.03, -u * 0.54, u * 0.06, u * 0.36);                    // ствол
+  }
+  // ржавчина и пепел — следы пожара (фиксированные места по типу)
+  ctx.fillStyle = rust;
+  ctx.globalAlpha = 0.75;
+  ctx.beginPath(); ctx.ellipse(-u * 0.1, -u * 0.12, u * 0.09, u * 0.14, 0.4, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(u * 0.13, u * 0.2, u * 0.07, u * 0.11, -0.3, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = ash;
+  ctx.beginPath(); ctx.ellipse(u * 0.05, -u * 0.3, u * 0.08, u * 0.05, 0.2, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(200,180,150,.5)'; ctx.lineWidth = Math.max(1, u * 0.018);
+  ctx.strokeRect(-u * 0.3, -u * 0.44, u * 0.6, u * 0.88);
+}
+// ⚡ v13.296 (п.4): дым над обломками анимируется — пока на карте рисуются
+//    подбитые машины, мягко перерисовываем карту (как боевой FX-цикл).
+let __wreckSmokeTimer = null, __wreckSmokeSeenAt = 0;
+function tacticalWreckSmokeKick() {
+  __wreckSmokeSeenAt = Date.now();
+  if (__wreckSmokeTimer) return;
+  __wreckSmokeTimer = setInterval(() => {
+    if (Date.now() - __wreckSmokeSeenAt > 1800) { clearInterval(__wreckSmokeTimer); __wreckSmokeTimer = null; return; }
+    try { if (typeof redrawMap === 'function') redrawMap(); } catch (e) {}
+  }, 140);
 }
 // След потерь на гексе: крест по стороне погибшего отряда и «⏱ N». Число в
 // скобках — сколько отрядов этой стороны погибло на гексе за бой.
@@ -18544,23 +18684,45 @@ function drawTacticalLossMark(ctx, x, y, size, cell) {
   // Остовы машин — отдельная подложка: рисуется в базовом проходе карты,
   // прежде чем drawHexUnits положит поверх иконки живых подразделений.
   const wreckMarks = marks.filter(mark => mark && mark.armor);
-  if (wreckMarks.length && typeof getTacticalIconImage === 'function') {
-    const wreckImage = getTacticalIconImage('images/подбитый танк аирф.png');
-    if (wreckImage && wreckImage.complete && wreckImage.naturalWidth > 0) {
+  if (wreckMarks.length) {
+    // ⚡ v13.296 (п.4): обломок — своя силуэтная метка по типу техники видом
+    //    сверху, всегда горизонтально (без поворота), крупнее прежнего,
+    //    с анимацией дыма. Неизвестный тип — прежняя картинка без поворота.
+    const fallbackImage = (typeof getTacticalIconImage === 'function') ? getTacticalIconImage('images/подбитый танк аирф.png') : null;
+    ctx.save();
+    wreckMarks.slice(-3).forEach((mark, index) => {
+      const wreckSize = size * (wreckMarks.length > 1 ? 0.56 : 0.68);
+      const wx = x + size * (Number.isFinite(Number(mark.wreckX)) ? Number(mark.wreckX) : ((index % 2) ? 0.12 : -0.12));
+      const wy = y + size * (Number.isFinite(Number(mark.wreckY)) ? Number(mark.wreckY) : (index ? 0.12 : -0.10));
       ctx.save();
-      wreckMarks.slice(-3).forEach((mark, index) => {
-        const wreckSize = size * (wreckMarks.length > 1 ? 0.42 : 0.50);
-        const wx = x + size * (Number.isFinite(Number(mark.wreckX)) ? Number(mark.wreckX) : ((index % 2) ? 0.12 : -0.12));
-        const wy = y + size * (Number.isFinite(Number(mark.wreckY)) ? Number(mark.wreckY) : (index ? 0.12 : -0.10));
-        ctx.save();
-        ctx.translate(wx, wy);
-        ctx.rotate(Number.isFinite(Number(mark.wreckRotation)) ? Number(mark.wreckRotation) : 0);
-        ctx.globalAlpha = 0.82;
-        ctx.drawImage(wreckImage, -wreckSize / 2, -wreckSize / 2, wreckSize, wreckSize);
-        ctx.restore();
-      });
+      ctx.translate(wx, wy);
+      ctx.globalAlpha = 0.92;
+      const kind = tacticalWreckKindOfMark(mark);
+      if (kind) {
+        drawTacticalWreckSilhouette(ctx, kind, wreckSize);
+      } else if (fallbackImage && fallbackImage.complete && fallbackImage.naturalWidth > 0) {
+        ctx.drawImage(fallbackImage, -wreckSize / 2, -wreckSize / 2, wreckSize, wreckSize);
+      } else {
+        drawTacticalWreckSilhouette(ctx, 'tank', wreckSize);
+      }
       ctx.restore();
-    }
+    });
+    // дым: поднимающиеся клубы (фаза — от текущего времени, без состояния)
+    const tNow = Date.now();
+    wreckMarks.slice(-3).forEach((mark, index) => {
+      const wx = x + size * (Number.isFinite(Number(mark.wreckX)) ? Number(mark.wreckX) : ((index % 2) ? 0.12 : -0.12));
+      const wy = y + size * (Number.isFinite(Number(mark.wreckY)) ? Number(mark.wreckY) : (index ? 0.12 : -0.10));
+      for (let p = 0; p < 4; p++) {
+        const ph = (tNow / 1100 + index * 0.31 + p * 0.25) % 1;
+        const sx = wx + Math.sin(ph * 6.28 + index + p * 1.7) * size * 0.05;
+        const sy = wy - size * 0.16 - ph * size * 0.52;
+        const sr = size * (0.07 + ph * 0.17);
+        ctx.fillStyle = `rgba(122,114,100,${(0.30 * (1 - ph)).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+    ctx.restore();
+    tacticalWreckSmokeKick();
   }
   ctx.save();
   ctx.textAlign = 'center';
@@ -20164,7 +20326,16 @@ function tacticalActionAllowed(squad, action, quiet, options) {
     options = __tacticalAIActionContext;
   }
   options = options || {};
-  if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && (!appData.currentBattleId || !ONLINE.match || !['placing','playing'].includes(ONLINE.match.status))) return false;
+  if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && (!appData.currentBattleId || !ONLINE.match || !['placing','playing'].includes(ONLINE.match.status))) {
+    // ⚡ v13.296 (п.7): раньше отказ был молчаливым — после восстановления боя
+    //    игрок просто «не мог ничего нажать». Показываем причину.
+    if (!quiet) {
+      try { log('⛔ Отдельный онлайн-бой: комната ещё не подключена (нет снимка матча) или бой не создан. Подождите пару секунд; если не помогло — откройте «Комнату» и подключитесь заново.'); } catch (e) {}
+      const info = document.getElementById('mapInfo');
+      if (info) { info.textContent = '🌐 Комната онлайн-боя ещё не подключена — подождите снимок комнаты.'; info.style.color = '#e67e22'; }
+    }
+    return false;
+  }
   __tacticalActionRefusal = null;
   const deny = message => {
     __tacticalActionRefusal = message;
@@ -20541,6 +20712,22 @@ function undoLastTacticalAction() {
       (snap.battleId !== undefined && snap.battleId !== null && currentBattle !== null && snap.battleId !== currentBattle)) {
     tacticalUndoStack.length = 0;
     log('↩️ Отмена доступна только для действий текущей фазы — прошлые фазы не откатываются.');
+    return false;
+  }
+  // ⚡ v13.296 (п.3): отмена не должна стирать разведку. Если отменённое действие
+  //    вскрыло новых противников (стал detected) или свой отряд сам стал
+  //    обнаружен (выстрел/двойной маневр), откат запрещён — иначе кнопку можно
+  //    использовать как бесплатную разведку: шагнул в туман, посмотрел, отменил.
+  //    Снимок при этом расходуется: действие остаётся в силе.
+  const __newlyDetected = (nowList, snapList) => (nowList || []).some((s, i) => {
+    if (!s || s.isDestroyed) return false;
+    const was = (snapList || [])[i];
+    return !!s.detected && !(was && was.detected);
+  });
+  if (__newlyDetected(appData.map && appData.map.enemySquads, snap.enemySquads) ||
+      __newlyDetected(appData.squads, snap.squads)) {
+    log('↩️ Отменить это действие нельзя: оно вскрыло противника (или свой отряд стал обнаружен) — откат стёр бы разведку. Действие остаётся в силе.');
+    try { if (typeof mapActionInfo === 'function') mapActionInfo('↩️ Отмена недоступна: действие вскрыло врага — разведку отменить нельзя.', '#e67e22'); } catch (e) {}
     return false;
   }
   appData.squads = snap.squads;
@@ -24656,7 +24843,25 @@ function satchelCharge(countOverride) {
   if (countOverride !== undefined && countOverride !== null && String(countOverride).trim() !== '') {
     count = Number(countOverride);
   } else {
-    const answer = prompt(`Сколько гранат в связке? (1–${currentSquad.grenades})`, '1');
+    // ⚡ v13.296 (п.5): связка из 1 гранаты даёт лишь 7 мм пробития — бронеавтомобиль
+    //    (16–20 мм) такой связкой НЕ пробивается ни в одну локацию, кроме подвески
+    //    (5 мм), и уничтожить его невозможно в принципе. Подсказываем размер связки
+    //    под броню выбранной цели и подставляем его по умолчанию.
+    let __satchelHint = '', __satchelDefault = '1';
+    try {
+      const tIdx2 = (appData.map && Number.isInteger(appData.map.attackTargetEnemyIdx)) ? appData.map.attackTargetEnemyIdx : null;
+      const side2 = (typeof mapActionSideOfSquad === 'function') ? mapActionSideOfSquad(currentSquad) : 'player';
+      const targets2 = side2 === 'enemy' ? (appData.squads || []) : ((appData.map && appData.map.enemySquads) || []);
+      const veh = (tIdx2 !== null) ? targets2[tIdx2] : null;
+      if (veh && (veh.armor || veh.isVehicle)) {
+        const a = veh.armor || {};
+        const needPen = Math.max(Number(a.front) || 20, Number(a.side) || 15, Number(a.rear) || 15, Number(a.turret) || 20);
+        const rec = Math.max(1, Math.min(currentSquad.grenades, Math.ceil((needPen + 1) / 7)));
+        __satchelDefault = String(rec);
+        __satchelHint = `\n«${veh.name}»: броня до ${needPen} мм — связка из 1 гранаты (7 мм) её не пробьёт; нужно ${rec} шт. (${rec * 7} мм).`;
+      }
+    } catch (e) {}
+    const answer = prompt(`Сколько гранат в связке? (1–${currentSquad.grenades}; 1 граната = 7 мм пробития)${__satchelHint}`, __satchelDefault);
     if (answer === null) return; // отмена выбора — никаких ОД и боеприпасов не тратим
     count = Number(String(answer).trim());
   }
@@ -26596,12 +26801,42 @@ function tacticalStartRemoteMoveAnimation(side, squadIndex, fromKey, toKey) {
     const map = appData && appData.map;
     if (!map || !map.centers || !fromKey || !toKey || fromKey === toKey) return false;
     if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-    const from = map.centers.find(c => c.key === fromKey);
-    const to = map.centers.find(c => c.key === toKey);
+    const centersByKey = new Map(map.centers.map(c => [String(c.key), c]));
+    const from = centersByKey.get(String(fromKey));
+    const to = centersByKey.get(String(toKey));
     if (!from || !to) return false;
+    // ⚡ v13.296 (п.2): маршрут ведём ПО ГЕКСАМ (кратчайший путь BFS по соседям),
+    //    а не по прямой через весь маршрут — значок проходит гекс за гексом.
+    //    Чисто визуально: состояние боя уже обновлено слиянием снимка.
+    let points = null;
+    try {
+      const prev = new Map([[String(fromKey), null]]);
+      const queue = [String(fromKey)];
+      let found = false;
+      while (queue.length && !found) {
+        const cur = queue.shift();
+        for (const nb of getHexNeighbors(cur)) {
+          const nk = String(nb);
+          if (prev.has(nk) || !centersByKey.has(nk)) continue;
+          prev.set(nk, cur);
+          if (nk === String(toKey)) { found = true; break; }
+          queue.push(nk);
+          if (prev.size > 500) break;
+        }
+      }
+      if (found) {
+        const keys = [];
+        let k = String(toKey);
+        while (k) { keys.unshift(k); k = prev.get(k); }
+        points = keys.map(kk => { const c = centersByKey.get(kk); return { x: c.x, y: c.y }; });
+      }
+    } catch (e) { points = null; }
+    if (!points || points.length < 2) points = [{ x: from.x, y: from.y }, { x: to.x, y: to.y }];
+    const steps = Math.max(1, points.length - 1);
     if (!map.tacticalRemoteMoveFx || typeof map.tacticalRemoteMoveFx !== 'object') map.tacticalRemoteMoveFx = {};
     const id = `${side}:${squadIndex}`;
-    map.tacticalRemoteMoveFx[id] = { side, squadIndex, from: { x: from.x, y: from.y }, to: { x: to.x, y: to.y }, startedAt: Date.now(), duration: 280 };
+    map.tacticalRemoteMoveFx[id] = { side, squadIndex, from: { x: from.x, y: from.y }, to: { x: to.x, y: to.y },
+      points, startedAt: Date.now(), duration: Math.min(1700, Math.max(300, steps * 260)) };
     if (!__tacticalRemoteMoveRaf && typeof requestAnimationFrame === 'function') {
       const tick = () => {
         __tacticalRemoteMoveRaf = 0;
@@ -26628,8 +26863,16 @@ function tacticalRemoteMoveDrawPosition(side, squadIndex, fallbackX, fallbackY) 
     const fx = map && map.tacticalRemoteMoveFx && map.tacticalRemoteMoveFx[`${side}:${squadIndex}`];
     if (!fx) return null;
     const t = Math.max(0, Math.min(1, (Date.now() - fx.startedAt) / fx.duration));
-    const eased = t * t * (3 - 2 * t);
-    return { x: fx.from.x + (fx.to.x - fx.from.x) * eased, y: fx.from.y + (fx.to.y - fx.from.y) * eased };
+    // ⚡ v13.296 (п.2): кусочно-линейно по точкам маршрута (гекс за гексом) с
+    //    плавным стартом/стопом внутри каждого сегмента.
+    const pts = (Array.isArray(fx.points) && fx.points.length > 1) ? fx.points : [fx.from, fx.to];
+    const segFloat = t * (pts.length - 1);
+    const seg = Math.min(pts.length - 2, Math.floor(segFloat));
+    const local = segFloat - seg;
+    const eased = local * local * (3 - 2 * local);
+    const a = pts[seg], b = pts[seg + 1];
+    if (!a || !b) return null;
+    return { x: a.x + (b.x - a.x) * eased, y: a.y + (b.y - a.y) * eased };
   } catch (e) { return null; }
 }
 function tacticalCombatFxAnimate() {

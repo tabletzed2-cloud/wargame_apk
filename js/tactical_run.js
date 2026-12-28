@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.294
+// ⚡ BUILD-МАРКЕР: v13.296
 // TACTICAL RUN — СЧЁТ РАУНДОВ И ФАЗ ТАКТИЧЕСКОГО БОЯ (вынесено из index.html).
 //
 // Зачем: логика счётчика раундов (1/5 … 5/5), окна оперативного хода и
@@ -143,7 +143,14 @@ function tacticalBattleProgressLabel(battle) {
 
 // ==== RUN-PHASE CORE: nextTurn (extracted verbatim from index.html) ====
 function nextTurn() {
-  if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && (!appData.currentBattleId || !ONLINE.match || !['placing','playing'].includes(ONLINE.match.status))) return false;
+  if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && (!appData.currentBattleId || !ONLINE.match || !['placing','playing'].includes(ONLINE.match.status))) {
+    // ⚡ v13.296 (п.7): конец фазы молча не срабатывал, пока снимок комнаты не
+    //    дошёл после восстановления. Объясняем игроку, что происходит.
+    try { log('⏳ Отдельный онлайн-бой: снимок комнаты ещё не получен — завершение фазы недоступно. Подождите пару секунд.'); } catch (e) {}
+    const mi = document.getElementById('mapInfo');
+    if (mi) { mi.textContent = '🌐 Комната онлайн-боя ещё не подключена — подождите снимок комнаты.'; mi.style.color = '#e67e22'; }
+    return false;
+  }
   if (typeof window !== 'undefined' && window.tacticalEnemyAI && window.tacticalEnemyAI.isPhaseRunning()) {
     try { log('🤖 Тактический ИИ выполняет фазу противника — дождитесь её завершения.'); } catch (e) {}
     return;
