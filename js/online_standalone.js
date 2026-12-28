@@ -80,9 +80,21 @@ async function onlineStandaloneSetConfig(field,value) {
     else if (field==='entryDir') { if(!PLACEMENT_DIRS.includes(value)) return false; }
     else { const t=Number(value); if(!Number.isFinite(t)||t<0||t>=1440) return false; value=Math.round(t); }
     return onlineStandaloneAttempt(()=>onlineStandaloneTransaction((room,role,update)=>{
-        if(role!=='p1' || !onlineStandaloneRoom(room) || room.status!=='lobby')throw Error('Обстановку задаёт только хост до боя');
-        const setup={...room.battleSetup,[field]:value,revision:(room.battleSetup?.revision || 0)+1};
-        const patch={'battleSetup':setup,'players.p1.ready':false};if(room.players.p2)patch['players.p2.ready']=false;
+        // ⚡ v13.295 (п.1): обстановку можно менять не только в лобби, но и на
+        //    этапах подготовки (юниты/карта) — до расстановки. В лобби растёт
+        //    ревизия и сбрасывается готовность (как раньше); на этапах
+        //    подготовки ревизия НЕ растёт (составы остаются действительными),
+        //    сбрасывается только подтверждение карты обеих сторон.
+        if(role!=='p1' || !onlineStandaloneRoom(room) || !['lobby','selecting'].includes(room.status))throw Error('Обстановку задаёт только хост до расстановки');
+        const setup={...room.battleSetup,[field]:value};
+        const patch={};
+        if(room.status==='lobby'){
+            setup.revision=(room.battleSetup?.revision || 0)+1;
+            patch['players.p1.ready']=false;if(room.players.p2)patch['players.p2.ready']=false;
+        }else{
+            patch['players.p1.mapReady']=false;if(room.players.p2)patch['players.p2.mapReady']=false;
+        }
+        patch.battleSetup=setup;
         update(patch);return true;
     }));
 }
@@ -470,15 +482,23 @@ function onlineStandaloneRenderPanel() {
     const me=onlineMe(),room=ONLINE.match;if(!me||!room)return;
     const host=ONLINE.role==='p1',opp=onlineOppData();
     const status=room.status,draftStage=room.draftStage||'units';
-    // Активная вкладка строго по этапу (как в мастере одиночного боя).
-    const mapActive=document.getElementById('mapTab').style.display==='block';
+    // ⚡ v13.295 (п.6): вкладку по этапу выставляем только при СМЕНЕ этапа.
+    //    Раньше принудительный openTab срабатывал на каждой перерисовке —
+    //    попытка открыть «Отряды» в бою тут же выбрасывала обратно на поле боя.
     const wantMap=(status==='selecting'&&draftStage==='map')||['placing','playing','finished'].includes(status);
-    if(wantMap!==mapActive){try{openTab(null,wantMap?'mapTab':'battleTab');}catch(e){}}
+    const stageKey=status+'/'+(status==='selecting'?(draftStage||'units'):'');
+    if(ONLINE._standalonePanelStage!==stageKey){
+        ONLINE._standalonePanelStage=stageKey;
+        try{openTab(null,wantMap?'mapTab':'battleTab');}catch(e){}
+    }
     const mapNow=document.getElementById('mapTab').style.display==='block';
     // Этапы настроек/юнитов — внутри #standalonePrepPanel (как подготовка в
     // одиночном); этап карты и бой — в боковой панели поля боя.
     const target=mapNow?document.getElementById('playerTacticalActions'):document.getElementById('standalonePrepPanel');
     if(target&&panel.parentNode!==target)target.prepend(panel);
+    // ⚡ v13.295 (п.3): на этапе карты боковая панель поля боя обязана быть
+    //    раскрыта — иначе слот библиотеки карт у хоста визуально «пропадает».
+    if(status==='selecting'&&draftStage==='map'){try{const sidebar=document.getElementById('playerTacticalSidebar');if(sidebar){sidebar.classList.remove('is-collapsed');const tg=document.getElementById('playerTacticalSidebarToggle');if(tg)tg.setAttribute('aria-expanded','true');}}catch(e){}}
     // Живая панель библиотеки карт не уничтожается перерисовкой панели.
     const repo=document.getElementById('repoMapLoadPanel');
     try{if(repo&&typeof panel.contains==='function'&&panel.contains(repo)&&repo.parentNode)repo.parentNode.removeChild(repo);}catch(e){}
@@ -497,15 +517,22 @@ function onlineStandaloneRenderPanel() {
         const mapName=typeof standaloneWizardMapName==='function'?standaloneWizardMapName():'—';
         const editing=!!(appData.map&&appData.map.mode==='edit');
         const size=(typeof TACTICAL_MAP_SIZE!=='undefined'?TACTICAL_MAP_SIZE:'?');
+        const setup=room.battleSetup||{};
+        // ⚡ v13.295 (пп.1,3): кто атакует и вход атакующего можно поменять
+        //    прямо на этапе карты (хост) — раньше выбор был только в лобби.
+        const entryLabel=PLACEMENT_DIR_LABELS[setup.entryDir]||setup.entryDir||'—';
         let body;
         if(host){
             body=`<p class="standalone-map-current">🗺️ Карта: «${mapName}» · ${size}×${size}</p>
                 <div id="standaloneWizardMapSlot"></div>
+                <p><label>Атакует: <select id="onlineBattleAttackerMap" onchange="onlineStandaloneSetConfig('attackerRole',this.value)"><option value="p1" ${setup.attackerRole!=='p2'?'selected':''}>Хост</option><option value="p2" ${setup.attackerRole==='p2'?'selected':''}>Гость</option></select></label>
+                <label>Вход атакующего: <select id="onlineBattleEntryMap" onchange="onlineStandaloneSetConfig('entryDir',this.value)">${PLACEMENT_DIRS.map(d=>`<option value="${d}" ${setup.entryDir===d?'selected':''}>${PLACEMENT_DIR_LABELS[d]}</option>`).join('')}</select></label>
+                <label>Время суток: <select id="onlineBattleTimeMap" onchange="onlineStandaloneSetConfig('startTime',this.value)" title="Ночь: −1 точность и меньший обзор; осветительная ракета снимает штраф на 1 ход"><option value="840" ${Number(setup.startTime??840)===840?'selected':''}>☀️ День · 14:00</option><option value="60" ${Number(setup.startTime??840)===60?'selected':''}>🌙 Ночь · 01:00</option></select></label></p>
                 <button type="button" class="standalone-map-edit" aria-pressed="${editing}" onclick="setMapMode('${editing?'view':'edit'}');onlineStandaloneRenderPanel()">${editing?'✅ Закончить правку рельефа':'✏️ Править рельеф'}</button>
-                <p class="standalone-wizard-muted">${editing?'Выберите тип местности и уровень в панели над картой и нажимайте гексы.':'Выберите карту из библиотеки или оставьте текущее поле — правки сразу видны гостю.'}</p>`;
+                <p class="standalone-wizard-muted">${editing?'Выберите тип местности и уровень в панели над картой и нажимайте гексы.':'Выберите карту из библиотеки или оставьте текущее поле — правки сразу видны гостю. Смена атакующего/входа сбрасывает подтверждение карты у обеих сторон; составы сохраняются.'}</p>`;
         }else{
             body=`<p class="standalone-map-current">🗺️ Карта: «${mapName}»</p>
-                <p class="standalone-wizard-muted">Карту выбирает и редактирует хост — вам доступен только просмотр.</p>`;
+                <p class="standalone-wizard-muted">Карту выбирает и редактирует хост — вам доступен только просмотр. Атакует: ${setup.attackerRole==='p2'?'гость':'хост'} · вход атакующего: ${entryLabel}.</p>`;
         }
         const guestNoMap=!host&&!ONLINE.match.battleSetup?.terrainJson;
         stageHtml=onlineStandaloneStepperHtml('map')

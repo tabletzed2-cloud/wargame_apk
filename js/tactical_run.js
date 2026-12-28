@@ -419,6 +419,16 @@ if (appData.currentBattleId) {
 //    на этот бой и продолжить своим ходом.
 function notifyEnemyPhaseComplete(battle, source) {
   if (!battle) return;
+  // ⚡ v13.295 (п.5): отдельный онлайн-бой — уведомление о начале своего хода
+  //    и при одном бое (раньше порог «≥2 боёв» его глушил: в отдельном бою
+  //    всегда ровно один бой). Вызывается при принятии завершённой фазы
+  //    противника (online_battles) и при локальном переходе к фазе игрока.
+  if (battle.standaloneOnline && appData && appData.campaign && appData.campaign.standaloneOnline) {
+    const msg = '🌐 Отдельный онлайн-бой: противник завершил свой ход — ваш ход начался.';
+    try { log(msg); } catch (e) {}
+    try { if (typeof window.toast === 'function') window.toast(msg, 'info'); } catch (e) {}
+    return;
+  }
   const list = ((appData && appData.campaign && appData.campaign.activeBattles) || [])
     .filter(b => b && !b.pausedForOrders && tacticalBattleStillFought(b));
   if (list.length < 2) return;
