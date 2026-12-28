@@ -34526,8 +34526,22 @@ if (enemy.name) {
       return closestKey && minDist < size * 1.1 ? closestKey : null;
     }
     function handleCanvasClick(clientX, clientY, canvas) {
-      if (Date.now() < (window.__battlePlacementSuppressUntil || 0)) return;
       if (window.__battlePlacementDragging) return;
+      // ⚡ Подавление дубля жеста: pointerup в placement.js уже обработал этот
+      //    жест через handleHexAction, а отложенный на 220 мс click может
+      //    опоздать за пределы временного окна __battlePlacementSuppressUntil
+      //    (под нагрузкой таймер срабатывает позже окна 350 мс) — тогда тот же
+      //    жест обрабатывался второй раз, и выбор отряда тут же снимался.
+      //    Одноразовый токен гасит именно дубль того же жеста независимо от
+      //    задержки таймера; срок жизни ограничивает последствия, если браузер
+      //    click так и не пришлёт.
+      const suppressClick = window.__battlePlacementSuppressClick;
+      if (suppressClick) {
+        window.__battlePlacementSuppressClick = null;
+        if (Date.now() <= suppressClick.expires &&
+            Math.abs(clientX - suppressClick.x) <= 2 && Math.abs(clientY - suppressClick.y) <= 2) return;
+      }
+      if (Date.now() < (window.__battlePlacementSuppressUntil || 0)) return;
       const key = tacticalCanvasHexAt(clientX, clientY, canvas);
       if (!key) return;
       // ⚡ v13.108 (п.11): точка клика в координатах канваса — по ней определяем,

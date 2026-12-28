@@ -48,9 +48,17 @@ const root = path.resolve(__dirname, '..');
         document.getElementById('campaignMapScreen').style.display = 'block';
         if (typeof redrawOperationalMap === 'function') redrawOperationalMap();
       });
-      await page.waitForTimeout(250);
+      // Дожидаемся отрисовки карты: центры гексов (opCenters) считает
+      // redrawOperationalMap в requestAnimationFrame, и фиксированные 250 мс
+      // под нагрузкой не гарантировали готовность — клик уходил до отрисовки.
+      await page.waitForFunction(
+        () => ((appData.campaign && appData.campaign.opCenters) || []).length >= 300,
+        null, { timeout: 10000 });
       await page.evaluate(() => { showReconPanel(true); reconSetPickMode('spots'); });
-      await page.waitForTimeout(250);
+      await page.waitForFunction(
+        () => !!document.querySelector('#reconPanel.recon-picking-compact') &&
+              ((appData.campaign && appData.campaign.opCenters) || []).length >= 300,
+        null, { timeout: 10000 });
 
       const box = await page.locator('#opMapContainer').boundingBox();
       if (!box || box.width < 120) throw new Error(`${viewport.width}px: карта сжата при открытой панели разведки (${box && box.width}px)`);

@@ -56,7 +56,7 @@ ok('расстановка: укладка в занятый гекс — тол
   assert.equal(pend(0, true), null, 'укладка снята — снова только выбор');
   ctx.appData.map.mode = 'view';
   assert.equal(pend(0, false), null, 'вне расстановки — прежнее поведение');
-  assert.match(PLACEMENT, /if \(!d\.moved && d\.pendingPlace && d\.key\) \{\n\s+\/\/ Отложенный click[^\n]*\n\s+window\.__battlePlacementSuppressUntil = Date\.now\(\) \+ 450;\n\s+placementApplyPendingTap\(d\.pendingPlace, d\.key\);/,
+  assert.match(PLACEMENT, /if \(!d\.moved && d\.pendingPlace && d\.key\) \{\n\s+\/\/ Отложенный click[^\n]*\n\s+window\.__battlePlacementSuppressUntil = Date\.now\(\) \+ 450;\n\s+(?:window\.__battlePlacementSuppressClick = [^\n]*\n\s+)?placementApplyPendingTap\(d\.pendingPlace, d\.key\);/,
     'отложенный клик карты не ставит в тот же гекс следующий отряд');
 });
 
