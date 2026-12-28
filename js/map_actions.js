@@ -1513,7 +1513,7 @@ function mapRelocateSupplyPoint() {
         mapActionInfo('📦 ' + ((info && info.reason) || 'пункт сейчас переместить нельзя'), '#e67e22');
         return;
     }
-    const cost = (typeof getActionCost === 'function') ? getActionCost(squad, 'special') : 2;
+    const cost = 2; // как «За боеприпасами» (кнопка подписана ·2ОД)
     if (!spendAP(idx, cost, 'special')) { mapActionInfo('⛔ Недостаточно ОД для перемещения пункта.', '#e74c3c'); return; }
     if (typeof syncLiveMapSupplyPoints === 'function') syncLiveMapSupplyPoints();
     const res = (typeof relocateSupplyPointOnGrid === 'function')
