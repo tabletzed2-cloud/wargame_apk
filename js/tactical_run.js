@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.297
+// ⚡ BUILD-МАРКЕР: v13.298
 // TACTICAL RUN — СЧЁТ РАУНДОВ И ФАЗ ТАКТИЧЕСКОГО БОЯ (вынесено из index.html).
 //
 // Зачем: логика счётчика раундов (1/5 … 5/5), окна оперативного хода и
@@ -459,8 +459,21 @@ function notifyPendingEnemyPhases(excludeBattleId) {
   });
 }
 function updateTacticalRoundUI(battle) {
-  if (typeof onlineStandaloneUpdateBattleUI === 'function' && appData.campaign && appData.campaign.standaloneOnline) { onlineStandaloneUpdateBattleUI(); return; }
   battle = battle || getTacticalBattleRecord();
+  // ⚡ v13.298 (п.1): подпись «ВАШ ХОД»/«ХОД ПРОТИВНИКА» в полосе раунда
+  //    обновляем ДО standalone-ветки: раньше ранний return уводил вызов в
+  //    onlineStandaloneUpdateBattleUI, и подпись навсегда оставалась
+  //    дефолтной («ВАШ ХОД»), даже когда ходил противник.
+  {
+    const __sideEl0 = document.getElementById('tacticalRoundSide');
+    if (__sideEl0) {
+      const __side0 = getTacticalActiveSide(battle);
+      const __paused0 = !!(battle && battle.pausedForOrders);
+      __sideEl0.textContent = __paused0 ? 'БОЙ НА ПАУЗЕ' : __side0 === 'player' ? 'ВАШ ХОД' : 'ХОД ПРОТИВНИКА';
+      __sideEl0.style.color = __paused0 ? '#f1c40f' : __side0 === 'player' ? '#2ecc71' : '#e67e22';
+    }
+  }
+  if (typeof onlineStandaloneUpdateBattleUI === 'function' && appData.campaign && appData.campaign.standaloneOnline) { onlineStandaloneUpdateBattleUI(); return; }
   const progress = getTacticalRoundProgress(battle);
   const activeSideHead = battle ? getTacticalActiveSide(battle) : 'player';
   const attackerSideHead = (battle && battle.placement && battle.placement.attackerSide) ||

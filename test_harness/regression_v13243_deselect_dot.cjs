@@ -84,9 +84,11 @@ ok('Esc: сначала отменяет выбор цели, затем сни�
   assert.equal(vm.runInContext('appData.map.selectedMoveSquadIdx', ctx), 1);
 });
 
-ok('карта: повторное нажатие на выбранный отряд снимает выбор; плашка, «✖» в шапке, Esc подключены', () => {
+ok('карта: повторное нажатие на выбранный отряд НЕ снимает выбор (v13.298 п.2); снятие — плашка, «✖» в шапке, Esc', () => {
   const hha = sliceFunction(HTML, 'handleHexAction');
-  assert.match(hha, /tappedIdx === selectedIdx && \(squadIds\.length <= 1 \|\| tappedExact\) && typeof mapDeselectSquad === 'function'/);
+  assert.match(hha, /tappedIdx === selectedIdx && \(squadIds\.length <= 1 \|\| tappedExact\)/, 'ветка повторного нажатия на выбранный отряд на месте');
+  assert.doesNotMatch(hha, /mapDeselectSquad\(\)/, 'тап по выбранному отряду выбор не сбрасывает');
+  assert.match(hha, /уже выбран/, 'показывается подсказка вместо сброса выбора');
   assert.match(hha, /mapSelectSquadOnMap\(tappedIdx, key\)/, 'нажатие на другой свой отряд в том же гексе выбирает его');
   assert.match(HTML, /mapSelectionChipSync === 'function'\) mapSelectionChipSync\(\)/, 'плашка синхронизируется при отрисовке карты');
   const panel = sliceFunction(MA, 'renderMapActionPanel');
