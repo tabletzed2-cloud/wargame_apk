@@ -104,10 +104,13 @@ const root = path.resolve(__dirname, '..');
       assert.equal(await sel(), ids.b, 'выбран B');
       assert.equal(await pos(ids.a), '8,10', 'A не двигался');
       assert.equal(await pos(ids.b), '9,10', 'B не двигался');
-      // Повторное нажатие на выбранный отряд снимает выбор.
+      // ⚡ v13.298 (п.2): повторное нажатие на выбранный отряд НЕ снимает выбор
+      //    (выбор снимается плашкой/«✖»/Esc); отряд при этом не двигается.
       await tapCentered(page, '9,10');
-      assert.equal(await sel(), null, 'повторное нажатие на выбранный отряд снимает выбор');
-      assert.equal(await pos(ids.b), '9,10');
+      assert.equal(await sel(), ids.b, 'v13.298: повторный тап по выбранному отряду не снимает выбор');
+      assert.equal(await pos(ids.b), '9,10', 'v13.298: повторный тап не двигает отряд');
+      await page.evaluate(() => mapDeselectSquad()); await page.waitForTimeout(100);
+      assert.equal(await sel(), null, 'выбор снят программно перед следующим шагом');
       // «✖» в шапке панели.
       await tapCentered(page, '8,10');
       assert.equal(await sel(), ids.a);

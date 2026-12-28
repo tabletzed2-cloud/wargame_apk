@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.298
+// ⚡ BUILD-МАРКЕР: v13.299
 // Separate online battle: lobby transactions + the existing tactical merge/damage engine.
 // Client role checks are UX/concurrency guarantees, not a replacement for server authentication.
 function onlineStandaloneRoom(room) {
@@ -85,7 +85,7 @@ async function onlineStandaloneSetConfig(field,value) {
         //    ревизия и сбрасывается готовность (как раньше); на этапах
         //    подготовки ревизия НЕ растёт (составы остаются действительными),
         //    сбрасывается только подтверждение карты обеих сторон.
-        // ⚡ v13.298 (п.1): то же — на шаге РАССТАНОВКИ ('placing'): бой на
+        // ⚡ v13.299 (п.1): то же — на шаге РАССТАНОВКИ ('placing'): бой на
         //    обоих клиентах пересоздаётся с новым battleId (механизм mismatch
         //    в onlineStandaloneOnSnapshot), расстановка сбрасывается.
         if(role!=='p1' || !onlineStandaloneRoom(room) || !['lobby','selecting','placing'].includes(room.status))throw Error('Обстановку задаёт только хост до начала боя');
@@ -111,7 +111,7 @@ async function onlineStandaloneSetConfig(field,value) {
     }
     return done;
 }
-// ⚡ v13.298 (пп.1–2): единый блок «кто атакует / вход атакующего (зона
+// ⚡ v13.299 (пп.1–2): единый блок «кто атакует / вход атакующего (зона
 //    размещения) / время» для шагов юнитов и расстановки. Хост меняет,
 //    гость видит только текущие значения.
 function onlineStandaloneSetupControlsHtml(setup,host,suffix) {
@@ -173,7 +173,7 @@ function onlineStandaloneTerrainChanged() {
 let __onlineTerrainPublishTimer=null;
 // ⚡ v13.278: гость видит карту хоста на своём экране — правки публикуются
 //    с небольшой задержкой (и всегда — при выходе из режима правки и по «Готов»).
-// ⚡ v13.298 (п.2): карта выбирается и публикуется также из ЛОББИ (хост
+// ⚡ v13.299 (п.2): карта выбирается и публикуется также из ЛОББИ (хост
 //    открывает подготовку кнопкой «🗺️ Выбрать карту боя» до готовности).
 function onlineStandaloneScheduleTerrainPublish(){
     try{
@@ -518,7 +518,7 @@ function onlineStandaloneRenderPanel() {
     const me=onlineMe(),room=ONLINE.match;if(!me||!room)return;
     const host=ONLINE.role==='p1',opp=onlineOppData();
     const status=room.status,draftStage=room.draftStage||'units';
-    // ⚡ v13.298 (п.2): класс online-player-mode (ставится switchToBattle при
+    // ⚡ v13.299 (п.2): класс online-player-mode (ставится switchToBattle при
     //    resume — campaign.online заполнен и у standalone) прячет CSS панель
     //    библиотеки карт и кнопку правки рельефа. Пока хост вправе редактировать
     //    карту на подготовке — класс снимаем, иначе библиотека «пропадает».
@@ -554,7 +554,7 @@ function onlineStandaloneRenderPanel() {
     try{if(repo&&typeof panel.contains==='function'&&panel.contains(repo)&&repo.parentNode)repo.parentNode.removeChild(repo);}catch(e){}
     let stageHtml='';
     if(status==='lobby'){
-        // ⚡ v13.298 (п.2): хост может выбрать карту ещё в ЛОББИ (кнопка
+        // ⚡ v13.299 (п.2): хост может выбрать карту ещё в ЛОББИ (кнопка
         //    «🗺️ Выбрать карту боя» в комнате) — библиотека карт живёт в слоте
         //    и здесь; публикация в лобби разрешена onlineStandalonePublishTerrain.
         const lobbyMapName=typeof standaloneWizardMapName==='function'?standaloneWizardMapName():'—';
@@ -622,9 +622,9 @@ function onlineStandaloneRenderPanel() {
     }
     panel.innerHTML=`<b>🌐 Отдельный бой · ${onlineEscape(room.code)}</b> <button type="button" onclick="onlineStandaloneShowLobby()">Комната</button>`+stageHtml;
     // Библиотека карт живёт в слоте этапа карты (только у хоста).
-    // ⚡ v13.298 (п.2): слот также рендерится в подготовке ЛОББИ — хост может
+    // ⚡ v13.299 (п.2): слот также рендерится в подготовке ЛОББИ — хост может
     //    выбрать карту до готовности (кнопка в комнате).
-    // ⚡ v13.298 (п.2, корень бага «хост не может выбрать карту»): выше панель
+    // ⚡ v13.299 (п.2, корень бага «хост не может выбрать карту»): выше панель
     //    ВЫНИМАЕТСЯ из panel перед заменой innerHTML. На этапах без слота
     //    (юниты/расстановка) она обязана парковаться в drawer, иначе навсегда
     //    теряется из документа (getElementById её больше не находит) — и на
@@ -642,7 +642,7 @@ function onlineStandaloneRenderPanel() {
             }
         }
     }catch(e){}
-    // ⚡ v13.298 (п.2): самовосстановление видимости библиотеки у хоста: если
+    // ⚡ v13.299 (п.2): самовосстановление видимости библиотеки у хоста: если
     //    панель карт в слоте не видна (закрыта вкладка/свернут сайдбар/класс
     //    online-player-mode) — открываем вкладку поля боя, раскрываем сайдбар
     //    и перерисовываем панель один раз.

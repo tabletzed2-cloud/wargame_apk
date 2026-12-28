@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.298
+// ⚡ BUILD-МАРКЕР: v13.299
 // TACTICAL RUN — СЧЁТ РАУНДОВ И ФАЗ ТАКТИЧЕСКОГО БОЯ (вынесено из index.html).
 //
 // Зачем: логика счётчика раундов (1/5 … 5/5), окна оперативного хода и
@@ -460,7 +460,7 @@ function notifyPendingEnemyPhases(excludeBattleId) {
 }
 function updateTacticalRoundUI(battle) {
   battle = battle || getTacticalBattleRecord();
-  // ⚡ v13.298 (п.1): подпись «ВАШ ХОД»/«ХОД ПРОТИВНИКА» в полосе раунда
+  // ⚡ v13.299 (п.1): подпись «ВАШ ХОД»/«ХОД ПРОТИВНИКА» в полосе раунда
   //    обновляем ДО standalone-ветки: раньше ранний return уводил вызов в
   //    onlineStandaloneUpdateBattleUI, и подпись навсегда оставалась
   //    дефолтной («ВАШ ХОД»), даже когда ходил противник.

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.298
+// ⚡ BUILD-МАРКЕР: v13.299
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -270,6 +270,12 @@
       if (!landing.enemySquadIds.includes(index)) landing.enemySquadIds.push(index);
       const [landingCol, landingRow] = String(landingKey).split(',').map(Number);
       squad.hexPos=[landingCol,landingRow]; squad.hidden=false; delete squad.embarkedInBtr;
+      // ⚡ v13.299 (п.2): высаженный десант в этот ход действует с 2 ОД, как у игрока.
+      try {
+        const curAp = (squad.tacticalAP === undefined || squad.tacticalAP === null)
+          ? (typeof getMaxAP === 'function' ? getMaxAP(squad) : 4) : Number(squad.tacticalAP);
+        squad.tacticalAP = Math.min(Number.isFinite(curAp) ? curAp : 4, 4);
+      } catch (e) {}
       // ⚡ v13.257 (итерация 13): фаза высадки — это фаза входа в бой, а не бегства:
       //    только что вышедший отряд делает шаг к цели, даже если стоит под огнём.
       squad.tacticalAIJustLandedPhase = tacticalRunningPhase ? tacticalRunningPhase() : 0;

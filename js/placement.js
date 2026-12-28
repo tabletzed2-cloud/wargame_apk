@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.298
+// ⚡ BUILD-МАРКЕР: v13.299
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
@@ -967,7 +967,7 @@ function installBattlePlacementTray() {
             if (!keyD) return;
             window.__battlePlacementSuppressClick = { x: event.clientX, y: event.clientY, expires: Date.now() + 2500 };
             if (typeof mapSelectSquadOnMap === 'function') mapSelectSquadOnMap(d.idx, (curKey && curKey.key) || keyD);
-            // ⚡ v13.298 (п.2): отпускание на СВОЁМ гексе — это выбор, а не ход:
+            // ⚡ v13.299 (п.2): отпускание на СВОЁМ гексе — это выбор, а не ход:
             //    handleHexAction на том же гексе снимал выбор сразу после выбора.
             if (curKey && keyD === curKey.key) return;
             try { if (typeof handleHexAction === 'function') handleHexAction(keyD, null); } catch (e) { console.warn('battle drag-move:', e && e.message); }
