@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.299
+// ⚡ BUILD-МАРКЕР: v13.300
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -110,7 +110,7 @@ var MAP_ACTION_DEFS = [
 ];
 
 // ⚡ v13.271: без снарядов расчёт орудий/миномётов/ПТО стреляет из личного оружия.
-// ⚡ v13.299 (п.1): ИСКЛЮЧЕНИЕ для миномётов — миномётный расчёт без снарядов из
+// ⚡ v13.300 (п.1): ИСКЛЮЧЕНИЕ для миномётов — миномётный расчёт без снарядов из
 //    личного оружия не стреляет: игрок выбрал «Орудия/миномёты» и ждёт миномётный
 //    огонь, а винтовки под видом миномётной атаки его только путают. Отказ даёт
 //    attackOrdnance с явной причиной.
@@ -684,7 +684,7 @@ function mapActionAvailableTargetsForSide(shooterIdx, actionId, extra, shooterSi
 // ───────────────────────── ПАНЕЛЬ ПОД КАРТОЙ ─────────────────────────
 function mapUndoButtonMarkup() {
     const available = typeof tacticalUndoStack !== 'undefined' && tacticalUndoStack.length > 0;
-    // ⚡ v13.299 (п.4): последнее действие — стрельба: кнопка недоступна.
+    // ⚡ v13.300 (п.4): последнее действие — стрельба: кнопка недоступна.
     const blocked = !!(available && tacticalUndoStack[tacticalUndoStack.length - 1] && tacticalUndoStack[tacticalUndoStack.length - 1].blockUndo);
     const usable = available && !blocked;
     return `<button type="button" onclick="${usable ? 'undoLastTacticalAction()' : 'return false'}" ${usable ? '' : 'disabled'} style="background:${usable ? '#8e44ad' : '#555'};" title="${blocked ? 'Последнее действие — стрельба: выстрел уже произведён, отменять его нельзя' : available ? 'Вернуть состояние боя до последнего действия (ОД, боеприпасы, урон, потери)' : 'В этой фазе ещё нет действия, которое можно отменить'}">↩️ Отменить последнее действие</button>`;
@@ -2026,7 +2026,7 @@ function tacticalRevealShooterByFire(shooter) {
     return true;
 }
 function mapRunAttack(type, extra) {
-    // ⚡ v13.299 (п.4): любая атака с карты — стрельба/бросок/рукопашная с броском:
+    // ⚡ v13.300 (п.4): любая атака с карты — стрельба/бросок/рукопашная с броском:
     //    её результат отменять нельзя (снимок отмены помечается blockUndo).
     try { if (typeof window !== 'undefined') window.__tacticalUndoBlockArmed = true; } catch (e) {}
     const shooter = typeof currentSquad !== 'undefined' ? currentSquad : null;
