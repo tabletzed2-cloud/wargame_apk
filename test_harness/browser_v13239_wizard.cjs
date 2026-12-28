@@ -56,7 +56,10 @@ const root = path.resolve(__dirname, '..');
       assert.match(await page.locator('#battleBuilderCatalog article').innerText(), /В составе: 1/);
       assert.match(await page.locator('#battleBuilderStatus').innerText(), /Добавлено: «1-й взвод \(бельг\.\)» → ваш состав/);
       await page.waitForFunction(() => !document.querySelector('#battleBuilderCatalog .battle-builder-add.is-added'), null, {timeout: 4000});
-      assert.match(await added.innerText(), /^Добавить взвод/, 'отклик гаснет сам');
+      // ⚡ v13.295 (п.2): после взятия кнопка остаётся недоступной «✓ Уже в составе» —
+      //    тот же юнит второй раз не берётся (раньше отклик гас обратно в «Добавить»).
+      assert.match(await added.innerText(), /^✓ Уже в составе/, 'после взятия кнопка недоступна: юнит повторно не берётся');
+      assert.equal(await added.isDisabled(), true, 'кнопка добавления отключена для уже взятого юнита');
       // Карточка «Длинное дыхание» назначается взводу.
       assert.equal(await page.evaluate(async () => battleBuilderCommitCards(battleBuilderUnits('player')[0], 'player', ['Длинное дыхание'])), true);
       await page.locator('#battleBuilderSearch').fill('');

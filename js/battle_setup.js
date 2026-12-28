@@ -46,6 +46,24 @@ function repairAirfMortarIcons(data) {
     };
     visit(data); return changed;
 }
+// ⚡ v13.295 (п.4): в старых сохранениях «Пулемётный расчёт №5» голландцев
+//    (2-й взвод 2-й пехотной роты) носит иконку шаблона «Пулеметный расчёт
+//    №2» (mg-team-2.png): собственная иконка пресета «отделение пуль2.jpg»
+//    раньше не применялась. Лечим совпадение по имени+шаблону+старой иконке.
+function repairDutchMg5Icon(data) {
+    const seen = new WeakSet(); let changed = 0;
+    const visit = value => {
+        if (!value || typeof value !== 'object' || seen.has(value)) return;
+        seen.add(value);
+        if (value.faction === 'BeVe' && value.name === 'Пулемётный расчёт №5' &&
+            value.templateName === 'Пулеметный расчёт №2' &&
+            value.icon === 'images/BeVe/mg-team-2.png') {
+            value.icon = 'images/BeVe/отделение пуль2.jpg'; changed++;
+        }
+        Object.values(value).forEach(visit);
+    };
+    visit(data); return changed;
+}
 function battleBuilderUnits(side) {
     const draft = appData._battleBuilder ||= {player:[],enemy:[],serial:0};
     const roster = side === 'enemy' ? (appData.map.enemySquads || []) : appData.squads;
@@ -96,6 +114,13 @@ function battleBuilderAdd(unit, side) {
     if (!standaloneRosterEditable() || !['player','enemy'].includes(side)) return false;
     if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && (side !== 'player' || unit.squads?.some(s=>s.faction !== onlineMe()?.faction))) return false;
     const draft = appData._battleBuilder ||= {player:[],enemy:[],serial:0};
+    // ⚡ v13.295 (п.2): один и тот же юнит каталога нельзя брать дважды —
+    //    повторное взятие того же взвода/расчёта под новым номером запрещено
+    //    (напр., взятый 1-й взвод голландцев второй раз не добавляется).
+    if (battleBuilderAddedCount(unit, side) > 0) {
+        battleBuilderView.status = `⚠️ «${unit.name}» уже в составе — один и тот же юнит нельзя брать дважды.`;
+        battleBuilderRefresh(); return false;
+    }
     const copy = deepCloneGameData(unit); copy.faction = copy.squads[0]?.faction;
     if (!copy.squads?.length) return false;
     if (!draft[side].length && side === 'player') selectedFaction = copy.faction;
@@ -363,6 +388,8 @@ function renderBattleBuilder() {
             battleBuilderAdd(unit,view.side);
         });
         add.className='battle-builder-add';
+        // ⚡ v13.295 (п.2): уже взятый юнит повторно не добавляется — кнопка недоступна.
+        if(added){add.disabled=true;add.title='Этот юнит уже в составе — повторно взять его нельзя';if(flash!==unit.name)add.textContent='✓ Уже в составе';}
         if(flash===unit.name){add.classList.add('is-added');add.textContent=`✓ Добавлено (${added})`;add.setAttribute('aria-label',(unit.single?'Добавить (поштучно)':'Добавить взвод / группу')+' — уже добавлено '+added);}
         catalog.append(row);
     });
@@ -426,7 +453,7 @@ function battleBuilderSquadDetails(unit, label) {
 function battleBuilderAddedCount(unit, side) {
     return battleBuilderUnits(side).filter(u => u.catalogName ? u.catalogName === unit.name : String(u.name).startsWith(unit.name + ' · ')).length;
 }
-if (typeof appData !== 'undefined' && repairAirfMortarIcons(appData)) saveData();
+if (typeof appData !== 'undefined' && (repairAirfMortarIcons(appData) || repairDutchMg5Icon(appData))) saveData();
 
 // ==================== v13.227: ПОБЕДА В ОДИНОЧНОМ БОЮ ====================
 // Когда все отряды противника уничтожены, сдались или ушли с карты, игрок сразу

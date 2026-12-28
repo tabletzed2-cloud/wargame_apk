@@ -3216,6 +3216,10 @@ function generateBattalion(faction, supportIds) {
       if (Number.isFinite(Number(tmpl[kind]))) squad[kind + 'Full'] = Math.max(0, Number(tmpl[kind]));
   });
   squad.name = name;
+  // ⚡ v13.295 (п.4): собственная иконка пресета отряда применяется к созданному
+  //    отряду (раньше параметр icon принимался, но не применялся — у всех
+  //    отрядов оставалась иконка шаблона, напр. «Пулемётный расчёт №5» голландцев).
+  if (icon) squad.icon = icon;
   squad.currentMorale = squad.baseMorale;
   squad.hidden = false;
   // ⚡ v13.019: нормализуем поля, которые тактический UI читает без защиты.
@@ -3255,7 +3259,7 @@ case "hq": {
         hqSpecs.unshift({ name: item.name, templateName: item.templateName, icon: item.icon || null });
     }
     const hqSquads = hqSpecs.map(s =>
-        cloneTemplate(faction, s.name, s.templateName, s.icon || item.icon || null)
+        cloneTemplate(faction, s.name, s.templateName, s.icon || null)
     ).filter(Boolean);
     battalion.units.push({
         type: "hq", name: item.name, icon: item.icon || null,
@@ -3267,7 +3271,7 @@ case "hq": {
    case "at_battery":
    battalion.units.push({
     type: item.type, name: item.name, icon: item.icon || null,
-    squads: item.templates.map(t => cloneTemplate(faction, t.name, t.templateName, t.icon || item.icon || null)).filter(Boolean)
+    squads: item.templates.map(t => cloneTemplate(faction, t.name, t.templateName, t.icon || null)).filter(Boolean)
   });
         break;
    case "infantry_company":
@@ -3281,11 +3285,11 @@ case "hq": {
       //    определялся только по имени.
       mobilityType: pl.mobilityType || null,
       icon: pl.icon || item.icon || null,
-      squads: pl.squads.map(s => cloneTemplate(faction, s.name, s.templateName, s.icon || pl.icon || item.icon || null)).filter(Boolean)
+      squads: pl.squads.map(s => cloneTemplate(faction, s.name, s.templateName, s.icon || null)).filter(Boolean)
     };
     company.platoons.push(platoon);
   });
-  if (item.hq) company.hq = cloneTemplate(faction, item.hq.name, item.hq.templateName, item.hq.icon || item.icon || null);
+  if (item.hq) company.hq = cloneTemplate(faction, item.hq.name, item.hq.templateName, item.hq.icon || null);
   battalion.units.push(company);
         break;
       // ... можно добавить bicycle_company и другие
@@ -3303,7 +3307,7 @@ case "hq": {
       }
 if (opt.templates) {
   const squads = opt.templates.map(t => {
-    const squad = cloneTemplate(faction, t.name, t.templateName, t.icon || opt.icon || null);
+    const squad = cloneTemplate(faction, t.name, t.templateName, t.icon || null);
     return squad;
   }).filter(Boolean);
   battalion.units.push({
@@ -35509,7 +35513,12 @@ async function loadMapFromRepo() {
     return;
   }
   const file = sel.value;
-  if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && !standaloneMapEditable()) return false;
+  if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && !standaloneMapEditable()) {
+    // ⚡ v13.295 (п.3): раньше отказ был молчаливым — кнопка загрузки выглядела
+    //    нерабочей. Теперь причина пишется в журнал.
+    log('🗺️ Карту сейчас выбрать нельзя: в отдельном онлайн-бою карту меняет только хост и только на этапе карты (до расстановки).');
+    return false;
+  }
   if (typeof inStandaloneBattle !== 'undefined' && inStandaloneBattle && typeof standaloneMapEditable === 'function' && !standaloneMapEditable()) { log('Карта боя уже закреплена.'); return false; }
   console.log('Загрузка карты из файла:', file);
   const standaloneTerrainRequest = typeof standaloneMapEditable === 'function' && standaloneMapEditable();
