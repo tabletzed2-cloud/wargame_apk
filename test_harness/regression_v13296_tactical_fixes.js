@@ -125,8 +125,9 @@ function makeSandboxA() {
         const plain = __promptCalls[0] || {};
         return {armored, plain};
     })())`));
-    ok(res.armored.def === '3' && /20 мм/.test(res.armored.msg) && /3 шт/.test(res.armored.msg),
-        'п.5: для Landsverk (броня 20 мм) дефолт связки — 3 гранаты (21 мм), а не 1', JSON.stringify(res.armored));
+    // ⚡ v13.303 (п.2): в связке — на одну гранату больше нужного (3+1=4, 28 мм).
+    ok(res.armored.def === '4' && /20 мм/.test(res.armored.msg) && /4 шт/.test(res.armored.msg),
+        'п.5/v13.303: для Landsverk (броня 20 мм) дефолт связки — нужное+1 = 4 гранаты (28 мм), а не 1', JSON.stringify(res.armored));
     ok(res.plain.def === '1' && !/нужно \\d+ шт/.test(res.plain.msg),
         'п.5: без бронетехники подсказки нет, дефолт прежний (1)', JSON.stringify(res.plain));
 }

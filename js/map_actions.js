@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.302
+// ⚡ BUILD-МАРКЕР: v13.303
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -97,7 +97,8 @@ var MAP_ACTION_DEFS = [
       icon: 'images/btn_satchel.png',
       show: s => !s.armor },
     // ⚡ v13.227: бутылка с зажигательной смесью (карта «Коктейль Молотова») — с карты и для ИИ.
-    { id: 'molotovThrow',    label: '🍾 Бутылка КС (техника до 2 гексов)', targets: 'vehicle', maxDist: 2,
+    // ⚡ v13.303 (п.3): бутылка по технике — только соседний гекс (было до 2).
+    { id: 'molotovThrow',    label: '🍾 Бутылка КС (техника в соседнем гексе)', targets: 'vehicle', maxDist: 1,
       show: s => !s.armor && !!(s.effects && s.effects.molotov) && typeof molotovBottlesStock === 'function' && molotovBottlesStock(s) > 0 },
     { id: 'melee',           label: '⚔️ Рукопашная (тот же гекс)',   targets: 'infantry', maxDist: 0,
       show: s => !s.armor },
@@ -2096,7 +2097,28 @@ function mapRunAttackResolve(type, extra) {
         case 'sniperDriver': return sniperDriverShot();
         case 'molotovCrew': return attackMolotovCrew();
         case 'molotovThrow': return throwMolotovAtVehicle();
-        case 'ampulomet': return attackAmpulometAtVehicle();
+        case 'ampulomet': {
+            if (typeof attackAmpulometAtVehicle === 'function') return attackAmpulometAtVehicle();
+            // ⚡ v13.303 (п.4): расчёт ампуломёта вложен в executeAttack (index.html)
+            //    и из этого файла недоступен — ведём его тем же путём, что и
+            //    кнопку боя, с уже выбранной целью карты.
+            const ampSel = document.getElementById('modalTargetSelect');
+            if (ampSel && appData.map && Number.isInteger(appData.map.attackTargetEnemyIdx)) {
+                const ampIdx = appData.map.attackTargetEnemyIdx;
+                // executeAttack перечитывает цель из селекта (индекс может молча
+                // потеряться, если опции устарели) — гарантируем наличие опции.
+                if (![...ampSel.options].some(o => o.value === String(ampIdx))) {
+                    const o = document.createElement('option');
+                    o.value = String(ampIdx);
+                    const ampTgt = (appData.map.enemySquads || [])[ampIdx];
+                    o.textContent = ampTgt ? String(ampTgt.name || ampIdx) : String(ampIdx);
+                    ampSel.appendChild(o);
+                }
+                ampSel.value = String(ampIdx);
+            }
+            pendingAttack = 'ampulomet';
+            return executeAttack();
+        }
         case 'atGrenade': return useATGrenade();
         case 'suppressiveFire': return suppressiveFire();
         case 'grenades': return throwGrenades();

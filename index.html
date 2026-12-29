@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.302 — операция</title>
+  <title>Боевой модуль v13.303 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -28,7 +28,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>Боевой модуль v13.302</span></h1>
+    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>Боевой модуль v13.303</span></h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()"><span class="menu-glyph" aria-hidden="true">↻</span><span>Продолжить</span></button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -48,7 +48,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#c77f35;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.302</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.303</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -122,7 +122,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.302 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.303 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -801,7 +801,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.302';
+var APP_VERSION = 'v13.303';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -5567,12 +5567,20 @@ function renderCampaignMiniMap() {
 //    пикселей — иначе на телефонах (dpr 3) карта 1300×1300 CSS-px рисовалась
 //    в ~15 млн пикселей на каждую перерисовку (главная причина лагов).
 const CANVAS_MAX_DPR = 2;
-const CANVAS_PIXEL_BUDGET = 5500000;
+// ⚡ v13.303 (п.5): бюджет поднят (5.5M → 16M) и добавлен пол d≥1 — на зуме
+//    карты канвас больше не упирался в бюджет так, что backing store был
+//    МЕНЬШЕ CSS-размера и браузер растягивал битмап («шакальное» качество).
+const CANVAS_PIXEL_BUDGET = 16000000;
 function pickCanvasDpr(cssW, cssH) {
     const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
     let d = Math.min(dpr, CANVAS_MAX_DPR);
     const px = Math.max(1, cssW * cssH);
-    if (px * d * d > CANVAS_PIXEL_BUDGET) d = Math.max(0.75, Math.sqrt(CANVAS_PIXEL_BUDGET / px));
+    // ⚡ v13.303 (п.5): пол — 1.0: backing store никогда не меньше CSS-размера
+    //    (иначе браузер растягивает битмап вверх — мыло на зуме карты).
+    if (px * d * d > CANVAS_PIXEL_BUDGET) d = Math.max(1, Math.sqrt(CANVAS_PIXEL_BUDGET / px));
+    // Предохранитель по стороне канваса (мобильные браузеры режут большие холсты).
+    const sideCap = Math.min(8192 / Math.max(1, cssW), 8192 / Math.max(1, cssH));
+    if (d > sideCap) d = Math.max(0.5, sideCap);
     return d;
 }
 // фактический масштаб холста (canvas.width / CSS-ширина) — для отрисовки и кликов
@@ -7962,11 +7970,16 @@ function showTacticalSquadSummary(squad) {
             const state = ci.status === 'destroyed' ? '🔴 уничтожено' : ci.status === 'blinded' ? '🟡 ослеплено' : ci.active === false ? '⚪ неактивно' : '🟢 исправно';
             return `<div style="color:#bbb;">${esc(cw ? cw.name : ci.weaponName)} — ${state}, расчёт <b style="color:#eee;">${aliveCrew}/${total}</b></div>`;
         }).join('');
+        // ⚡ v13.303 (п.6): статус модуля лежит в value.status (раньше читался
+        //    несуществующий value.state — все модули всегда показывались 🟢),
+        //    а ключи показываем русскими именами, а не turret/hull/suspension.
+        const moduleRuNames = { turret: 'Башня', hull: 'Корпус', suspension: 'Ходовая' };
         const modules = squad.modules && typeof squad.modules === 'object'
             ? Object.keys(squad.modules).map(key => {
                 const value = squad.modules[key];
-                const state = value === false || value === 'destroyed' || value === 'broken' ? '🔴' : (value && value.state === 'damaged' ? '🟡' : '🟢');
-                return `${state} ${esc(key)}`;
+                const status = value && typeof value === 'object' ? value.status : value;
+                const state = status === false || status === 'destroyed' || status === 'broken' ? '🔴' : (status === 'damaged' ? '🟡' : '🟢');
+                return `${state} ${esc(moduleRuNames[key] || key)}`;
             }).join(' · ')
             : '';
         vehicleHtml =
@@ -24978,9 +24991,11 @@ function satchelCharge(countOverride) {
       if (veh && (veh.armor || veh.isVehicle)) {
         const a = veh.armor || {};
         const needPen = Math.max(Number(a.front) || 20, Number(a.side) || 15, Number(a.rear) || 15, Number(a.turret) || 20);
-        const rec = Math.max(1, Math.min(currentSquad.grenades, Math.ceil((needPen + 1) / 7)));
+        // ⚡ v13.303 (п.2): в связке — на одну гранату больше, чем нужно для
+        //    пробития самой крепкой брони цели (запас по пробитию).
+        const rec = Math.max(1, Math.min(currentSquad.grenades, Math.ceil((needPen + 1) / 7) + 1));
         __satchelDefault = String(rec);
-        __satchelHint = `\n«${veh.name}»: броня до ${needPen} мм — связка из 1 гранаты (7 мм) её не пробьёт; нужно ${rec} шт. (${rec * 7} мм).`;
+        __satchelHint = `\n«${veh.name}»: броня до ${needPen} мм — связка из 1 гранаты (7 мм) её не пробьёт; по умолчанию ${rec} шт. (${rec * 7} мм, нужное + 1).`;
       }
     } catch (e) {}
     const answer = prompt(`Сколько гранат в связке? (1–${currentSquad.grenades}; 1 граната = 7 мм пробития)${__satchelHint}`, __satchelDefault);
@@ -28517,11 +28532,12 @@ function tacticalIncendiaryTargetRange(squad, target, crews, crewWeapons, defaul
         const damage = rollD4();
         __ampDmg += damage;
         log(`💥 Попадание! Урон ${damage} (d4).`);
-        // Поджог техники — общий порог 7+ (40 %), как у бутылкомёта
-        if (roll >= INCENDIARY_FIRE_THRESHOLD) {
-          fireCount++;
-          log(`🔥 Техника загорелась! (d10=${roll})`);
-        }
+        // ⚡ v13.303 (п.4): ампула разбивается о броню и вспыхивает — каждое
+        //    попадание поджигает технику. Раньше поджог зависел от d10=7+
+        //    (40 %), а закрытой машине попадание не делало ничего: ни урона
+        //    экипажу (только открытая рубка), ни машине.
+        fireCount++;
+        log(`🔥 Техника загорелась! Ампула разбилась о броню (d10=${roll}).`);
       } else {
         log(`❌ Промах (d10=${roll}, эффективно ${effRoll}).`);
       }
@@ -29097,6 +29113,20 @@ function tacticalVehicleThrowTarget() {
   if (!isVehicle && !(typeof tacticalVehicleIsArmored === 'function' && tacticalVehicleIsArmored(target))) return null;
   return target;
 }
+// ⚡ v13.303 (п.3): проверка дальности броска по фактическим гексам стрелка и
+//    цели (attackTargetEnemyIdx). UI-состояние distance может отставать или
+//    быть пустым — прежняя проверка по нему пропускала броски через всю карту.
+function tacticalThrowDistanceOk(maxDist) {
+  try {
+    const shooterIsEnemy = (typeof mapActionSideOfSquad === 'function') ? mapActionSideOfSquad(currentSquad) === 'enemy' : false;
+    const sPos = (typeof getBattleSquadHex === 'function') ? getBattleSquadHex(appData.map.grid, currentSquadIndex, shooterIsEnemy) : null;
+    const tPos = (typeof getBattleSquadHex === 'function') ? getBattleSquadHex(appData.map.grid, appData.map.attackTargetEnemyIdx, !shooterIsEnemy) : null;
+    if (sPos && tPos && typeof hexGridDistance === 'function') {
+      return hexGridDistance(sPos.col, sPos.row, tPos.col, tPos.row) <= maxDist;
+    }
+  } catch (e) {}
+  return getTacticalTargetDistance(maxDist) <= maxDist;
+}
 function throwMolotovBottles() {
   if (!currentSquad) { log('Сначала выберите отряд.'); return; }
   if (!tacticalActionAllowed(currentSquad, 'attack')) return;
@@ -29104,7 +29134,10 @@ function throwMolotovBottles() {
   if (!tacticalInfantryThrowTarget()) { log('Выберите цель для броска бутылок.'); return; }
   if (currentSquad.molotovBottles === undefined || currentSquad.molotovBottles === null) currentSquad.molotovBottles = molotovBottlesStock(currentSquad);
   if (Number(currentSquad.molotovBottles || 0) <= 0) { log('Нет бутылок с зажигательной смесью!'); return; }
-  if (getTacticalTargetDistance(1) > 1) { log('Бутылки применяются не далее 1 гекса.'); return; }
+  // ⚡ v13.303 (п.3): дальность — по фактическим гексам. Раньше читалось
+  //    UI-состояние (tacticalAttackState.distance) с фолбэком 1: при пустом/
+  //    устаревшем значении бросок проходил через полкарты.
+  if (!tacticalThrowDistanceOk(1)) { log('Бутылки бросаются только в соседний гекс.'); return; }
   if (!spendAP(currentSquadIndex, getActionCost(currentSquad, 'special'))) {
     log('Недостаточно ОД для броска бутылок.');
     return;
@@ -29669,8 +29702,10 @@ function throwMolotovAtVehicle() {
   if (!tacticalVehicleThrowTarget()) { log('Выберите технику для броска бутылки.'); return; }
   if (currentSquad.molotovBottles === undefined || currentSquad.molotovBottles === null) currentSquad.molotovBottles = molotovBottlesStock(currentSquad); // ⚡ v13.272: рантайм-фикстуры без поля
   if (currentSquad.molotovBottles <= 0) { log('Нет бутылок!'); return; } // ⚡ v13.272: отдельный запас
-  const dist = getTacticalTargetDistance(2);
-  if (dist > 2) { log('Бутылка по технике применяется не далее 2 гексов.'); return; }
+  // ⚡ v13.303 (п.3): бутылка по технике — только в соседний гекс (было: до 2
+  //    по UI-состоянию, а при пустом состоянии — и через всю карту).
+  const dist = getTacticalTargetDistance(1);
+  if (!tacticalThrowDistanceOk(1)) { log('Бутылка по технике бросается только в соседний гекс.'); return; }
   if (!spendAP(currentSquadIndex, getActionCost(currentSquad, 'special'))) {
   log('Недостаточно ОД для действия.');
   return;
@@ -35269,6 +35304,26 @@ if (mode === 'move') {
 
     const isReachable = appData.map.reachableHexes.includes(key);
     const isCurrentPos = key === squad.hexPos.join(',');
+
+    // ⚡ v13.303 (п.1): клик точно по иконке ДРУГОГО своего отряда выбирает его,
+    //    а не уводит выбранный отряд на этот гекс. Раньше достижимый гекс с чужим
+    //    отрядом всегда трактовался как пункт назначения (случай 1 ниже) — игрок
+    //    хотел выбрать другой отряд, а двигался текущий. Перемещение стопкой
+    //    остаётся: клик по пустой части гекса ведёт движение как раньше.
+    if (!isCurrentPos && squadIds.length && point && typeof window !== 'undefined' && typeof window.tacticalSquadAtPoint === 'function') {
+      let iconHit = null;
+      try { iconHit = window.tacticalSquadAtPoint(key, point.x, point.y); } catch (e) {}
+      const hitIdx = iconHit && Number.isInteger(iconHit.squadId) ? iconHit.squadId : null;
+      if (hitIdx !== null && hitIdx !== selectedIdx && squadIds.includes(hitIdx) && appData.squads[hitIdx]) {
+        const newSquad = appData.squads[hitIdx];
+        appData.map.selectedMoveSquadIdx = hitIdx;
+        recalcReachable(newSquad, key);
+        infoBox.textContent = `Выбран отряд "${newSquad.name}" (гекс ${key}). Кликните на другой гекс для перемещения или выберите действие под картой.`;
+        if (typeof mapActionsOnSelect === 'function') mapActionsOnSelect(hitIdx); // ⚡ v13.054 (R39#4)
+        redrawMap();
+        return;
+      }
+    }
 
     // 1. Клик по достижимому гексу (даже если там есть другие отряды) – перемещаем
     if (isReachable && !isCurrentPos) {

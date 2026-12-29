@@ -11,8 +11,10 @@ const mapActions = fs.readFileSync(path.join(ROOT, 'js/map_actions.js'), 'utf8')
 assert.match(HTML, /reportAttackOutcome\('molotovBottles'/);
 assert.match(HTML, /reportAttackOutcome\('molotovCrew'/);
 assert.match(mapActions, /case 'molotovThrow': return throwMolotovAtVehicle\(\);/);
-assert.match(mapActions, /id: 'molotovThrow',[\s\S]{0,180}targets: 'vehicle', maxDist: 2/);
-assert.match(HTML, /function throwMolotovAtVehicle\(\)[\s\S]{0,1200}getTacticalTargetDistance\(2\)[\s\S]{0,180}dist > 2/);
+// ⚡ v13.303 (п.3): бутылка по технике — только соседний гекс (было до 2).
+assert.match(mapActions, /id: 'molotovThrow',[\s\S]{0,180}targets: 'vehicle', maxDist: 1/);
+// ⚡ v13.303 (п.3): vehicle-бросок проверяет реальную дистанцию ≤1.
+assert.match(HTML, /function throwMolotovAtVehicle\(\)[\s\S]{0,1200}tacticalThrowDistanceOk\(1\)/);
 assert.match(mapActions, /case 'molotovBottles': \{/);
 assert.doesNotMatch(mapActions, /case 'molotovThrow': \{/);
 
@@ -31,8 +33,9 @@ function vehicleContext() {
     molotovBottlesStock: () => 3,
     spendAP: (index, cost) => { calls.push(['ap', cost]); return true; },
     getActionCost: () => 1,
-    getTacticalTargetDistance: () => 2,
-    tacticalSquadsDistance: () => 2,
+    // ⚡ v13.303 (п.3): успешный vehicle-бросок — цель в соседнем гексе (1).
+    getTacticalTargetDistance: () => 1,
+    tacticalSquadsDistance: () => 1,
     getScopedActiveModifiersForSquad: () => [],
     tacticalMoraleIsSuppressed: () => false,
     rollD10: () => 10,
@@ -44,6 +47,7 @@ function vehicleContext() {
   };
   vm.createContext(ctx);
   vm.runInContext(sliceFunction(HTML, 'tacticalVehicleThrowTarget'), ctx);
+  vm.runInContext(sliceFunction(HTML, 'tacticalThrowDistanceOk'), ctx); // ⚡ v13.303 (п.3)
   vm.runInContext(sliceFunction(HTML, 'throwMolotovAtVehicle'), ctx);
   return {ctx, shooter, calls};
 }
@@ -85,7 +89,7 @@ function vehicleContext() {
   assert.equal(outcome[2].fires, 1);
 }
 
-// Без цели и за дистанцией 2 vehicle-бросок не тратит ресурсы.
+// Без цели и за дистанцией 1 vehicle-бросок не тратит ресурсы.
 {
   const {ctx, shooter, calls} = vehicleContext();
   ctx.appData.map.attackTargetEnemyIdx = null;
@@ -105,12 +109,12 @@ function vehicleContext() {
 {
   const {ctx, shooter, calls} = vehicleContext();
   ctx.getTacticalTargetDistance = distance => {
-    assert.equal(distance, 2, 'vehicle-бросок должен проверять дистанцию 2');
-    return 3;
+    assert.equal(distance, 1, 'vehicle-бросок должен проверять дистанцию 1 (⚡ v13.303 п.3)');
+    return 2;
   };
   vm.runInContext('throwMolotovAtVehicle()', ctx);
-  assert.equal(shooter.molotovBottles, 3, 'vehicle-бросок за дистанцией 2 не списал бутылки');
-  assert.equal(calls.filter(c => c[0] === 'ap' || c[0] === 'outcome').length, 0, 'vehicle-бросок за дистанцией 2 потратил ресурсы');
+  assert.equal(shooter.molotovBottles, 3, 'vehicle-бросок за дистанцией 1 не списал бутылки');
+  assert.equal(calls.filter(c => c[0] === 'ap' || c[0] === 'outcome').length, 0, 'vehicle-бросок за дистанцией 1 потратил ресурсы');
 }
 
 // Обычные гранаты используют тот же guard без выбранной пехотной цели.
@@ -149,7 +153,7 @@ function vehicleContext() {
     log() {}
   };
   vm.createContext(ctx);
-  for (const name of ['tacticalInfantryThrowTarget', 'throwGrenades', 'throwMolotovBottles', 'throwPhosphorusGrenades']) {
+  for (const name of ['tacticalInfantryThrowTarget', 'tacticalThrowDistanceOk', 'throwGrenades', 'throwMolotovBottles', 'throwPhosphorusGrenades']) {
     vm.runInContext(sliceFunction(HTML, name), ctx);
   }
   for (const fn of ['throwGrenades', 'throwMolotovBottles', 'throwPhosphorusGrenades']) {
