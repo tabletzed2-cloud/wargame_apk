@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.301
+// ⚡ BUILD-МАРКЕР: v13.302
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -2218,6 +2218,9 @@ function mapActionApplyAreaDamage(targetIndex, damage, res, options) {
     const living = occupants.filter(u => mapActionEnemyAlive(u) > 0);
     if (!living.length) return false;
     const totalPoints = Math.max(0, Math.floor(Number(damage) || 0));
+    // ⚡ v13.302: учёт фактически полученного урона по каждому отряду гекса —
+    //    итог показывает разбивку по отрядам, а не только общий результат.
+    const perSquad = new Map(occupants.map(u => [u, { name: u.name, damage: 0, killed: 0, wounded: new Set(), concealed: u.hidden === true }]));
     let rrIndex = 0;
     for (let point = 0; point < totalPoints && living.length; point++) {
         const victimIndex = rrIndex % living.length;
@@ -2230,6 +2233,12 @@ function mapActionApplyAreaDamage(targetIndex, damage, res, options) {
             res.killed.push(...one.killed);
             res.wounded.push(...one.wounded);
             res.notes.push(...one.notes);
+            const entry = perSquad.get(victim);
+            if (entry) {
+                entry.damage += one.damage;
+                entry.killed += one.killed.length;
+                one.wounded.forEach(n => entry.wounded.add(n));
+            }
         }
         if (mapActionEnemyAlive(victim) <= 0) {
             living.splice(victimIndex, 1);
@@ -2244,6 +2253,14 @@ function mapActionApplyAreaDamage(targetIndex, damage, res, options) {
     const hexKey = (typeof tacticalSelectedTargetHexKey === 'function' ? tacticalSelectedTargetHexKey(typeof currentSquad !== 'undefined' ? currentSquad : null) : null) || (targetPos && targetPos.key) || '';
     res.target = `гекс ${hexKey} (${occupants.map(u => u.name).join(', ')})`.trim();
     res.affectedSquads = occupants;
+    // ⚡ v13.302: результат по каждому отряду гекса (урон/погибло/ранено/осталось).
+    res.areaSquadResults = occupants.map(u => {
+        const entry = perSquad.get(u) || { name: u.name, damage: 0, killed: 0, wounded: new Set(), concealed: u.hidden === true };
+        const aliveAfter = mapActionEnemyAlive(u);
+        return { name: entry.name, damage: entry.damage, killed: entry.killed, wounded: entry.wounded.size,
+            concealed: entry.concealed, alive: aliveAfter, total: (u.fighters || []).length,
+            destroyed: entry.damage > 0 && aliveAfter <= 0 && (u.fighters || []).length > 0 };
+    });
     res.notes.push('🎯 площадной огонь: попадания распределялись по гексу');
     return true;
 }
@@ -2572,6 +2589,10 @@ function reportAttackOutcome(kind, data) {
                     res.areaFire = true;
                     res.target = `гекс ${hexKey} (${supTargets.map(u => u.name).join(', ')})`.trim();
                     res.affectedSquads = supTargets;
+                    // ⚡ v13.302: подавление тоже показывается по каждому отряду гекса отдельно.
+                    res.areaSquadResults = supTargets.map(u => ({ name: u.name, suppressed: true,
+                        damage: 0, killed: 0, wounded: 0, concealed: false, destroyed: false,
+                        alive: mapActionEnemyAlive(u), total: (u.fighters || []).length }));
                     res.notes.push('💫 цель подавлена: все отряды в гексе подавлены; перемещение запрещено в следующей фазе');
                 } else if (supTargets.length === 1) {
                     res.notes.push('💫 цель подавлена; перемещение запрещено в следующей фазе');
@@ -2640,7 +2661,21 @@ function reportAttackOutcome(kind, data) {
     if (res.vehicleResults.length) text += `; ${res.vehicleResults.join('; ')}`;
     if (res.notes.length) text += `; ${res.notes.join(', ')}`;
     if (res.areaFire && affectedList.length > 1) {
-        text += `. Осталось бойцов: ${affectedList.map(u => `«${u.name}» ${mapActionEnemyAlive(u)}/${(u.fighters || []).length}`).join(', ')}`;
+        if (Array.isArray(res.areaSquadResults) && res.areaSquadResults.length > 1) {
+            // ⚡ v13.302: площадной огонь/подавление по гексу с несколькими отрядами —
+            //    урон (или подавление) показан по каждому отряду отдельно.
+            text += `. По отрядам: ${res.areaSquadResults.map(e => {
+                if (e.concealed) return `«${e.name}» — скрыт`;
+                if (e.suppressed) return `«${e.name}» — подавлен (осталось ${e.alive}/${e.total})`;
+                let part = `«${e.name}»: урон ${e.damage}`;
+                if (e.killed) part += `, погибло ${e.killed}`;
+                if (e.wounded) part += `, ранено ${e.wounded}`;
+                part += e.destroyed ? ' — уничтожен' : `, осталось ${e.alive}/${e.total}`;
+                return part;
+            }).join('; ')}`;
+        } else {
+            text += `. Осталось бойцов: ${affectedList.map(u => `«${u.name}» ${mapActionEnemyAlive(u)}/${(u.fighters || []).length}`).join(', ')}`;
+        }
     } else {
         text += `. Осталось бойцов: ${after}/${(enemy.fighters || []).length}` + (after !== before ? ` (было ${before})` : '');
     }

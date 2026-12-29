@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.301
+// ⚡ BUILD-МАРКЕР: v13.302
 // Standalone preparation only. Campaign rosters are never reused as draft storage.
 function standaloneMapEditable() {
     if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) return onlineStandaloneCanDraft() && ONLINE.role === 'p1';
@@ -119,6 +119,14 @@ function battleBuilderAdd(unit, side) {
     //    (напр., взятый 1-й взвод голландцев второй раз не добавляется).
     if (battleBuilderAddedCount(unit, side) > 0) {
         battleBuilderView.status = `⚠️ «${unit.name}» уже в составе — один и тот же юнит нельзя брать дважды.`;
+        battleBuilderRefresh(); return false;
+    }
+    // ⚡ v13.302: тот же юнит, ранее добавленный песочницей из шаблонов
+    //    (standaloneAddEnemyTemplate), билдером повторно не берётся.
+    const sandboxKeys = new Set(((side === 'enemy' ? appData.map?.enemySquads : appData.squads) || [])
+        .filter(s => s && s.sandboxTemplateKey).map(s => s.sandboxTemplateKey));
+    if (sandboxKeys.size && (unit.squads || []).some(sq => sandboxKeys.has(`${sq.faction || ''}|${sq.templateName || sq.name || ''}`))) {
+        battleBuilderView.status = `⚠️ «${unit.name}» уже в составе (добавлен из шаблонов) — один и тот же юнит нельзя брать дважды.`;
         battleBuilderRefresh(); return false;
     }
     const copy = deepCloneGameData(unit); copy.faction = copy.squads[0]?.faction;

@@ -12,7 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 const { createSandbox, freshAppData } = require('./sandbox');
-const { sliceFunction: extractFn, SRC, HTML } = require('./extract');
+const { sliceFunction: extractFn, sliceConst, SRC, HTML } = require('./extract');
 const ROOT = path.join(__dirname, '..');
 const OB_SRC = fs.readFileSync(path.join(ROOT, 'js/online_battles.js'), 'utf8');
 const OS_SRC = fs.readFileSync(path.join(ROOT, 'js/online_standalone.js'), 'utf8');
@@ -30,9 +30,12 @@ const parts = [
     'pushTacticalUndoSnapshot', 'undoLastTacticalAction', 'satchelCharge',
     'tacticalWreckKindOfSquad', 'tacticalWreckKindOfMark', 'drawTacticalWreckSilhouette',
     'tacticalWreckSmokeKick', 'drawTacticalLossMark', 'makeTrainingGuideDraggable',
+    // ⚡ v13.302: отрисовка обломка зовёт ещё и картинку конкретной машины.
+    'tacticalWreckImagePathOfText', 'tacticalWreckImageOfMark',
     'getHexNeighbors', 'tacticalStartRemoteMoveAnimation', 'tacticalRemoteMoveDrawPosition'
 ].map(f => { try { return extractFn(HTML, f); } catch (e) { console.log('extract miss', f, e.message); return ''; } });
 parts.push(extractFn(CF_SRC, 'selectedCombatRangeProfile'));
+parts.push(sliceConst(HTML, 'TACTICAL_WRECK_IMAGE_RULES')); // ⚡ v13.302
 const prelude = parts.join('\n\n') + `
 var tacticalUndoStack = [];
 var __tacticalUndoArmed = false;

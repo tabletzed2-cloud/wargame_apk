@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.301 — операция</title>
+  <title>Боевой модуль v13.302 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -28,7 +28,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>Боевой модуль v13.301</span></h1>
+    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>Боевой модуль v13.302</span></h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()"><span class="menu-glyph" aria-hidden="true">↻</span><span>Продолжить</span></button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -48,7 +48,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#c77f35;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.301</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.302</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -122,7 +122,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.301 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.302 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -801,7 +801,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.301';
+var APP_VERSION = 'v13.302';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -18574,6 +18574,9 @@ function tacticalMarkTacticalSquadDestroyedHex(squad, side) {
       // ⚡ v13.296 (п.4): тип обломка для силуэта сверху; у старых меток поля
       //    нет — тип выводится из имени при отрисовке.
       wreckKind: (squad.armor || squad.isVehicle) ? tacticalWreckKindOfSquad(squad) : null,
+      // ⚡ v13.302: своя картинка обломка у конкретных машин (Landsverk L-183,
+      //    САУ Brugge, лёгкий танк АИРФ CL/39, БТР Llanero).
+      wreckImage: (squad.armor || squad.isVehicle) ? tacticalWreckImagePathOfText(`${squad.templateName || ''} ${squad.name || ''}`) : null,
       time: Date.now() });
     if (cell.tacticalLossMarks.length > 6) cell.tacticalLossMarks = cell.tacticalLossMarks.slice(-6);
   }
@@ -18595,6 +18598,24 @@ function tacticalWreckKindOfSquad(squad) {
 function tacticalWreckKindOfMark(mark) {
   if (mark && mark.wreckKind) return mark.wreckKind;
   return tacticalWreckKindOfSquad({ name: mark && mark.name, templateName: mark && mark.templateName });
+}
+// ⚡ v13.302: у конкретных машин обломок — своя картинка вместо силуэта
+//    (файлы заданы пользователем); пока картинка не загрузилась — силуэт.
+const TACTICAL_WRECK_IMAGE_RULES = [
+  [/landsverk|l[\s-]?183/i, 'images/Остав Landsverk L-183 f.png'],
+  [/brugge|брюгге/i, 'images/остав САУ брюгге.png'],
+  [/llanero|льянеро/i, 'images/Остав БТР Льянеро.png'],
+  [/cl\/39|cl39/i, 'images/остав  танка АИРФ1.png'],
+];
+function tacticalWreckImagePathOfText(text) {
+  const t = String(text || '');
+  for (const [pattern, path] of TACTICAL_WRECK_IMAGE_RULES) if (pattern.test(t)) return path;
+  return null;
+}
+function tacticalWreckImageOfMark(mark) {
+  if (!mark) return null;
+  if (mark.wreckImage) return mark.wreckImage;
+  return tacticalWreckImagePathOfText(`${mark.templateName || ''} ${mark.name || ''}`);
 }
 // Силуэт обломка видом сверху в центре (0,0), нос машины — всегда вверх
 // (горизонтально, без поворота по гексу/курсу). u — размер гекса.
@@ -18708,7 +18729,15 @@ function drawTacticalLossMark(ctx, x, y, size, cell) {
       ctx.translate(wx, wy);
       ctx.globalAlpha = 0.92;
       const kind = tacticalWreckKindOfMark(mark);
-      if (kind) {
+      // ⚡ v13.302: конкретная машина — своя картинка обломка (с сохранением
+      //    пропорций); пока не загрузилась — силуэт по типу ниже.
+      const wreckImagePath = tacticalWreckImageOfMark(mark);
+      const wreckImage = wreckImagePath && typeof getTacticalIconImage === 'function' ? getTacticalIconImage(wreckImagePath) : null;
+      if (wreckImage && wreckImage.complete && wreckImage.naturalWidth > 0) {
+        const iw = wreckImage.naturalWidth, ih = wreckImage.naturalHeight || iw;
+        const fit = Math.min(wreckSize / iw, wreckSize / ih);
+        ctx.drawImage(wreckImage, -iw * fit / 2, -ih * fit / 2, iw * fit, ih * fit);
+      } else if (kind) {
         drawTacticalWreckSilhouette(ctx, kind, wreckSize);
       } else if (fallbackImage && fallbackImage.complete && fallbackImage.naturalWidth > 0) {
         ctx.drawImage(fallbackImage, -wreckSize / 2, -wreckSize / 2, wreckSize, wreckSize);
@@ -48206,8 +48235,15 @@ function renderStandaloneEnemyRoster() {
         option.textContent = `${template.faction || '—'} · ${template.name}`; select.append(option);
     });
     const add = document.createElement('button'); add.type = 'button'; add.textContent = '➕ Добавить врага';
-    add.disabled = !select.options.length;
+    // ⚡ v13.302: уже добавленный шаблон повторно не предлагается.
+    const syncAddButton = () => {
+        const already = standaloneTemplateAlreadyAdded(Number(select.value));
+        add.disabled = !select.options.length || already;
+        add.title = already ? 'Этот юнит уже в составе противника' : '';
+    };
+    select.addEventListener('change', syncAddButton);
     add.addEventListener('click', () => standaloneAddEnemyTemplate(Number(select.value)));
+    syncAddButton();
     templateRow.append(select,add); panel.append(templateRow);
     // ⚡ v13.227: ручная расстановка противника прямо из панели подготовки —
     //    нажмите «📍» и затем гекс на карте, или перетащите кнопку на карту.
@@ -48264,11 +48300,35 @@ function standaloneSelectEnemyToPlace(index) {
     renderStandaloneEnemyRoster();
     return true;
 }
+// ⚡ v13.302: ключ идентичности юнита по шаблону/отряду (фракция + имя без
+//    серийного суффикса билдера « · N») — для запрета одинаковых отрядов.
+function standaloneTemplateKeyOf(source) {
+    const base = String((source && (source.templateName || source.name)) || '').replace(/ · \d+$/, '');
+    return `${(source && source.faction) || ''}|${base}`;
+}
+function standaloneEnemyTemplateKeyExists(key) {
+    return ((appData.map && appData.map.enemySquads) || []).some(s => s && (s.sandboxTemplateKey === key || standaloneTemplateKeyOf(s) === key));
+}
+function standaloneTemplateAlreadyAdded(templateIndex) {
+    const template = (appData.templates || [])[templateIndex];
+    return !!template && standaloneEnemyTemplateKeyExists(standaloneTemplateKeyOf(template));
+}
 function standaloneAddEnemyTemplate(templateIndex) {
     if (!standaloneRosterEditable() || !Number.isInteger(templateIndex)) return false;
     const template = (appData.templates || [])[templateIndex]; if (!template) return false;
+    // ⚡ v13.302: один и тот же шаблон нельзя добавлять несколько раз —
+    //    одинаковые юниты в состав не попадают (как в каталоге билдера, v13.295).
+    const key = standaloneTemplateKeyOf(template);
+    if (standaloneEnemyTemplateKeyExists(key)) {
+        const msg = `⚠️ «${template.name}» уже в составе противника — одинаковые юниты добавлять нельзя.`;
+        if (typeof standaloneWizardNotify === 'function') standaloneWizardNotify(msg, 'warn');
+        else if (typeof log === 'function') log(msg);
+        renderStandaloneEnemyRoster();
+        return false;
+    }
     const enemy = JSON.parse(JSON.stringify(template));
     delete enemy.hexPos;
+    enemy.sandboxTemplateKey = key;
     if (typeof assignUniqueCrewKeys === 'function') assignUniqueCrewKeys(enemy);
     appData.map.enemySquads = appData.map.enemySquads || [];
     appData.map.enemySquads.push(enemy);
