@@ -83,7 +83,8 @@ test('5: obsolete weapon buttons are filtered from the map extras menu', () => {
   const ctx = sandbox();
   vm.runInContext(sliceConst(MAP_ACTIONS, 'MAP_EXTRA_BLOCKED_LABELS'), ctx);
   vm.runInContext(sliceConst(MAP_ACTIONS, 'MAP_EXTRA_BLOCKED_TERRAIN'), ctx);
-  vm.runInContext(sliceConst(MAP_ACTIONS, 'MAP_EXTRA_DIRECTION_LABELS'), ctx);
+  // ⚡ v13.304: MAP_EXTRA_DIRECTION_LABELS убрана — развороты техники теперь
+  //    показываются плоско в основных действиях под картой.
   vm.runInContext(sliceConst(MAP_ACTIONS, 'MAP_EXTRA_INFANTRY_ONLY'), ctx);
   vm.runInContext(sliceFunction(MAP_ACTIONS, 'mapExtraButtonBlocked'), ctx);
   assert.equal(vm.runInContext(`mapExtraButtonBlocked({}, '💥 Орудия / Миномёты')`, ctx), true);
@@ -418,7 +419,7 @@ test('20: battle results include losses for both sides and allow a half-strength
     saveData(){},initOperationalMap(){},
     document:{body:{appendChild(node){this.child=node}},getElementById(id){return this.body.child && this.body.child.id===id ? this.body.child : null},createElement(){return {style:{},remove(){},set innerHTML(v){this.html=v}}}}
   });
-  for(const name of ['tacticalBattleReportSquadKey','buildTacticalBattleResultReport','tacticalManualRegroupTypeKey','tacticalPostBattleRegroupOptions','regroupTacticalBattleSurvivors','closeTacticalBattleResult','showTacticalBattleResult'])
+  for(const name of ['tacticalBattleReportSquadKey','battleLossesSummaryForSquads','battleLossesSideHtml','buildTacticalBattleResultReport','tacticalManualRegroupTypeKey','tacticalPostBattleRegroupOptions','regroupTacticalBattleSurvivors','closeTacticalBattleResult','showTacticalBattleResult'])
     vm.runInContext(sliceFunction(HTML,name),ctx);
   const battle={id:44,result:'victory',
     awardInitialPlayerSquads:[{name:'Platoon A',opUnitName:'Unit',fighters:[{hp:1},{hp:1},{hp:1},{hp:1}]},{name:'Platoon B',opUnitName:'Unit',fighters:[{hp:1},{hp:1},{hp:1},{hp:1}]}],

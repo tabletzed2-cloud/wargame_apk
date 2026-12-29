@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.303
+// ⚡ BUILD-МАРКЕР: v13.304
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -338,16 +338,16 @@ function mapActionSelectedIdx() {
     return idx;
 }
 
-// ⚡ v13.108: кнопки, которые НЕ нужно дублировать в блоке «Дополнительные
-//    действия и способности карт» под тактической картой.
+// ⚡ v13.108: кнопки, которые НЕ нужно дублировать в панели действий под картой.
+// ⚡ v13.304 (замечания 2–3): управление бронетехникой упрощено — развороты по
+//    направлениям и «Навестись» БОЛЬШЕ не блокируются: они лежат плоско в
+//    основных действиях под картой наравне с кнопками огня. Остаются фильтрами:
 //    • ручное обнаружение убрано совсем (проверяется автоматически в конце хода);
-//    • «Навестись» и развороты по направлениям уже есть в панели
-//      «🛡️ Управление бронетехникой на поле боя»;
 //    • кнопки местности дублируют движение кликом по карте;
 //    • пехотные действия (гранаты, связка, рукопашная, ПТО, орудия без ствола)
 //      бронетехнике не показываем.
 const MAP_EXTRA_BLOCKED_LABELS = [
-    'проверить обнаружение', 'обнаружить вручную', 'навестись', 'показать сектор',
+    'проверить обнаружение', 'обнаружить вручную', 'показать сектор',
     'выбрать цель и стрелять', 'обычный ход', 'скрытный темп',
     'стрелковое/пулеметы', 'стрелковое / пулеметы', 'стрелковое/пулемёты',
     'стрелковое / пулемёты', 'бросок гранат', 'рукопашная', 'связка гранат',
@@ -357,7 +357,6 @@ const MAP_EXTRA_BLOCKED_LABELS = [
     'маневрирование'
 ];
 const MAP_EXTRA_BLOCKED_TERRAIN = ['открытая', 'лес', 'дорога', 'тяжёлая', 'тяжелая', 'бег (откр.)', 'переползание'];
-const MAP_EXTRA_DIRECTION_LABELS = ['→ В', '↘ ЮВ', '↙ ЮЗ', '← З', '↖ СЗ', '↗ СВ'];
 const MAP_EXTRA_INFANTRY_ONLY = ['бросок гранат', 'связка гранат', 'рукопашная', 'снайперский выстрел',
     'орудия / миномёты', 'атака пто', 'подавить', 'дымовая завеса'];
 function mapExtraButtonBlocked(squad, label) {
@@ -366,7 +365,8 @@ function mapExtraButtonBlocked(squad, label) {
     if (MAP_EXTRA_BLOCKED_LABELS.some(pattern => text.indexOf(pattern.replace(/\s*\/\s*/g, '/')) >= 0)) return true;
     // подписи кнопок местности идут с эмодзи («🌲 Лес») — сравниваем по вхождению
     if (MAP_EXTRA_BLOCKED_TERRAIN.some(pattern => text === pattern || text.endsWith(' ' + pattern))) return true;
-    if (MAP_EXTRA_DIRECTION_LABELS.indexOf(String(label || '').trim()) >= 0) return true;
+    // ⚡ v13.304: кнопки разворота по направлениям НЕ блокируются — управление
+    //    техникой целиком в основных действиях под картой (замечания 2–3).
     const armored = !!(squad && (squad.armor || squad.isVehicle));
     if (armored && MAP_EXTRA_INFANTRY_ONLY.some(pattern => text.indexOf(pattern.replace(/\s*\/\s*/g, '/')) >= 0)) return true;
     return false;
@@ -715,7 +715,6 @@ function renderMapActionPanel() {
     const pos = getBattleSquadHex(appData.map.grid, idx, false);
     const morale = (squad.currentMorale !== undefined && squad.currentMorale !== null) ? squad.currentMorale : squad.baseMorale;
     const fmtAp = formatTacticalAP;
-    const extrasExpanded = !!(panel.querySelector('details') && panel.querySelector('details').open);
     const esc = value => escapeCardHtml(String(value == null ? '' : value));
 
     let html = `<div class="map-panel-head" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:6px;">` +
@@ -998,18 +997,15 @@ function renderMapActionPanel() {
                 });
             });
             if (extras.length) {
-                const group = document.createElement('details');
-                group.open = extrasExpanded;
-                group.style.cssText = 'margin-top:8px;padding:6px;border:1px solid #566573;border-radius:7px;';
-                const title = document.createElement('summary');
-                title.textContent = 'Дополнительные действия и способности карт';
-                title.style.cssText = 'cursor:pointer;color:#f1c40f;font-weight:bold;margin-bottom:5px;';
-                group.appendChild(title);
+                // ⚡ v13.304 (замечания 2–3): меню «Дополнительные действия» УБРАНО
+                //    полностью — кнопки способностей карт и управления техникой
+                //    лежат плоско в основных действиях отряда под картой и всегда
+                //    видны (раньше прятались в свёрнутый <details>, их не находили).
                 const body = document.createElement('div');
-                body.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;';
+                body.className = 'map-action-extras';
+                body.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;padding-top:8px;border-top:1px solid #566573;';
                 extras.forEach(button => body.appendChild(button));
-                group.appendChild(body);
-                panel.appendChild(group);
+                panel.appendChild(body);
             }
         }
     } catch (e) { console.warn('field action buttons:', e); }

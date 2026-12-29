@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.303
+// ⚡ BUILD-МАРКЕР: v13.304
 // Separate online battle: lobby transactions + the existing tactical merge/damage engine.
 // Client role checks are UX/concurrency guarantees, not a replacement for server authentication.
 function onlineStandaloneRoom(room) {
@@ -492,6 +492,48 @@ ${placingReady?`<p>Размещение — Вы: ${placingReady.mine?'✅ го�
 function onlineStandaloneResultText(room) {
     return room.result?.winnerRole ? (room.result.winnerRole===ONLINE.role?'🏆 Победа':'Поражение') : '🟰 Ничья';
 }
+// ⚡ v13.304 (замечание 4): при завершении отдельного онлайн-боя (победа /
+//    сдача / ничья) — окно со сводкой потерь обеих сторон, один раз на бой.
+function onlineStandaloneShowResultDialog() {
+    if (typeof document === 'undefined' || !ONLINE.match) return;
+    const map = appData && appData.map;
+    if (!map) return;
+    if (ONLINE.match.status !== 'finished') { map.onlineResultShown = false; return; }
+    if (map.onlineResultShown) return;
+    map.onlineResultShown = true;
+    let dlg = document.getElementById('onlineBattleResultDialog');
+    if (!dlg) {
+        dlg = document.createElement('dialog');
+        dlg.id = 'onlineBattleResultDialog';
+        dlg.setAttribute('aria-labelledby', 'onlineBattleResultTitle');
+        document.body.append(dlg);
+    }
+    dlg.replaceChildren();
+    const h = document.createElement('h2'); h.id = 'onlineBattleResultTitle';
+    h.textContent = onlineStandaloneResultText(ONLINE.match);
+    dlg.append(h);
+    const reason = ONLINE.match.result && ONLINE.match.result.reason;
+    const lead = document.createElement('p');
+    lead.textContent = reason === 'surrender' ? 'Бой завершён сдачей одного из игроков.'
+        : reason === 'draw' ? 'Бой завершён ничьей по соглашению.'
+        : 'Бой завершён: все боеспособные отряды одной из сторон выведены из боя.';
+    dlg.append(lead);
+    if (typeof battleLossesSummaryForSquads === 'function' && typeof battleLossesSideHtml === 'function') {
+        const wrap = document.createElement('div');
+        const own = battleLossesSummaryForSquads(appData.squads || []);
+        const foe = battleLossesSummaryForSquads(((appData.map && appData.map.enemySquads) || []));
+        wrap.innerHTML = '<h3>Потери сторон</h3>' +
+            '<div><b>Вы:</b>' + battleLossesSideHtml(own) + '</div>' +
+            '<div style="margin-top:6px"><b>Противник:</b>' + battleLossesSideHtml(foe) + '</div>';
+        dlg.append(wrap);
+    }
+    const actions = document.createElement('div'); actions.className = 'attack-preview-actions';
+    const close = document.createElement('button'); close.type = 'button'; close.textContent = 'Закрыть';
+    close.onclick = () => { try { dlg.close(); } catch (e) { dlg.removeAttribute('open'); } };
+    actions.append(close); dlg.append(actions);
+    try { if (!dlg.open) dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); }
+    try { close.focus(); } catch (e) {}
+}
 // ⚡ v13.278: панель подготовки повторяет мастер одиночного боя — степпер
 //    «Настройки → Юниты → Карта → Расстановка → Бой», те же CSS-классы,
 //    никаких лишних вкладок и кнопок: игровые кнопки появляются в бою.
@@ -843,6 +885,8 @@ function onlineStandaloneUpdateBattleUI() {
     if(drw)drw.style.display=showActionBtns?'inline-block':'none';
     const prep=document.getElementById('standalonePrepPanel');if(prep)prep.style.display=battle?'none':'';
     const mini=document.getElementById('campaignMiniMap');if(mini)mini.style.display='none';
+    // ⚡ v13.304 (замечание 4): окно итогов при завершении боя (один раз).
+    if (typeof onlineStandaloneShowResultDialog === 'function') onlineStandaloneShowResultDialog();
 }
 async function onlineStandaloneFinish(action,automatic) {
     if(!['victory','surrender','draw'].includes(action))return false;

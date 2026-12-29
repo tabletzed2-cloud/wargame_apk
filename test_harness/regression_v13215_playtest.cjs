@@ -22,9 +22,12 @@ const PL = fs.readFileSync(ROOT + '/js/placement.js', 'utf8');
     'п.1: кнопки «Подорвать амбразуру/дверь ДОТа» рендерятся в спецдействиях отряда');
   ok(/id="specialPanel"/.test(HTML) && /const specialDiv = document\.getElementById\('specialPanel'\);/.test(HTML),
     'п.1: кнопки попадают в панель #specialPanel');
+  // ⚡ v13.304 (замечания 2–3): сводка «Дополнительные действия» как меню УБРАНА —
+  //    кнопки из specialPanel и др. лежат плоско в основных действиях под картой.
   ok(/const sourceIds = \['shootingPanel', 'movementPanel', 'specialPanel', 'fieldVehiclePanel'\];/.test(MA) &&
-     /Дополнительные действия и способности карт/.test(MA),
-    'п.1: панель вкладки «Поле боя» копирует кнопки из specialPanel («Дополнительные действия…»)');
+     /map-action-extras/.test(MA) && !/Дополнительные действия и способности карт/.test(MA) &&
+     !/createElement\('details'\)/.test(MA),
+    'п.1/v13.304: панель «Поле боя» копирует кнопки из specialPanel плоско, без сворачиваемого меню');
   ok(/function sabotageDotEmbrasure\(\)/.test(HTML) && /function sabotageDotDoor\(\)/.test(HTML) &&
      /tacticalDisableDotEmbrasure\(/.test(HTML) && /dotDoorDestroyed/.test(HTML),
     'п.1: обработчики подрыва существуют и меняют состояние ДОТа');
