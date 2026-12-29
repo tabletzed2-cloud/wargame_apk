@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.300 — операция</title>
+  <title>Боевой модуль v13.301 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -28,7 +28,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>Боевой модуль v13.300</span></h1>
+    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>Боевой модуль v13.301</span></h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()"><span class="menu-glyph" aria-hidden="true">↻</span><span>Продолжить</span></button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -48,7 +48,7 @@
           <button class="menu-btn" onclick="resetAllData()" style="background:#c77f35;">🗑️ Сбросить все данные</button>
           <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.300</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.301</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -122,7 +122,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.300 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.301 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -801,7 +801,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.300';
+var APP_VERSION = 'v13.301';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -1210,6 +1210,16 @@ function clearStandaloneBattleState() {
     try { actionPoints = {}; } catch (e) {}
     try { currentSquad = null; currentSquadIndex = -1; } catch (e) {}
     if (appData.lastSession === 'standalone') appData.lastSession = null;
+    // ⚡ v13.301: полоса раунда и кнопки боя сбрасываются — на подготовке нового боя
+    //    (мастер одиночного боя) им нечего делать поверх экрана, бой ещё не начался.
+    try {
+        const __rb = document.getElementById('tacticalRoundBar');
+        if (__rb) __rb.style.display = 'none';
+        ['btnFinishBattle', 'btnFinishStandaloneBattle', 'btnReturnToCampaign', 'btnForceFinishBattleAsDraw', 'btnRetreatBattle', 'btnFinishBattleBySuperiority'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.style.display = 'none';
+        });
+    } catch (e) {}
 }
 function newStandaloneBattleFromMenu() {
     if (standaloneCanResume() &&
@@ -20056,7 +20066,7 @@ function tacticalIsHeadquartersSquad(squad) {
 //    отрядов, которые в него входят, на 15 единиц. Бонус от нескольких штабов
 //    не суммируется — подъём остаётся ровно +15 независимо от числа штабов в сфере.
 const TACTICAL_PLATOON_HQ_MORALE_BOOST = 15;
-// ⚡ v13.300 (п.5): порядковый номер фазы для бонуса штаба. Растёт на каждой
+// ⚡ v13.301 (п.5): порядковый номер фазы для бонуса штаба. Растёт на каждой
 //    границе фаз (внутри tacticalApplyPlatoonHqMoraleBoost). Отряд помечается
 //    [(tacticalHqBoostGrantSeq)], чтобы вход в зону в середине фазы и бонус на
 //    границе той же фазы не начислили +15 дважды.
@@ -20096,7 +20106,7 @@ function tacticalApplyPlatoonHqMoraleBoost() {
         if (!String(squad.opUnitName || '').trim()) return;
         const inRange = tacticalPlatoonHqInRange(squad, squads);
         squad.tacticalHqZone = inRange;
-        // ⚡ v13.300 (п.5): +15 входом в зону в только что завершённой фазе уже
+        // ⚡ v13.301 (п.5): +15 входом в зону в только что завершённой фазе уже
         //    получен — на границе повторно не начисляем.
         if (inRange && squad.tacticalHqBoostGrantSeq !== __tacticalHqBoostPhaseSeq) tacticalGrantPlatoonHqMoraleBoost(squad);
       } catch (e) {}
@@ -20108,7 +20118,7 @@ function tacticalApplyPlatoonHqMoraleBoost() {
   try { if (typeof updateUI === 'function') updateUI(); } catch (e) {}
   try { if (typeof redrawMap === 'function') redrawMap(); } catch (e) {}
 }
-// ⚡ v13.300 (п.5): пересчёт зон штабов после перемещения. Отряд, ВОШЕДШИЙ в
+// ⚡ v13.301 (п.5): пересчёт зон штабов после перемещения. Отряд, ВОШЕДШИЙ в
 //    радиус 2 гексов от своего живого штаба взвода (штаб подошёл к нему или он
 //    сам вошёл в зону), сразу получает +15 к боевому духу — раньше бонус
 //    начислялся только на границе фаз, и подошедший штаб не помогал до её конца.
@@ -20723,7 +20733,7 @@ function shouldShowTacticalReachability() {
 //    действие» возвращает её целиком — включая ОД, боеприпасы, урон и потери.
 let tacticalUndoStack = [];
 let __tacticalUndoArmed = false;
-// ⚡ v13.300 (п.4): одноразовый маркер «текущее действие — стрельба». Ставится
+// ⚡ v13.301 (п.4): одноразовый маркер «текущее действие — стрельба». Ставится
 //    точками входа атак (mapRunAttack, снайперские выстрелы, подавление,
 //    огнемёт) непосредственно перед spendAP; снимок отмены помечается
 //    blockUndo, и откатить такой снимок нельзя — выстрел уже произведён.
@@ -20743,7 +20753,7 @@ function pushTacticalUndoSnapshot(label, options) {
       battleId: (appData && appData.currentBattleId !== undefined) ? appData.currentBattleId : null,
       activeSide: (typeof getTacticalActiveSide === 'function') ? getTacticalActiveSide() : null,
       phase: (typeof currentTurn !== 'undefined') ? currentTurn : null,
-      // ⚡ v13.300 (п.4): стрельбу отменить нельзя — снимок действия, сделанного
+      // ⚡ v13.301 (п.4): стрельбу отменить нельзя — снимок действия, сделанного
       //    маркером __tacticalUndoBlockArmed, явной опцией или видом «выстрел».
       blockUndo: !!((options && options.blockUndo) ||
         (typeof __tacticalUndoBlockArmed !== 'undefined' && __tacticalUndoBlockArmed) ||
@@ -20765,7 +20775,7 @@ function undoLastTacticalAction() {
     log('↩️ Отмена доступна только для действий текущей фазы — прошлые фазы не откатываются.');
     return false;
   }
-  // ⚡ v13.300 (п.4): стрельбу отменить нельзя. Снимок расходуется, действие
+  // ⚡ v13.301 (п.4): стрельбу отменить нельзя. Снимок расходуется, действие
   //    остаётся в силе — иначе можно перебрасывать выстрел до удачного исхода.
   if (snap.blockUndo) {
     log('↩️ Отменить стрельбу нельзя: выстрел уже произведён, действие остаётся в силе.');
@@ -20806,7 +20816,7 @@ function spendAP(squadIndex, cost, action = 'ap', options) {
   if (!options.side && typeof __tacticalAIActionContext !== 'undefined' && __tacticalAIActionContext &&
       __tacticalAIActionContext.side === 'enemy' && __tacticalAIActionContext.index === squadIndex &&
       appData && appData.map && __tacticalAIActionContext.squad === (appData.map.enemySquads || [])[squadIndex]) {
-    __tacticalUndoBlockArmed = false; // ⚡ v13.300 (п.4): маркер не должен протекать в чужие действия
+    __tacticalUndoBlockArmed = false; // ⚡ v13.301 (п.4): маркер не должен протекать в чужие действия
     return spendTacticalSideAP(__tacticalAIActionContext.squad, cost, action, __tacticalAIActionContext);
   }
   if (!actionPoints[squadIndex]) { __tacticalUndoBlockArmed = false; return false; }
@@ -20821,7 +20831,7 @@ function spendAP(squadIndex, cost, action = 'ap', options) {
       setTimeout(() => { __tacticalUndoArmed = false; }, 0);
     }
   }
-  // ⚡ v13.300 (п.4): маркер «это стрельба» одноразовый — снимок выше его прочитал.
+  // ⚡ v13.301 (п.4): маркер «это стрельба» одноразовый — снимок выше его прочитал.
   __tacticalUndoBlockArmed = false;
   const squad = appData && appData.squads && appData.squads[squadIndex];
   if (squad && !tacticalActionAllowed(squad, action, true, options)) return false;
@@ -21294,7 +21304,7 @@ function disembarkSquad() {
     if (!Array.isArray(cell.squadIds)) cell.squadIds=[];
     if (!cell.squadIds.includes(index)) cell.squadIds.push(index);
     passenger.hexPos=[carrierPos.col,carrierPos.row]; passenger.hidden=false;
-    // ⚡ v13.300 (п.2): высадившийся отряд в этот ход действует с 2 ОД вместо 3
+    // ⚡ v13.301 (п.2): высадившийся отряд в этот ход действует с 2 ОД вместо 3
     //    (выгрузка уже отняла время); в следующем ходу ОД восстанавливаются
     //    как обычно через resetAP. Единицы ОД — полу-ОД: 2 ОД = 4.
     try {
@@ -21632,7 +21642,7 @@ function sniperDriverShot() {
   const range = Number(sniperWeapon && sniperWeapon.effectiveRange) || 0;
   if (range && dist > range) { log(`⛔ Мехвод слишком далеко: ${dist} гекс. > ${range} (дальность винтовки). ОД не потрачены.`); return; }
   if (Number(currentSquad.ammoSmall) <= 0) { log('Нет патронов — выстрел по мехводу невозможен, ОД не потрачены.'); return; }
-  __tacticalUndoBlockArmed = true; // ⚡ v13.300 (п.4): выстрел нельзя отменить
+  __tacticalUndoBlockArmed = true; // ⚡ v13.301 (п.4): выстрел нельзя отменить
   if (!spendAP(currentSquadIndex, 2)) { log('Недостаточно ОД для выстрела по мехводу (требуется 1 ОД).'); return; }
   spendTacticalAmmo(currentSquad, 'ammoSmall', 1);
   const shot = armorSniperDriverRoll(typeof rollD20 === 'function' ? rollD20() : undefined);
@@ -24567,7 +24577,7 @@ function tacticalSuppressHexForSide(hexKey, shooterSide, hits, shots) {
     if (!pos || String(pos.key) !== String(hexKey) || !(squad.fighters || []).some(f => f && f.hp > 0)) return;
     if (typeof markTacticalSuppressed === 'function') markTacticalSuppressed(squad, shooterSide);
     else { squad.suppressed = true; squad.suppressedBySide = shooterSide; }
-    // ⚡ v13.300 (п.3): подавление по гексу тоже пишем в онлайн-snapshot,
+    // ⚡ v13.301 (п.3): подавление по гексу тоже пишем в онлайн-snapshot,
     //    иначе чужой снимок сотрёт флаг и значок погаснет.
     if (shooterSide === 'player') { try { if (typeof mapActionMarkSuppressOut === 'function') mapActionMarkSuppressOut(squad.name); } catch (e) {} }
     suppressed.push(squad);
@@ -24585,7 +24595,7 @@ function tacticalSuppressHexForSide(hexKey, shooterSide, hits, shots) {
   map.tacticalSuppressionFireFields = map.tacticalSuppressionFireFields.filter(f => f && !(String(f.hexKey) === String(hexKey) && f.bySide === shooterSide));
   map.tacticalSuppressionFireFields.push({ hexKey: String(hexKey), bySide: shooterSide, turn: Number(currentTurn) || 1 });
   try { saveData(); } catch (e) {}
-  // ⚡ v13.300 (п.3): мгновенная перерисовка — значок подавления виден сразу.
+  // ⚡ v13.301 (п.3): мгновенная перерисовка — значок подавления виден сразу.
   try { if (typeof redrawMap === 'function') redrawMap(); } catch (e) {}
   return suppressed;
 }
@@ -24607,7 +24617,7 @@ function tacticalSuppressCoordinatedHexes(hexKeys, hits, shots) {
         if (typeof markTacticalSuppressed === 'function') markTacticalSuppressed(sq, 'player');
         else { sq.suppressed = true; sq.suppressedBySide = 'player'; }
       } catch (e) {}
-      // ⚡ v13.300 (п.3): без supOut чужой снапшот в следующем обмене стирал
+      // ⚡ v13.301 (п.3): без supOut чужой снапшот в следующем обмене стирал
       //    suppressed (cs.suppressed=false) — значок подавления пропадал.
       try { if (typeof mapActionMarkSuppressOut === 'function') mapActionMarkSuppressOut(sq.name); } catch (e) {}
       suppressed.push(sq);
@@ -24626,7 +24636,7 @@ function tacticalSuppressCoordinatedHexes(hexKeys, hits, shots) {
     log(`💫 Подавлено отрядов: ${suppressed.length} — перемещение им запрещено в следующей фазе.`);
     try { if (typeof window !== 'undefined' && typeof window.toast === 'function') window.toast(`💫 Подавлено отрядов: ${suppressed.length}`, 'success'); } catch (e) {}
   }
-  // ⚡ v13.300 (п.3): значки подавления должны появиться сразу — раньше после
+  // ⚡ v13.301 (п.3): значки подавления должны появиться сразу — раньше после
   //    скоординированного огня карта перерисовывалась только при следующем
   //    действии игрока, и подавление выглядело «с лагами» / отсутствующим.
   try { if (typeof redrawMap === 'function') redrawMap(); } catch (e) {}
@@ -25681,7 +25691,7 @@ function tacticalMoveAlongPath(squadIndex, path, targetKey) {
       if (map.isCrouchMode && !isArmoredTacticalSquad(squad)) squad.crouchMoved = true;
       if (typeof isArmoredTacticalSquad === 'function' && isArmoredTacticalSquad(squad)) { try { if (typeof tacticalResolveArmoredContact === 'function') tacticalResolveArmoredContact(squad); } catch (e) {} }
       if (typeof recordDaggerApproachIfEligible === 'function') recordDaggerApproachIfEligible(squad);
-      // ⚡ v13.300 (п.5): штаб взвода подошёл к отрядам (или отряд вошёл в зону
+      // ⚡ v13.301 (п.5): штаб взвода подошёл к отрядам (или отряд вошёл в зону
       //    штаба) — боевой дух +15 начисляется сразу при входе в зону, а не
       //    только на границе фаз.
       try { if (typeof tacticalRefreshPlatoonHqMoraleZones === 'function') tacticalRefreshPlatoonHqMoraleZones('player'); } catch (e) {}
@@ -28237,7 +28247,7 @@ function attackVehicle(extra) {
     return;
   }
 
-  // ⚡ v13.300: пешее ПТО — выстрелов вдвое меньше (мин. 1), каждый выстрел 1.5 ОД,
+  // ⚡ v13.301: пешее ПТО — выстрелов вдвое меньше (мин. 1), каждый выстрел 1.5 ОД,
   //    до двух атак за ход; ОД списываются в цикле по фактическим выстрелам.
   const atGunApPerShot = (typeof TACTICAL_ATGUN_AP_PER_SHOT === 'number') ? TACTICAL_ATGUN_AP_PER_SHOT : 3;
   const splitVeh = (typeof tacticalAtGunSplitApplies === 'function') && atGuns.some(ci => {
@@ -28335,7 +28345,7 @@ if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`
     const alive = ci.fighterIndices.filter(idx => currentSquad.fighters[idx]?.hp > 0 && !currentSquad.fighters[idx].isAway).length;
     if (alive === 0) return;
     let shots = alive >= (cw.crewSize || 3) ? (cw.shotsFull || 3) : alive >= 2 ? (cw.shotsReduced2 || 2) : (cw.shotsReduced1 || 1);
-    // ⚡ v13.300: пешее ПТО — выстрелов вдвое меньше (минимум 1)
+    // ⚡ v13.301: пешее ПТО — выстрелов вдвое меньше (минимум 1)
     const splitGun = (typeof tacticalAtGunSplitApplies === 'function' && typeof tacticalAtGunSplitShots === 'function') && tacticalAtGunSplitApplies(currentSquad, cw);
     if (splitGun) shots = tacticalAtGunSplitShots(shots);
     let penMM = tacticalPenetrationAtDistance(cw, dist);
@@ -28344,7 +28354,7 @@ if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`
     const stationPenalty = currentSquad.armor ? tacticalVehicleMovementAccuracyPenalty(currentSquad, cw.type, ci) : 0;
     if (stationPenalty) log(`🚙 ${cw.name}: огонь «${tacticalVehicleFireMode(currentSquad).label.toLowerCase()}» ${stationPenalty}.`);
     shots = Math.min(shots, currentSquad.ammoOrdnance);
-    // ⚡ v13.300: выстрел пешего ПТО стоит 1.5 ОД — урезать залп под остаток ОД
+    // ⚡ v13.301: выстрел пешего ПТО стоит 1.5 ОД — урезать залп под остаток ОД
     if (splitGun) {
       const affordable = Math.floor(getAP(currentSquadIndex) / atGunApPerShot);
       if (shots > affordable) shots = affordable;
@@ -29266,7 +29276,7 @@ function flamethrowerStrikeAtHex(hexKey) {
   if (typeof getAP === 'function' && getAP(idx) < cost) {
     return cancelFlamethrowerTargeting('⛔ Недостаточно ОД для огнемёта.');
   }
-  __tacticalUndoBlockArmed = true; // ⚡ v13.300 (п.4): огнемётная струя — тоже выстрел, отменять нельзя
+  __tacticalUndoBlockArmed = true; // ⚡ v13.301 (п.4): огнемётная струя — тоже выстрел, отменять нельзя
   if (typeof spendAP === 'function' && !spendAP(idx, cost)) {
     return cancelFlamethrowerTargeting('⛔ Недостаточно ОД для огнемёта.');
   }
@@ -29823,7 +29833,7 @@ function attackOrdnance() {
   }
   // ⚡ v13.108 (п.5): если в гексе цели находятся 2+ отряда противника, обстрел из орудий/миномётов
   //    автоматически накрывает весь гекс (урон распределяется на оба отряда).
-  // ⚡ v13.300 (п.1): миномёт — непрямой огонь: живому миномётному расчёту
+  // ⚡ v13.301 (п.1): миномёт — непрямой огонь: живому миномётному расчёту
   //    обстрел цели всегда площадной (по гексу), а не «прямой наводкой» по
   //    одиночному отряду. Раньше при одном отряде в гексе миномёт стрелял
   //    как орудие по конкретной цели — игрок видел огонь «по отряду».
@@ -29907,7 +29917,7 @@ if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`
     log(sectorBlocked ? '⛔ Цель вне секторов всех доступных орудий ДОТа.' :
       (rangeBlocked ? `⛔ Цель вне дальности миномёта (${dist} гекс.). ОД и боеприпасы не потрачены.` :
       (shareBlocked ? `⛔ Орудие: ${shareBlocked}.` :
-      // ⚡ v13.300 (п.1): миномёт без снарядов не стреляет из личного оружия —
+      // ⚡ v13.301 (п.1): миномёт без снарядов не стреляет из личного оружия —
       //    игроку нужен явный отказ, а не винтовки под видом «орудий».
       (hasMortarCrew && !(Number(currentSquad.ammoOrdnance) > 0)
         ? '⛔ Снаряды миномёта закончились — миномёт стрелять не может. Пополните боеприпасы (боец за боеприпасами к пункту боепитания взвода).'
@@ -29917,7 +29927,7 @@ if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`
   }
 
  // ⚡ v13.229: орудия машины и ДОТа стреляют без ОД — у каждого свой расчёт.
- // ⚡ v13.300: пешее ПТО платит 1.5 ОД за каждый выстрел в цикле (выстрелов вдвое
+ // ⚡ v13.301: пешее ПТО платит 1.5 ОД за каждый выстрел в цикле (выстрелов вдвое
  //    меньше, минимум 1; до двух атак за ход); остальные орудия — плоскую цену один раз.
  const apCost = (typeof tacticalFreeStationFire === 'function' && tacticalFreeStationFire(currentSquad)) ? 0
    : ((currentSquad.name.includes('ДОТ') || currentSquad.name.includes('САУ')) ? 4 : getActionCost(currentSquad, 'shoot'));
@@ -29984,7 +29994,7 @@ if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`
       if (alive < (cw.crewSize || 5)) dice = Math.max(cw.minCrewDice || 1, Math.floor(alive / ((cw.crewSize || 5) / (cw.fullCrewDice || 3))));
       for (let i = 0; i < dice; i++) shots += rollD6();
     }
-    // ⚡ v13.300: пешее ПТО — выстрелов вдвое меньше (минимум 1)
+    // ⚡ v13.301: пешее ПТО — выстрелов вдвое меньше (минимум 1)
     const splitGun = (typeof tacticalAtGunSplitApplies === 'function' && typeof tacticalAtGunSplitShots === 'function') && tacticalAtGunSplitApplies(currentSquad, cw);
     if (splitGun) {
       shots = tacticalAtGunSplitShots(shots);
@@ -29996,7 +30006,7 @@ if (modParts.length) log(`🎯 Модификаторы: ${modParts.join(', ')}`
     // на дополнительный отряд в гексе, максимум +60%.
     if (areaFireMode) shots = Math.ceil(shots * (1 + areaDensityBonus));
     shots = Math.min(shots, currentSquad.ammoOrdnance);
-    // ⚡ v13.300: ПТО платит 1.5 ОД за выстрел (залп урезается под остаток ОД);
+    // ⚡ v13.301: ПТО платит 1.5 ОД за выстрел (залп урезается под остаток ОД);
     //    прочие орудия — плоскую цену apCost один раз за атаку.
     if (splitGun) {
       const affordable = Math.floor(getAP(currentSquadIndex) / atGunApPerShot);
@@ -35277,7 +35287,7 @@ if (mode === 'move') {
       }
     }
 
-    // 3. Клик по текущему гексу. ⚡ v13.300 (п.2): нажатие на сам выбранный отряд
+    // 3. Клик по текущему гексу. ⚡ v13.301 (п.2): нажатие на сам выбранный отряд
     //    выбор НЕ снимает (только подсказка — раньше выбор часто сбрасывался
     //    сразу после выбора); нажатие на другой свой отряд в этом гексе —
     //    выбирает его.
@@ -35285,7 +35295,7 @@ if (mode === 'move') {
       const tappedIdx = squadIds.length ? tacticalPickSquadIdAt(key, point, squadIds) : null;
       const tappedExact = !!(point && typeof window !== 'undefined' && typeof window.tacticalSquadAtPoint === 'function' &&
         (() => { try { const hit = window.tacticalSquadAtPoint(key, point.x, point.y); return hit && hit.squadId === tappedIdx; } catch (e) { return false; } })());
-      // ⚡ v13.300 (п.2): повторный тап по выбранному отряду БОЛЬШЕ НЕ снимает
+      // ⚡ v13.301 (п.2): повторный тап по выбранному отряду БОЛЬШЕ НЕ снимает
       //    выбор. Раньше это срабатывало при обычном выборе с небольшим
       //    смещением пальца, при втором (нетерпеливом) тапе по иконке и при
       //    перетаскивании с отпусканием на своём гексе — выбор «сразу
