@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.294 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.300 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ⚡ v13.066: start fortifications are DOT-only (trenches are standard on the
 //    maps), DOTs are placed as real units with their own icons, and every
 //    platoon HQ hex gets an ammo point marker.
@@ -3359,6 +3359,76 @@ function syncSupplyPointsOnGrid(mapLike, squads, field, side) {
 //    не обнаружат свои подразделения. Свой пункт (и ручные метки 📦) видны всегда;
 //    вражеская метка появляется, когда её штаб взвода обнаружен (detected) или
 //    гекс вскрыт боем (этот гекс — гекс текущего боя).
+// ⚡ v13.296 (п.8): переезд пункта боепитания ПРИКАЗОМ. В свою фазу любой живой
+//    отряд взвода (обычно — его штаб) за ОД переносит пункт своего взвода в гекс,
+//    где сам стоит сейчас. Один переезд пункта за тактический ход. Пункт при этом
+//    остаётся якорем взвода (origins/byUnit/fallback), маркеры пересчитывает
+//    syncSupplyPointsOnGrid; в онлайне новые якоря уходят в снимке боя
+//    (supplyPoints) и применяются на другом клиенте при слиянии.
+function supplyPointRelocationInfo(squad, side) {
+    const mapLike = (typeof appData !== 'undefined' && appData) ? appData.map : null;
+    if (!mapLike || !mapLike.grid || !squad) return { canMove: false, reason: 'нет карты боя' };
+    const squads = side === 'enemy' ? (mapLike.enemySquads || []) : (appData.squads || []);
+    const field = side === 'enemy' ? 'enemySquadIds' : 'squadIds';
+    const idx = squads.indexOf(squad);
+    if (idx < 0) return { canMove: false, reason: 'отряд не найден' };
+    if (squad.armor || squad.isVehicle) return { canMove: false, reason: 'бронетехнике пункт боепитания не нужен' };
+    let squadKey = null;
+    Object.keys(mapLike.grid).forEach(k => {
+        const c = mapLike.grid[k];
+        if (c && Array.isArray(c[field]) && c[field].includes(idx)) squadKey = k;
+    });
+    if (!squadKey) return { canMove: false, reason: 'отряд не размещён на карте' };
+    const unitName = String(squad.opUnitName || '').trim();
+    if (!unitName) return { canMove: false, reason: 'неизвестный взвод' };
+    const origins = mapLike[supplyPointOriginStateKey(side)] || {};
+    const byUnit = mapLike[supplyPointOriginKeyForSide(side)] || {};
+    const fallback = mapLike[side === 'enemy' ? 'supplyFallbackOriginsEnemy' : 'supplyFallbackOriginsPlayer'] || {};
+    const hqIdx = squads.findIndex(s => isPlatoonHQBattleSquad(s) && String(s.opUnitName || '').trim() === unitName);
+    const pointKey = hqIdx >= 0 ? (origins[hqIdx] || byUnit[unitName] || null) : (fallback[unitName] || null);
+    if (!pointKey) return { canMove: false, reason: 'у этого взвода нет действующего пункта боепитания' };
+    if (pointKey === squadKey) return { canMove: false, reason: 'пункт уже в этом гексе' };
+    const turn = (typeof currentTurn !== 'undefined' && Number(currentTurn)) || 1;
+    const movedAt = (mapLike.supplyMovedAt || {})[side + ':' + unitName];
+    if (movedAt === turn) return { canMove: false, reason: 'пункт этого взвода уже перемещался в этом ходу' };
+    return { canMove: true, pointKey, squadKey, unitName,
+        title: `Перенести пункт боепитания взвода: ${pointKey} → ${squadKey} (1 переезд за ход)` };
+}
+function relocateSupplyPointOnGrid(mapLike, squads, field, side, squad, turnValue) {
+    if (!mapLike || !mapLike.grid || !Array.isArray(squads) || !squad) return { ok: false, reason: 'нет карты боя' };
+    const idx = squads.indexOf(squad);
+    if (idx < 0) return { ok: false, reason: 'отряд не найден' };
+    let squadKey = null;
+    Object.keys(mapLike.grid).forEach(k => {
+        const c = mapLike.grid[k];
+        if (c && Array.isArray(c[field]) && c[field].includes(idx)) squadKey = k;
+    });
+    if (!squadKey) return { ok: false, reason: 'отряд не размещён на карте' };
+    const unitName = String(squad.opUnitName || '').trim();
+    if (!unitName) return { ok: false, reason: 'неизвестный взвод' };
+    const origins = mapLike[supplyPointOriginStateKey(side)] || (mapLike[supplyPointOriginStateKey(side)] = {});
+    const byUnitKey = supplyPointOriginKeyForSide(side);
+    const byUnit = mapLike[byUnitKey] || (mapLike[byUnitKey] = {});
+    const fallbackKey = side === 'enemy' ? 'supplyFallbackOriginsEnemy' : 'supplyFallbackOriginsPlayer';
+    const fallback = mapLike[fallbackKey] || (mapLike[fallbackKey] = {});
+    const hqIdx = squads.findIndex(s => isPlatoonHQBattleSquad(s) && String(s.opUnitName || '').trim() === unitName);
+    let oldKey = null;
+    if (hqIdx >= 0) {
+        oldKey = origins[hqIdx] || byUnit[unitName] || null;
+        origins[hqIdx] = squadKey;
+        byUnit[unitName] = squadKey;
+    } else if (fallback[unitName]) {
+        oldKey = fallback[unitName];
+        fallback[unitName] = squadKey;
+    } else {
+        return { ok: false, reason: 'у этого взвода нет действующего пункта боепитания' };
+    }
+    if (oldKey === squadKey) return { ok: false, reason: 'пункт уже в этом гексе' };
+    if (!mapLike.supplyMovedAt || typeof mapLike.supplyMovedAt !== 'object') mapLike.supplyMovedAt = {};
+    mapLike.supplyMovedAt[side + ':' + unitName] = Number(turnValue) || (typeof currentTurn !== 'undefined' ? Number(currentTurn) : 1);
+    syncSupplyPointsOnGrid(mapLike, squads, field, side);
+    return { ok: true, from: oldKey, to: squadKey, unitName };
+}
 function supplyPointOriginKeyForSquad(mapLike, side, index) {
     const originKey = supplyPointOriginStateKey(side);
     const origins = (mapLike && mapLike[originKey] && typeof mapLike[originKey] === 'object') ? mapLike[originKey] : {};

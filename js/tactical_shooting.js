@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.294
+// ⚡ BUILD-МАРКЕР: v13.300
 // ЯДРО: стрелковые атаки тактического боя (вынесены из index.html, п.5б).
 // Группа: снайперский выстрел, огонь на подавление, стрелковая атака.
 // Общая точность считается через tacticalShotBaseAccuracy (js/tactical_rules.js).
@@ -37,6 +37,8 @@ function sniperShot() {
     return;
   }
   // Проверка ОД (2 полу-ОД = 1 ОД)
+  // ⚡ v13.300 (п.4): выстрел отменить нельзя — снимок помечается blockUndo.
+  try { if (typeof window !== 'undefined') window.__tacticalUndoBlockArmed = true; } catch (e) {}
   if (!spendAP(currentSquadIndex, 2)) {
     log('Недостаточно ОД для снайперского выстрела (требуется 1 ОД).');
     return;
@@ -112,6 +114,8 @@ function suppressiveFire(hexKeys) {
   //    стоит 2,5 ОД; карточка даёт не скидку, а второй гекс.
   const suppressiveCost = (typeof tacticalSuppressiveFireCost === 'function')
     ? tacticalSuppressiveFireCost(currentSquad) : 5;
+  // ⚡ v13.300 (п.4): огонь на подавление — тоже стрельба, отменять нельзя.
+  try { if (typeof window !== 'undefined') window.__tacticalUndoBlockArmed = true; } catch (e) {}
   if (!spendAP(currentSquadIndex, suppressiveCost)) {
     log(`Недостаточно ОД (нужно ${tacticalOdLabel(suppressiveCost)}).`);
     return;
@@ -320,6 +324,8 @@ function attackSmallArms() {
 
   // Теперь тратим ОД (только если есть доступное оружие и боеприпасы).
   // ⚡ v13.229: пулемёты машины и ДОТа стреляют без ОД — у каждого свой стрелок.
+  // ⚡ v13.300 (п.4): обычный выстрел отменить нельзя.
+  try { if (typeof window !== 'undefined') window.__tacticalUndoBlockArmed = true; } catch (e) {}
   if (!spendAP(currentSquadIndex, typeof tacticalFreeStationFire === 'function' && tacticalFreeStationFire(currentSquad) ? 0 : 2)) {
     log('Недостаточно ОД для стрельбы.');
     return;

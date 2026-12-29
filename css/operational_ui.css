@@ -447,6 +447,11 @@ body.op-show-place-select #opPlaceSelectWrap { display: block !important; }
 #battleApp.online-player-mode button[onclick*="exportMapData"],
 #battleApp.online-player-mode button[onclick*="loadMapFromRepo"],
 #battleApp.online-player-mode #repoMapLoadPanel { display: none !important; }
+/* ⚡ v13.297 (п.2): библиотека карт внутри слота мастера подготовки и кнопка
+   правки рельефа панели — исключение: хост отдельного онлайн-боя выбирает
+   карту на подготовке, даже если на battleApp остался online-player-mode. */
+#battleApp.online-player-mode #standaloneWizardMapSlot #repoMapLoadPanel { display: block !important; }
+#battleApp.online-player-mode button.standalone-map-edit { display: inline-block !important; }
 #battleApp.online-player-mode button[onclick*="exportMapData"],
 #battleApp.online-player-mode button[onclick*="importMapData"],
 #battleApp.online-player-mode button[onclick*="loadMapTemplate"],

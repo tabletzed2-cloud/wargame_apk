@@ -121,7 +121,9 @@ ok('выстрел выдаёт стрелка: противник виден в
   assert.equal(ctx.appData.map.reconRevealedHexes.length, 2);
   const fp = s => vm.runInContext(`mapActionShotFingerprint(${JSON.stringify(s)})`, ctx);
   assert.notEqual(fp({ammoSmall: 10}), fp({ammoSmall: 9}), 'расход патронов = выстрел');
-  assert.match(ACTIONS, /function mapRunAttack\(type, extra\) \{\n\s+const shooter = [^\n]+\n\s+const before = mapActionShotFingerprint\(shooter\);\n\s+try \{ return mapRunAttackResolve\(type, extra\); \}/);
+  // ⚡ v13.298 (п.4): перед fingerprint вставлено взведение blockUndo для снимка
+  //    отмены (стрельбу отменять нельзя) — структура fingerprint→resolve та же.
+  assert.match(ACTIONS, /function mapRunAttack\(type, extra\) \{[\s\S]*?__tacticalUndoBlockArmed = true;[\s\S]*?const shooter = [^\n]+\n\s+const before = mapActionShotFingerprint\(shooter\);\n\s+try \{ return mapRunAttackResolve\(type, extra\); \}/);
   assert.match(HTML, /const byFire = revealItems\.every\(item => item\.byFire\);/);
 });
 

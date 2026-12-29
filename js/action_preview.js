@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.294
+// ⚡ BUILD-МАРКЕР: v13.300
 // Read-only presentation of known consequences. Never roll dice or simulate combat.
 function attackPreviewCost(squad, type) {
     // ⚡ v13.229: оружие машины и амбразуры ДОТа стреляют без ОД — у каждого свой расчёт.
@@ -8,6 +8,11 @@ function attackPreviewCost(squad, type) {
     if (['grenades', 'satchel', 'atGrenade', 'panzerblinde', 'molotovThrow'].includes(type)) return getActionCost(squad, 'special');
     if (type === 'ordnance' && /ДОТ|САУ/.test(squad.name || '')) return 4;
     if (type === 'vehicle' && /ДОТ/.test(squad.name || '')) return 4;
+    // ⚡ v13.300: пешее ПТО — 1.5 ОД за выстрел, выстрелов вдвое меньше (мин. 1)
+    if (['ordnance', 'vehicle'].includes(type) && typeof tacticalAtGunSplitPlannedCost === 'function') {
+        const splitCost = tacticalAtGunSplitPlannedCost(squad);
+        if (splitCost > 0) return splitCost;
+    }
     if (['ordnance', 'vehicle', 'molotovCrew', 'ampulomet'].includes(type)) return getActionCost(squad, 'shoot');
     if (['melee', 'coordinatedSuppressiveFollowup'].includes(type)) return 0;
     return null;
@@ -64,7 +69,8 @@ function buildMapAttackPreview(shooterIdx, enemyIdx, type, extra) {
             } else
             if (!(ci.fighterIndices || []).some(i => squad.fighters[i] && squad.fighters[i].hp > 0 && !squad.fighters[i].isAway)) { blockers.push('расчёт выбит'); return false; }
             const used = Number(squad.actionsThisTurn && squad.actionsThisTurn.shotCounts && squad.actionsThisTurn.shotCounts[ci.uniqueKey]) || 0;
-            if (used >= getWeaponMaxShots(cw)) { blockers.push(`${cw.name}: лимит выстрелов исчерпан`); return false; }
+            const maxAttacks = (typeof tacticalWeaponMaxAttacks === 'function') ? tacticalWeaponMaxAttacks(squad, cw) : getWeaponMaxShots(cw);
+            if (used >= maxAttacks) { blockers.push(`${cw.name}: лимит выстрелов исчерпан`); return false; }
             return true;
         });
         if (!usable) {

@@ -37,13 +37,18 @@ function iconContext(squads, enemySquads) {
     getAP: () => 3,
     getCurrentBattleRecord: () => null,
     drawTacticalStatusIcon: () => true,
-    redrawMap: () => {}
+    redrawMap: () => {},
+    setInterval: () => 1,
+    clearInterval: () => {}
   };
   ctx.window = ctx;
   vm.createContext(ctx);
+  // ⚡ v13.296 (п.4): метка гибели теперь зовёт тип обломка и дымовую анимацию.
+  vm.runInContext('var __wreckSmokeTimer = null; var __wreckSmokeSeenAt = 0;', ctx);
   ['TACTICAL_HEX_ICON_MAX', 'tacticalSquadIconHidden', 'tacticalHexIconLayout', 'tacticalCellIconLayout',
     'tacticalRememberIconCenter', 'drawTacticalCellOverflow', 'tacticalMarkTacticalHexOccupied',
-    'tacticalMarkTacticalSquadDestroyedHex', 'drawTacticalLossMark'].forEach(name => {
+    'tacticalMarkTacticalSquadDestroyedHex', 'drawTacticalLossMark',
+    'tacticalWreckKindOfSquad', 'tacticalWreckKindOfMark', 'drawTacticalWreckSilhouette', 'tacticalWreckSmokeKick'].forEach(name => {
     const decl = name === 'TACTICAL_HEX_ICON_MAX' ? `const TACTICAL_HEX_ICON_MAX = 4;` : sliceFunction(HTML, name);
     vm.runInContext(decl, ctx);
   });

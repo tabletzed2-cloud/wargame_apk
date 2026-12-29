@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.294
+// ⚡ BUILD-МАРКЕР: v13.300
 // TACTICAL RUN — СЧЁТ РАУНДОВ И ФАЗ ТАКТИЧЕСКОГО БОЯ (вынесено из index.html).
 //
 // Зачем: логика счётчика раундов (1/5 … 5/5), окна оперативного хода и
@@ -143,7 +143,14 @@ function tacticalBattleProgressLabel(battle) {
 
 // ==== RUN-PHASE CORE: nextTurn (extracted verbatim from index.html) ====
 function nextTurn() {
-  if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && (!appData.currentBattleId || !ONLINE.match || !['placing','playing'].includes(ONLINE.match.status))) return false;
+  if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() && (!appData.currentBattleId || !ONLINE.match || !['placing','playing'].includes(ONLINE.match.status))) {
+    // ⚡ v13.296 (п.7): конец фазы молча не срабатывал, пока снимок комнаты не
+    //    дошёл после восстановления. Объясняем игроку, что происходит.
+    try { log('⏳ Отдельный онлайн-бой: снимок комнаты ещё не получен — завершение фазы недоступно. Подождите пару секунд.'); } catch (e) {}
+    const mi = document.getElementById('mapInfo');
+    if (mi) { mi.textContent = '🌐 Комната онлайн-боя ещё не подключена — подождите снимок комнаты.'; mi.style.color = '#e67e22'; }
+    return false;
+  }
   if (typeof window !== 'undefined' && window.tacticalEnemyAI && window.tacticalEnemyAI.isPhaseRunning()) {
     try { log('🤖 Тактический ИИ выполняет фазу противника — дождитесь её завершения.'); } catch (e) {}
     return;
@@ -452,8 +459,21 @@ function notifyPendingEnemyPhases(excludeBattleId) {
   });
 }
 function updateTacticalRoundUI(battle) {
-  if (typeof onlineStandaloneUpdateBattleUI === 'function' && appData.campaign && appData.campaign.standaloneOnline) { onlineStandaloneUpdateBattleUI(); return; }
   battle = battle || getTacticalBattleRecord();
+  // ⚡ v13.300 (п.1): подпись «ВАШ ХОД»/«ХОД ПРОТИВНИКА» в полосе раунда
+  //    обновляем ДО standalone-ветки: раньше ранний return уводил вызов в
+  //    onlineStandaloneUpdateBattleUI, и подпись навсегда оставалась
+  //    дефолтной («ВАШ ХОД»), даже когда ходил противник.
+  {
+    const __sideEl0 = document.getElementById('tacticalRoundSide');
+    if (__sideEl0) {
+      const __side0 = getTacticalActiveSide(battle);
+      const __paused0 = !!(battle && battle.pausedForOrders);
+      __sideEl0.textContent = __paused0 ? 'БОЙ НА ПАУЗЕ' : __side0 === 'player' ? 'ВАШ ХОД' : 'ХОД ПРОТИВНИКА';
+      __sideEl0.style.color = __paused0 ? '#f1c40f' : __side0 === 'player' ? '#2ecc71' : '#e67e22';
+    }
+  }
+  if (typeof onlineStandaloneUpdateBattleUI === 'function' && appData.campaign && appData.campaign.standaloneOnline) { onlineStandaloneUpdateBattleUI(); return; }
   const progress = getTacticalRoundProgress(battle);
   const activeSideHead = battle ? getTacticalActiveSide(battle) : 'player';
   const attackerSideHead = (battle && battle.placement && battle.placement.attackerSide) ||
@@ -1181,6 +1201,11 @@ function getMaxShots(squad) {
     const cw = getFactionCrewWeapons(squad.faction).find(w => w.name === ci.weaponName);
     return cw && (cw.type === 'mortar' || cw.type === 'at_gun');
   })) {
+    // ⚡ v13.300: у пешего ПТО — до двух атак за ход (выстрелов вдвое меньше, 1.5 ОД/выстрел)
+    if (typeof tacticalAtGunSplitApplies === 'function' && typeof getFactionCrewWeapons === 'function') {
+      const lib = getFactionCrewWeapons(squad.faction) || [];
+      if ((squad.crewInstances || []).some(ci => tacticalAtGunSplitApplies(squad, lib.find(w => w && w.name === ci.weaponName)))) return 2;
+    }
     return 1;
   } else {
     return 2;
@@ -1203,6 +1228,39 @@ function getWeaponMaxShots(crewWeapon) {
   // mg – 2, всё остальное (ПТО, миномёт, орудие) – 1
   if (crewWeapon.type === 'mg') return 2;
   return 1;
+}
+
+// ⚡ v13.300: пешее ПТО в тактическом бою — до двух атак за ход: выстрелов за атаку
+//    вдвое меньше (но не меньше одного), каждый выстрел стоит 1.5 ОД (3 полу-ОД).
+//    Машинные пушки, САУ и ДОТ — прежние правила (бесплатный огонь станций / плоская цена).
+const TACTICAL_ATGUN_AP_PER_SHOT = 3; // полу-ОД: 1 выстрел пешего ПТО = 1.5 ОД
+function tacticalAtGunSplitApplies(squad, crewWeapon) {
+  return !!(squad && crewWeapon && crewWeapon.type === 'at_gun' && crewWeapon.shotRule === 'fixed_per_crew' &&
+    !squad.armor && !/ДОТ/i.test(String(squad.name || '')) &&
+    !(typeof tacticalFreeStationFire === 'function' && tacticalFreeStationFire(squad)));
+}
+function tacticalWeaponMaxAttacks(squad, crewWeapon) {
+  return tacticalAtGunSplitApplies(squad, crewWeapon) ? 2 : getWeaponMaxShots(crewWeapon);
+}
+function tacticalAtGunSplitShots(baseShots) {
+  return Math.max(1, Math.floor((Number(baseShots) || 0) / 2));
+}
+// Плановая цена одной атаки пешего ПТО в полу-ОД (для превью, кнопок и планирования ИИ):
+// по наибольшему живому расчёту ПТО; 0, если таких расчётов нет.
+function tacticalAtGunSplitPlannedCost(squad) {
+  if (!squad || squad.armor || typeof getFactionCrewWeapons !== 'function') return 0;
+  const lib = getFactionCrewWeapons(squad.faction) || [];
+  let best = 0;
+  (squad.crewInstances || []).forEach(ci => {
+    if (!ci || ci.active === false || ci.status === 'destroyed' || ci.status === 'blinded' || ci.deployed === false) return;
+    const cw = lib.find(w => w && w.name === ci.weaponName);
+    if (!tacticalAtGunSplitApplies(squad, cw)) return;
+    const alive = (ci.fighterIndices || []).filter(idx => squad.fighters && squad.fighters[idx] && squad.fighters[idx].hp > 0 && !squad.fighters[idx].isAway).length;
+    if (!alive) return;
+    const base = alive >= (cw.crewSize || 3) ? (cw.shotsFull || 3) : alive >= 2 ? (cw.shotsReduced2 || 2) : (cw.shotsReduced1 || 1);
+    best = Math.max(best, tacticalAtGunSplitShots(base));
+  });
+  return best > 0 ? best * TACTICAL_ATGUN_AP_PER_SHOT : 0;
 }
 
 function canShoot(squad) {

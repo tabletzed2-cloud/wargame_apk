@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.294
+// ⚡ BUILD-МАРКЕР: v13.300
 // Presentation only: no dice, AP spending, target discovery or rule changes.
 function combatDetailedReportsEnabled() {
     try { return localStorage.getItem('wargame.detailedCombatReports') === 'true'; } catch (e) { return false; }
@@ -159,7 +159,12 @@ function selectedCombatRangeProfile(squad) {
     if (combatRangeSelection.squad === squad) {
         const chosen = profiles.find(p => p.key === combatRangeSelection.key); if (chosen) return chosen;
     }
-    return profiles.find(p=>p.weapon.type === 'mortar') || profiles[0] || null;
+    // ⚡ v13.296 (п.4): по умолчанию контур дальности строится по оружию с
+    //    МАКСИМАЛЬНОЙ дальностью отряда (раньше — миномёт или первый в списке);
+    //    вручную выбрать любое другое оружие можно как раньше (селект в панели).
+    let best = null;
+    profiles.forEach(p => { if (!best || (Number(p.range) || 0) > (Number(best.range) || 0)) best = p; });
+    return best || profiles[0] || null;
 }
 function selectCombatRangeWeapon(key) {
     combatRangeSelection = {squad:appData.squads[mapActionSelectedIdx()],key};
@@ -169,8 +174,9 @@ function combatRangeControls(squad) {
     const pending=appData.map.pendingMapAttack, profiles=combatWeaponProfiles(squad,pending && pending.type,pending && pending.extra);
     const selected=selectedCombatRangeProfile(squad); if (!selected) return '';
     const esc=escapeCardHtml;
-    // v13.244 (§2.4): по умолчанию показываем дальность основного оружия; выбор
-    //    оружия прячем в маленький сворачиваемый элемент — не занимал треть колонки.
+    // v13.244 (§2.4): по умолчанию показываем дальность оружия с максимальной
+    //    дальностью отряда; выбор оружия прячем в маленький сворачиваемый
+    //    элемент — не занимал треть колонки.
     const rangeLabel = selected.maximum ? 'максимальная' : 'эффективная';
     const rangeVal = Number.isFinite(selected.range) ? selected.range + ' гекс.' : 'вся карта';
     const hint = `Без заливки. Контур учитывает сектор, но не препятствия и видимость; ${selected.maximum?'проверяйте доступность цели':'за контуром возможен огонь со штрафом'}.`;

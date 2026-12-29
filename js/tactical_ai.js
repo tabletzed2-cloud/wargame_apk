@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.294
+// ⚡ BUILD-МАРКЕР: v13.300
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -270,6 +270,12 @@
       if (!landing.enemySquadIds.includes(index)) landing.enemySquadIds.push(index);
       const [landingCol, landingRow] = String(landingKey).split(',').map(Number);
       squad.hexPos=[landingCol,landingRow]; squad.hidden=false; delete squad.embarkedInBtr;
+      // ⚡ v13.300 (п.2): высаженный десант в этот ход действует с 2 ОД, как у игрока.
+      try {
+        const curAp = (squad.tacticalAP === undefined || squad.tacticalAP === null)
+          ? (typeof getMaxAP === 'function' ? getMaxAP(squad) : 4) : Number(squad.tacticalAP);
+        squad.tacticalAP = Math.min(Number.isFinite(curAp) ? curAp : 4, 4);
+      } catch (e) {}
       // ⚡ v13.257 (итерация 13): фаза высадки — это фаза входа в бой, а не бегства:
       //    только что вышедший отряд делает шаг к цели, даже если стоит под огнём.
       squad.tacticalAIJustLandedPhase = tacticalRunningPhase ? tacticalRunningPhase() : 0;
@@ -1025,7 +1031,7 @@
         //    пробития кончается на 30 гексах — ИИ не бьёт дальше бесполезно.
         const reachCap = Number.isFinite(maxRange) ? maxRange : 30;
         const used = typeof getWeaponShotCount === 'function' ? getWeaponShotCount(shooter, x.ci.uniqueKey) : 0;
-        const shots = typeof getWeaponMaxShots === 'function' ? getWeaponMaxShots(x.weapon) : 1;
+        const shots = typeof tacticalWeaponMaxAttacks === 'function' ? tacticalWeaponMaxAttacks(shooter, x.weapon) : (typeof getWeaponMaxShots === 'function' ? getWeaponMaxShots(x.weapon) : 1);
         const shared = shooter.armor && typeof tacticalTurretShareBlock === 'function' && tacticalTurretShareBlock(shooter, x.ci, x.weapon);
         return dist <= reachCap && used < shots && !shared;
       });
@@ -1063,7 +1069,7 @@
     const mainGuns = weaponCrewEntries(squad, ['at_gun', 'mortar', 'tank_gun']);
     const gunReady = mainGuns.some(x => {
       const used = typeof getWeaponShotCount === 'function' ? getWeaponShotCount(squad, x.ci.uniqueKey) : 0;
-      const max = typeof getWeaponMaxShots === 'function' ? getWeaponMaxShots(x.weapon) : 1;
+      const max = typeof tacticalWeaponMaxAttacks === 'function' ? tacticalWeaponMaxAttacks(squad, x.weapon) : (typeof getWeaponMaxShots === 'function' ? getWeaponMaxShots(x.weapon) : 1);
       const shared = !!squad.armor && typeof tacticalTurretShareBlock === 'function' && tacticalTurretShareBlock(squad, x.ci, x.weapon);
       return used < max && !shared && Number(squad.ammoOrdnance) > 0;
     });

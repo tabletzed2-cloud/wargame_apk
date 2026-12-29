@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.294
+// ⚡ BUILD-МАРКЕР: v13.300
 // Separate online battle: lobby transactions + the existing tactical merge/damage engine.
 // Client role checks are UX/concurrency guarantees, not a replacement for server authentication.
 function onlineStandaloneRoom(room) {
@@ -79,24 +79,50 @@ async function onlineStandaloneSetConfig(field,value) {
     if (field==='attackerRole') { if(!['p1','p2'].includes(value)) return false; }
     else if (field==='entryDir') { if(!PLACEMENT_DIRS.includes(value)) return false; }
     else { const t=Number(value); if(!Number.isFinite(t)||t<0||t>=1440) return false; value=Math.round(t); }
-    return onlineStandaloneAttempt(()=>onlineStandaloneTransaction((room,role,update)=>{
+    const done=await onlineStandaloneAttempt(()=>onlineStandaloneTransaction((room,role,update)=>{
         // ⚡ v13.295 (п.1): обстановку можно менять не только в лобби, но и на
         //    этапах подготовки (юниты/карта) — до расстановки. В лобби растёт
         //    ревизия и сбрасывается готовность (как раньше); на этапах
         //    подготовки ревизия НЕ растёт (составы остаются действительными),
         //    сбрасывается только подтверждение карты обеих сторон.
-        if(role!=='p1' || !onlineStandaloneRoom(room) || !['lobby','selecting'].includes(room.status))throw Error('Обстановку задаёт только хост до расстановки');
+        // ⚡ v13.300 (п.1): то же — на шаге РАССТАНОВКИ ('placing'): бой на
+        //    обоих клиентах пересоздаётся с новым battleId (механизм mismatch
+        //    в onlineStandaloneOnSnapshot), расстановка сбрасывается.
+        if(role!=='p1' || !onlineStandaloneRoom(room) || !['lobby','selecting','placing'].includes(room.status))throw Error('Обстановку задаёт только хост до начала боя');
         const setup={...room.battleSetup,[field]:value};
         const patch={};
         if(room.status==='lobby'){
             setup.revision=(room.battleSetup?.revision || 0)+1;
             patch['players.p1.ready']=false;if(room.players.p2)patch['players.p2.ready']=false;
+        }else if(room.status==='placing'){
+            patch.battleId=Math.max(Date.now(),(Number(room.battleId)||0)+1);
+            patch['players.p1.placementReady']=false;if(room.players.p2)patch['players.p2.placementReady']=false;
+            patch['players.p1.drawAccepted']=false;if(room.players.p2)patch['players.p2.drawAccepted']=false;
         }else{
             patch['players.p1.mapReady']=false;if(room.players.p2)patch['players.p2.mapReady']=false;
         }
         patch.battleSetup=setup;
         update(patch);return true;
     }));
+    // На этапе расстановки локальный бой устарел ровно в момент транзакции —
+    // обрабатываем снимок сразу, не дожидаясь Firestore-эха.
+    if(done && ONLINE.match && ONLINE.match.status==='placing'){
+        try{if(typeof onlineStandaloneOnSnapshot==='function')onlineStandaloneOnSnapshot();}catch(e){}
+    }
+    return done;
+}
+// ⚡ v13.300 (пп.1–2): единый блок «кто атакует / вход атакующего (зона
+//    размещения) / время» для шагов юнитов и расстановки. Хост меняет,
+//    гость видит только текущие значения.
+function onlineStandaloneSetupControlsHtml(setup,host,suffix) {
+    setup=setup||{};
+    const atkLabel=setup.attackerRole==='p2'?'Гость':'Хост';
+    const entryLabel=PLACEMENT_DIR_LABELS[setup.entryDir]||setup.entryDir||'—';
+    const timeLabel=Number(setup.startTime??840)===60?'ночь (01:00)':'день (14:00)';
+    if(!host) return `<p class="standalone-wizard-muted">Атакует: ${atkLabel} · вход атакующего (зона размещения): ${entryLabel} · время: ${timeLabel}. Обстановку задаёт хост.</p>`;
+    return `<p><label>Атакует: <select id="onlineBattleAttacker${suffix}" onchange="onlineStandaloneSetConfig('attackerRole',this.value)"><option value="p1" ${setup.attackerRole!=='p2'?'selected':''}>Хост</option><option value="p2" ${setup.attackerRole==='p2'?'selected':''}>Гость</option></select></label>
+    <label>Вход атакующего (зона размещения): <select id="onlineBattleEntry${suffix}" onchange="onlineStandaloneSetConfig('entryDir',this.value)">${PLACEMENT_DIRS.map(d=>`<option value="${d}" ${setup.entryDir===d?'selected':''}>${PLACEMENT_DIR_LABELS[d]}</option>`).join('')}</select></label>
+    <label>Время суток: <select id="onlineBattleTime${suffix}" onchange="onlineStandaloneSetConfig('startTime',this.value)" title="Ночь: −1 точность и меньший обзор; осветительная ракета снимает штраф на 1 ход"><option value="840" ${Number(setup.startTime??840)===840?'selected':''}>☀️ День · 14:00</option><option value="60" ${Number(setup.startTime??840)===60?'selected':''}>🌙 Ночь · 01:00</option></select></label></p>`;
 }
 function onlineStandaloneTerrainPayload(map) {
     const grid={};
@@ -147,10 +173,13 @@ function onlineStandaloneTerrainChanged() {
 let __onlineTerrainPublishTimer=null;
 // ⚡ v13.278: гость видит карту хоста на своём экране — правки публикуются
 //    с небольшой задержкой (и всегда — при выходе из режима правки и по «Готов»).
+// ⚡ v13.300 (п.2): карта выбирается и публикуется также из ЛОББИ (хост
+//    открывает подготовку кнопкой «🗺️ Выбрать карту боя» до готовности).
 function onlineStandaloneScheduleTerrainPublish(){
     try{
         if(!onlineStandaloneSession()||ONLINE.role!=='p1')return;
-        if(ONLINE.match?.status!=='selecting'||ONLINE.match?.draftStage!=='map')return;
+        const m=ONLINE.match;
+        if(!m||!(m.status==='lobby'||(m.status==='selecting'&&m.draftStage==='map')))return;
         if(__onlineTerrainPublishTimer)clearTimeout(__onlineTerrainPublishTimer);
         __onlineTerrainPublishTimer=setTimeout(()=>{__onlineTerrainPublishTimer=null;onlineStandalonePublishTerrain();},1200);
     }catch(e){}
@@ -406,7 +435,13 @@ function onlineStandaloneShowLobby() {
 }
 function onlineStandaloneResume() {
     if(!onlineEnsureSubscribed())return false;
-    if(!ONLINE.match){onlineStandaloneShowLobby();return true;}
+    if(!ONLINE.match){
+        // ⚡ v13.296 (п.7): снимок комнаты после восстановления ещё не дошёл —
+        //    честно показываем «подключение», а не пустое окно лобби.
+        onlineStandaloneShowLobby();
+        try{const lb=document.getElementById('onlineLobbyBox');if(lb&&!lb.innerHTML.trim())lb.innerHTML='<p>⏳ Подключение к комнате… Если это затянулось дольше пары секунд — проверьте сеть и нажмите кнопку входа ещё раз.</p>';}catch(e){}
+        return true;
+    }
     // ⚡ v13.278: лобби — экран комнаты (настройки + готовность); конструктор
     //    состава открывается только на этапе выбора юнитов.
     if(ONLINE.match.status==='lobby'){onlineStandaloneShowLobby();return true;}
@@ -444,6 +479,7 @@ function onlineStandaloneRenderLobby() {
         ${room.status==='lobby'?`<p><label>Атакует: <select id="onlineBattleAttacker" ${host?'':'disabled'} onchange="onlineStandaloneSetConfig('attackerRole',this.value)"><option value="p1" ${setup.attackerRole!=='p2'?'selected':''}>Хост</option><option value="p2" ${setup.attackerRole==='p2'?'selected':''}>Гость</option></select></label>
         <label>Вход атакующего: <select id="onlineBattleEntry" ${host?'':'disabled'} onchange="onlineStandaloneSetConfig('entryDir',this.value)">${PLACEMENT_DIRS.map(d=>`<option value="${d}" ${setup.entryDir===d?'selected':''}>${PLACEMENT_DIR_LABELS[d]}</option>`).join('')}</select></label>
         <label>Время суток: <select id="onlineBattleTime" ${host?'':'disabled'} onchange="onlineStandaloneSetConfig('startTime',this.value)" title="Ночь: −1 точность и меньший обзор; осветительная ракета снимает штраф на 1 ход"><option value="840" ${Number(setup.startTime??840)===840?'selected':''}>☀️ День · 14:00</option><option value="60" ${Number(setup.startTime??840)===60?'selected':''}>🌙 Ночь · 01:00</option></select></label></p>
+        ${host?`<button id="onlineBattleMapLobby" onclick="onlineStandaloneOpenPreparation()">🗺️ Выбрать карту боя (можно до готовности)</button>`:''}
         <button id="onlineBattleReady" onclick="onlineStandaloneSetReady(${me.ready?'false':'true'})">${me.ready?'↩️ Снять готовность':'✅ Готов — к выбору юнитов'}</button>`
         :room.status==='selecting'?`<p><b>${stageLabel}</b></p>
         <button onclick="onlineStandaloneOpenPreparation()">${(room.draftStage||'units')==='map'?'🗺️ Этап карты':'⚔️ Меню выбора юнитов и карточек'}</button>`
@@ -482,6 +518,11 @@ function onlineStandaloneRenderPanel() {
     const me=onlineMe(),room=ONLINE.match;if(!me||!room)return;
     const host=ONLINE.role==='p1',opp=onlineOppData();
     const status=room.status,draftStage=room.draftStage||'units';
+    // ⚡ v13.300 (п.2): класс online-player-mode (ставится switchToBattle при
+    //    resume — campaign.online заполнен и у standalone) прячет CSS панель
+    //    библиотеки карт и кнопку правки рельефа. Пока хост вправе редактировать
+    //    карту на подготовке — класс снимаем, иначе библиотека «пропадает».
+    try{const ba=document.getElementById('battleApp');if(ba&&typeof standaloneMapEditable==='function'&&standaloneMapEditable())ba.classList.remove('online-player-mode');}catch(e){}
     // ⚡ v13.295 (п.6): вкладку по этапу выставляем только при СМЕНЕ этапа.
     //    Раньше принудительный openTab срабатывал на каждой перерисовке —
     //    попытка открыть «Отряды» в бою тут же выбрасывала обратно на поле боя.
@@ -499,15 +540,31 @@ function onlineStandaloneRenderPanel() {
     // ⚡ v13.295 (п.3): на этапе карты боковая панель поля боя обязана быть
     //    раскрыта — иначе слот библиотеки карт у хоста визуально «пропадает».
     if(status==='selecting'&&draftStage==='map'){try{const sidebar=document.getElementById('playerTacticalSidebar');if(sidebar){sidebar.classList.remove('is-collapsed');const tg=document.getElementById('playerTacticalSidebarToggle');if(tg)tg.setAttribute('aria-expanded','true');}}catch(e){}}
+    // ⚡ v13.296 (п.6): в идущем бою панель «Шаг 5 из 5 · Бой» со степпером не нужна —
+    //    она только занимала боковую панель. Скрываем её целиком (сдача/ничья
+    //    переехали в полосу раунда — см. onlineStandaloneUpdateBattleUI).
+    if(status==='playing'||status==='finished'){
+        panel.style.display='none';
+        try{renderBattleBuilder();}catch(e){}
+        return;
+    }
+    panel.style.display='';
     // Живая панель библиотеки карт не уничтожается перерисовкой панели.
     const repo=document.getElementById('repoMapLoadPanel');
     try{if(repo&&typeof panel.contains==='function'&&panel.contains(repo)&&repo.parentNode)repo.parentNode.removeChild(repo);}catch(e){}
     let stageHtml='';
     if(status==='lobby'){
-        stageHtml=`<p>Этап 1 из 5 · Настройки (тип игры, фракции, кто атакует) задаются в комнате, затем — готовность.</p>`;
+        // ⚡ v13.300 (п.2): хост может выбрать карту ещё в ЛОББИ (кнопка
+        //    «🗺️ Выбрать карту боя» в комнате) — библиотека карт живёт в слоте
+        //    и здесь; публикация в лобби разрешена onlineStandalonePublishTerrain.
+        const lobbyMapName=typeof standaloneWizardMapName==='function'?standaloneWizardMapName():'—';
+        stageHtml=`<p>Этап 1 из 5 · Настройки (тип игры, фракции, кто атакует) задаются в комнате, затем — готовность.</p>`
+            +(host?`<p class="standalone-map-current">🗺️ Карта: «${lobbyMapName}»</p><div id="standaloneWizardMapSlot"></div><p class="standalone-wizard-muted">Выберите карту из библиотеки — гость увидит её сразу после загрузки. Карту можно поменять и позже, на этапе карты.</p>`
+                  :`<p class="standalone-wizard-muted">Карту выбирает хост — в лобби (кнопка «🗺️ Выбрать карту боя») или на этапе карты после отправки составов.</p>`);
     }else if(status==='selecting'&&draftStage==='units'){
         stageHtml=onlineStandaloneStepperHtml('units')
             +onlineStandaloneStepHead(2,'Меню выбора юнитов','Соберите взводы и распределите каждому карточки, затем отправьте состав противнику. Дальше — карту выбирает хост.')
+            +onlineStandaloneSetupControlsHtml(room.battleSetup||{},host,'Units')
             +`<p>${me.draftReady?`✅ Состав отправлен${opp?(opp.draftReady?' · противник тоже отправил':' · ждём состав противника'):' · ждём противника'}.`:'Состав ещё не отправлен.'}</p>`
             +`<div class="standalone-wizard-nav">
                 <button type="button" class="standalone-wizard-back" onclick="onlineStandaloneSetReady(false)">← Настройки</button>
@@ -554,6 +611,8 @@ function onlineStandaloneRenderPanel() {
         stageHtml=(status==='placing'&&!battleStarted)
             ?onlineStandaloneStepperHtml('placement')
                 +onlineStandaloneStepHead(4,'Расстановка','Обороняющийся занимает всю карту кроме трёх гексов от краёв, атакующий — три гекса со стороны атаки. Когда оба завершите — начнётся бой, первый ход за атакующим.')
+                +onlineStandaloneSetupControlsHtml(room.battleSetup||{},host,'Placing')
+                +(host?`<p class="standalone-wizard-muted">Смена атакующего/входа на расстановке пересоздаст бой у обоих и сбросит уже сделанную расстановку.</p>`:'')
                 +(placement?`<p>${placement.playerReady?'✅ Вы завершили размещение':'⏳ Размещение не завершено'} · кнопка «Завершить размещение» — в панели расстановки.</p>`:'')
                 +`<div class="standalone-wizard-nav"><button type="button" class="standalone-wizard-back" onclick="onlineStandaloneShowLobby()">Комната</button></div>`
             :onlineStandaloneStepperHtml('battle')
@@ -563,10 +622,41 @@ function onlineStandaloneRenderPanel() {
     }
     panel.innerHTML=`<b>🌐 Отдельный бой · ${onlineEscape(room.code)}</b> <button type="button" onclick="onlineStandaloneShowLobby()">Комната</button>`+stageHtml;
     // Библиотека карт живёт в слоте этапа карты (только у хоста).
+    // ⚡ v13.300 (п.2): слот также рендерится в подготовке ЛОББИ — хост может
+    //    выбрать карту до готовности (кнопка в комнате).
+    // ⚡ v13.300 (п.2, корень бага «хост не может выбрать карту»): выше панель
+    //    ВЫНИМАЕТСЯ из panel перед заменой innerHTML. На этапах без слота
+    //    (юниты/расстановка) она обязана парковаться в drawer, иначе навсегда
+    //    теряется из документа (getElementById её больше не находит) — и на
+    //    этап карты библиотека уже не возвращается.
     try{
-        if(status==='selecting'&&draftStage==='map'&&host){
+        if(repo){
             const slot=document.getElementById('standaloneWizardMapSlot');
-            if(slot&&repo)slot.appendChild(repo);
+            if(host&&(status==='lobby'||(status==='selecting'&&draftStage==='map'))&&slot){
+                slot.appendChild(repo);
+            }else{
+                const drawer=document.getElementById('playerTacticalDrawer');
+                const park=drawer?drawer.querySelector('.player-drawer-content'):null;
+                if(park){ if(repo.parentNode!==park)park.appendChild(repo); }
+                else{ const acts=document.getElementById('playerTacticalActions'); if(acts&&repo.parentNode!==acts)acts.appendChild(repo); }
+            }
+        }
+    }catch(e){}
+    // ⚡ v13.300 (п.2): самовосстановление видимости библиотеки у хоста: если
+    //    панель карт в слоте не видна (закрыта вкладка/свернут сайдбар/класс
+    //    online-player-mode) — открываем вкладку поля боя, раскрываем сайдбар
+    //    и перерисовываем панель один раз.
+    try{
+        if(host&&repo&&(status==='lobby'||(status==='selecting'&&draftStage==='map'))){
+            const cs=getComputedStyle(repo);
+            const vis=repo.offsetParent!==null&&cs.display!=='none'&&cs.visibility!=='hidden';
+            if(!vis){
+                try{openTab(null,'mapTab');}catch(e){}
+                try{const sb=document.getElementById('playerTacticalSidebar');if(sb){sb.classList.remove('is-collapsed');const tg=document.getElementById('playerTacticalSidebarToggle');if(tg)tg.setAttribute('aria-expanded','true');}}catch(e){}
+                if(!panel.__mapHealTried){panel.__mapHealTried=true;setTimeout(()=>{try{onlineStandaloneRenderPanel();}catch(e){}},40);}
+            }else{
+                panel.__mapHealTried=false;
+            }
         }
     }catch(e){}
     const legacy=document.getElementById('legacyBattleRoster');if(legacy)legacy.hidden=true;
@@ -718,6 +808,12 @@ function onlineStandaloneOnSnapshot() {
         }
     }
     onlineStandaloneUpdateBattleUI();onlineStandaloneRenderPanel();
+    // ⚡ v13.296 (п.7): кнопка конца фазы и статус хода синхронизируются с
+    //    КАЖДЫМ снимком, а не только при изменении записи противника. После
+    //    перезагрузки/восстановления боя запись могла не измениться (sig тот
+    //    же), и кнопка оставалась в до-снимковом состоянии («ходит противник»),
+    //    хотя фаза была своя.
+    try { if (typeof updateTacticalTurnUI === 'function') updateTacticalTurnUI(); } catch (e) {}
 }
 function onlineStandaloneMapActionAllowed(mode) {
     if(['placeEnemy','moveEnemy'].includes(mode))return false;
@@ -737,6 +833,14 @@ function onlineStandaloneUpdateBattleUI() {
     const max=document.getElementById('turnCounterMax');if(max)max.textContent='∞';
     const progress=document.getElementById('tacticalRoundProgress');if(progress)progress.textContent=ONLINE.match?.status==='finished'?onlineStandaloneResultText(ONLINE.match):'Без оперативных пауз';
     const bar=document.getElementById('tacticalRoundBar');if(bar)bar.style.display='flex';
+    // ⚡ v13.296 (п.6): сдача/ничья — компактные кнопки в полосе раунда (панель шага боя убрана).
+    let sur=document.getElementById('onlineStandaloneSurrenderBtn');
+    if(!sur&&bar){sur=document.createElement('button');sur.type='button';sur.id='onlineStandaloneSurrenderBtn';sur.textContent='🏳️ Сдаться';sur.title='Сдаться и завершить отдельный онлайн-бой';sur.onclick=()=>{onlineStandaloneFinish('surrender');};bar.appendChild(sur);}
+    let drw=document.getElementById('onlineStandaloneDrawBtn');
+    if(!drw&&bar){drw=document.createElement('button');drw.type='button';drw.id='onlineStandaloneDrawBtn';drw.textContent='🟰 Ничья';drw.title='Предложить / принять ничью в отдельном онлайн-бое';drw.onclick=()=>{onlineStandaloneFinish('draw');};bar.appendChild(drw);}
+    const showActionBtns=!!(battle&&ONLINE.match&&ONLINE.match.status==='playing');
+    if(sur)sur.style.display=showActionBtns?'inline-block':'none';
+    if(drw)drw.style.display=showActionBtns?'inline-block':'none';
     const prep=document.getElementById('standalonePrepPanel');if(prep)prep.style.display=battle?'none':'';
     const mini=document.getElementById('campaignMiniMap');if(mini)mini.style.display='none';
 }

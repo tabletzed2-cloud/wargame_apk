@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.294
+// ⚡ BUILD-МАРКЕР: v13.300
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -110,9 +110,19 @@ var MAP_ACTION_DEFS = [
 ];
 
 // ⚡ v13.271: без снарядов расчёт орудий/миномётов/ПТО стреляет из личного оружия.
+// ⚡ v13.300 (п.1): ИСКЛЮЧЕНИЕ для миномётов — миномётный расчёт без снарядов из
+//    личного оружия не стреляет: игрок выбрал «Орудия/миномёты» и ждёт миномётный
+//    огонь, а винтовки под видом миномётной атаки его только путают. Отказ даёт
+//    attackOrdnance с явной причиной.
 function mapActionOrdnanceSmallFallback(squad) {
-  return !!(squad && !squad.armor && !(squad.name || '').includes('ДОТ') &&
-    !(Number(squad.ammoOrdnance) > 0) && (Number(squad.ammoSmall) || 0) > 0);
+  if (!squad || squad.armor || (squad.name || '').includes('ДОТ')) return false;
+  if ((squad.crewInstances || []).some(ci => {
+    if (!ci || ci.active === false) return false;
+    const list = (typeof mapActionCrewWeapons === 'function' && mapActionCrewWeapons(squad)) || [];
+    const w = list.find(x => x && x.name === ci.weaponName);
+    return !!(w && w.type === 'mortar');
+  })) return false;
+  return !(Number(squad.ammoOrdnance) > 0) && (Number(squad.ammoSmall) || 0) > 0;
 }
 
 // Отряд выбран на карте (клик) → он же становится активным во вкладке «Отряды»
@@ -674,7 +684,10 @@ function mapActionAvailableTargetsForSide(shooterIdx, actionId, extra, shooterSi
 // ───────────────────────── ПАНЕЛЬ ПОД КАРТОЙ ─────────────────────────
 function mapUndoButtonMarkup() {
     const available = typeof tacticalUndoStack !== 'undefined' && tacticalUndoStack.length > 0;
-    return `<button type="button" onclick="${available ? 'undoLastTacticalAction()' : 'return false'}" ${available ? '' : 'disabled'} style="background:${available ? '#8e44ad' : '#555'};" title="${available ? 'Вернуть состояние боя до последнего действия (ОД, боеприпасы, урон, потери)' : 'В этой фазе ещё нет действия, которое можно отменить'}">↩️ Отменить последнее действие</button>`;
+    // ⚡ v13.300 (п.4): последнее действие — стрельба: кнопка недоступна.
+    const blocked = !!(available && tacticalUndoStack[tacticalUndoStack.length - 1] && tacticalUndoStack[tacticalUndoStack.length - 1].blockUndo);
+    const usable = available && !blocked;
+    return `<button type="button" onclick="${usable ? 'undoLastTacticalAction()' : 'return false'}" ${usable ? '' : 'disabled'} style="background:${usable ? '#8e44ad' : '#555'};" title="${blocked ? 'Последнее действие — стрельба: выстрел уже произведён, отменять его нельзя' : available ? 'Вернуть состояние боя до последнего действия (ОД, боеприпасы, урон, потери)' : 'В этой фазе ещё нет действия, которое можно отменить'}">↩️ Отменить последнее действие</button>`;
 }
 
 const mapActionPanelRenderCache = new WeakMap();
@@ -884,11 +897,11 @@ function renderMapActionPanel() {
         const loadCost = typeof getActionCost === 'function' ? getActionCost(squad, 'load') : 1;
         const loadDisabled = (ap < loadCost || routed || !pos || phaseLocked || meleeEngaged || !utilityAllowed) ? 'disabled' : '';
         if (squad.embarkedSquadIndex != null && appData.squads[squad.embarkedSquadIndex]) {
-            html += `<button onclick="selectSquad(${idx}); disembarkSquad(); renderMapActionPanel();" ${loadDisabled}>🚌 Высадить десант</button>`;
+            html += `<button onclick="selectSquad(${idx}); disembarkSquad(); renderMapActionPanel();" ${loadDisabled} title="БТР тратит 1 ОД; высаженный отряд в этот ход действует с 2 ОД вместо 3">🚌 Высадить десант ·1ОД</button>`;
         } else if (typeof tacticalBtrBoardingCandidates === 'function') {
             tacticalBtrBoardingCandidates(idx).forEach(passengerIdx => {
                 const name=String(appData.squads[passengerIdx].name || 'Отряд').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-                html += `<button onclick="selectSquad(${idx}); embarkSelectedSquad(${passengerIdx}); renderMapActionPanel();" ${loadDisabled}>🚌 Посадить: ${name}</button>`;
+                html += `<button onclick="selectSquad(${idx}); embarkSelectedSquad(${passengerIdx}); renderMapActionPanel();" ${loadDisabled} title="БТР тратит 1 ОД на посадку">🚌 Посадить ·1ОД: ${name}</button>`;
             });
         }
         // ⚡ v13.094 (п.9): способности от бонусных карточек — в возможных действиях отряда
@@ -909,6 +922,7 @@ function renderMapActionPanel() {
         if (ammoRunners.length > 0) {
             html += `<button onclick="mapBeginAmmoRun()" ${ammoRunDisabled} title="Случайный боец вернётся с максимальным количеством выбранного боеприпаса">📦 За боеприпасами (${ammoRunners.length} бойц.)</button>`;
         }
+        html += mapSupplyPointRelocateMarkup(squad, ammoRunDisabled);
         // пулемёты ДОТа — по амбразурам
         if ((squad.name || '').includes('ДОТ') && squad.crewInstances) {
             const cws = mapActionCrewWeapons(squad);
@@ -1088,6 +1102,7 @@ function renderTacticalActionBar() {
     if (ammoRunners.length > 0) {
         html += `<button onclick="mapBeginAmmoRun()" ${ammoRunDisabled} title="Случайный боец вернётся с максимальным количеством выбранного боеприпаса">📦 За боеприпасами ·2ОД</button>`;
     }
+    html += mapSupplyPointRelocateMarkup(squad, ammoRunDisabled);
 
     // «⋯» — полная панель действий/редких возможностей выше.
     html += `<button onclick="document.getElementById('battleMapActionPanel').scrollIntoView({behavior:'smooth',block:'center'});try{document.getElementById('battleMapActionPanel').querySelector('details')&&(document.getElementById('battleMapActionPanel').querySelector('details').open=true);}catch(e){}" title="Полная панель действий и редких возможностей">⋯</button>`;
@@ -1479,6 +1494,54 @@ function mapDeselectSquad(options) {
     if (typeof redrawMap === 'function') redrawMap();
 }
 
+// ⚡ v13.296 (п.8): переезд пункта боепитания взвода в гекс выбранного отряда
+//    за ОД (1 раз за ход на взвод). Пункт закрепляется за взводом — отряд просто
+//    «привозит» обоз туда, где стоит сам; раньше пункт навсегда оставался в
+//    гексе первого размещения штаба и в наступлении/отступлении оказывался далеко.
+function mapSupplyPointRelocateMarkup(squad, disabledAttr) {
+    try {
+        if (!squad || squad.armor || squad.isVehicle) return '';
+        const info = (typeof supplyPointRelocationInfo === 'function') ? supplyPointRelocationInfo(squad, 'player') : null;
+        if (!info || !info.canMove) return '';
+        const esc = (typeof escapeCardHtml === 'function') ? escapeCardHtml : (s => String(s));
+        return `<button onclick="mapRelocateSupplyPoint()" ${disabledAttr || ''} title="${esc(info.title)}">📦 Переместить пункт боепитания ·2ОД</button>`;
+    } catch (e) { return ''; }
+}
+function mapRelocateSupplyPoint() {
+    if (typeof placementPendingReason === 'function') {
+        const reason = placementPendingReason();
+        if (reason) { mapActionInfo(reason, '#e67e22'); return; }
+    }
+    const idx = mapActionSelectedIdx();
+    if (idx < 0) { mapActionInfo('⚠️ Сначала выберите свой отряд на карте.', '#e74c3c'); return; }
+    const squad = appData.squads[idx];
+    if (!squad) return;
+    if (typeof tacticalActionAllowed === 'function' && !tacticalActionAllowed(squad, 'utility')) return;
+    if (typeof tacticalIsMeleeEngaged === 'function' && tacticalIsMeleeEngaged(squad)) {
+        mapActionInfo('⛔ Нельзя перемещать пункт во время рукопашной.', '#e67e22');
+        return;
+    }
+    const info = (typeof supplyPointRelocationInfo === 'function') ? supplyPointRelocationInfo(squad, 'player') : null;
+    if (!info || !info.canMove) {
+        mapActionInfo('📦 ' + ((info && info.reason) || 'пункт сейчас переместить нельзя'), '#e67e22');
+        return;
+    }
+    const cost = 2; // как «За боеприпасами» (кнопка подписана ·2ОД)
+    if (!spendAP(idx, cost, 'special')) { mapActionInfo('⛔ Недостаточно ОД для перемещения пункта.', '#e74c3c'); return; }
+    if (typeof syncLiveMapSupplyPoints === 'function') syncLiveMapSupplyPoints();
+    const res = (typeof relocateSupplyPointOnGrid === 'function')
+        ? relocateSupplyPointOnGrid(appData.map, appData.squads, 'squadIds', 'player', squad, currentTurn) : null;
+    if (!res || !res.ok) {
+        mapActionInfo('📦 ' + ((res && res.reason) || 'пункт переместить не удалось'), '#e74c3c');
+        return;
+    }
+    log(`📦 Пункт боепитания взвода перемещён приказом: ${res.from || '?'} → ${res.to} (затрачено ${cost} ОД). Теперь бойцы пополняют БК здесь.`);
+    try { saveData(); } catch (e) {}
+    try { if (typeof onlineScheduleBattlePush === 'function') onlineScheduleBattlePush(60); } catch (e) {}
+    try { updateUI(); } catch (e) {}
+    try { redrawMap(); } catch (e) {}
+    try { renderMapActionPanel(); } catch (e) {}
+}
 function mapBeginAmmoRun() {
     if (typeof placementPendingReason === 'function') {
         const reason = placementPendingReason();
@@ -1963,6 +2026,9 @@ function tacticalRevealShooterByFire(shooter) {
     return true;
 }
 function mapRunAttack(type, extra) {
+    // ⚡ v13.300 (п.4): любая атака с карты — стрельба/бросок/рукопашная с броском:
+    //    её результат отменять нельзя (снимок отмены помечается blockUndo).
+    try { if (typeof window !== 'undefined') window.__tacticalUndoBlockArmed = true; } catch (e) {}
     const shooter = typeof currentSquad !== 'undefined' ? currentSquad : null;
     const before = mapActionShotFingerprint(shooter);
     try { return mapRunAttackResolve(type, extra); }
