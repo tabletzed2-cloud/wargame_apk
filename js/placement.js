@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.304
+// ⚡ BUILD-МАРКЕР: v13.305
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
@@ -887,6 +887,31 @@ function installBattlePlacementTray() {
         event.stopPropagation();
         drag = { idx, ambush, enemy, fromChip, placementDone, armedEnemyTap, x: event.clientX, y: event.clientY, moved: false, pendingPlace,
             key: pendingPlace ? tacticalCanvasHexAt(event.clientX, event.clientY, event.target) : null };
+        // ⚡ v13.305 (п.1): долгое удержание БЕЗ клавиатуры — палец/мышь неподвижно
+        //    500 мс в бою: выбранный отряд перемещается в этот гекс (forceMove),
+        //    даже если удержание началось на иконке своего отряда. Тап по иконке
+        //    по-прежнему выбирает, тап по пустому месту движет, удержание движет
+        //    в любом случае — на планшете выбор и перемещение больше не спорят.
+        if (placementDone && !ambush && !enemy) {
+            drag.longPressTimer = setTimeout(() => {
+                const lpDrag = drag;
+                if (lpDrag) lpDrag.longPressTimer = null;
+                if (!lpDrag || lpDrag.moved || lpDrag.longPressFired) return;
+                const lpCanvas = document.getElementById('gameMap');
+                const lpKey = lpCanvas && typeof tacticalCanvasHexAt === 'function'
+                    ? tacticalCanvasHexAt(lpDrag.x, lpDrag.y, lpCanvas) : null;
+                if (!lpKey || typeof handleHexAction !== 'function') return;
+                let lpPoint = { forceMove: true, longPress: true };
+                try {
+                    const lpRect = lpCanvas.getBoundingClientRect();
+                    const lpDpr = canvasBackingScale(lpCanvas);
+                    lpPoint.x = (lpDrag.x - lpRect.left) * ((lpCanvas.width / lpDpr) / lpRect.width);
+                    lpPoint.y = (lpDrag.y - lpRect.top) * ((lpCanvas.height / lpDpr) / lpRect.height);
+                } catch (e) {}
+                lpDrag.longPressFired = true;
+                try { handleHexAction(lpKey, lpPoint); } catch (e) { console.warn('long-press move:', e && e.message); }
+            }, 500);
+        }
         try { event.preventDefault(); } catch (e) {}
     }, { passive: false, capture:true });
     document.addEventListener('pointermove', event => {
@@ -894,6 +919,8 @@ function installBattlePlacementTray() {
         if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) <= 7) return;
         if (!drag.moved) {
             drag.moved = true;
+            // ⚡ v13.305 (п.1): движение пальца отменяет удержание (дальше — перетаскивание).
+            if (drag.longPressTimer) { clearTimeout(drag.longPressTimer); drag.longPressTimer = null; }
             const ghost = document.createElement('div');
             ghost.className = 'op-placement-ghost';
             const s = drag.ambush ? ambushEditorSquads(ambushEditorUnit(hexEditorState))[drag.idx]
@@ -907,6 +934,8 @@ function installBattlePlacementTray() {
     document.addEventListener('pointerup', event => {
         const d = drag;
         drag = null;
+        // ⚡ v13.305 (п.1): отпускание гасит таймер удержания.
+        if (d && d.longPressTimer) { clearTimeout(d.longPressTimer); d.longPressTimer = null; }
         setTimeout(()=>{window.__battlePlacementDragging=false;},0);
         removeGhost();
         if (!d) return;
@@ -936,6 +965,13 @@ function installBattlePlacementTray() {
             return;
         }
         if (d.placementDone) {
+            // ⚡ v13.305 (п.1): удержание уже переместило отряд (forceMove) —
+            //    гасим последующий тап и отложенный click, чтобы жест не сработал дважды.
+            if (d.longPressFired) {
+                window.__battlePlacementSuppressUntil = Date.now() + 450;
+                window.__battlePlacementSuppressClick = { x: event.clientX, y: event.clientY, expires: Date.now() + 2500 };
+                return;
+            }
             // ⚡ v13.272 (п.1): бой — тап выбирает отряд, перетаскивание двигает
             //    его по гексам (штатный click-move с ОД), карта НЕ двигается.
             const canvasD = document.getElementById('gameMap');

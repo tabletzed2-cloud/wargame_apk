@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.304
+// ⚡ BUILD-МАРКЕР: v13.305
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -581,6 +581,11 @@ function mapActionHasDedicatedThrowButton(def) {
 // стволы и расчёты, которые нельзя скрывать по одному общему идентификатору.
 function mapActionButtonActionKey(button) {
     const onclick = button && button.getAttribute ? String(button.getAttribute('onclick') || '') : '';
+    // ⚡ v13.305 (п.4): ствол бронетехники узнаём по uniqueKey расчёта — иначе
+    //    кнопка из сайдбара («Пулемёт X · сектор») не сходилась по подписи с
+    //    кнопкой основной панели («… · 2/2») и дублировалась в extras.
+    const vehicleWeapon = onclick.match(/prepareTacticalVehicleWeaponAndFire\s*\(\s*(['"])([^'"]+)\1/);
+    if (vehicleWeapon) return 'vehicleWeapon:' + vehicleWeapon[2];
     const match = onclick.match(/(?:mapAction|openTargetModal)\s*\(\s*(['"])([^'"]+)\1/);
     return match && match[2] === 'suppressiveFire' ? 'target:suppressiveFire' : null;
 }
@@ -937,7 +942,7 @@ function renderMapActionPanel() {
             });
         }
         html += `</div>`;
-        html += `<div style="margin-top:6px; color:#aaa; font-size:0.85rem;">🚶 Движение: клик по подсвеченному гексу` +
+        html += `<div style="margin-top:6px; color:#aaa; font-size:0.85rem;">🚶 Движение: клик по подсвеченному гексу или удержание по гексу — переместить выбранный отряд сюда` +
             (phaseLocked ? ' — <span style="color:#e67e22;">сейчас фаза противника</span>' : '') +
             (meleeEngaged ? ' — <span style="color:#e67e22;">связан рукопашной</span>' : '') +
             (/ДОТ/.test(String(squad.name || '')) ? ' — <span style="color:#aaa;">ДОТ неподвижен</span>' : '') +
@@ -1001,11 +1006,16 @@ function renderMapActionPanel() {
                 //    полностью — кнопки способностей карт и управления техникой
                 //    лежат плоско в основных действиях отряда под картой и всегда
                 //    видны (раньше прятались в свёрнутый <details>, их не находили).
+                // ⚡ v13.305 (п.3): extras вставляются СРАЗУ после сетки основных
+                //    кнопок — все кнопки отряда в одной зоне, а не хвостом в конце
+                //    панели после подсказки движения и карточки результата.
                 const body = document.createElement('div');
                 body.className = 'map-action-extras';
                 body.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;padding-top:8px;border-top:1px solid #566573;';
                 extras.forEach(button => body.appendChild(button));
-                panel.appendChild(body);
+                const gridEl = panel.querySelector('.map-action-grid');
+                if (gridEl && gridEl.nextSibling) panel.insertBefore(body, gridEl.nextSibling);
+                else panel.appendChild(body);
             }
         }
     } catch (e) { console.warn('field action buttons:', e); }
@@ -1880,24 +1890,44 @@ function mapPickTarget(enemyIdx) {
         const enemy = ev.enemy;
         const supOccupants = mapActionAreaOccupantsAtTarget(enemyIdx).filter(u => !mapActionEnemyIsVehicle(u) && !mapActionEnemyIsDot(u) && mapActionEnemyAlive(u) > 0);
         const supTargets = supOccupants.length ? supOccupants : [enemy];
-        supTargets.forEach(targetEnemy => {
-            if (typeof markTacticalSuppressed === 'function') markTacticalSuppressed(targetEnemy, 'player');
-            else {
-                targetEnemy.suppressed = true;
-                targetEnemy.suppressedTurn = (typeof currentTurn !== 'undefined') ? currentTurn : 1;
-                targetEnemy.suppressedBySide = 'player';
-            }
-            mapActionMarkSuppressOut(targetEnemy.name);
-        });
-        const targetLabel = supTargets.length > 1
-            ? `гекс ${ev.hexKey || ''} (${supTargets.map(u => u.name).join(', ')})`.trim()
-            : `«${enemy.name}»`;
-        const text = `💫 Скоординированный заградительный огонь: вторая цель ${targetLabel} подавлена без дополнительных затрат ОД и боеприпасов.`;
+        // ⚡ v13.305 (п.2): вторая цель получает ТОТ ЖЕ залп, что и первая, —
+        //    подавление + урон от попаданий первого обстрела (без новых ОД и
+        //    патронов). Раньше ветка только ставила метку подавления и честно
+        //    писала hits:0/damage:0 — враг не терял бойцов вообще.
+        if (typeof currentSquadIndex !== 'undefined' && currentSquadIndex !== idx && typeof selectSquad === 'function') selectSquad(idx);
+        appData.map.attackTargetEnemyIdx = enemyIdx;
+        const followRes = (typeof reportAttackOutcome === 'function')
+            ? reportAttackOutcome('suppressiveFire', {
+                hits: Number(pa.extra.firstHits) || 0,
+                shots: Number(pa.extra.firstShots) || 0,
+                suppressive: true, barrage: true, areaFire: supTargets.length > 1 })
+            : null;
         appData.map.pendingMapAttack = null;
         appData.map.attackTargetEnemyIdx = null;
-        appData.map.lastAttackOutcome = { kind: 'coordinatedSuppressiveFire', target: supTargets.length > 1 ? targetLabel : enemy.name, hits: 0, damage: 0, notes: ['вторая цель подавлена'], text };
-        try { log(`🎯 ${text}`); } catch (e) {}
-        mapActionInfo(text, '#2ecc71');
+        if (followRes) {
+            followRes.text = `💫 Скоординированный заградительный огонь — вторая цель (без новых ОД и патронов): ${followRes.text}`;
+            appData.map.lastAttackOutcome = followRes;
+            try { log(`🎯 ${followRes.text}`); } catch (e) {}
+            mapActionInfo(followRes.text, '#2ecc71');
+        } else {
+            // Страховка на случай недоступности reportAttackOutcome: прежняя метка.
+            supTargets.forEach(targetEnemy => {
+                if (typeof markTacticalSuppressed === 'function') markTacticalSuppressed(targetEnemy, 'player');
+                else {
+                    targetEnemy.suppressed = true;
+                    targetEnemy.suppressedTurn = (typeof currentTurn !== 'undefined') ? currentTurn : 1;
+                    targetEnemy.suppressedBySide = 'player';
+                }
+                mapActionMarkSuppressOut(targetEnemy.name);
+            });
+            const targetLabel = supTargets.length > 1
+                ? `гекс ${ev.hexKey || ''} (${supTargets.map(u => u.name).join(', ')})`.trim()
+                : `«${enemy.name}»`;
+            const text = `💫 Скоординированный заградительный огонь: вторая цель ${targetLabel} подавлена без дополнительных затрат ОД и боеприпасов.`;
+            appData.map.lastAttackOutcome = { kind: 'coordinatedSuppressiveFire', target: supTargets.length > 1 ? targetLabel : enemy.name, hits: 0, damage: 0, notes: ['вторая цель подавлена'], text };
+            try { log(`🎯 ${text}`); } catch (e) {}
+            mapActionInfo(text, '#2ecc71');
+        }
         try { saveData(); } catch (e) {}
         renderMapActionPanel();
         if (typeof redrawMap === 'function') redrawMap();
@@ -1963,7 +1993,10 @@ function mapPickTarget(enemyIdx) {
             return candidate.ok ? candidate : null;
         }).filter(Boolean);
         if (secondTargets.length) {
-            appData.map.pendingMapAttack = { type: 'coordinatedSuppressiveFollowup', extra: { firstTargetIdx: Number(enemyIdx) }, squadIdx: idx };
+            // ⚡ v13.305 (п.2): второй цели достаётся тот же залп — сохраняем
+            //    попадания/выстрелы первой цели для исхода второй.
+            appData.map.pendingMapAttack = { type: 'coordinatedSuppressiveFollowup',
+                extra: { firstTargetIdx: Number(enemyIdx), firstHits: Number(firstOutcome.hits) || 0, firstShots: Number(firstOutcome.shots) || Number(firstOutcome.hits) || 0 }, squadIdx: idx };
             mapActionInfo('💫 Выберите вторую цель на том же или смежном гексе с первой. Дополнительные ОД и патроны не расходуются.');
             renderMapActionPanel();
             if (typeof redrawMap === 'function') redrawMap();
@@ -2600,6 +2633,25 @@ function reportAttackOutcome(kind, data) {
                     }
                     mapActionMarkSuppressOut(targetEnemy.name);
                 });
+                // ⚡ v13.305 (п.2): скоординированный заградительный огонь — настоящий
+                //    обстрел площади: его попадания ранят и убивают, как у
+                //    стрелкового огня (раньше попадания испарялись в лог, а цель
+                //    получала только метку подавления). Обычное «Подавить» — как
+                //    прежде, без урона: попадания там лишь подтверждают подавление.
+                const barrageBySquad = new Map();
+                if (data.barrage && supTargets.length && (data.hits || 0) > 0) {
+                    const shares = supTargets.map(() => 0);
+                    let pool = Math.floor(Number(data.hits) || 0), turn = 0;
+                    while (pool > 0) { shares[turn % supTargets.length]++; pool--; turn++; }
+                    supTargets.forEach((u, ui) => {
+                        const k0 = res.killed.length, w0 = res.wounded.length;
+                        const aliveBefore = mapActionEnemyAlive(u);
+                        if (shares[ui] > 0) applyDamagePointsToEnemy(u, shares[ui], res);
+                        barrageBySquad.set(u, { damage: aliveBefore - mapActionEnemyAlive(u),
+                            killed: res.killed.length - k0, wounded: res.wounded.length - w0 });
+                    });
+                    res.notes.push('💥 заградительный огонь: попадания наносят урон');
+                }
                 if (supTargets.length > 1) {
                     const targetPos = (appData && appData.map && appData.map.grid && typeof getBattleSquadHex === 'function')
                         ? getBattleSquadHex(appData.map.grid, idx, targetSide === 'enemy') : null;
@@ -2608,9 +2660,11 @@ function reportAttackOutcome(kind, data) {
                     res.target = `гекс ${hexKey} (${supTargets.map(u => u.name).join(', ')})`.trim();
                     res.affectedSquads = supTargets;
                     // ⚡ v13.302: подавление тоже показывается по каждому отряду гекса отдельно.
-                    res.areaSquadResults = supTargets.map(u => ({ name: u.name, suppressed: true,
-                        damage: 0, killed: 0, wounded: 0, concealed: false, destroyed: false,
-                        alive: mapActionEnemyAlive(u), total: (u.fighters || []).length }));
+                    // ⚡ v13.305: при заградительном огне — с реальным уроном по отряду.
+                    res.areaSquadResults = supTargets.map(u => { const b = barrageBySquad.get(u) || {};
+                        return { name: u.name, suppressed: true,
+                        damage: b.damage || 0, killed: b.killed || 0, wounded: b.wounded || 0, concealed: false, destroyed: mapActionEnemyAlive(u) === 0,
+                        alive: mapActionEnemyAlive(u), total: (u.fighters || []).length }; });
                     res.notes.push('💫 цель подавлена: все отряды в гексе подавлены; перемещение запрещено в следующей фазе');
                 } else if (supTargets.length === 1) {
                     res.notes.push('💫 цель подавлена; перемещение запрещено в следующей фазе');
