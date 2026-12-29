@@ -56,7 +56,7 @@ test('2: Функция подавления недоступна против �
   const s = createSandbox(freshAppData());
   for (const fn of [
     'tacticalIsDotSquad', 'tacticalEnemyIsNeutralized', 'tacticalDotMeleeImmune', 'tacticalIsMeleeEngaged',
-    'tacticalMoraleScale', 'tacticalMoraleCurrent', 'tacticalEffectiveMoraleForSquad',
+    'tacticalMoraleScale', 'tacticalNormalizeMoraleScale', 'tacticalMoraleCurrent', 'tacticalEffectiveMoraleForSquad',
     'tacticalMoraleIsSuppressed', 'tacticalSquadIsSuppressed', 'tacticalSuppressionRoundStamp',
     'markTacticalSuppressed', 'suppressiveFire'
   ]) {
@@ -207,7 +207,7 @@ test('5: При 2 отрядах противника в одном гексе �
   for (const fn of [
     'tacticalIsDotSquad', 'tacticalEnemyIsNeutralized', 'tacticalDotMeleeImmune', 'tacticalIsMeleeEngaged',
     'tacticalSquadIsPlayerSide', 'tacticalAreaOccupantsAtTarget', 'tacticalSuppressionRoundStamp',
-    'markTacticalSuppressed', 'tacticalRecordIncomingCasualty', 'tacticalMoraleScale', 'tacticalMoraleCurrent',
+    'markTacticalSuppressed', 'tacticalRecordIncomingCasualty', 'tacticalMoraleScale', 'tacticalNormalizeMoraleScale', 'tacticalMoraleCurrent',
     'tacticalChangeMorale', 'tacticalMoraleBattleKey', 'tacticalApplyFighterMoraleLoss'
   ]) {
     s.run(sliceFunction(HTML, fn));
@@ -256,12 +256,13 @@ test('5: При 2 отрядах противника в одном гексе �
   assert.equal(hp1, 4, 'первый отряд в гексе получил половину урона');
   assert.equal(hp2, 4, 'второй отряд в гексе получил половину урона');
 
-  // Проверяем подавление всего гекса (оба отряда подавлены, HP не снимается)
+  // ⚡ v13.306: проверяем подавление всего гекса — оба отряда подавлены,
+  //    а попадания наносят урон (3 попадания round-robin: e1 −2 HP, e2 −1 HP)
   s.run("reportAttackOutcome('suppressiveFire', { hits: 3, shots: 6 });");
   assert.equal(s.evalCtx('e1.suppressed'), true, 'первый отряд в гексе подавлен');
   assert.equal(s.evalCtx('e2.suppressed'), true, 'второй отряд в гексе подавлен');
-  assert.equal(s.evalCtx('e1.fighters.reduce((sum, f) => sum + f.hp, 0)'), 4, 'подавление не снимает HP первого отряда');
-  assert.equal(s.evalCtx('e2.fighters.reduce((sum, f) => sum + f.hp, 0)'), 4, 'подавление не снимает HP второго отряда');
+  assert.equal(s.evalCtx('e1.fighters.reduce((sum, f) => sum + f.hp, 0)'), 2, 'подавление наносит урон первому отряду (2 из 3 попаданий)');
+  assert.equal(s.evalCtx('e2.fighters.reduce((sum, f) => sum + f.hp, 0)'), 3, 'подавление наносит урон второму отряду (1 из 3 попаданий)');
 });
 
 // ─── 6. Иконка заменяющей карточки и отдельный запас фосфорных гранат ───
