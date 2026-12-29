@@ -56,5 +56,8 @@ if (pauses !== 1 || publishedPauses !== 1 || !battle.pausedForOrders) throw new 
 
 const mapActions = fs.readFileSync(path.join(root, 'js', 'map_actions.js'), 'utf8');
 if (!mapActions.includes("['shootingPanel', 'movementPanel', 'specialPanel', 'fieldVehiclePanel']")) throw new Error('battlefield action panel must include dynamic card and vehicle buttons');
-if (!mapActions.includes('Дополнительные действия и способности карт')) throw new Error('card-action section missing from battlefield menu');
+// ⚡ v13.304 (замечания 2–3): меню «Дополнительные действия» убрано — кнопки
+//    способностей лежат плоско в основных действиях панели поля боя.
+if (mapActions.includes('Дополнительные действия и способности карт') || mapActions.includes("createElement('details')")) throw new Error('collapsible extras menu must be removed (v13.304)');
+if (!mapActions.includes('map-action-extras')) throw new Error('flat extras container missing from battlefield menu');
 console.log('v13.126 supply fallback, online rounds, and battlefield card actions: PASS');

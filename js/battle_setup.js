@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.300
+// ⚡ BUILD-МАРКЕР: v13.304
 // Standalone preparation only. Campaign rosters are never reused as draft storage.
 function standaloneMapEditable() {
     if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) return onlineStandaloneCanDraft() && ONLINE.role === 'p1';
@@ -119,6 +119,14 @@ function battleBuilderAdd(unit, side) {
     //    (напр., взятый 1-й взвод голландцев второй раз не добавляется).
     if (battleBuilderAddedCount(unit, side) > 0) {
         battleBuilderView.status = `⚠️ «${unit.name}» уже в составе — один и тот же юнит нельзя брать дважды.`;
+        battleBuilderRefresh(); return false;
+    }
+    // ⚡ v13.302: тот же юнит, ранее добавленный песочницей из шаблонов
+    //    (standaloneAddEnemyTemplate), билдером повторно не берётся.
+    const sandboxKeys = new Set(((side === 'enemy' ? appData.map?.enemySquads : appData.squads) || [])
+        .filter(s => s && s.sandboxTemplateKey).map(s => s.sandboxTemplateKey));
+    if (sandboxKeys.size && (unit.squads || []).some(sq => sandboxKeys.has(`${sq.faction || ''}|${sq.templateName || sq.name || ''}`))) {
+        battleBuilderView.status = `⚠️ «${unit.name}» уже в составе (добавлен из шаблонов) — один и тот же юнит нельзя брать дважды.`;
         battleBuilderRefresh(); return false;
     }
     const copy = deepCloneGameData(unit); copy.faction = copy.squads[0]?.faction;
@@ -526,6 +534,17 @@ function showStandaloneVictoryDialog(sum) {
         `Ход боя: ${appData.currentTurn || (typeof currentTurn !== 'undefined' ? currentTurn : 1)}.`
     ].forEach(text => { const li = document.createElement('li'); li.textContent = text; list.append(li); });
     dlg.append(list);
+    // ⚡ v13.304 (замечание 4): полная сводка потерь обеих сторон — выжило /
+    //    погибло / сдалось / бежало и уничтоженная техника.
+    if (typeof battleLossesSummaryForSquads === 'function' && typeof battleLossesSideHtml === 'function') {
+        const wrap = document.createElement('div');
+        const ownLosses = battleLossesSummaryForSquads(appData.squads || []);
+        const foeLosses = battleLossesSummaryForSquads(((appData.map && appData.map.enemySquads) || []));
+        wrap.innerHTML = '<h3>Потери сторон</h3>' +
+            '<div><b>Вы:</b>' + battleLossesSideHtml(ownLosses) + '</div>' +
+            '<div style="margin-top:6px"><b>Противник:</b>' + battleLossesSideHtml(foeLosses) + '</div>';
+        dlg.append(wrap);
+    }
     const actions = document.createElement('div'); actions.className = 'attack-preview-actions';
     const finish = document.createElement('button'); finish.type = 'button'; finish.id = 'standaloneVictoryFinish'; finish.textContent = '🏁 Завершить бой и выйти в меню';
     finish.onclick = () => standaloneFinishBattle();

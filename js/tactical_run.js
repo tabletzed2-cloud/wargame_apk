@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.300
+// ⚡ BUILD-МАРКЕР: v13.304
 // TACTICAL RUN — СЧЁТ РАУНДОВ И ФАЗ ТАКТИЧЕСКОГО БОЯ (вынесено из index.html).
 //
 // Зачем: логика счётчика раундов (1/5 … 5/5), окна оперативного хода и
@@ -460,7 +460,7 @@ function notifyPendingEnemyPhases(excludeBattleId) {
 }
 function updateTacticalRoundUI(battle) {
   battle = battle || getTacticalBattleRecord();
-  // ⚡ v13.300 (п.1): подпись «ВАШ ХОД»/«ХОД ПРОТИВНИКА» в полосе раунда
+  // ⚡ v13.301 (п.1): подпись «ВАШ ХОД»/«ХОД ПРОТИВНИКА» в полосе раунда
   //    обновляем ДО standalone-ветки: раньше ранний return уводил вызов в
   //    onlineStandaloneUpdateBattleUI, и подпись навсегда оставалась
   //    дефолтной («ВАШ ХОД»), даже когда ходил противник.
@@ -511,7 +511,18 @@ function updateTacticalRoundUI(battle) {
   if (!bar) return;
   if ((appData.mapEditor && appData.mapEditor.active) ||
       (typeof hexEditorState !== 'undefined' && hexEditorState)) { bar.style.display = 'none'; return; }
-  bar.style.display = 'flex';
+  // ⚡ v13.301: полоса раунда — только когда бой действительно идёт (есть запись
+  //    боя или одиночный бой стартовал). На подготовке (мастер одиночного боя,
+  //    лобби) полоса и её кнопки скрыты: раньше здесь всегда стоял 'flex', а
+  //    «✅ Завершить бой» оставалась висеть поверх подготовки ещё от прошлого боя.
+  const battleRunning = !!(battle || (appData._standaloneSetup && appData._standaloneSetup.started));
+  bar.style.display = battleRunning ? 'flex' : 'none';
+  if (!battleRunning) {
+    ['btnFinishBattle', 'btnFinishStandaloneBattle', 'btnReturnToCampaign', 'btnForceFinishBattleAsDraw', 'btnRetreatBattle', 'btnFinishBattleBySuperiority'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    });
+  }
   const label = document.getElementById('tacticalRoundLabel');
   // ⚡ v13.099 (п.9): счётчик — РАУНДЫ: «Раунд X/5». Раунд закрывается, когда
   //    отыграли обе фазы (атакующего и обороняющегося).
@@ -1201,7 +1212,7 @@ function getMaxShots(squad) {
     const cw = getFactionCrewWeapons(squad.faction).find(w => w.name === ci.weaponName);
     return cw && (cw.type === 'mortar' || cw.type === 'at_gun');
   })) {
-    // ⚡ v13.300: у пешего ПТО — до двух атак за ход (выстрелов вдвое меньше, 1.5 ОД/выстрел)
+    // ⚡ v13.301: у пешего ПТО — до двух атак за ход (выстрелов вдвое меньше, 1.5 ОД/выстрел)
     if (typeof tacticalAtGunSplitApplies === 'function' && typeof getFactionCrewWeapons === 'function') {
       const lib = getFactionCrewWeapons(squad.faction) || [];
       if ((squad.crewInstances || []).some(ci => tacticalAtGunSplitApplies(squad, lib.find(w => w && w.name === ci.weaponName)))) return 2;
@@ -1230,7 +1241,7 @@ function getWeaponMaxShots(crewWeapon) {
   return 1;
 }
 
-// ⚡ v13.300: пешее ПТО в тактическом бою — до двух атак за ход: выстрелов за атаку
+// ⚡ v13.301: пешее ПТО в тактическом бою — до двух атак за ход: выстрелов за атаку
 //    вдвое меньше (но не меньше одного), каждый выстрел стоит 1.5 ОД (3 полу-ОД).
 //    Машинные пушки, САУ и ДОТ — прежние правила (бесплатный огонь станций / плоская цена).
 const TACTICAL_ATGUN_AP_PER_SHOT = 3; // полу-ОД: 1 выстрел пешего ПТО = 1.5 ОД

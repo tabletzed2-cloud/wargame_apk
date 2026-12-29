@@ -79,11 +79,13 @@ test('5: ручное обнаружение убрано, дубли навед
     assert.ok(!/showDetectionDialog\('check'\)/.test(HTML), 'кнопка «Проверить обнаружение» убрана');
     assert.ok(/mapExtraButtonBlocked/.test(MAPACTIONS), 'клонированные кнопки под картой фильтруются');
     const blocked = MAPACTIONS.slice(MAPACTIONS.indexOf('const MAP_EXTRA_BLOCKED_LABELS'));
-    assert.ok(/навестись/.test(blocked), 'дубль «Навестись» отфильтрован');
+    // ⚡ v13.304 (замечания 2–3): «Навестись» и развороты БОЛЬШЕ не фильтруются —
+    //    управление техникой целиком в основных действиях под картой.
+    assert.ok(!/'навестись'/.test(blocked), 'v13.304: «Навестись» не блокируется для панели под картой');
     assert.ok(/обнаружить вручную/.test(blocked), 'ручное обнаружение отфильтровано');
     assert.ok(/открытая/.test(blocked), 'кнопки местности отфильтрованы');
     assert.ok(/снайперский выстрел/.test(blocked), 'пехотные действия скрыты для бронетехники');
-    assert.ok(/const MAP_EXTRA_DIRECTION_LABELS/.test(blocked), 'дубли кнопок разворота отфильтрованы');
+    assert.ok(!/MAP_EXTRA_DIRECTION_LABELS/.test(blocked), 'v13.304: кнопки разворота не фильтруются');
 });
 
 // ─── 6. Взвод не уходит из боя из-за потерь одного отделения ───

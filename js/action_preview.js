@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.300
+// ⚡ BUILD-МАРКЕР: v13.304
 // Read-only presentation of known consequences. Never roll dice or simulate combat.
 function attackPreviewCost(squad, type) {
     // ⚡ v13.229: оружие машины и амбразуры ДОТа стреляют без ОД — у каждого свой расчёт.
@@ -8,7 +8,7 @@ function attackPreviewCost(squad, type) {
     if (['grenades', 'satchel', 'atGrenade', 'panzerblinde', 'molotovThrow'].includes(type)) return getActionCost(squad, 'special');
     if (type === 'ordnance' && /ДОТ|САУ/.test(squad.name || '')) return 4;
     if (type === 'vehicle' && /ДОТ/.test(squad.name || '')) return 4;
-    // ⚡ v13.300: пешее ПТО — 1.5 ОД за выстрел, выстрелов вдвое меньше (мин. 1)
+    // ⚡ v13.301: пешее ПТО — 1.5 ОД за выстрел, выстрелов вдвое меньше (мин. 1)
     if (['ordnance', 'vehicle'].includes(type) && typeof tacticalAtGunSplitPlannedCost === 'function') {
         const splitCost = tacticalAtGunSplitPlannedCost(squad);
         if (splitCost > 0) return splitCost;

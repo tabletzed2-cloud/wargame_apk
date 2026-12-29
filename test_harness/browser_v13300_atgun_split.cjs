@@ -70,6 +70,16 @@ const root = path.resolve(__dirname, '..');
 
     const fireAt = (action, targetIdx) => page.evaluate(async ([action, targetIdx, ptoIdx]) => {
       const s = appData.squads[ptoIdx];
+      // цель восстанавливается перед каждым выстрелом: попадание в боекомплект
+      // уничтожает танк, и вторая атака по нему честно невозможна — тесту нужна
+      // проверка выстрелов/ОД/лимита, а не летальности конкретного броска.
+      const tgt = (appData.map.enemySquads || [])[targetIdx];
+      if (tgt) {
+        (tgt.fighters || []).forEach(f => { f.hp = f.maxHp; });
+        tgt.isDestroyed = false; tgt.isRetreated = false; tgt.isSurrendered = false;
+        if (tgt.status === 'destroyed' || tgt.status === 'retreated') delete tgt.status;
+        tgt.detected = true; tgt.hidden = false;
+      }
       selectSquad(ptoIdx);
       appData.map.selectedMoveSquadIdx = ptoIdx;
       const mark = document.getElementById('log').textContent.length;

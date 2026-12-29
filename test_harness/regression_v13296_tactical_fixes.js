@@ -12,7 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 const { createSandbox, freshAppData } = require('./sandbox');
-const { sliceFunction: extractFn, SRC, HTML } = require('./extract');
+const { sliceFunction: extractFn, sliceConst, SRC, HTML } = require('./extract');
 const ROOT = path.join(__dirname, '..');
 const OB_SRC = fs.readFileSync(path.join(ROOT, 'js/online_battles.js'), 'utf8');
 const OS_SRC = fs.readFileSync(path.join(ROOT, 'js/online_standalone.js'), 'utf8');
@@ -30,9 +30,12 @@ const parts = [
     'pushTacticalUndoSnapshot', 'undoLastTacticalAction', 'satchelCharge',
     'tacticalWreckKindOfSquad', 'tacticalWreckKindOfMark', 'drawTacticalWreckSilhouette',
     'tacticalWreckSmokeKick', 'drawTacticalLossMark', 'makeTrainingGuideDraggable',
+    // ⚡ v13.302: отрисовка обломка зовёт ещё и картинку конкретной машины.
+    'tacticalWreckImagePathOfText', 'tacticalWreckImageOfMark',
     'getHexNeighbors', 'tacticalStartRemoteMoveAnimation', 'tacticalRemoteMoveDrawPosition'
 ].map(f => { try { return extractFn(HTML, f); } catch (e) { console.log('extract miss', f, e.message); return ''; } });
 parts.push(extractFn(CF_SRC, 'selectedCombatRangeProfile'));
+parts.push(sliceConst(HTML, 'TACTICAL_WRECK_IMAGE_RULES')); // ⚡ v13.302
 const prelude = parts.join('\n\n') + `
 var tacticalUndoStack = [];
 var __tacticalUndoArmed = false;
@@ -122,8 +125,9 @@ function makeSandboxA() {
         const plain = __promptCalls[0] || {};
         return {armored, plain};
     })())`));
-    ok(res.armored.def === '3' && /20 мм/.test(res.armored.msg) && /3 шт/.test(res.armored.msg),
-        'п.5: для Landsverk (броня 20 мм) дефолт связки — 3 гранаты (21 мм), а не 1', JSON.stringify(res.armored));
+    // ⚡ v13.303 (п.2): в связке — на одну гранату больше нужного (3+1=4, 28 мм).
+    ok(res.armored.def === '4' && /20 мм/.test(res.armored.msg) && /4 шт/.test(res.armored.msg),
+        'п.5/v13.303: для Landsverk (броня 20 мм) дефолт связки — нужное+1 = 4 гранаты (28 мм), а не 1', JSON.stringify(res.armored));
     ok(res.plain.def === '1' && !/нужно \\d+ шт/.test(res.plain.msg),
         'п.5: без бронетехники подсказки нет, дефолт прежний (1)', JSON.stringify(res.plain));
 }

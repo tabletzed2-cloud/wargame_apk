@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.300
+// ⚡ BUILD-МАРКЕР: v13.304
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -270,7 +270,7 @@
       if (!landing.enemySquadIds.includes(index)) landing.enemySquadIds.push(index);
       const [landingCol, landingRow] = String(landingKey).split(',').map(Number);
       squad.hexPos=[landingCol,landingRow]; squad.hidden=false; delete squad.embarkedInBtr;
-      // ⚡ v13.300 (п.2): высаженный десант в этот ход действует с 2 ОД, как у игрока.
+      // ⚡ v13.301 (п.2): высаженный десант в этот ход действует с 2 ОД, как у игрока.
       try {
         const curAp = (squad.tacticalAP === undefined || squad.tacticalAP === null)
           ? (typeof getMaxAP === 'function' ? getMaxAP(squad) : 4) : Number(squad.tacticalAP);
@@ -1119,9 +1119,10 @@
         if (action.id === 'satchel' && typeof mapActionEnemyIsDot === 'function' && mapActionEnemyIsDot(item.squad)) {
           extra = null;
         } else if (action.id === 'satchel') {
+          // ⚡ v13.303 (п.2): связка ИИ — нужное для пробития самой крепкой брони + 1 граната.
           const armor = item.squad.armor || {};
-          const estimate = Number(armor.side ?? armor.front ?? armor.rear) || 10;
-          extra = Math.min(Number(squad.grenades) || 1, Math.max(1, Math.ceil(estimate / 7) + 1));
+          const estimate = Math.max(Number(armor.front) || 20, Number(armor.side) || 15, Number(armor.rear) || 15, Number(armor.turret) || 20);
+          extra = Math.min(Number(squad.grenades) || 1, Math.max(1, Math.ceil((estimate + 1) / 7) + 1));
         }
         candidates.push({ ...action, extra, key: shotKey(action), target: item.squad, targetIndex: item.idx, distance, score });
       });

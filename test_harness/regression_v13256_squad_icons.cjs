@@ -12,7 +12,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const {ROOT, sliceFunction} = require('./extract');
+const {ROOT, sliceFunction, sliceConst} = require('./extract');
 
 let pass = 0, fail = 0;
 function ok(fn, name) {
@@ -48,10 +48,13 @@ function iconContext(squads, enemySquads) {
   ['TACTICAL_HEX_ICON_MAX', 'tacticalSquadIconHidden', 'tacticalHexIconLayout', 'tacticalCellIconLayout',
     'tacticalRememberIconCenter', 'drawTacticalCellOverflow', 'tacticalMarkTacticalHexOccupied',
     'tacticalMarkTacticalSquadDestroyedHex', 'drawTacticalLossMark',
-    'tacticalWreckKindOfSquad', 'tacticalWreckKindOfMark', 'drawTacticalWreckSilhouette', 'tacticalWreckSmokeKick'].forEach(name => {
+    'tacticalWreckKindOfSquad', 'tacticalWreckKindOfMark', 'drawTacticalWreckSilhouette', 'tacticalWreckSmokeKick',
+    // ⚡ v13.302: метка гибели и отрисовка зовут ещё и картинку обломка конкретной машины.
+    'tacticalWreckImagePathOfText', 'tacticalWreckImageOfMark'].forEach(name => {
     const decl = name === 'TACTICAL_HEX_ICON_MAX' ? `const TACTICAL_HEX_ICON_MAX = 4;` : sliceFunction(HTML, name);
     vm.runInContext(decl, ctx);
   });
+  vm.runInContext(sliceConst(HTML, 'TACTICAL_WRECK_IMAGE_RULES'), ctx);
   return ctx;
 }
 

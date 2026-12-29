@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.300
+// ⚡ BUILD-МАРКЕР: v13.304
 // Метки состояния над иконками отрядов на тактической карте.
 // Модуль только ЧИТАЕТ состояние отряда: никаких записей в appData, бросков и
 // побочных эффектов (вместимость БК считается без supplySquadCapacity(), которая
@@ -35,7 +35,14 @@
                    hint: 'Отряд в рукопашной: может только атаковать или отступить из боя.' },
     // ⚡ v13.264 (п.13): ДОТ без живых амбразур не может стрелять — метка урона.
     dot_damaged:  { icon: 'images/status/dot_damaged.png', fallback: '🏰', label: 'Амбразуры повреждены',
-                   hint: 'Все амбразуры ДОТа выведены из строя — ДОТ не может стрелять.' }
+                   hint: 'Все амбразуры ДОТа выведены из строя — ДОТ не может стрелять.' },
+    // ⚡ v13.303 (п.6): повреждения модулей машины — буква модуля (Б/К/Х),
+    //    цвет по тяжести (жёлтый — повреждена, красный — уничтожена). Раньше
+    //    на карте был только бейдж «обездвижена», а что именно повреждено —
+    //    не читалось никак.
+    module_turret:     { icon: '', fallback: 'Б', label: 'Башня', hint: 'Модуль башни машины повреждён/уничтожен.' },
+    module_hull:       { icon: '', fallback: 'К', label: 'Корпус', hint: 'Корпус машины повреждён/уничтожен.' },
+    module_suspension: { icon: '', fallback: 'Х', label: 'Ходовая', hint: 'Ходовая машины повреждена/уничтожена.' }
   };
   const AMMO_LABELS = { ammoSmall: 'патроны', ammoOrdnance: 'снаряды' };
   const INFANTRY_AMMO_PER_MAN = 15; // как в initializeInfantryAmmo()
@@ -126,12 +133,23 @@
     if (!squad || isOut(squad)) return [];
     const own = side !== 'enemy';
     const out = [];
-    const push = (id, detail) => out.push({ id, detail: detail || '' });
+    const push = (id, detail, tone) => out.push({ id, detail: detail || '', tone: tone || '' });
     if (own) push(squad.detected ? 'detected' : 'hidden');
     if (squad.isSurrendered || squad.status === 'surrendered') { push('surrendered'); return out; }
     const leaving = squad.isRouting || squad.isRetreated || squad.status === 'retreated';
     if (leaving) push(squad.retreatReason === 'command' ? 'withdrawing' : 'routing');
     if (tacticalSquadIsImmobilized(squad)) push('immobilized');
+    // ⚡ v13.303 (п.6): бейджи повреждений модулей — видны обеим сторонам
+    //    (повреждение наблюдаемо со стороны: башня не поворачивается, машина стоит).
+    if (isVehicle(squad) && squad.modules) {
+      [['turret', 'module_turret', 'повреждена', 'уничтожена'],
+       ['hull', 'module_hull', 'повреждён', 'уничтожен'],
+       ['suspension', 'module_suspension', 'повреждена', 'уничтожена']].forEach(([key, id, dWord, xWord]) => {
+        const st = squad.modules[key] && squad.modules[key].status;
+        if (st === 'destroyed') push(id, xWord, 'destroyed');
+        else if (st === 'damaged') push(id, dWord, 'damaged');
+      });
+    }
     if (own) {
       const ammo = tacticalSquadAmmoState(squad);
       if (ammo && ammo.state === 'out') push('ammo_out', ammo.detail);
@@ -150,9 +168,21 @@
     return out;
   }
 
-  function drawIcon(ctx, id, x, y, size) {
+  function drawIcon(ctx, id, x, y, size, tone) {
     const def = SQUAD_STATUS_DEFS[id];
     if (!def) return;
+    // ⚡ v13.303 (п.6): модуль — жирная буква с цветом тяжести и тёмной окантовкой.
+    if (id.indexOf('module_') === 0) {
+      ctx.save();
+      ctx.font = `bold ${Math.round(size * 0.95)}px Arial`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.strokeStyle = 'rgba(0,0,0,.9)'; ctx.lineWidth = Math.max(2, size * 0.14);
+      ctx.strokeText(def.fallback, x, y);
+      ctx.fillStyle = tone === 'destroyed' ? '#ff5a4d' : '#ffb020';
+      ctx.fillText(def.fallback, x, y);
+      ctx.restore();
+      return;
+    }
     if (fn('drawTacticalStatusIcon') && global.drawTacticalStatusIcon(ctx, id, x, y, size, def.fallback, (size * 0.9) + 'px Arial')) return;
     ctx.save(); ctx.font = (size * 0.9) + 'px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(def.fallback, x, y); ctx.restore();
@@ -169,7 +199,7 @@
     const y0 = cy - iconSize / 2 + badge * 0.2;
     list.forEach((item, i) => {
       const col = Math.floor(i / perColumn), row = i % perColumn;
-      drawIcon(ctx, item.id, x0 + col * (badge + gap), y0 + row * (badge + gap), badge);
+      drawIcon(ctx, item.id, x0 + col * (badge + gap), y0 + row * (badge + gap), badge, item.tone);
     });
     return list.length;
   }
@@ -181,7 +211,11 @@
     const def = SQUAD_STATUS_DEFS[id];
     if (!def) return '';
     const text = def.label + (detail ? ` (${detail})` : '');
-    return `<span class="squad-status-chip status-${id}" title="${esc(def.hint)}"><img src="${esc(def.icon)}" alt="">${esc(text)}</span>`;
+    // ⚡ v13.303 (п.6): у модулей вместо картинки — буква (файла иконки пока нет).
+    const iconHtml = id.indexOf('module_') === 0
+      ? `<span style="display:inline-block;min-width:14px;text-align:center;font-weight:800;color:${/^уничтож/.test(detail || '') ? '#ff5a4d' : '#ffb020'};">${esc(def.fallback)}</span>`
+      : `<img src="${esc(def.icon)}" alt="">`;
+    return `<span class="squad-status-chip status-${id}" title="${esc(def.hint)}">${iconHtml}${esc(text)}</span>`;
   }
   // Подписи меток для карточки выбранного отряда: те же значки, что на карте.
   function tacticalSquadStatusChipsHtml(squad, side) {

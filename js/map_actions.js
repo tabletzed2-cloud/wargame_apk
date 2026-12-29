@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.300
+// ⚡ BUILD-МАРКЕР: v13.304
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -97,7 +97,8 @@ var MAP_ACTION_DEFS = [
       icon: 'images/btn_satchel.png',
       show: s => !s.armor },
     // ⚡ v13.227: бутылка с зажигательной смесью (карта «Коктейль Молотова») — с карты и для ИИ.
-    { id: 'molotovThrow',    label: '🍾 Бутылка КС (техника до 2 гексов)', targets: 'vehicle', maxDist: 2,
+    // ⚡ v13.303 (п.3): бутылка по технике — только соседний гекс (было до 2).
+    { id: 'molotovThrow',    label: '🍾 Бутылка КС (техника в соседнем гексе)', targets: 'vehicle', maxDist: 1,
       show: s => !s.armor && !!(s.effects && s.effects.molotov) && typeof molotovBottlesStock === 'function' && molotovBottlesStock(s) > 0 },
     { id: 'melee',           label: '⚔️ Рукопашная (тот же гекс)',   targets: 'infantry', maxDist: 0,
       show: s => !s.armor },
@@ -110,7 +111,7 @@ var MAP_ACTION_DEFS = [
 ];
 
 // ⚡ v13.271: без снарядов расчёт орудий/миномётов/ПТО стреляет из личного оружия.
-// ⚡ v13.300 (п.1): ИСКЛЮЧЕНИЕ для миномётов — миномётный расчёт без снарядов из
+// ⚡ v13.301 (п.1): ИСКЛЮЧЕНИЕ для миномётов — миномётный расчёт без снарядов из
 //    личного оружия не стреляет: игрок выбрал «Орудия/миномёты» и ждёт миномётный
 //    огонь, а винтовки под видом миномётной атаки его только путают. Отказ даёт
 //    attackOrdnance с явной причиной.
@@ -337,16 +338,16 @@ function mapActionSelectedIdx() {
     return idx;
 }
 
-// ⚡ v13.108: кнопки, которые НЕ нужно дублировать в блоке «Дополнительные
-//    действия и способности карт» под тактической картой.
+// ⚡ v13.108: кнопки, которые НЕ нужно дублировать в панели действий под картой.
+// ⚡ v13.304 (замечания 2–3): управление бронетехникой упрощено — развороты по
+//    направлениям и «Навестись» БОЛЬШЕ не блокируются: они лежат плоско в
+//    основных действиях под картой наравне с кнопками огня. Остаются фильтрами:
 //    • ручное обнаружение убрано совсем (проверяется автоматически в конце хода);
-//    • «Навестись» и развороты по направлениям уже есть в панели
-//      «🛡️ Управление бронетехникой на поле боя»;
 //    • кнопки местности дублируют движение кликом по карте;
 //    • пехотные действия (гранаты, связка, рукопашная, ПТО, орудия без ствола)
 //      бронетехнике не показываем.
 const MAP_EXTRA_BLOCKED_LABELS = [
-    'проверить обнаружение', 'обнаружить вручную', 'навестись', 'показать сектор',
+    'проверить обнаружение', 'обнаружить вручную', 'показать сектор',
     'выбрать цель и стрелять', 'обычный ход', 'скрытный темп',
     'стрелковое/пулеметы', 'стрелковое / пулеметы', 'стрелковое/пулемёты',
     'стрелковое / пулемёты', 'бросок гранат', 'рукопашная', 'связка гранат',
@@ -356,7 +357,6 @@ const MAP_EXTRA_BLOCKED_LABELS = [
     'маневрирование'
 ];
 const MAP_EXTRA_BLOCKED_TERRAIN = ['открытая', 'лес', 'дорога', 'тяжёлая', 'тяжелая', 'бег (откр.)', 'переползание'];
-const MAP_EXTRA_DIRECTION_LABELS = ['→ В', '↘ ЮВ', '↙ ЮЗ', '← З', '↖ СЗ', '↗ СВ'];
 const MAP_EXTRA_INFANTRY_ONLY = ['бросок гранат', 'связка гранат', 'рукопашная', 'снайперский выстрел',
     'орудия / миномёты', 'атака пто', 'подавить', 'дымовая завеса'];
 function mapExtraButtonBlocked(squad, label) {
@@ -365,7 +365,8 @@ function mapExtraButtonBlocked(squad, label) {
     if (MAP_EXTRA_BLOCKED_LABELS.some(pattern => text.indexOf(pattern.replace(/\s*\/\s*/g, '/')) >= 0)) return true;
     // подписи кнопок местности идут с эмодзи («🌲 Лес») — сравниваем по вхождению
     if (MAP_EXTRA_BLOCKED_TERRAIN.some(pattern => text === pattern || text.endsWith(' ' + pattern))) return true;
-    if (MAP_EXTRA_DIRECTION_LABELS.indexOf(String(label || '').trim()) >= 0) return true;
+    // ⚡ v13.304: кнопки разворота по направлениям НЕ блокируются — управление
+    //    техникой целиком в основных действиях под картой (замечания 2–3).
     const armored = !!(squad && (squad.armor || squad.isVehicle));
     if (armored && MAP_EXTRA_INFANTRY_ONLY.some(pattern => text.indexOf(pattern.replace(/\s*\/\s*/g, '/')) >= 0)) return true;
     return false;
@@ -684,7 +685,7 @@ function mapActionAvailableTargetsForSide(shooterIdx, actionId, extra, shooterSi
 // ───────────────────────── ПАНЕЛЬ ПОД КАРТОЙ ─────────────────────────
 function mapUndoButtonMarkup() {
     const available = typeof tacticalUndoStack !== 'undefined' && tacticalUndoStack.length > 0;
-    // ⚡ v13.300 (п.4): последнее действие — стрельба: кнопка недоступна.
+    // ⚡ v13.301 (п.4): последнее действие — стрельба: кнопка недоступна.
     const blocked = !!(available && tacticalUndoStack[tacticalUndoStack.length - 1] && tacticalUndoStack[tacticalUndoStack.length - 1].blockUndo);
     const usable = available && !blocked;
     return `<button type="button" onclick="${usable ? 'undoLastTacticalAction()' : 'return false'}" ${usable ? '' : 'disabled'} style="background:${usable ? '#8e44ad' : '#555'};" title="${blocked ? 'Последнее действие — стрельба: выстрел уже произведён, отменять его нельзя' : available ? 'Вернуть состояние боя до последнего действия (ОД, боеприпасы, урон, потери)' : 'В этой фазе ещё нет действия, которое можно отменить'}">↩️ Отменить последнее действие</button>`;
@@ -714,7 +715,6 @@ function renderMapActionPanel() {
     const pos = getBattleSquadHex(appData.map.grid, idx, false);
     const morale = (squad.currentMorale !== undefined && squad.currentMorale !== null) ? squad.currentMorale : squad.baseMorale;
     const fmtAp = formatTacticalAP;
-    const extrasExpanded = !!(panel.querySelector('details') && panel.querySelector('details').open);
     const esc = value => escapeCardHtml(String(value == null ? '' : value));
 
     let html = `<div class="map-panel-head" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:6px;">` +
@@ -997,18 +997,15 @@ function renderMapActionPanel() {
                 });
             });
             if (extras.length) {
-                const group = document.createElement('details');
-                group.open = extrasExpanded;
-                group.style.cssText = 'margin-top:8px;padding:6px;border:1px solid #566573;border-radius:7px;';
-                const title = document.createElement('summary');
-                title.textContent = 'Дополнительные действия и способности карт';
-                title.style.cssText = 'cursor:pointer;color:#f1c40f;font-weight:bold;margin-bottom:5px;';
-                group.appendChild(title);
+                // ⚡ v13.304 (замечания 2–3): меню «Дополнительные действия» УБРАНО
+                //    полностью — кнопки способностей карт и управления техникой
+                //    лежат плоско в основных действиях отряда под картой и всегда
+                //    видны (раньше прятались в свёрнутый <details>, их не находили).
                 const body = document.createElement('div');
-                body.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;';
+                body.className = 'map-action-extras';
+                body.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;padding-top:8px;border-top:1px solid #566573;';
                 extras.forEach(button => body.appendChild(button));
-                group.appendChild(body);
-                panel.appendChild(group);
+                panel.appendChild(body);
             }
         }
     } catch (e) { console.warn('field action buttons:', e); }
@@ -2026,7 +2023,7 @@ function tacticalRevealShooterByFire(shooter) {
     return true;
 }
 function mapRunAttack(type, extra) {
-    // ⚡ v13.300 (п.4): любая атака с карты — стрельба/бросок/рукопашная с броском:
+    // ⚡ v13.301 (п.4): любая атака с карты — стрельба/бросок/рукопашная с броском:
     //    её результат отменять нельзя (снимок отмены помечается blockUndo).
     try { if (typeof window !== 'undefined') window.__tacticalUndoBlockArmed = true; } catch (e) {}
     const shooter = typeof currentSquad !== 'undefined' ? currentSquad : null;
@@ -2096,7 +2093,28 @@ function mapRunAttackResolve(type, extra) {
         case 'sniperDriver': return sniperDriverShot();
         case 'molotovCrew': return attackMolotovCrew();
         case 'molotovThrow': return throwMolotovAtVehicle();
-        case 'ampulomet': return attackAmpulometAtVehicle();
+        case 'ampulomet': {
+            if (typeof attackAmpulometAtVehicle === 'function') return attackAmpulometAtVehicle();
+            // ⚡ v13.303 (п.4): расчёт ампуломёта вложен в executeAttack (index.html)
+            //    и из этого файла недоступен — ведём его тем же путём, что и
+            //    кнопку боя, с уже выбранной целью карты.
+            const ampSel = document.getElementById('modalTargetSelect');
+            if (ampSel && appData.map && Number.isInteger(appData.map.attackTargetEnemyIdx)) {
+                const ampIdx = appData.map.attackTargetEnemyIdx;
+                // executeAttack перечитывает цель из селекта (индекс может молча
+                // потеряться, если опции устарели) — гарантируем наличие опции.
+                if (![...ampSel.options].some(o => o.value === String(ampIdx))) {
+                    const o = document.createElement('option');
+                    o.value = String(ampIdx);
+                    const ampTgt = (appData.map.enemySquads || [])[ampIdx];
+                    o.textContent = ampTgt ? String(ampTgt.name || ampIdx) : String(ampIdx);
+                    ampSel.appendChild(o);
+                }
+                ampSel.value = String(ampIdx);
+            }
+            pendingAttack = 'ampulomet';
+            return executeAttack();
+        }
         case 'atGrenade': return useATGrenade();
         case 'suppressiveFire': return suppressiveFire();
         case 'grenades': return throwGrenades();
@@ -2218,6 +2236,9 @@ function mapActionApplyAreaDamage(targetIndex, damage, res, options) {
     const living = occupants.filter(u => mapActionEnemyAlive(u) > 0);
     if (!living.length) return false;
     const totalPoints = Math.max(0, Math.floor(Number(damage) || 0));
+    // ⚡ v13.302: учёт фактически полученного урона по каждому отряду гекса —
+    //    итог показывает разбивку по отрядам, а не только общий результат.
+    const perSquad = new Map(occupants.map(u => [u, { name: u.name, damage: 0, killed: 0, wounded: new Set(), concealed: u.hidden === true }]));
     let rrIndex = 0;
     for (let point = 0; point < totalPoints && living.length; point++) {
         const victimIndex = rrIndex % living.length;
@@ -2230,6 +2251,12 @@ function mapActionApplyAreaDamage(targetIndex, damage, res, options) {
             res.killed.push(...one.killed);
             res.wounded.push(...one.wounded);
             res.notes.push(...one.notes);
+            const entry = perSquad.get(victim);
+            if (entry) {
+                entry.damage += one.damage;
+                entry.killed += one.killed.length;
+                one.wounded.forEach(n => entry.wounded.add(n));
+            }
         }
         if (mapActionEnemyAlive(victim) <= 0) {
             living.splice(victimIndex, 1);
@@ -2244,6 +2271,14 @@ function mapActionApplyAreaDamage(targetIndex, damage, res, options) {
     const hexKey = (typeof tacticalSelectedTargetHexKey === 'function' ? tacticalSelectedTargetHexKey(typeof currentSquad !== 'undefined' ? currentSquad : null) : null) || (targetPos && targetPos.key) || '';
     res.target = `гекс ${hexKey} (${occupants.map(u => u.name).join(', ')})`.trim();
     res.affectedSquads = occupants;
+    // ⚡ v13.302: результат по каждому отряду гекса (урон/погибло/ранено/осталось).
+    res.areaSquadResults = occupants.map(u => {
+        const entry = perSquad.get(u) || { name: u.name, damage: 0, killed: 0, wounded: new Set(), concealed: u.hidden === true };
+        const aliveAfter = mapActionEnemyAlive(u);
+        return { name: entry.name, damage: entry.damage, killed: entry.killed, wounded: entry.wounded.size,
+            concealed: entry.concealed, alive: aliveAfter, total: (u.fighters || []).length,
+            destroyed: entry.damage > 0 && aliveAfter <= 0 && (u.fighters || []).length > 0 };
+    });
     res.notes.push('🎯 площадной огонь: попадания распределялись по гексу');
     return true;
 }
@@ -2572,6 +2607,10 @@ function reportAttackOutcome(kind, data) {
                     res.areaFire = true;
                     res.target = `гекс ${hexKey} (${supTargets.map(u => u.name).join(', ')})`.trim();
                     res.affectedSquads = supTargets;
+                    // ⚡ v13.302: подавление тоже показывается по каждому отряду гекса отдельно.
+                    res.areaSquadResults = supTargets.map(u => ({ name: u.name, suppressed: true,
+                        damage: 0, killed: 0, wounded: 0, concealed: false, destroyed: false,
+                        alive: mapActionEnemyAlive(u), total: (u.fighters || []).length }));
                     res.notes.push('💫 цель подавлена: все отряды в гексе подавлены; перемещение запрещено в следующей фазе');
                 } else if (supTargets.length === 1) {
                     res.notes.push('💫 цель подавлена; перемещение запрещено в следующей фазе');
@@ -2640,7 +2679,21 @@ function reportAttackOutcome(kind, data) {
     if (res.vehicleResults.length) text += `; ${res.vehicleResults.join('; ')}`;
     if (res.notes.length) text += `; ${res.notes.join(', ')}`;
     if (res.areaFire && affectedList.length > 1) {
-        text += `. Осталось бойцов: ${affectedList.map(u => `«${u.name}» ${mapActionEnemyAlive(u)}/${(u.fighters || []).length}`).join(', ')}`;
+        if (Array.isArray(res.areaSquadResults) && res.areaSquadResults.length > 1) {
+            // ⚡ v13.302: площадной огонь/подавление по гексу с несколькими отрядами —
+            //    урон (или подавление) показан по каждому отряду отдельно.
+            text += `. По отрядам: ${res.areaSquadResults.map(e => {
+                if (e.concealed) return `«${e.name}» — скрыт`;
+                if (e.suppressed) return `«${e.name}» — подавлен (осталось ${e.alive}/${e.total})`;
+                let part = `«${e.name}»: урон ${e.damage}`;
+                if (e.killed) part += `, погибло ${e.killed}`;
+                if (e.wounded) part += `, ранено ${e.wounded}`;
+                part += e.destroyed ? ' — уничтожен' : `, осталось ${e.alive}/${e.total}`;
+                return part;
+            }).join('; ')}`;
+        } else {
+            text += `. Осталось бойцов: ${affectedList.map(u => `«${u.name}» ${mapActionEnemyAlive(u)}/${(u.fighters || []).length}`).join(', ')}`;
+        }
     } else {
         text += `. Осталось бойцов: ${after}/${(enemy.fighters || []).length}` + (after !== before ? ` (было ${before})` : '');
     }
