@@ -323,7 +323,9 @@ ok('все враги уничтожены/сдались/бежали — ув�
     tacticalUnresolvedEnemies: () => ctx.appData.map.enemySquads.filter(e => !(e.isDestroyed || e.isSurrendered || e.isRetreated)),
   };
   vm.createContext(ctx);
-  ['standaloneVictoryApplicable', 'standaloneVictoryAchieved', 'standaloneVictorySummary', 'standaloneSyncVictoryButton', 'standaloneCheckVictory']
+  ['standaloneVictoryApplicable', 'standaloneVictoryAchieved', 'standaloneVictorySummary', 'standaloneSyncVictoryButton', 'standaloneCheckVictory',
+   // ⚡ v13.307: sync-кнопка победы теперь зовёт и проверку поражения
+   'standaloneDefeatAchieved', 'standaloneCheckDefeat']
     .forEach(name => vm.runInContext(sliceFunction(battleSetupJs, name), ctx));
   vm.runInContext('function showStandaloneVictoryDialog(sum){ shown.push(JSON.parse(JSON.stringify(sum))); }', Object.assign(ctx, {shown}));
   assert.equal(ctx.standaloneCheckVictory(), true);

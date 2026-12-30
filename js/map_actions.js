@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.306
+// ⚡ BUILD-МАРКЕР: v13.307
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -581,7 +581,7 @@ function mapActionHasDedicatedThrowButton(def) {
 // стволы и расчёты, которые нельзя скрывать по одному общему идентификатору.
 function mapActionButtonActionKey(button) {
     const onclick = button && button.getAttribute ? String(button.getAttribute('onclick') || '') : '';
-    // ⚡ v13.306 (п.4): ствол бронетехники узнаём по uniqueKey расчёта — иначе
+    // ⚡ v13.307 (п.4): ствол бронетехники узнаём по uniqueKey расчёта — иначе
     //    кнопка из сайдбара («Пулемёт X · сектор») не сходилась по подписи с
     //    кнопкой основной панели («… · 2/2») и дублировалась в extras.
     const vehicleWeapon = onclick.match(/prepareTacticalVehicleWeaponAndFire\s*\(\s*(['"])([^'"]+)\1/);
@@ -1006,7 +1006,7 @@ function renderMapActionPanel() {
                 //    полностью — кнопки способностей карт и управления техникой
                 //    лежат плоско в основных действиях отряда под картой и всегда
                 //    видны (раньше прятались в свёрнутый <details>, их не находили).
-                // ⚡ v13.306 (п.3): extras вставляются СРАЗУ после сетки основных
+                // ⚡ v13.307 (п.3): extras вставляются СРАЗУ после сетки основных
                 //    кнопок — все кнопки отряда в одной зоне, а не хвостом в конце
                 //    панели после подсказки движения и карточки результата.
                 const body = document.createElement('div');
@@ -1890,7 +1890,7 @@ function mapPickTarget(enemyIdx) {
         const enemy = ev.enemy;
         const supOccupants = mapActionAreaOccupantsAtTarget(enemyIdx).filter(u => !mapActionEnemyIsVehicle(u) && !mapActionEnemyIsDot(u) && mapActionEnemyAlive(u) > 0);
         const supTargets = supOccupants.length ? supOccupants : [enemy];
-        // ⚡ v13.306 (п.2): вторая цель получает ТОТ ЖЕ залп, что и первая, —
+        // ⚡ v13.307 (п.2): вторая цель получает ТОТ ЖЕ залп, что и первая, —
         //    подавление + урон от попаданий первого обстрела (без новых ОД и
         //    патронов). Раньше ветка только ставила метку подавления и честно
         //    писала hits:0/damage:0 — враг не терял бойцов вообще.
@@ -1993,7 +1993,7 @@ function mapPickTarget(enemyIdx) {
             return candidate.ok ? candidate : null;
         }).filter(Boolean);
         if (secondTargets.length) {
-            // ⚡ v13.306 (п.2): второй цели достаётся тот же залп — сохраняем
+            // ⚡ v13.307 (п.2): второй цели достаётся тот же залп — сохраняем
             //    попадания/выстрелы первой цели для исхода второй.
             appData.map.pendingMapAttack = { type: 'coordinatedSuppressiveFollowup',
                 extra: { firstTargetIdx: Number(enemyIdx), firstHits: Number(firstOutcome.hits) || 0, firstShots: Number(firstOutcome.shots) || Number(firstOutcome.hits) || 0 }, squadIdx: idx };
@@ -2633,11 +2633,11 @@ function reportAttackOutcome(kind, data) {
                     }
                     mapActionMarkSuppressOut(targetEnemy.name);
                 });
-                // ⚡ v13.306 (п.2) / v13.306: огонь на подавление — НАСТОЯЩИЙ обстрел:
+                // ⚡ v13.307 (п.2) / v13.307: огонь на подавление — НАСТОЯЩИЙ обстрел:
                 //    попадания ранят и убивают, как у стрелкового огня (раньше
                 //    попадания испарялись в лог, а цель получала только метку
-                //    подавления). В v13.306 урон включён и для обычного
-                //    «Подавить» (в v13.306 — только для заградительного, data.barrage).
+                //    подавления). В v13.307 урон включён и для обычного
+                //    «Подавить» (в v13.307 — только для заградительного, data.barrage).
                 const barrageBySquad = new Map();
                 if (supTargets.length && (data.hits || 0) > 0) {
                     const shares = supTargets.map(() => 0);
@@ -2660,7 +2660,7 @@ function reportAttackOutcome(kind, data) {
                     res.target = `гекс ${hexKey} (${supTargets.map(u => u.name).join(', ')})`.trim();
                     res.affectedSquads = supTargets;
                     // ⚡ v13.302: подавление тоже показывается по каждому отряду гекса отдельно.
-                    // ⚡ v13.306/v13.306: попадания наносят реальный урон по каждому отряду гекса.
+                    // ⚡ v13.307/v13.307: попадания наносят реальный урон по каждому отряду гекса.
                     res.areaSquadResults = supTargets.map(u => { const b = barrageBySquad.get(u) || {};
                         return { name: u.name, suppressed: true,
                         damage: b.damage || 0, killed: b.killed || 0, wounded: b.wounded || 0, concealed: false, destroyed: mapActionEnemyAlive(u) === 0,

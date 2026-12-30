@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.306
+// ⚡ BUILD-МАРКЕР: v13.307
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
@@ -887,7 +887,7 @@ function installBattlePlacementTray() {
         event.stopPropagation();
         drag = { idx, ambush, enemy, fromChip, placementDone, armedEnemyTap, x: event.clientX, y: event.clientY, moved: false, pendingPlace,
             key: pendingPlace ? tacticalCanvasHexAt(event.clientX, event.clientY, event.target) : null };
-        // ⚡ v13.306 (п.1): долгое удержание БЕЗ клавиатуры — палец/мышь неподвижно
+        // ⚡ v13.307 (п.1): долгое удержание БЕЗ клавиатуры — палец/мышь неподвижно
         //    500 мс в бою: выбранный отряд перемещается в этот гекс (forceMove),
         //    даже если удержание началось на иконке своего отряда. Тап по иконке
         //    по-прежнему выбирает, тап по пустому месту движет, удержание движет
@@ -919,7 +919,7 @@ function installBattlePlacementTray() {
         if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) <= 7) return;
         if (!drag.moved) {
             drag.moved = true;
-            // ⚡ v13.306 (п.1): движение пальца отменяет удержание (дальше — перетаскивание).
+            // ⚡ v13.307 (п.1): движение пальца отменяет удержание (дальше — перетаскивание).
             if (drag.longPressTimer) { clearTimeout(drag.longPressTimer); drag.longPressTimer = null; }
             const ghost = document.createElement('div');
             ghost.className = 'op-placement-ghost';
@@ -934,7 +934,7 @@ function installBattlePlacementTray() {
     document.addEventListener('pointerup', event => {
         const d = drag;
         drag = null;
-        // ⚡ v13.306 (п.1): отпускание гасит таймер удержания.
+        // ⚡ v13.307 (п.1): отпускание гасит таймер удержания.
         if (d && d.longPressTimer) { clearTimeout(d.longPressTimer); d.longPressTimer = null; }
         setTimeout(()=>{window.__battlePlacementDragging=false;},0);
         removeGhost();
@@ -965,7 +965,7 @@ function installBattlePlacementTray() {
             return;
         }
         if (d.placementDone) {
-            // ⚡ v13.306 (п.1): удержание уже переместило отряд (forceMove) —
+            // ⚡ v13.307 (п.1): удержание уже переместило отряд (forceMove) —
             //    гасим последующий тап и отложенный click, чтобы жест не сработал дважды.
             if (d.longPressFired) {
                 window.__battlePlacementSuppressUntil = Date.now() + 450;

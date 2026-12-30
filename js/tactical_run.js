@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.306
+// ⚡ BUILD-МАРКЕР: v13.307
 // TACTICAL RUN — СЧЁТ РАУНДОВ И ФАЗ ТАКТИЧЕСКОГО БОЯ (вынесено из index.html).
 //
 // Зачем: логика счётчика раундов (1/5 … 5/5), окна оперативного хода и
@@ -1397,13 +1397,39 @@ function updateTacticalTurnUI() {
   if (finish) {
     const unresolved = tacticalUnresolvedEnemies();
     const oppDone = !!(battle && battle.onlineOppFinished);
-    finish.disabled = !!(battle && unresolved.length > 0 && !oppDone);
+    // ⚡ v13.307: при полном поражении своих кнопка завершения не блокируется.
+    const ownWipedBtn = battle && typeof tacticalUnresolvedOwnSquads === 'function' &&
+      (appData.squads || []).length > 0 && tacticalUnresolvedOwnSquads().length === 0 &&
+      !(typeof tacticalOwnCommandRetreatedAlive === 'function' && tacticalOwnCommandRetreatedAlive());
+    finish.disabled = !!(battle && unresolved.length > 0 && !oppDone && !ownWipedBtn);
     finish.title = oppDone ? 'Opponent left — finish battle.' :
       (unresolved.length ? `Бой продолжается: осталось противников ${unresolved.length}.` : 'Все противники уничтожены или отступили.');
   }
   try { updateTacticalBattleRetreatButton(); } catch (e) {}
   // ⚡ v13.227: одиночный бой — уведомление о победе, как только противник разгромлен.
   try { if (typeof standaloneCheckVictory === 'function') standaloneCheckVictory(); } catch (e) { console.warn('standalone victory:', e && e.message); }
+  // ⚡ v13.307: поражение — свои полностью выведены из боя.
+  //    Одиночный бой с ботом: диалог поражения (standaloneCheckDefeat).
+  //    Кампания/онлайн-кампания: авто-завершение finishBattle с результатом
+  //    defeat (кнопка «Завершить» была заблокирована оставшимися врагами).
+  //    Отдельный онлайн-бой: автоматическая сдача один раз на бой.
+  try { if (typeof standaloneCheckDefeat === 'function') standaloneCheckDefeat(); } catch (e) { console.warn('standalone defeat:', e && e.message); }
+  try {
+    const ownWiped = (appData && appData.squads || []).length > 0 &&
+      typeof tacticalUnresolvedOwnSquads === 'function' && tacticalUnresolvedOwnSquads().length === 0 &&
+      !(typeof tacticalOwnCommandRetreatedAlive === 'function' && tacticalOwnCommandRetreatedAlive());
+    if (ownWiped && !(appData && appData._trainingMode)) {
+      if (appData.campaign && appData.campaign.standaloneOnline) {
+        const mp = appData.map;
+        if (mp && !mp.onlineDefeatSent && typeof onlineStandaloneFinish === 'function') {
+          mp.onlineDefeatSent = true;
+          onlineStandaloneFinish('surrender', true);
+        }
+      } else if (battle && !battle.result && typeof finishBattle === 'function') {
+        finishBattle();
+      }
+    }
+  } catch (e) { console.warn('auto defeat finish:', e && e.message); }
   const superiorityBtn = document.getElementById('btnFinishBattleBySuperiority');
   if (superiorityBtn) {
     const unresolved = tacticalUnresolvedEnemies();

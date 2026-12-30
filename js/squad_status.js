@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.306
+// ⚡ BUILD-МАРКЕР: v13.307
 // Метки состояния над иконками отрядов на тактической карте.
 // Модуль только ЧИТАЕТ состояние отряда: никаких записей в appData, бросков и
 // побочных эффектов (вместимость БК считается без supplySquadCapacity(), которая
@@ -40,9 +40,9 @@
     //    цвет по тяжести (жёлтый — повреждена, красный — уничтожена). Раньше
     //    на карте был только бейдж «обездвижена», а что именно повреждено —
     //    не читалось никак.
-    module_turret:     { icon: '', fallback: 'Б', label: 'Башня', hint: 'Модуль башни машины повреждён/уничтожен.' },
-    module_hull:       { icon: '', fallback: 'К', label: 'Корпус', hint: 'Корпус машины повреждён/уничтожен.' },
-    module_suspension: { icon: '', fallback: 'Х', label: 'Ходовая', hint: 'Ходовая машины повреждена/уничтожена.' }
+    module_turret:     { icon: 'images/status/module_turret.png', fallback: 'Б', label: 'Башня', hint: 'Модуль башни машины повреждён/уничтожен.' },
+    module_hull:       { icon: 'images/status/module_hull.png', fallback: 'К', label: 'Корпус', hint: 'Корпус машины повреждён/уничтожен.' },
+    module_suspension: { icon: 'images/status/module_suspension.png', fallback: 'Х', label: 'Ходовая', hint: 'Ходовая машины повреждена/уничтожена.' }
   };
   const AMMO_LABELS = { ammoSmall: 'патроны', ammoOrdnance: 'снаряды' };
   const INFANTRY_AMMO_PER_MAN = 15; // как в initializeInfantryAmmo()
@@ -227,7 +227,11 @@
   function tacticalStatusLegendHtml() {
     return Object.keys(SQUAD_STATUS_DEFS).map(id => {
       const def = SQUAD_STATUS_DEFS[id];
-      return `<li><img src="${esc(def.icon)}" alt=""><span><b>${esc(def.label)}</b> — ${esc(def.hint)}</span></li>`;
+      // ⚡ v13.307: без иконки — буква-глиф, а не битая картинка <img src="">.
+      const iconHtml = def.icon
+        ? `<img src="${esc(def.icon)}" alt="">`
+        : `<span style="display:inline-block;min-width:14px;text-align:center;font-weight:800;color:#ffb020;">${esc(def.fallback)}</span>`;
+      return `<li>${iconHtml}<span><b>${esc(def.label)}</b> — ${esc(def.hint)}</span></li>`;
     }).join('');
   }
 
