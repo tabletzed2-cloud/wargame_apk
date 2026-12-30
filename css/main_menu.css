@@ -50,7 +50,7 @@
   flex: 0 0 auto;
   width: clamp(42px, 9vw, 118px);
   height: clamp(42px, 9vw, 118px);
-  background: url('../images/menu/command_emblem.svg') center / contain no-repeat;
+  background: url('../images/menu/emblem_onostrie.svg') center / contain no-repeat;
   filter: drop-shadow(0 3px 2px #000) drop-shadow(0 0 2px #b7ad98);
 }
 #mainMenu h1 > span:last-child { display: inline-block; }
@@ -104,7 +104,7 @@
 /* ⚡ v13.310 (п.4): иконки кнопок главного меню — единый линейный SVG-набор
    (один viewBox, штрих, толщина и цвет стали), а не разношёрстные глифы. */
 #mainMenu .menu-btn > .menu-glyph { grid-column: 1; grid-row: 1; display: flex; align-items: center; justify-content: center; color: #cfc9b8; line-height: 0; }
-#mainMenu .menu-glyph svg { display: block; width: clamp(1.35rem, 3.6vw, 2rem); height: auto; filter: drop-shadow(0 2px 1px rgba(0,0,0,.8)); }
+#mainMenu .menu-glyph svg { display: block; width: clamp(1.35rem, 3.6vw, 2rem); max-width: 2rem; height: auto; filter: drop-shadow(0 2px 1px rgba(0,0,0,.8)); }
 #mainMenu .menu-btn > .menu-glyph + span { grid-column: 2; grid-row: 1; }
 #mainMenu .menu-btn:hover:not(:disabled),
 #mainMenu .main-menu-more > summary:hover {
