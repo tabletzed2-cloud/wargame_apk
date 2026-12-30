@@ -434,14 +434,14 @@ test('v13.077: описание профиля «Новичок» — функц
 const APP = /var APP_VERSION = '([^']+)'/.exec(HTML)[1];
 const APP_RE = APP.replace('.', '\\.');
 test('v13.076: APP_VERSION, title, h1, бейдж и модуль — согласованы с APP_VERSION', () => {
-  assert.ok(HTML.includes('<title>Боевой модуль ' + APP + ' — операция</title>'));
-  assert.ok(HTML.includes('<h1>⚔️ Боевой модуль ' + APP + '</h1>'));
+  assert.ok(HTML.includes('<title>На острие ' + APP + ' — операция</title>'));
+  assert.ok(HTML.includes('<h1>⚔️ На острие ' + APP + '</h1>'));
   assert.ok(HTML.includes('id="appVersionBadge" style="color:#f1c40f; margin-top:24px; font-size:0.95rem;">' + APP + '</p>'));
-  assert.ok(HTML.includes('<h2 id="battleModuleTitle">⚔️ Боевой модуль ' + APP + ' — операция </h2>'));
+  assert.ok(HTML.includes('<h2 id="battleModuleTitle">⚔️ На острие ' + APP + ' — операция </h2>'));
 });
 test('v13.076: SW-кэш и манифест — согласованы с APP_VERSION', () => {
   assert.ok(read('service-worker.js').includes("const CACHE_NAME = 'wargame-" + APP + "';"));
-  assert.ok(read('manifest.json').includes('"short_name": "БМ ' + APP + '"'));
+  assert.ok(read('manifest.json').includes('"short_name": "НО ' + APP + '"'));
 });
 test('v13.076: BUILD-маркеры в шапках service-worker.js и js/*.js — согласованы с APP_VERSION', () => {
   assert.ok(read('service-worker.js').split('\n')[0].includes('BUILD-МАРКЕР: ' + APP));

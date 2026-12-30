@@ -17,6 +17,7 @@ const ROOT = path.join(__dirname, '..');
 const OB_SRC = fs.readFileSync(path.join(ROOT, 'js/online_battles.js'), 'utf8');
 const OS_SRC = fs.readFileSync(path.join(ROOT, 'js/online_standalone.js'), 'utf8');
 const CF_SRC = fs.readFileSync(path.join(ROOT, 'js/combat_feedback.js'), 'utf8');
+const HEXMAPS_SRC = fs.readFileSync(path.join(ROOT, 'js/hexmaps.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'css/player_ui.css'), 'utf8');
 
 let pass = 0;
@@ -29,13 +30,17 @@ function ok(condition, name, extra) {
 const parts = [
     'pushTacticalUndoSnapshot', 'undoLastTacticalAction', 'satchelCharge',
     'tacticalWreckKindOfSquad', 'tacticalWreckKindOfMark', 'drawTacticalWreckSilhouette',
-    'tacticalWreckSmokeKick', 'drawTacticalLossMark', 'makeTrainingGuideDraggable',
+    'tacticalWreckSmokeKick', 'tacticalWreckSmokeActiveNow', 'drawTacticalLossMark', 'makeTrainingGuideDraggable',
     // ⚡ v13.302: отрисовка обломка зовёт ещё и картинку конкретной машины.
     'tacticalWreckImagePathOfText', 'tacticalWreckImageOfMark',
+    // ⚡ v13.308: обломок повёрнут по курсу машины в момент уничтожения.
+    'tacticalWreckDrawAngle', 'tacticalWreckBaseAngleOfMark',
     'getHexNeighbors', 'tacticalStartRemoteMoveAnimation', 'tacticalRemoteMoveDrawPosition'
 ].map(f => { try { return extractFn(HTML, f); } catch (e) { console.log('extract miss', f, e.message); return ''; } });
 parts.push(extractFn(CF_SRC, 'selectedCombatRangeProfile'));
 parts.push(sliceConst(HTML, 'TACTICAL_WRECK_IMAGE_RULES')); // ⚡ v13.302
+parts.push(sliceConst(HTML, 'TACTICAL_WRECK_IMAGE_BASE_ANGLE')); // ⚡ v13.308
+// TACTICAL_FIRE_SECTOR_OPTIONS уже есть в песочнице (sandbox грузит hexmaps.js целиком).
 const prelude = parts.join('\n\n') + `
 var tacticalUndoStack = [];
 var __tacticalUndoArmed = false;
@@ -148,7 +153,7 @@ function makeSandboxA() {
     ok(res.manualKey === 'mortar', 'п.4: ручной выбор оружия по-прежнему уважается', JSON.stringify(res));
 }
 
-// ── п.4: обломки — силуэты по типу, без поворота, дым ──
+// ── п.4: обломки — силуэты по типу, дым; ⚡ v13.308 — поворот по курсу гибели ──
 {
     const {s} = makeSandboxA();
     const res = JSON.parse(s.evalCtx(`JSON.stringify((() => {
@@ -162,20 +167,27 @@ function makeSandboxA() {
         const calls = [];
         const ctx = {calls,
             save(){calls.push('save')}, restore(){calls.push('restore')}, translate(){calls.push('translate')},
-            rotate(){calls.push('rotate')}, beginPath(){}, moveTo(){}, lineTo(){}, arcTo(){}, closePath(){},
+            rotate(a){calls.push('rotate:'+a)}, beginPath(){}, moveTo(){}, lineTo(){}, arcTo(){}, closePath(){},
             fillRect(){calls.push('fillRect')}, ellipse(){calls.push('ellipse')}, arc(){calls.push('arc')},
             fill(){}, stroke(){}, strokeRect(){}, drawImage(){calls.push('drawImage')},
             measureText(){return {width: 10}}, fillText(){calls.push('fillText')}};
         const cell = {tacticalLossMarks: [{side: 'enemy', armor: true, wreckKind: 'armoredcar',
             name: 'Бронеавтомобиль Landsverk 183', wreckX: 0, wreckY: 0}]};
         drawTacticalLossMark(ctx, 0, 0, 100, cell);
-        return {kinds, calls};
+        const callsLegacy = calls.slice();
+        cell.tacticalLossMarks[0].wreckFacing = 'se';
+        calls.length = 0;
+        drawTacticalLossMark(ctx, 0, 0, 100, cell);
+        return {kinds, calls: callsLegacy, callsSe: calls.slice()};
     })())`));
     ok(res.kinds.tank === 'tank' && res.kinds.spg === 'spg' && res.kinds.btr === 'btr' &&
        res.kinds.truck === 'truck' && res.kinds.armoredcar === 'armoredcar',
         'п.4: тип обломка определяется по технике (танк/САУ/БТР/грузовик/бронеавтомобиль)', JSON.stringify(res.kinds));
-    ok(!res.calls.includes('rotate') && !res.calls.includes('drawImage'),
-        'п.4: метка подбитой техники рисуется горизонтально, без поворота и без общей картинки танка', JSON.stringify(res.calls));
+    ok(!res.calls.includes('drawImage') && res.calls.includes('rotate:0'),
+        'п.4: метка без курса рисуется без поворота (0) и без общей картинки танка', JSON.stringify(res.calls));
+    const rotSe = (res.callsSe || []).map(c => c.startsWith('rotate:') ? Number(c.slice(7)) : NaN).find(Number.isFinite);
+    ok(Number.isFinite(rotSe) && Math.abs(rotSe - 5 * Math.PI / 6) < 0.01,
+        '⚡ v13.308: остов повёрнут по курсу машины в момент гибели (ЮВ + силуэт севером → 5π/6)', 'rotSe=' + rotSe);
     ok(res.calls.filter(c => c === 'arc').length >= 4,
         'п.4: над обломком рисуется анимируемый дым (клубы)', JSON.stringify(res.calls));
 }
@@ -248,9 +260,9 @@ function makeSandboxA() {
     const s = createSandbox(ad, {}); // hexmaps.js уже загружен песочницей
     const res = JSON.parse(s.evalCtx(`JSON.stringify((() => {
         appData.squads = [
-            {name: 'Штаб взвода №1', opUnitName: '1-й взвод', hp: 3},
-            {name: 'Пехотное отделение', opUnitName: '1-й взвод', hp: 3},
-            {name: 'Бронеавтомобиль', opUnitName: '2-й взвод', armor: {front: 20}, isVehicle: true, hp: 3}
+            {name: 'Штаб взвода №1', opUnitName: '1-й взвод', hp: 3, fighters: [{hp: 3}]},
+            {name: 'Пехотное отделение', opUnitName: '1-й взвод', hp: 3, fighters: [{hp: 3}]},
+            {name: 'Бронеавтомобиль', opUnitName: '2-й взвод', armor: {front: 20}, isVehicle: true, hp: 3, fighters: [{hp: 3}]}
         ];
         appData.map = {enemySquads: [], grid: {
             '0,0': {squadIds: [0]}, '1,0': {squadIds: []}, '2,0': {squadIds: [1]}, '3,0': {squadIds: [2]}
@@ -261,12 +273,23 @@ function makeSandboxA() {
         const infoInf = supplyPointRelocationInfo(appData.squads[1], 'player');
         const infoArmor = supplyPointRelocationInfo(appData.squads[2], 'player');
         const moved = relocateSupplyPointOnGrid(appData.map, appData.squads, 'squadIds', 'player', appData.squads[1], 1);
+        const afterOrder = nearestSupplyPoint(appData.map, '2,0', 'player');
+        const infoSecondSameTurn = supplyPointRelocationInfo(appData.squads[1], 'player');
+        // ⚡ v13.309 (п.7): кнопка — приказ, а не телепорт: якорь ещё на месте,
+        //    обоз доезжает на границе фазы (advanceSupplyTrains, до 4 гексов).
+        const trainAdvance = advanceSupplyTrains(appData.map, appData.squads, 'squadIds', 'player', 4);
         const after = nearestSupplyPoint(appData.map, '2,0', 'player');
-        const infoSecondSameTurn = supplyPointRelocationInfo(appData.squads[0], 'player');
+        // Без приказа обоз сам следует за живым штабом (штаб ушёл в 3,0).
+        appData.map.grid['2,0'].squadIds = [1];
+        appData.map.grid['0,0'].squadIds = [];
+        appData.map.grid['3,0'].squadIds = [2, 0];
+        const followAdvance = advanceSupplyTrains(appData.map, appData.squads, 'squadIds', 'player', 4);
+        const afterFollow = nearestSupplyPoint(appData.map, '3,0', 'player');
         return {
             beforeKey: before && before.key,
             infoHqAtPoint, infoInfOk: infoInf.canMove, infoInfFrom: infoInf.pointKey, infoInfTo: infoInf.squadKey,
-            infoArmor, moved, afterKey: after && after.key, infoSecondSameTurn
+            infoArmor, moved, afterOrderKey: afterOrder && afterOrder.key, trainAdvance,
+            afterKey: after && after.key, infoSecondSameTurn, followAdvance, afterFollowKey: afterFollow && afterFollow.key
         };
     })())`));
     ok(res.beforeKey === '0,0', 'п.8: изначально пункт — в гексе штаба взвода', JSON.stringify(res.beforeKey));
@@ -276,9 +299,13 @@ function makeSandboxA() {
         'п.8: отряд взвода может перенести пункт в свой гекс', JSON.stringify(res));
     ok(res.infoArmor.canMove === false,
         'п.8: бронетехнике переезд пункта недоступен', JSON.stringify(res.infoArmor));
-    ok(res.moved.ok === true && res.moved.from === '0,0' && res.moved.to === '2,0' && res.afterKey === '2,0',
-        'п.8: после приказа пункт реально переехал и находится в новом гексе', JSON.stringify(res.moved) + ' → ' + res.afterKey);
-    ok(res.infoSecondSameTurn.canMove === false && /уже перемещался в этом ходу/.test(res.infoSecondSameTurn.reason || ''),
+    ok(res.moved.ok === true && res.moved.from === '0,0' && res.moved.to === '0,0' && res.moved.target === '2,0' && res.moved.ordered === true && res.afterOrderKey === '0,0',
+        'п.8/v13.309: кнопка отдаёт приказ обозу, якорь мгновенно не переезжает', JSON.stringify(res.moved) + ' → ' + res.afterOrderKey);
+    ok(res.afterKey === '2,0' && (res.trainAdvance || []).some(r => r.moved && r.to === '2,0' && r.arrived),
+        'п.8/v13.309: на границе фазы обоз доезжает до приказанного гекса', JSON.stringify(res.trainAdvance) + ' → ' + res.afterKey);
+    ok(res.afterFollowKey === '3,0' && (res.followAdvance || []).some(r => r.moved && r.to === '3,0'),
+        'п.8/v13.309: без приказа обоз следует за живым штабом', JSON.stringify(res.followAdvance) + ' → ' + res.afterFollowKey);
+    ok(res.infoSecondSameTurn.canMove === false && /уже перемещался/.test(res.infoSecondSameTurn.reason || ''),
         'п.8: второй переезд того же взвода в одном ходу запрещён', JSON.stringify(res.infoSecondSameTurn));
     ok(/supplyAnchors/.test(OB_SRC) && /applyAnchors/.test(OB_SRC),
         'п.8: якоря пунктов уходят в онлайн-снимок и применяются на другом клиенте');

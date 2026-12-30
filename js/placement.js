@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.306
+// ⚡ BUILD-МАРКЕР: v13.310
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
@@ -123,6 +123,39 @@ function placementRegisterBicycleBlitz(battle) {
     p.bicycleBlitzUnitNames = [unitName];
     if (!p.bicycleBlitzDirections || typeof p.bicycleBlitzDirections !== 'object') p.bicycleBlitzDirections = {};
     return p.bicycleBlitzUnitNames.slice();
+}
+// ⚡ v13.309 (п.2): в онлайн-боях (отдельном и общем) поле возможности раньше
+//    ставил только кампанийный старт при входе движением в занятый гекс —
+//    поэтому у локального атакующего самокатного взвода с «Велоблицем» не
+//    включались ни выбор фланга, ни регистрация. Здесь возможность выставляется
+//    самому локальному атакующему велосипедному взводу (приоритет — уже с
+//    картой/эффектом; иначе первый живой монтированный велосипедный взвод,
+//    карта которого может быть выбрана позже в кампании). Реальную готовность
+//    по-прежнему проверяет placementRegisterBicycleBlitz (карта + зона высоты 0).
+function placementEnsureLocalBicycleBlitzOpportunity(battle) {
+    const p = battle && battle.placement;
+    if (!p || p.phase === 'done') return null;
+    if (String(p.bicycleBlitzOpportunityUnitName || '')) {
+        placementRegisterBicycleBlitz(battle);
+        return p.bicycleBlitzOpportunityUnitName;
+    }
+    if (p.attackerSide !== 'player') return null;
+    if (p.battleMode === 'meeting') return null; // во встречном бою фланги заданы встречным входом
+    const squads = Array.isArray(battle.playerSquads) ? battle.playerSquads : [];
+    const unitNames = [];
+    squads.forEach(squad => {
+        if (!squad || squad.hidden || squad.isDestroyed || squad.dismounted) return;
+        const unitName = String(squad.opUnitName || '');
+        if (!unitName || unitNames.includes(unitName)) return;
+        if (typeof isBicycleTacticalSquad !== 'function' || !isBicycleTacticalSquad(squad)) return;
+        if (!(squad.fighters || []).some(f => f && Number(f.hp) > 0)) return;
+        unitNames.push(unitName);
+    });
+    if (!unitNames.length) return null;
+    const chosen = unitNames.find(name => squads.some(squad => squad && String(squad.opUnitName || '') === name && placementBicycleBlitzHasCard(squad))) || unitNames[0];
+    p.bicycleBlitzOpportunityUnitName = chosen;
+    placementRegisterBicycleBlitz(battle);
+    return chosen;
 }
 function placementRecordBicycleBlitzCardSelection(battle, unitName, selection) {
     const p = battle && battle.placement;
@@ -887,7 +920,7 @@ function installBattlePlacementTray() {
         event.stopPropagation();
         drag = { idx, ambush, enemy, fromChip, placementDone, armedEnemyTap, x: event.clientX, y: event.clientY, moved: false, pendingPlace,
             key: pendingPlace ? tacticalCanvasHexAt(event.clientX, event.clientY, event.target) : null };
-        // ⚡ v13.306 (п.1): долгое удержание БЕЗ клавиатуры — палец/мышь неподвижно
+        // ⚡ v13.308 (п.1): долгое удержание БЕЗ клавиатуры — палец/мышь неподвижно
         //    500 мс в бою: выбранный отряд перемещается в этот гекс (forceMove),
         //    даже если удержание началось на иконке своего отряда. Тап по иконке
         //    по-прежнему выбирает, тап по пустому месту движет, удержание движет
@@ -919,7 +952,7 @@ function installBattlePlacementTray() {
         if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) <= 7) return;
         if (!drag.moved) {
             drag.moved = true;
-            // ⚡ v13.306 (п.1): движение пальца отменяет удержание (дальше — перетаскивание).
+            // ⚡ v13.308 (п.1): движение пальца отменяет удержание (дальше — перетаскивание).
             if (drag.longPressTimer) { clearTimeout(drag.longPressTimer); drag.longPressTimer = null; }
             const ghost = document.createElement('div');
             ghost.className = 'op-placement-ghost';
@@ -934,7 +967,7 @@ function installBattlePlacementTray() {
     document.addEventListener('pointerup', event => {
         const d = drag;
         drag = null;
-        // ⚡ v13.306 (п.1): отпускание гасит таймер удержания.
+        // ⚡ v13.308 (п.1): отпускание гасит таймер удержания.
         if (d && d.longPressTimer) { clearTimeout(d.longPressTimer); d.longPressTimer = null; }
         setTimeout(()=>{window.__battlePlacementDragging=false;},0);
         removeGhost();
@@ -965,7 +998,7 @@ function installBattlePlacementTray() {
             return;
         }
         if (d.placementDone) {
-            // ⚡ v13.306 (п.1): удержание уже переместило отряд (forceMove) —
+            // ⚡ v13.308 (п.1): удержание уже переместило отряд (forceMove) —
             //    гасим последующий тап и отложенный click, чтобы жест не сработал дважды.
             if (d.longPressFired) {
                 window.__battlePlacementSuppressUntil = Date.now() + 450;

@@ -355,7 +355,7 @@ initReconAssets();
     const version = (/var APP_VERSION = '([^']+)'/.exec(HTML) || [])[1] || '';
     ok(/^v\d+\.\d+$/.test(version), 'APP_VERSION найден', version);
     ok(SW.indexOf(`CACHE_NAME = 'wargame-${version}'`) >= 0, 'CACHE_NAME синхронизирован');
-    ok(MANIFEST.indexOf(`"short_name": "БМ ${version}"`) >= 0, 'manifest.short_name синхронизирован');
+    ok(MANIFEST.indexOf(`"short_name": "НО ${version}"`) >= 0, 'manifest.short_name синхронизирован');
     const markers = fs.readdirSync(path.join(ROOT, 'js')).filter(f => f.endsWith('.js'))
         .filter(f => new RegExp('BUILD-МАРКЕР: ' + version.replace(/\./g, '\\.')).test(read('js/' + f)));
     ok(markers.length >= 10, 'BUILD-маркеры js/*.js обновлены', markers.length);

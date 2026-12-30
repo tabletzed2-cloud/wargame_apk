@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.306 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
+// ⚡ BUILD-МАРКЕР: v13.310 — синхронизируется с APP_VERSION (см. index.html, самопроверка сборки)
 // ⚡ v13.066: start fortifications are DOT-only (trenches are standard on the
 //    maps), DOTs are placed as real units with their own icons, and every
 //    platoon HQ hex gets an ammo point marker.
@@ -3365,6 +3365,10 @@ function syncSupplyPointsOnGrid(mapLike, squads, field, side) {
 //    остаётся якорем взвода (origins/byUnit/fallback), маркеры пересчитывает
 //    syncSupplyPointsOnGrid; в онлайне новые якоря уходят в снимке боя
 //    (supplyPoints) и применяются на другом клиенте при слиянии.
+// ⚡ v13.309 (п.7): пункт боепитания — ОБОЗ, а не тайник в исходном гексе.
+//    Он сам следует за живым штабом взвода до 4 гексов за фазу своей стороны
+//    (advanceSupplyTrains на границе фаз), а кнопка лишь отдаёт приказ
+//    выдвинуться в выбранный гекс — без мгновенного переноса якоря.
 function supplyPointRelocationInfo(squad, side) {
     const mapLike = (typeof appData !== 'undefined' && appData) ? appData.map : null;
     if (!mapLike || !mapLike.grid || !squad) return { canMove: false, reason: 'нет карты боя' };
@@ -3392,7 +3396,7 @@ function supplyPointRelocationInfo(squad, side) {
     const movedAt = (mapLike.supplyMovedAt || {})[side + ':' + unitName];
     if (movedAt === turn) return { canMove: false, reason: 'пункт этого взвода уже перемещался в этом ходу' };
     return { canMove: true, pointKey, squadKey, unitName,
-        title: `Перенести пункт боепитания взвода: ${pointKey} → ${squadKey} (1 переезд за ход)` };
+        title: `Отправить обоз пункта боепитания: ${pointKey} → ${squadKey} (до 4 гексов за фазу, приказ 1 раз за ход)` };
 }
 function relocateSupplyPointOnGrid(mapLike, squads, field, side, squad, turnValue) {
     if (!mapLike || !mapLike.grid || !Array.isArray(squads) || !squad) return { ok: false, reason: 'нет карты боя' };
@@ -3413,21 +3417,111 @@ function relocateSupplyPointOnGrid(mapLike, squads, field, side, squad, turnValu
     const fallback = mapLike[fallbackKey] || (mapLike[fallbackKey] = {});
     const hqIdx = squads.findIndex(s => isPlatoonHQBattleSquad(s) && String(s.opUnitName || '').trim() === unitName);
     let oldKey = null;
-    if (hqIdx >= 0) {
-        oldKey = origins[hqIdx] || byUnit[unitName] || null;
-        origins[hqIdx] = squadKey;
-        byUnit[unitName] = squadKey;
-    } else if (fallback[unitName]) {
-        oldKey = fallback[unitName];
-        fallback[unitName] = squadKey;
-    } else {
-        return { ok: false, reason: 'у этого взвода нет действующего пункта боепитания' };
-    }
+    if (hqIdx >= 0) oldKey = origins[hqIdx] || byUnit[unitName] || null;
+    else oldKey = fallback[unitName] || byUnit[unitName] || null;
+    if (!oldKey) return { ok: false, reason: 'у этого взвода нет действующего пункта боепитания' };
     if (oldKey === squadKey) return { ok: false, reason: 'пункт уже в этом гексе' };
+    // ⚡ v13.309 (п.7): кнопка НЕ переносит якорь мгновенно — она отдаёт обозу
+    //    приказ выдвинуться в гекс выбранного отряда. Обоз поедет до 4 гексов
+    //    за фазу своей стороны (advanceSupplyTrains) и встанет в целевой гекс
+    //    только когда доедет. Приказ — 1 раз за ход на взвод, как раньше.
+    if (!mapLike.supplyTrainTargets || typeof mapLike.supplyTrainTargets !== 'object') mapLike.supplyTrainTargets = {};
+    mapLike.supplyTrainTargets[side + ':' + unitName] = squadKey;
     if (!mapLike.supplyMovedAt || typeof mapLike.supplyMovedAt !== 'object') mapLike.supplyMovedAt = {};
     mapLike.supplyMovedAt[side + ':' + unitName] = Number(turnValue) || (typeof currentTurn !== 'undefined' ? Number(currentTurn) : 1);
-    syncSupplyPointsOnGrid(mapLike, squads, field, side);
-    return { ok: true, from: oldKey, to: squadKey, unitName };
+    return { ok: true, from: oldKey, to: oldKey, target: squadKey, unitName, ordered: true };
+}
+// ⚡ v13.309 (п.7): обоз пункта боепитания. Якорь взвода (origins/byUnit/
+//    fallback) — текущая позиция обоза. В фазу своей стороны обоз либо едет к
+//    приказанной цели (supplyTrainTargets), либо подтягивается к живому штабу
+//    взвода — в обоих случаях не более чем на budget гексов (обычно 4) по
+//    пешему маршруту посыльного (ammoRunnerFindPath: без воды/врагов/огня).
+function supplyTrainAnchorKey(mapLike, squads, side, unitName) {
+    if (!mapLike || !Array.isArray(squads) || !unitName) return null;
+    const origins = mapLike[supplyPointOriginStateKey(side)] || {};
+    const byUnit = mapLike[supplyPointOriginKeyForSide(side)] || {};
+    const fallback = mapLike[side === 'enemy' ? 'supplyFallbackOriginsEnemy' : 'supplyFallbackOriginsPlayer'] || {};
+    const hqIdx = squads.findIndex(s => isPlatoonHQBattleSquad(s) && String(s.opUnitName || '').trim() === unitName);
+    return (hqIdx >= 0 ? (origins[hqIdx] || byUnit[unitName] || null) : (fallback[unitName] || byUnit[unitName] || null));
+}
+function supplyTrainSetAnchorKey(mapLike, squads, side, unitName, toKey) {
+    if (!mapLike || !Array.isArray(squads) || !unitName || !toKey || !mapLike.grid || !mapLike.grid[toKey]) return false;
+    const originKey = supplyPointOriginStateKey(side);
+    const origins = mapLike[originKey] || (mapLike[originKey] = {});
+    const byUnitKey = supplyPointOriginKeyForSide(side);
+    const byUnit = mapLike[byUnitKey] || (mapLike[byUnitKey] = {});
+    const fallbackKey = side === 'enemy' ? 'supplyFallbackOriginsEnemy' : 'supplyFallbackOriginsPlayer';
+    const fallback = mapLike[fallbackKey] || (mapLike[fallbackKey] = {});
+    const hqIdx = squads.findIndex(s => isPlatoonHQBattleSquad(s) && String(s.opUnitName || '').trim() === unitName);
+    if (hqIdx >= 0) origins[hqIdx] = toKey;
+    else fallback[unitName] = toKey;
+    byUnit[unitName] = toKey;
+    return true;
+}
+function supplyTrainHQKey(mapLike, squads, field, unitName) {
+    if (!mapLike || !mapLike.grid || !Array.isArray(squads) || !unitName) return null;
+    const pos = {};
+    Object.keys(mapLike.grid).forEach(k => {
+        const cell = mapLike.grid[k];
+        if (!cell || !Array.isArray(cell[field])) return;
+        cell[field].forEach(i => { pos[i] = k; });
+    });
+    for (let i = 0; i < squads.length; i++) {
+        const s = squads[i];
+        if (!s || !isPlatoonHQBattleSquad(s) || String(s.opUnitName || '').trim() !== unitName) continue;
+        if (s.hidden || s.isRetreated || s.status === 'retreated' || s.isDestroyed || s.status === 'destroyed') continue;
+        if (!(s.fighters || []).some(f => f && Number(f.hp) > 0)) continue;
+        if (pos[i]) return pos[i];
+    }
+    return null;
+}
+function advanceSupplyTrainForUnit(mapLike, squads, field, side, unitName, budget) {
+    const from = supplyTrainAnchorKey(mapLike, squads, side, unitName);
+    if (!from) return { moved: false, reason: 'нет якоря пункта', unitName };
+    const targets = (mapLike.supplyTrainTargets && typeof mapLike.supplyTrainTargets === 'object') ? mapLike.supplyTrainTargets : {};
+    const targetKey = side + ':' + unitName;
+    let destination = targets[targetKey] && mapLike.grid && mapLike.grid[targets[targetKey]] ? targets[targetKey] : null;
+    const explicit = !!destination;
+    if (!destination) destination = supplyTrainHQKey(mapLike, squads, field, unitName);
+    if (!destination) return { moved: false, reason: 'штаб не размещён или уничтожен', unitName };
+    if (from === destination) {
+        if (explicit) delete targets[targetKey];
+        return { moved: false, reason: 'обоз уже на месте', unitName, to: from };
+    }
+    if (typeof ammoRunnerFindPath !== 'function') return { moved: false, reason: 'нет планировщика маршрута', unitName };
+    const path = ammoRunnerFindPath(mapLike, from, destination, side);
+    if (!path || path.length < 2) return { moved: false, reason: 'нет маршрута для обоза', unitName, target: destination };
+    const budgetN = Math.max(0, Math.floor(Number(budget) || 0));
+    const steps = Math.min(budgetN, path.length - 1);
+    if (steps <= 0) return { moved: false, reason: 'бюджет хода исчерпан', unitName, target: destination };
+    const to = path[steps];
+    if (to === from || !supplyTrainSetAnchorKey(mapLike, squads, side, unitName, to)) {
+        return { moved: false, reason: 'обоз не сдвинулся', unitName, target: destination };
+    }
+    const arrived = to === destination;
+    if (arrived && explicit) delete targets[targetKey];
+    if (typeof syncSupplyPointsOnGrid === 'function') {
+        try { syncSupplyPointsOnGrid(mapLike, squads, field, side); } catch (e) {}
+    }
+    return { moved: true, unitName, from, to, target: destination, arrived, steps };
+}
+function advanceSupplyTrains(mapLike, squads, field, side, budget) {
+    if (!mapLike || !mapLike.grid || !Array.isArray(squads)) return [];
+    side = side === 'enemy' ? 'enemy' : 'player';
+    // ⚡ v13.309: НЕ вызываем syncSupplyPointsOnGrid «на всякий случай» до
+    //    движения — якоря материализуются обычным путём (размещение/redraw),
+    //    а лишний синк на отрядах без opUnitName снёс бы ручные метки 📦.
+    //    После реального сдвига обоза синк вызовет advanceSupplyTrainForUnit.
+    const unitSet = new Set();
+    squads.forEach(s => { const u = String((s && s.opUnitName) || '').trim(); if (u) unitSet.add(u); });
+    const targets = (mapLike.supplyTrainTargets && typeof mapLike.supplyTrainTargets === 'object') ? mapLike.supplyTrainTargets : {};
+    Object.keys(targets).forEach(k => { if (k.startsWith(side + ':')) unitSet.add(k.slice(side.length + 1)); });
+    const out = [];
+    unitSet.forEach(unitName => {
+        try { out.push(advanceSupplyTrainForUnit(mapLike, squads, field, side, unitName, budget)); }
+        catch (e) { out.push({ moved: false, reason: (e && e.message) || 'ошибка обоза', unitName }); }
+    });
+    return out;
 }
 function supplyPointOriginKeyForSquad(mapLike, side, index) {
     const originKey = supplyPointOriginStateKey(side);
@@ -3514,7 +3608,12 @@ function advanceTacticalAmmoRunner(fighter, squadIndex, side) {
     if (!run || fighter.hp<=0) return true;
     run.blocked=false;
     if (run.stage==='outbound' && !activeSupplyPointKeys(map,side).includes(fighter.ammoSupplyHex)) {
-        run.stage='returning'; run.loaded=false;
+        // ⚡ v13.309 (п.7): обоз уехал из гекса назначения — посыльный
+        //    перенацеливается на действующий (уехавший) пункт, а не
+        //    возвращается пустым, пока любой пункт стороны достижим.
+        const movedPoint = (typeof nearestSupplyPoint === 'function') ? nearestSupplyPoint(map, run.hex, side) : null;
+        if (movedPoint && movedPoint.key) { fighter.ammoSupplyHex = movedPoint.key; run.distance = movedPoint.distance; }
+        else { run.stage='returning'; run.loaded=false; }
     }
     const home = getBattleSquadHex(map.grid,squadIndex,side==='enemy');
     const target = run.stage==='outbound' ? fighter.ammoSupplyHex : (home && home.key);

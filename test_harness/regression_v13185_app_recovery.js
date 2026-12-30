@@ -27,11 +27,11 @@ assert.match(html, /savedFactionChoice\s*=\s*JSON\.parse\(safeLocalStorage\('get
   'saved faction choice must be restored before it is written');
 assert.match(html, /\blet appData\s*;/, 'appData must be declared by the main application script');
 assert.match(html, new RegExp(`var APP_VERSION = '${version}';`));
-assert(html.includes(`<title>Боевой модуль ${version} — операция</title>`));
+assert(html.includes(`<title>На острие ${version} — операция</title>`));
 assert(html.includes(`id="appVersionBadge"` ) && html.includes(`>${version}</p>`));
 
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
-assert.strictEqual(manifest.short_name, `БМ ${version}`);
+assert.strictEqual(manifest.short_name, `НО ${version}`);
 const sw = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
 assert(sw.includes(`const CACHE_NAME = 'wargame-${version}';`));
 for (const file of ['data.js', 'hexmaps.js', 'templates.js', 'operational_ui.js']) {

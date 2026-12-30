@@ -203,9 +203,9 @@ test('версия согласована в приложении, манифе�
   const m = /var APP_VERSION = 'v(\d+\.\d+)'/.exec(HTML);
   assert.ok(m, 'APP_VERSION найден');
   const re = new RegExp('v' + m[1].replace('.', '\\.'));
-  assert.match(HTML, new RegExp('<title>Боевой модуль ' + re.source));
+  assert.match(HTML, new RegExp('<title>На острие ' + re.source));
   const manifest = fs.readFileSync(ROOT + '/manifest.json', 'utf8');
-  assert.match(manifest, new RegExp('БМ ' + re.source));
+  assert.match(manifest, new RegExp('НО ' + re.source));
   const sw = fs.readFileSync(ROOT + '/service-worker.js', 'utf8');
   assert.match(sw, new RegExp("const CACHE_NAME = 'wargame-" + re.source + "'"));
 });

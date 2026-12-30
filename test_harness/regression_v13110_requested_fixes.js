@@ -84,7 +84,7 @@ test('v13.110 release markers, selected-unit info, placement feedback, and bicyc
   const css = read('css/operational_ui.css');
   const placement = read('js/placement.js');
   const appVersion = (HTML.match(/var APP_VERSION = '([^']+)'/) || [])[1];
-  assert(!!appVersion && manifest.short_name === `БМ ${appVersion}` && sw.includes(`const CACHE_NAME = 'wargame-${appVersion}'`), 'manifest and service-worker cache match application release');
+  assert(!!appVersion && manifest.short_name === `НО ${appVersion}` && sw.includes(`const CACHE_NAME = 'wargame-${appVersion}'`), 'manifest and service-worker cache match application release');
   assert(HTML.includes('showOpUnitInfoPopup(clickedUnit)') && HTML.includes('opUnitInfoPopup'), 'selecting an operational unit shows its info popup');
   assert(HTML.includes('placementSafety.reason') && HTML.includes("setAttribute('role', 'alert')"), 'failed placement clearly explains why without painting unavailable hexes');
   assert(HTML.includes('opDeployDismountSlot') && HTML.includes('Спешен — стоянка при размещении'), 'dismount control is available during deployment and leaves the bike park at placement');

@@ -52,11 +52,11 @@ ok('шапка боевого модуля содержит актуальную
 // ─── рантайм берёт номер из APP_VERSION, а не из захардкоженной строки ───
 ok('рантайм подставляет APP_VERSION в меню, шапку и title', () => {
   const runtime = [
-    "document.title = '⚔️ Боевой модуль ' + APP_VERSION",
+    "document.title = '⚔️ На острие ' + APP_VERSION",
     "document.querySelector('#mainMenu h1')",
-    "h1m.innerHTML = '<span class=\"main-menu-emblem\" aria-hidden=\"true\"></span><span>Боевой модуль <b style=\"color:#f1c40f;\">' + APP_VERSION + '</b></span>'",
+    "h1m.innerHTML = '<span class=\"main-menu-emblem\" aria-hidden=\"true\"></span><span>На острие <b style=\"color:#f1c40f;\">' + APP_VERSION + '</b></span>'",
     "document.getElementById('battleModuleTitle')",
-    "h2b.textContent = '⚔️ Боевой модуль ' + APP_VERSION + ' — операция'",
+    "h2b.textContent = '⚔️ На острие ' + APP_VERSION + ' — операция'",
     "document.getElementById('appVersionBadge')",
     "vBadge.textContent = APP_VERSION"
   ];

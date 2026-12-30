@@ -245,14 +245,14 @@ console.log('== v13.100: пункты 1–11 ==');
   const app = /var APP_VERSION = '([^']+)'/.exec(HTML)[1];
   ok(/^v13\.\d{3}$/.test(app) && Number(app.slice(4)) >= 100, 'версия приложения обновлена (' + app + ')');
   ok(new RegExp("CACHE_NAME = 'wargame-" + app + "'").test(SW), 'service-worker: кэш совпадает с версией');
-  ok(MANIFEST.includes('БМ ' + app), 'manifest: short_name совпадает с версией');
+  ok(MANIFEST.includes('НО ' + app), 'manifest: short_name совпадает с версией');
   const marked = ['js/cards.js', 'js/data.js', 'js/hexmaps.js', 'js/operational_ui.js', 'js/templates.js'];
   const stale = marked.filter(rel => !read(rel).split('\n')[0].includes('⚡ BUILD-МАРКЕР: ' + app));
   ok(stale.length === 0, 'build-маркеры модулей синхронизированы', stale.join(', '));
   ok(SW.split('\n')[0].includes('⚡ BUILD-МАРКЕР: ' + app), 'service-worker: маркер сборки в шапке');
   // v13.235: версия больше не зашита — проверяем, что заголовок совпадает с APP_VERSION.
   { const v = (HTML.match(/var APP_VERSION = '(v13\.\d+)'/) || [])[1];
-    ok(!!v && HTML.includes('Боевой модуль ' + v) && /appVersionBadge/.test(HTML), 'интерфейс показывает текущую APP_VERSION'); }
+    ok(!!v && HTML.includes('На острие ' + v) && /appVersionBadge/.test(HTML), 'интерфейс показывает текущую APP_VERSION'); }
 }
 
 console.log(`\nИтог v13.100: PASS ${pass} · FAIL ${fail}`);

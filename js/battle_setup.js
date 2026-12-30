@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.306
+// ⚡ BUILD-МАРКЕР: v13.310
 // Standalone preparation only. Campaign rosters are never reused as draft storage.
 function standaloneMapEditable() {
     if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) return onlineStandaloneCanDraft() && ONLINE.role === 'p1';
@@ -479,13 +479,14 @@ function standaloneVictoryAchieved() {
 }
 function standaloneVictorySummary() {
     const enemies = (appData.map && appData.map.enemySquads) || [];
-    const out = { destroyed: 0, surrendered: 0, fled: 0, total: enemies.length, ownSquads: 0, ownLost: 0, ownFighters: 0, ownFightersLost: 0 };
+    const out = { destroyed: 0, surrendered: 0, fled: 0, total: enemies.length, enemiesLeft: 0, ownSquads: 0, ownLost: 0, ownFighters: 0, ownFightersLost: 0 };
     enemies.forEach(e => {
         if (!e) return;
         if (e.isSurrendered || e.status === 'surrendered') out.surrendered++;
         else if (e.isRetreated || e.status === 'retreated') out.fled++;
         else out.destroyed++;
     });
+    out.enemiesLeft = (typeof tacticalUnresolvedEnemies === 'function') ? tacticalUnresolvedEnemies().length : 0;
     (appData.squads || []).forEach(s => {
         if (!s) return;
         out.ownSquads++;
@@ -498,7 +499,7 @@ function standaloneVictorySummary() {
 }
 function standaloneSyncVictoryButton() {
     const btn = document.getElementById('btnFinishStandaloneBattle');
-    if (btn) btn.style.display = standaloneVictoryAchieved() ? 'inline-block' : 'none';
+    if (btn) btn.style.display = (standaloneVictoryAchieved() || standaloneDefeatAchieved()) ? 'inline-block' : 'none';
 }
 // Вызывается из updateTacticalTurnUI(): после каждой атаки, хода ИИ и смены фазы.
 function standaloneCheckVictory() {
@@ -514,7 +515,35 @@ function standaloneCheckVictory() {
     showStandaloneVictoryDialog(sum);
     return true;
 }
-function showStandaloneVictoryDialog(sum) {
+// ⚡ v13.308: зеркало победы — поражение в одиночном бою с ботом.
+//    Когда все свои отряды выведены из боя (уничтожены/сдались/ушли с карты),
+//    бой завершается поражением, а не висит бесконечно: раньше проверки
+//    поражения не существовало — после разгрома своих оставался только
+//    бесконечный цикл пустых фаз противника.
+function standaloneDefeatAchieved() {
+    if (!standaloneVictoryApplicable()) return false;
+    const own = appData.squads || [];
+    if (!own.length || typeof tacticalUnresolvedOwnSquads !== 'function') return false;
+    if (tacticalUnresolvedOwnSquads().length > 0) return false;
+    // ⚡ v13.308: командный ретрит живого отряда — не поражение (бой завершает ретрит-флоу).
+    if (typeof tacticalOwnCommandRetreatedAlive === 'function' && tacticalOwnCommandRetreatedAlive()) return false;
+    // Одновременное взаимное уничтожение уже засчитано как победа выше.
+    return typeof tacticalUnresolvedEnemies !== 'function' || tacticalUnresolvedEnemies().length > 0;
+}
+function standaloneCheckDefeat() {
+    standaloneSyncVictoryButton();
+    if (!standaloneDefeatAchieved()) return false;
+    const map = appData.map;
+    if (map.standaloneVictoryShown || map.standaloneDefeatShown) return true;
+    map.standaloneDefeatShown = true;
+    map.standaloneResult = 'defeat';
+    const sum = standaloneVictorySummary();
+    try { log(`💀 ПОРАЖЕНИЕ! Все ваши отряды выведены из боя — противник удержал поле боя (осталось отрядов врага: ${sum.enemiesLeft}).`); } catch (e) {}
+    try { if (typeof saveData === 'function') saveData(); } catch (e) {}
+    showStandaloneVictoryDialog(sum, true);
+    return true;
+}
+function showStandaloneVictoryDialog(sum, defeated) {
     if (typeof document === 'undefined') return null;
     sum = sum || standaloneVictorySummary();
     let dlg = document.getElementById('standaloneVictoryDialog');
@@ -525,11 +554,15 @@ function showStandaloneVictoryDialog(sum) {
         document.body.append(dlg);
     }
     dlg.replaceChildren();
-    const h = document.createElement('h2'); h.id = 'standaloneVictoryTitle'; h.textContent = '🏆 Победа!'; dlg.append(h);
-    const lead = document.createElement('p'); lead.textContent = 'Все отряды противника уничтожены, сдались или бежали с поля боя.'; dlg.append(lead);
+    const h = document.createElement('h2'); h.id = 'standaloneVictoryTitle'; h.textContent = defeated ? '💀 Поражение!' : '🏆 Победа!'; dlg.append(h);
+    const lead = document.createElement('p'); lead.textContent = defeated
+        ? 'Все ваши отряды уничтожены, сдались или бежали с поля боя.'
+        : 'Все отряды противника уничтожены, сдались или бежали с поля боя.'; dlg.append(lead);
     const list = document.createElement('ul');
     [
-        `Противник: ${sum.total} отр. — уничтожено ${sum.destroyed}, сдалось ${sum.surrendered}, бежало ${sum.fled}.`,
+        defeated
+            ? `Противник удержал поле боя: осталось ${sum.enemiesLeft} отр. из ${sum.total} (уничтожено ${sum.destroyed}, сдалось ${sum.surrendered}, бежало ${sum.fled}).`
+            : `Противник: ${sum.total} отр. — уничтожено ${sum.destroyed}, сдалось ${sum.surrendered}, бежало ${sum.fled}.`,
         `Ваши потери: ${sum.ownFightersLost} из ${sum.ownFighters} бойцов; отрядов потеряно ${sum.ownLost} из ${sum.ownSquads}.`,
         `Ход боя: ${appData.currentTurn || (typeof currentTurn !== 'undefined' ? currentTurn : 1)}.`
     ].forEach(text => { const li = document.createElement('li'); li.textContent = text; list.append(li); });
@@ -583,9 +616,11 @@ function standaloneFinishBattle() {
         if (typeof exitToMainMenu === 'function') exitToMainMenu();
         return true;
     }
-    if (!standaloneVictoryAchieved()) {
+    // ⚡ v13.308: завершить можно и после поражения (все свои выведены) —
+    //    раньше кнопка упиралась в проверку только победы и бой не закрывался.
+    if (!standaloneVictoryAchieved() && !standaloneDefeatAchieved()) {
         const left = typeof tacticalUnresolvedEnemies === 'function' ? tacticalUnresolvedEnemies().length : 0;
-        try { log(`⛔ Бой продолжается: осталось противников ${left}.`); } catch (e) {}
+        try { log(`⛔ Бой продолжается: осталось противников ${left}, ваши отряды ещё в строю.`); } catch (e) {}
         return false;
     }
     const dlg = document.getElementById('standaloneVictoryDialog');

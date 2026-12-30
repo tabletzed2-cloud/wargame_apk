@@ -52,12 +52,12 @@ const root = path.resolve(__dirname, '..');
         const label = (await button.locator('span').last().innerText()).trim();
         assert.equal(label, name.toUpperCase(), name + ' label');
       }
-      assert.equal(await page.locator('#mainMenu').getByRole('button', {name: '📖 Правила'}).isVisible(), false, 'rules collapsed');
+      assert.equal(await page.locator('#mainMenu').getByRole('button', {name: 'Правила'}).isVisible(), false, 'rules collapsed');
       assert.equal(await page.locator('#mainMenu').getByText('Быстрый старт').count(), 0, 'quick start moved out of the menu');
       await page.locator('#mainMenuMore > summary').click();
-      assert(await page.locator('#mainMenu').getByRole('button', {name: '📖 Правила'}).isVisible());
+      assert(await page.locator('#mainMenu').getByRole('button', {name: 'Правила'}).isVisible());
       // Reset needs the typed word; cancel keeps the data.
-      await page.locator('#mainMenu').getByRole('button', {name: '🗑️ Сбросить все данные'}).click();
+      await page.locator('#mainMenu').getByRole('button', {name: 'Сбросить все данные'}).click();
       assert(await page.locator('#resetConfirmDialog').isVisible());
       assert(await page.locator('#resetConfirmOk').isDisabled());
       await page.locator('#resetConfirmInput').fill('да');

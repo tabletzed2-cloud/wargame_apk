@@ -48,7 +48,7 @@ function iconContext(squads, enemySquads) {
   ['TACTICAL_HEX_ICON_MAX', 'tacticalSquadIconHidden', 'tacticalHexIconLayout', 'tacticalCellIconLayout',
     'tacticalRememberIconCenter', 'drawTacticalCellOverflow', 'tacticalMarkTacticalHexOccupied',
     'tacticalMarkTacticalSquadDestroyedHex', 'drawTacticalLossMark',
-    'tacticalWreckKindOfSquad', 'tacticalWreckKindOfMark', 'drawTacticalWreckSilhouette', 'tacticalWreckSmokeKick',
+    'tacticalWreckKindOfSquad', 'tacticalWreckKindOfMark', 'drawTacticalWreckSilhouette', 'tacticalWreckSmokeKick', 'tacticalWreckSmokeActiveNow',
     // ⚡ v13.302: метка гибели и отрисовка зовут ещё и картинку обломка конкретной машины.
     'tacticalWreckImagePathOfText', 'tacticalWreckImageOfMark'].forEach(name => {
     const decl = name === 'TACTICAL_HEX_ICON_MAX' ? `const TACTICAL_HEX_ICON_MAX = 4;` : sliceFunction(HTML, name);
