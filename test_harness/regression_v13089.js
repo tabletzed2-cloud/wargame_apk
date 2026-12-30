@@ -33,7 +33,7 @@ test('v13.089: версия, маркеры и кэш синхронизиров
     assert.match(fs.readFileSync(path.join(ROOT, f), 'utf8'), new RegExp('BUILD-МАРКЕР: ' + esc), f);
   });
   assert.match(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'),
-    new RegExp('"short_name": "БМ ' + esc + '"'), 'manifest.json');
+    new RegExp('"short_name": "НО ' + esc + '"'), 'manifest.json');
 });
 
 // ────────── 4. приказы выдаются на текущее время ──────────

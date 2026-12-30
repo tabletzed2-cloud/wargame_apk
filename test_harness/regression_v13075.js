@@ -347,14 +347,14 @@ const APP = /var APP_VERSION = '([^']+)'/.exec(HTML)[1];
 const APP_RE = APP.replace('.', '\\.');
 test('v13.075: APP_VERSION, title, h1, бейдж и модуль — согласованы с APP_VERSION', () => {
   assert.ok(/^v13\.\d{3}$/.test(APP), 'формат: ' + APP);
-  assert.ok(new RegExp('<title>Боевой модуль ' + APP_RE).test(HTML), 'title');
-  assert.ok(new RegExp('<h1>⚔️ Боевой модуль ' + APP_RE + '</h1>').test(HTML), 'h1');
+  assert.ok(new RegExp('<title>На острие ' + APP_RE).test(HTML), 'title');
+  assert.ok(new RegExp('<h1>⚔️ На острие ' + APP_RE + '</h1>').test(HTML), 'h1');
   assert.ok(new RegExp('id="appVersionBadge"[^>]*>' + APP_RE + '<').test(HTML), 'badge');
-  assert.ok(new RegExp('id="battleModuleTitle">⚔️ Боевой модуль ' + APP_RE).test(HTML), 'battleModuleTitle');
+  assert.ok(new RegExp('id="battleModuleTitle">⚔️ На острие ' + APP_RE).test(HTML), 'battleModuleTitle');
 });
 test('v13.075: SW-кэш и манифест — согласованы с APP_VERSION', () => {
   assert.ok(read('service-worker.js').includes("const CACHE_NAME = 'wargame-" + APP + "';"), 'кэш SW');
-  assert.ok(read('manifest.json').includes('"short_name": "БМ ' + APP + '"'), 'манифест');
+  assert.ok(read('manifest.json').includes('"short_name": "НО ' + APP + '"'), 'манифест');
 });
 test('v13.075: BUILD-маркер в шапке service-worker.js — согласован с APP_VERSION', () => {
   assert.ok(read('service-worker.js').split('\n')[0].includes('BUILD-МАРКЕР: ' + APP), 'шапка SW');

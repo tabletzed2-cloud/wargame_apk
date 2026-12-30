@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Боевой модуль v13.309 — операция</title>
+  <title>На острие v13.310 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -28,27 +28,27 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>Боевой модуль v13.309</span></h1>
+    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>На острие v13.310</span></h1>
     <div class="main-menu-stack">
-      <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()"><span class="menu-glyph" aria-hidden="true">↻</span><span>Продолжить</span></button>
+      <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()"><span class="menu-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/><path d="M23 4v6h-6"/></svg></span><span>Продолжить</span></button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
-      <button class="menu-btn menu-btn-main" id="btnNewBattleMenu" onclick="newStandaloneBattleFromMenu()"><span class="menu-glyph" aria-hidden="true">⌖</span><span>Бой</span></button>
-      <button class="menu-btn menu-btn-main" id="btnTrainingMenu" style="background:#4f8a3e;" onclick="openTrainingMenu()"><span class="menu-glyph" aria-hidden="true">❯❯</span><span>Обучение</span></button>
-      <button class="menu-btn menu-btn-main" id="btnLibraryMenu" style="background:#8e44ad;" onclick="openLibraryMenu()"><span class="menu-glyph" aria-hidden="true">▤</span><span>Библиотека</span></button>
-      <button class="menu-btn menu-btn-main" id="btnNewCampaignMenu" onclick="newCampaignFromMenu()"><span class="menu-glyph" aria-hidden="true">★</span><span>Кампания</span></button>
-      <button class="menu-btn menu-btn-main" onclick="openOnlineMenu()" style="background:#4a7c59;"><span class="menu-glyph" aria-hidden="true">◉</span><span>Играть онлайн</span></button>
+      <button class="menu-btn menu-btn-main" id="btnNewBattleMenu" onclick="newStandaloneBattleFromMenu()"><span class="menu-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/></svg></span><span>Бой</span></button>
+      <button class="menu-btn menu-btn-main" id="btnTrainingMenu" style="background:#4f8a3e;" onclick="openTrainingMenu()"><span class="menu-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7"/><path d="m12 5 7 7-7 7"/></svg></span><span>Обучение</span></button>
+      <button class="menu-btn menu-btn-main" id="btnLibraryMenu" style="background:#8e44ad;" onclick="openLibraryMenu()"><span class="menu-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/></svg></span><span>Библиотека</span></button>
+      <button class="menu-btn menu-btn-main" id="btnNewCampaignMenu" onclick="newCampaignFromMenu()"><span class="menu-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></span><span>Кампания</span></button>
+      <button class="menu-btn menu-btn-main" onclick="openOnlineMenu()" style="background:#4a7c59;"><span class="menu-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.9 5.7 3.9 9s-1.4 6.4-3.9 9c-2.5-2.6-3.9-5.7-3.9-9S9.5 5.6 12 3z"/></svg></span><span>Играть онлайн</span></button>
       <details id="mainMenuMore" class="main-menu-more">
-        <summary>☰ Ещё</summary>
+        <summary class="menu-btn"><span class="menu-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span><span>Ещё</span></summary>
         <div class="main-menu-more-body">
-          <button class="menu-btn" onclick="openInfo('rules')">📖 Правила</button>
-          <button class="menu-btn" onclick="openInfo('history')">📜 История</button>
-          <button class="menu-btn" onclick="forceAppUpdate()" style="background:#8e44ad;">🔄 Обновить игру (свежая версия)</button>
+          <button class="menu-btn" onclick="openInfo('rules')"><span class="menu-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span><span>Правила</span></button>
+          <button class="menu-btn" onclick="openInfo('history')"><span class="menu-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>История</span></button>
+          <button class="menu-btn" onclick="forceAppUpdate()"><span class="menu-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></span><span>Обновить игру (свежая версия)</span></button>
           <p id="appUpdateStatus" role="status" aria-live="polite" style="display:none; color:#aaa; font-size:0.85rem; margin:4px 0;"></p>
           <label class="menu-more-option" for="attackConfirmToggle"><input type="checkbox" id="attackConfirmToggle" onchange="setAttackConfirmEnabled(this.checked)"> Подтверждать каждую атаку (окно «Перед атакой»)</label>
-          <button class="menu-btn" onclick="resetAllData()" style="background:#c77f35;">🗑️ Сбросить все данные</button>
-          <button class="menu-btn" onclick="window.close();">🚪 Выход</button>
+          <button class="menu-btn" onclick="resetAllData()"><span class="menu-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></span><span>Сбросить все данные</span></button>
+          <button class="menu-btn" onclick="window.close();"><span class="menu-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></span><span>Выход</span></button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.309</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.310</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -122,7 +122,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ Боевой модуль v13.309 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ На острие v13.310 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -801,7 +801,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.309';
+var APP_VERSION = 'v13.310';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -9826,11 +9826,11 @@ try {
 //    актуальна ли версия на его устройстве (если видно старую — нажать
 //    «🔄 Обновить игру» или переустановить приложение)
 try {
-  document.title = '⚔️ Боевой модуль ' + APP_VERSION;
+  document.title = '⚔️ На острие ' + APP_VERSION;
   const h1m = document.querySelector('#mainMenu h1');
-  if (h1m) h1m.innerHTML = '<span class="main-menu-emblem" aria-hidden="true"></span><span>Боевой модуль <b style="color:#f1c40f;">' + APP_VERSION + '</b></span>';
+  if (h1m) h1m.innerHTML = '<span class="main-menu-emblem" aria-hidden="true"></span><span>На острие <b style="color:#f1c40f;">' + APP_VERSION + '</b></span>';
   const h2b = document.getElementById('battleModuleTitle');
-  if (h2b) h2b.textContent = '⚔️ Боевой модуль ' + APP_VERSION + ' — операция';
+  if (h2b) h2b.textContent = '⚔️ На острие ' + APP_VERSION + ' — операция';
   const vBadge = document.getElementById('appVersionBadge');
   if (vBadge) vBadge.textContent = APP_VERSION;
 } catch (e) {}

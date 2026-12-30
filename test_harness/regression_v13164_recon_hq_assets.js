@@ -255,7 +255,7 @@ console.log('== v13.164: разведприказы — Hidalgo, развед. �
 {
     ok(/^v\d+\.\d+$/.test(CURRENT_VERSION), 'APP_VERSION найден', CURRENT_VERSION);
     ok(SW.indexOf(`const CACHE_NAME = 'wargame-${CURRENT_VERSION}'`) >= 0, 'CACHE_NAME совпадает с APP_VERSION');
-    ok(MANIFEST.indexOf(`"short_name": "БМ ${CURRENT_VERSION}"`) >= 0, 'manifest.short_name совпадает с APP_VERSION');
+    ok(MANIFEST.indexOf(`"short_name": "НО ${CURRENT_VERSION}"`) >= 0, 'manifest.short_name совпадает с APP_VERSION');
     const markers = fs.readdirSync(path.join(ROOT, 'js')).filter(f => f.endsWith('.js'))
         .filter(f => new RegExp('BUILD-МАРКЕР: ' + CURRENT_VERSION.replace(/\./g, '\\.')).test(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8')));
     ok(markers.length >= 10, 'BUILD-маркеры js/*.js совпадают с APP_VERSION', markers.length);

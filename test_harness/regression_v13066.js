@@ -383,8 +383,8 @@ test('v13.066: версия одинакова в приложении, мани
   const m = /var APP_VERSION = 'v(\d+\.\d+)'/.exec(HTML);
   assert.ok(m, 'APP_VERSION найден');
   const v = m[1].replace('.', '\\.');
-  assert.match(HTML, new RegExp('<title>Боевой модуль v' + v));
-  assert.match(fs.readFileSync(ROOT + '/manifest.json', 'utf8'), new RegExp('БМ v' + v));
+  assert.match(HTML, new RegExp('<title>На острие v' + v));
+  assert.match(fs.readFileSync(ROOT + '/manifest.json', 'utf8'), new RegExp('НО v' + v));
   assert.match(fs.readFileSync(ROOT + '/service-worker.js', 'utf8'), new RegExp("const CACHE_NAME = 'wargame-v" + v + "'"));
 });
 

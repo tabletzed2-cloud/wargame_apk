@@ -32,7 +32,9 @@ ok('main menu: Continue + new Battle/Campaign + Online, the rest under «Ещё�
   // ⚡ v13.247: вместо двух кнопок обучения — одна, открывающая меню двух курсов.
   // ⚡ v13.263: в главном меню появилась «📚 Библиотека» (вооружение, техника,
   //    награды по фракциям) — инвентарь кнопок обновлён.
-  assert.deepEqual(topButtons, ['↻Продолжить', '⌖Бой', '❯❯Обучение', '▤Библиотека', '★Кампания', '◉Играть онлайн']);
+  // ⚡ v13.310: иконки кнопок — единый SVG-набор (.menu-glyph > svg), текста глифов больше нет.
+  assert.deepEqual(topButtons, ['Продолжить', 'Бой', 'Обучение', 'Библиотека', 'Кампания', 'Играть онлайн']);
+  assert.match(topLevel, /<span class="menu-glyph"[^>]*><svg[\s\S]*?<\/svg><\/span><span>Бой<\/span>/, 'иконка «Боя» — SVG в едином наборе');
   assert.match(topLevel, /id="btnContinueMenu"[^>]*onclick="continueLastSession\(\)"/);
   assert.match(topLevel, /onclick="newStandaloneBattleFromMenu\(\)"/);
   assert.match(topLevel, /onclick="newCampaignFromMenu\(\)"/);
@@ -43,11 +45,11 @@ ok('main menu: Continue + new Battle/Campaign + Online, the rest under «Ещё�
   assert.match(HTML, /onclick="closeTrainingMenu\(\); newTrainingFromMenu\(\)"/, 'modal offers single-battle course');
   assert.match(HTML, /onclick="closeTrainingMenu\(\); newCampaignTrainingFromMenu\(\)"/, 'modal offers campaign-training course');
   const more = menu.slice(menu.indexOf('<details'), menu.indexOf('</details>'));
-  for (const label of ['📖 Правила', '📜 История', '🔄 Обновить игру (свежая версия)', '🗑️ Сбросить все данные', '🚪 Выход'])
+  for (const label of ['Правила', 'История', 'Обновить игру (свежая версия)', 'Сбросить все данные', 'Выход'])
     assert.ok(more.includes(label), label + ' under «Ещё»');
   assert.ok(!visibleButtons.some(t => /Быстрый старт|Командный режим|Вернуться к кампании/.test(t)), 'no legacy buttons visible');
   assert.match(menuCss, /#mainMenu::before,\s*#mainMenu::after \{ display: none !important; \}/, 'декоративные боковые панели отключены');
-  assert.match(menuCss, /#mainMenu \.main-menu-more-body \.menu-btn\s*\{\s*display: block;/, 'служебные кнопки имеют блочную верстку и не попадают в сетку пиктограммы');
+  assert.match(menuCss, /#mainMenu \.main-menu-more-body \.menu-btn\s*\{\s*display: grid;/, 'служебные кнопки «Ещё» — та же сетка глиф+подпись, что у главных');
   assert.match(HTML, /class="main-menu-emblem"/, 'эмблема вынесена в явный элемент шапки');
   // Legacy ids remain for old handlers, hidden.
   assert.match(menu, /<button[^>]*id="hardModeBtn"[^>]*hidden[^>]*onclick="toggleHardMode\(\)"/);
