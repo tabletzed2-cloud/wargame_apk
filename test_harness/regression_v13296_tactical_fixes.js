@@ -17,6 +17,7 @@ const ROOT = path.join(__dirname, '..');
 const OB_SRC = fs.readFileSync(path.join(ROOT, 'js/online_battles.js'), 'utf8');
 const OS_SRC = fs.readFileSync(path.join(ROOT, 'js/online_standalone.js'), 'utf8');
 const CF_SRC = fs.readFileSync(path.join(ROOT, 'js/combat_feedback.js'), 'utf8');
+const HEXMAPS_SRC = fs.readFileSync(path.join(ROOT, 'js/hexmaps.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'css/player_ui.css'), 'utf8');
 
 let pass = 0;
@@ -32,10 +33,14 @@ const parts = [
     'tacticalWreckSmokeKick', 'drawTacticalLossMark', 'makeTrainingGuideDraggable',
     // ⚡ v13.302: отрисовка обломка зовёт ещё и картинку конкретной машины.
     'tacticalWreckImagePathOfText', 'tacticalWreckImageOfMark',
+    // ⚡ v13.308: обломок повёрнут по курсу машины в момент уничтожения.
+    'tacticalWreckDrawAngle', 'tacticalWreckBaseAngleOfMark',
     'getHexNeighbors', 'tacticalStartRemoteMoveAnimation', 'tacticalRemoteMoveDrawPosition'
 ].map(f => { try { return extractFn(HTML, f); } catch (e) { console.log('extract miss', f, e.message); return ''; } });
 parts.push(extractFn(CF_SRC, 'selectedCombatRangeProfile'));
 parts.push(sliceConst(HTML, 'TACTICAL_WRECK_IMAGE_RULES')); // ⚡ v13.302
+parts.push(sliceConst(HTML, 'TACTICAL_WRECK_IMAGE_BASE_ANGLE')); // ⚡ v13.308
+// TACTICAL_FIRE_SECTOR_OPTIONS уже есть в песочнице (sandbox грузит hexmaps.js целиком).
 const prelude = parts.join('\n\n') + `
 var tacticalUndoStack = [];
 var __tacticalUndoArmed = false;
@@ -148,7 +153,7 @@ function makeSandboxA() {
     ok(res.manualKey === 'mortar', 'п.4: ручной выбор оружия по-прежнему уважается', JSON.stringify(res));
 }
 
-// ── п.4: обломки — силуэты по типу, без поворота, дым ──
+// ── п.4: обломки — силуэты по типу, дым; ⚡ v13.308 — поворот по курсу гибели ──
 {
     const {s} = makeSandboxA();
     const res = JSON.parse(s.evalCtx(`JSON.stringify((() => {
@@ -162,20 +167,27 @@ function makeSandboxA() {
         const calls = [];
         const ctx = {calls,
             save(){calls.push('save')}, restore(){calls.push('restore')}, translate(){calls.push('translate')},
-            rotate(){calls.push('rotate')}, beginPath(){}, moveTo(){}, lineTo(){}, arcTo(){}, closePath(){},
+            rotate(a){calls.push('rotate:'+a)}, beginPath(){}, moveTo(){}, lineTo(){}, arcTo(){}, closePath(){},
             fillRect(){calls.push('fillRect')}, ellipse(){calls.push('ellipse')}, arc(){calls.push('arc')},
             fill(){}, stroke(){}, strokeRect(){}, drawImage(){calls.push('drawImage')},
             measureText(){return {width: 10}}, fillText(){calls.push('fillText')}};
         const cell = {tacticalLossMarks: [{side: 'enemy', armor: true, wreckKind: 'armoredcar',
             name: 'Бронеавтомобиль Landsverk 183', wreckX: 0, wreckY: 0}]};
         drawTacticalLossMark(ctx, 0, 0, 100, cell);
-        return {kinds, calls};
+        const callsLegacy = calls.slice();
+        cell.tacticalLossMarks[0].wreckFacing = 'se';
+        calls.length = 0;
+        drawTacticalLossMark(ctx, 0, 0, 100, cell);
+        return {kinds, calls: callsLegacy, callsSe: calls.slice()};
     })())`));
     ok(res.kinds.tank === 'tank' && res.kinds.spg === 'spg' && res.kinds.btr === 'btr' &&
        res.kinds.truck === 'truck' && res.kinds.armoredcar === 'armoredcar',
         'п.4: тип обломка определяется по технике (танк/САУ/БТР/грузовик/бронеавтомобиль)', JSON.stringify(res.kinds));
-    ok(!res.calls.includes('rotate') && !res.calls.includes('drawImage'),
-        'п.4: метка подбитой техники рисуется горизонтально, без поворота и без общей картинки танка', JSON.stringify(res.calls));
+    ok(!res.calls.includes('drawImage') && res.calls.includes('rotate:0'),
+        'п.4: метка без курса рисуется без поворота (0) и без общей картинки танка', JSON.stringify(res.calls));
+    const rotSe = (res.callsSe || []).map(c => c.startsWith('rotate:') ? Number(c.slice(7)) : NaN).find(Number.isFinite);
+    ok(Number.isFinite(rotSe) && Math.abs(rotSe - 5 * Math.PI / 6) < 0.01,
+        '⚡ v13.308: остов повёрнут по курсу машины в момент гибели (ЮВ + силуэт севером → 5π/6)', 'rotSe=' + rotSe);
     ok(res.calls.filter(c => c === 'arc').length >= 4,
         'п.4: над обломком рисуется анимируемый дым (клубы)', JSON.stringify(res.calls));
 }

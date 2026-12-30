@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.307
+// ⚡ BUILD-МАРКЕР: v13.308
 // Standalone preparation only. Campaign rosters are never reused as draft storage.
 function standaloneMapEditable() {
     if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession()) return onlineStandaloneCanDraft() && ONLINE.role === 'p1';
@@ -515,7 +515,7 @@ function standaloneCheckVictory() {
     showStandaloneVictoryDialog(sum);
     return true;
 }
-// ⚡ v13.307: зеркало победы — поражение в одиночном бою с ботом.
+// ⚡ v13.308: зеркало победы — поражение в одиночном бою с ботом.
 //    Когда все свои отряды выведены из боя (уничтожены/сдались/ушли с карты),
 //    бой завершается поражением, а не висит бесконечно: раньше проверки
 //    поражения не существовало — после разгрома своих оставался только
@@ -525,7 +525,7 @@ function standaloneDefeatAchieved() {
     const own = appData.squads || [];
     if (!own.length || typeof tacticalUnresolvedOwnSquads !== 'function') return false;
     if (tacticalUnresolvedOwnSquads().length > 0) return false;
-    // ⚡ v13.307: командный ретрит живого отряда — не поражение (бой завершает ретрит-флоу).
+    // ⚡ v13.308: командный ретрит живого отряда — не поражение (бой завершает ретрит-флоу).
     if (typeof tacticalOwnCommandRetreatedAlive === 'function' && tacticalOwnCommandRetreatedAlive()) return false;
     // Одновременное взаимное уничтожение уже засчитано как победа выше.
     return typeof tacticalUnresolvedEnemies !== 'function' || tacticalUnresolvedEnemies().length > 0;
@@ -616,7 +616,7 @@ function standaloneFinishBattle() {
         if (typeof exitToMainMenu === 'function') exitToMainMenu();
         return true;
     }
-    // ⚡ v13.307: завершить можно и после поражения (все свои выведены) —
+    // ⚡ v13.308: завершить можно и после поражения (все свои выведены) —
     //    раньше кнопка упиралась в проверку только победы и бой не закрывался.
     if (!standaloneVictoryAchieved() && !standaloneDefeatAchieved()) {
         const left = typeof tacticalUnresolvedEnemies === 'function' ? tacticalUnresolvedEnemies().length : 0;

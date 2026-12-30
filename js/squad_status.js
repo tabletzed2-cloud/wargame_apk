@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.307
+// ⚡ BUILD-МАРКЕР: v13.308
 // Метки состояния над иконками отрядов на тактической карте.
 // Модуль только ЧИТАЕТ состояние отряда: никаких записей в appData, бросков и
 // побочных эффектов (вместимость БК считается без supplySquadCapacity(), которая
@@ -227,7 +227,7 @@
   function tacticalStatusLegendHtml() {
     return Object.keys(SQUAD_STATUS_DEFS).map(id => {
       const def = SQUAD_STATUS_DEFS[id];
-      // ⚡ v13.307: без иконки — буква-глиф, а не битая картинка <img src="">.
+      // ⚡ v13.308: без иконки — буква-глиф, а не битая картинка <img src="">.
       const iconHtml = def.icon
         ? `<img src="${esc(def.icon)}" alt="">`
         : `<span style="display:inline-block;min-width:14px;text-align:center;font-weight:800;color:#ffb020;">${esc(def.fallback)}</span>`;

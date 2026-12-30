@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.307
+// ⚡ BUILD-МАРКЕР: v13.308
 // TACTICAL RUN — СЧЁТ РАУНДОВ И ФАЗ ТАКТИЧЕСКОГО БОЯ (вынесено из index.html).
 //
 // Зачем: логика счётчика раундов (1/5 … 5/5), окна оперативного хода и
@@ -1397,7 +1397,7 @@ function updateTacticalTurnUI() {
   if (finish) {
     const unresolved = tacticalUnresolvedEnemies();
     const oppDone = !!(battle && battle.onlineOppFinished);
-    // ⚡ v13.307: при полном поражении своих кнопка завершения не блокируется.
+    // ⚡ v13.308: при полном поражении своих кнопка завершения не блокируется.
     const ownWipedBtn = battle && typeof tacticalUnresolvedOwnSquads === 'function' &&
       (appData.squads || []).length > 0 && tacticalUnresolvedOwnSquads().length === 0 &&
       !(typeof tacticalOwnCommandRetreatedAlive === 'function' && tacticalOwnCommandRetreatedAlive());
@@ -1408,7 +1408,7 @@ function updateTacticalTurnUI() {
   try { updateTacticalBattleRetreatButton(); } catch (e) {}
   // ⚡ v13.227: одиночный бой — уведомление о победе, как только противник разгромлен.
   try { if (typeof standaloneCheckVictory === 'function') standaloneCheckVictory(); } catch (e) { console.warn('standalone victory:', e && e.message); }
-  // ⚡ v13.307: поражение — свои полностью выведены из боя.
+  // ⚡ v13.308: поражение — свои полностью выведены из боя.
   //    Одиночный бой с ботом: диалог поражения (standaloneCheckDefeat).
   //    Кампания/онлайн-кампания: авто-завершение finishBattle с результатом
   //    defeat (кнопка «Завершить» была заблокирована оставшимися врагами).
