@@ -33,7 +33,9 @@ const root = path.resolve(__dirname, '..');
 
     // Launcher exists and is wired to the menu button.
     assert.equal(await page.evaluate(() => typeof newCampaignTrainingFromMenu), 'function', 'campaign training launcher exists');
-    assert.ok(await page.locator('#btnCampaignTrainingMenu').count(), 'campaign training menu button present');
+    // ⚡ v13.312: единая кнопка «Обучение» (v13.247 убрала отдельную кнопку кампании).
+    assert.ok(await page.locator('#btnTrainingMenu').count(), 'single training menu button present');
+    assert.equal(await page.locator('#btnCampaignTrainingMenu').count(), 0, 'old separate campaign-training button removed');
 
     // Launch campaign training (wait for the async map load + guide).
     await page.evaluate(() => newCampaignTrainingFromMenu());

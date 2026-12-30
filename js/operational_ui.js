@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.311 — offline enemy visibility follows detection rules.
+// ⚡ BUILD-МАРКЕР: v13.312 — offline enemy visibility follows detection rules.
 (function () {
   'use strict';
 
@@ -799,6 +799,8 @@
   }
   // ⚡ v13.095 (п.1): меню раздачи карт завершено — закрываем его и идём к приказам.
   function completeCardStage() {
+    // ⚡ v13.312 (п.2): подсказку обучения по картам убираем — карты розданы.
+    try { if (typeof hideCampaignCardTrainingHint === 'function') hideCampaignCardTrainingHint(); } catch (e) {}
     if (typeof window.closeInitialCardDistributionStage === 'function') window.closeInitialCardDistributionStage(true);
     if (getStage() === 'cards') {
       setStage('orders');
@@ -2348,6 +2350,7 @@
       if (!order || ['cancelled', 'completed'].includes(order.status)) return;
       const effectiveType = order.type === 'company_order' ? order.orderType : order.type;
       if (!effectiveType || ['escort', 'series', 'artillery_strike', 'company_order'].includes(effectiveType)) return;
+      if (effectiveType === 'attack') return; // ⚡ v13.312 (п.9): атаку ведёт сам сопровождаемый отряд
       const recipients = order.type === 'company_order'
         ? (Array.isArray(order.subUnitIdsAll) ? order.subUnitIdsAll : order.subUnitIds || [])
         : [order.toUnitId];
@@ -2356,6 +2359,7 @@
       //    иначе он просто продолжает следовать за отрядом.
       if (typeof unitCanExecuteOrderType === 'function' && !unitCanExecuteOrderType(escort, effectiveType)) return;
       const mirrored = { ...order,
+        behavior: order.behavior === 'assault' ? 'ignore' : order.behavior, // ⚡ v13.312 (п.9): не штурмовать за лидера
         escortMirrorInfantryId: Number(leaderId),   // ⚡ v13.090 (пункт 2): метка — сразу в createOrder
         waypoints: (order.waypoints || []).map(p => ({ ...p })),
         targetHexes: (order.targetHexes || []).slice(),

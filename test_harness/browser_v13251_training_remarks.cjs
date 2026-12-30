@@ -213,7 +213,9 @@ const root = path.resolve(__dirname, '..');
     // ============ Campaign point 5: prev-step button works (manual nav not reverted) ============
     const prevStep = await page.evaluate(() => {
       if (!campaignTrainingGuide) return { hasGuide: false };
-      campaignTrainingGuide.idx = 3;
+      // ⚡ v13.312: шагов стало больше — индекс относительный (первый шаг этапа + 1).
+      const startIdx = campaignTrainingStageStepIndex(appData.campaign.opSetupStage) + 1;
+      campaignTrainingGuide.idx = startIdx;
       campaignTrainingGuide.manualNav = false;
       // tick would jump forward to the current stage's step
       campaignTrainingTrainingTick();
@@ -225,12 +227,12 @@ const root = path.resolve(__dirname, '..');
       // a subsequent tick must not revert the prev navigation
       campaignTrainingTrainingTick();
       const afterTick2 = campaignTrainingGuide.idx;
-      return { hasGuide: true, afterTick, afterPrev, manualNav, afterTick2 };
+      return { hasGuide: true, startIdx, afterTick, afterPrev, manualNav, afterTick2 };
     });
     assert.strictEqual(prevStep.hasGuide, true, 'campaign guide is active');
-    assert.strictEqual(prevStep.afterPrev, 2, 'prev-step moves the guide back by one');
+    assert.strictEqual(prevStep.afterPrev, prevStep.afterTick - 1, 'prev-step moves the guide back by one');
     assert.strictEqual(prevStep.manualNav, true, 'prev-step sets the manualNav flag');
-    assert.strictEqual(prevStep.afterTick2, 2, 'stage tick does not revert the manual prev-step navigation');
+    assert.strictEqual(prevStep.afterTick2, prevStep.afterPrev, 'stage tick does not revert the manual prev-step navigation');
 
     // ============ Campaign point 6: orders steps expanded with concrete hex targets + click sequence ============
     const orderSteps = await page.evaluate(() => {
