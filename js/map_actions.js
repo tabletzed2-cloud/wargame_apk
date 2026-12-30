@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.308
+// ⚡ BUILD-МАРКЕР: v13.309
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1505,13 +1505,16 @@ function mapDeselectSquad(options) {
 //    за ОД (1 раз за ход на взвод). Пункт закрепляется за взводом — отряд просто
 //    «привозит» обоз туда, где стоит сам; раньше пункт навсегда оставался в
 //    гексе первого размещения штаба и в наступлении/отступлении оказывался далеко.
+// ⚡ v13.309 (п.7): кнопка больше НЕ переносит пункт мгновенно — она отдаёт
+//    обозу приказ выдвинуться в гекс выбранного отряда; обоз едет до 4 гексов
+//    за фазу своей стороны (а без приказа сам следует за живым штабом).
 function mapSupplyPointRelocateMarkup(squad, disabledAttr) {
     try {
         if (!squad || squad.armor || squad.isVehicle) return '';
         const info = (typeof supplyPointRelocationInfo === 'function') ? supplyPointRelocationInfo(squad, 'player') : null;
         if (!info || !info.canMove) return '';
         const esc = (typeof escapeCardHtml === 'function') ? escapeCardHtml : (s => String(s));
-        return `<button onclick="mapRelocateSupplyPoint()" ${disabledAttr || ''} title="${esc(info.title)}">📦 Переместить пункт боепитания ·2ОД</button>`;
+        return `<button onclick="mapRelocateSupplyPoint()" ${disabledAttr || ''} title="${esc(info.title)}">📦 Обоз: выдвинуться к пункту ·2ОД</button>`;
     } catch (e) { return ''; }
 }
 function mapRelocateSupplyPoint() {
@@ -1542,7 +1545,7 @@ function mapRelocateSupplyPoint() {
         mapActionInfo('📦 ' + ((res && res.reason) || 'пункт переместить не удалось'), '#e74c3c');
         return;
     }
-    log(`📦 Пункт боепитания взвода перемещён приказом: ${res.from || '?'} → ${res.to} (затрачено ${cost} ОД). Теперь бойцы пополняют БК здесь.`);
+    log(`📦 Обозу пункта боепитания взвода «${res.unitName || ''}» получил приказ выдвинуться: ${res.from || '?'} → ${res.target || res.to} (до 4 гексов за свою фазу; затрачено ${cost} ОД). Бойцы пополняют БК, когда обоз прибудет.`);
     try { saveData(); } catch (e) {}
     try { if (typeof onlineScheduleBattlePush === 'function') onlineScheduleBattlePush(60); } catch (e) {}
     try { updateUI(); } catch (e) {}

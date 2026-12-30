@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.308
+// ⚡ BUILD-МАРКЕР: v13.309
 // Separate online battle: lobby transactions + the existing tactical merge/damage engine.
 // Client role checks are UX/concurrency guarantees, not a replacement for server authentication.
 function onlineStandaloneRoom(room) {
@@ -743,6 +743,11 @@ function onlineStandaloneCreateBattle() {
         playerSquads:deepCloneGameData(appData.squads),enemySquads:deepCloneGameData(enemies),tacticalMap:appData.map,cardsChosen:true,cardSelectionQueue:[],eventLog:[],
         onlineOppBattleId:room.battleId,onlineAuthority:{role:'p1',id:room.battleId,hexKey:'0,0',attackerRole:setup.attackerRole,entryDir:setup.entryDir,battleMode:'normal',firstRole:setup.attackerRole}};
     initBattlePlacement(battle,attacker,setup.entryDir,'standalone-online');
+    // ⚡ v13.309 (п.2): локальный атакующий самокатный взвод с «Велоблицем»
+    //    получает возможность выбора фланга и в отдельном онлайн-бою.
+    if (typeof placementEnsureLocalBicycleBlitzOpportunity === 'function') {
+        try { placementEnsureLocalBicycleBlitzOpportunity(battle); } catch (e) {}
+    }
     appData.campaign.activeBattles=[battle];appData.currentBattleId=battle.id;appData.map.activeSide=attacker;appData.map.attackerSide=attacker;
     appData._battleBuilder={player:appData.campaign.opUnits,enemy:appData.campaign.enemyOpUnits,serial:0};
     appData.activeCards=[];

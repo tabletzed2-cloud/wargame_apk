@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.308
+// ⚡ BUILD-МАРКЕР: v13.309
 // v13.062: monotonic turn handoff; synchronize routing and melee without stale phase rollback.
 // ⚡ v13.061: sync retreat state and attacker/defender phase in online battle snapshots.
 // ============================================================
@@ -338,7 +338,12 @@ function onlineBattleSnapshot(battle, status) {
                 const movedAt = (map.supplyMovedAt && typeof map.supplyMovedAt === 'object') ? map.supplyMovedAt : {};
                 const moved = {};
                 Object.keys(seen).forEach(u => { const v = movedAt['player:' + u]; if (Number.isFinite(Number(v))) moved[u] = Number(v); });
-                return Object.keys(seen).length ? { byUnit: seen, movedAt: moved } : null;
+                // ⚡ v13.309 (п.7): цели выдвижения обозов — чтобы соперник видел,
+                //    куда обоз едет, а не только его текущий гекс.
+                const trainTargets = (map.supplyTrainTargets && typeof map.supplyTrainTargets === 'object') ? map.supplyTrainTargets : {};
+                const targets = {};
+                Object.keys(seen).forEach(u => { const v = trainTargets['player:' + u]; if (v && map.grid && map.grid[v]) targets[u] = v; });
+                return Object.keys(seen).length ? { byUnit: seen, movedAt: moved, targets } : null;
             } catch (err) { return null; }
         })(),
         pauseSourceBattleId: battle.pauseSourceBattleId || null,
@@ -797,6 +802,12 @@ function onlineReconcileBattleAuthority(battle, e, senderRole) {
         if (battle.tacticalMap) battle.tacticalMap.battleMode = battle.battleMode;
         if (onlineBattleIsLive(battle) && appData.map) appData.map.battleMode = battle.battleMode;
     }
+    // ⚡ v13.309 (п.2): зеркало/пересоздание размещения в общем онлайн-бою не
+    //    должно терять возможность «Велоблица» локального атакующего.
+    try {
+        if (typeof placementEnsureLocalBicycleBlitzOpportunity === 'function' &&
+            placementEnsureLocalBicycleBlitzOpportunity(battle)) changed = true;
+    } catch (e) {}
     return changed;
 }
 
@@ -1118,7 +1129,7 @@ function onlineMergeOppBattle(battle, e) {
     try {
         const incomingMap = e && live ? ((typeof appData !== 'undefined' && appData.map) || null) : null;
         if (incomingMap && e.supplyAnchors && e.supplyAnchors.byUnit) {
-            const applyAnchors = (mapLike, squads, field, side, byUnit, movedAt) => {
+            const applyAnchors = (mapLike, squads, field, side, byUnit, movedAt, targets) => {
                 if (!mapLike || !Array.isArray(squads)) return false;
                 let touched = false;
                 const origins = mapLike[supplyPointOriginStateKey(side)] || (mapLike[supplyPointOriginStateKey(side)] = {});
@@ -1141,13 +1152,25 @@ function onlineMergeOppBattle(battle, e) {
                         if (Number.isFinite(Number(v)) && mapLike.supplyMovedAt[mk] !== Number(v)) { mapLike.supplyMovedAt[mk] = Number(v); touched = true; }
                     });
                 }
+                // ⚡ v13.309 (п.7): цели обозов оппонента — только для взводов из
+                //    снимка; отсутствие цели означает «обоз прибыл/свободен».
+                {
+                    if (!mapLike.supplyTrainTargets || typeof mapLike.supplyTrainTargets !== 'object') mapLike.supplyTrainTargets = {};
+                    Object.keys(byUnit || {}).forEach(unit => {
+                        const mk = side + ':' + unit;
+                        const v = (targets && typeof targets === 'object') ? targets[unit] : null;
+                        if (v && mapLike.grid && mapLike.grid[v]) {
+                            if (mapLike.supplyTrainTargets[mk] !== v) { mapLike.supplyTrainTargets[mk] = v; touched = true; }
+                        } else if (mk in mapLike.supplyTrainTargets) { delete mapLike.supplyTrainTargets[mk]; touched = true; }
+                    });
+                }
                 if (touched && typeof syncSupplyPointsOnGrid === 'function') {
                     try { syncSupplyPointsOnGrid(mapLike, squads, field, side); } catch (err) {}
                 }
                 return touched;
             };
             const enemySquadsNow = onlineBattleEnemySquads(battle);
-            const moved1 = applyAnchors(incomingMap, enemySquadsNow, 'enemySquads', 'enemy', e.supplyAnchors.byUnit, e.supplyAnchors.movedAt);
+            const moved1 = applyAnchors(incomingMap, enemySquadsNow, 'enemySquads', 'enemy', e.supplyAnchors.byUnit, e.supplyAnchors.movedAt, e.supplyAnchors.targets);
             if (moved1) {
                 const rec = (typeof getCurrentBattleRecord === 'function') ? getCurrentBattleRecord() : null;
                 if (rec && rec !== battle && typeof syncBattleRecordSupplyPoints === 'function') {

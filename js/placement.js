@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.308
+// ⚡ BUILD-МАРКЕР: v13.309
 // v13.062: fixed DOT coordinates and no placement bypass for eliminated squads.
 // ⚡ v13.061: current release tactical deployment rules.
 // ============================================================
@@ -123,6 +123,39 @@ function placementRegisterBicycleBlitz(battle) {
     p.bicycleBlitzUnitNames = [unitName];
     if (!p.bicycleBlitzDirections || typeof p.bicycleBlitzDirections !== 'object') p.bicycleBlitzDirections = {};
     return p.bicycleBlitzUnitNames.slice();
+}
+// ⚡ v13.309 (п.2): в онлайн-боях (отдельном и общем) поле возможности раньше
+//    ставил только кампанийный старт при входе движением в занятый гекс —
+//    поэтому у локального атакующего самокатного взвода с «Велоблицем» не
+//    включались ни выбор фланга, ни регистрация. Здесь возможность выставляется
+//    самому локальному атакующему велосипедному взводу (приоритет — уже с
+//    картой/эффектом; иначе первый живой монтированный велосипедный взвод,
+//    карта которого может быть выбрана позже в кампании). Реальную готовность
+//    по-прежнему проверяет placementRegisterBicycleBlitz (карта + зона высоты 0).
+function placementEnsureLocalBicycleBlitzOpportunity(battle) {
+    const p = battle && battle.placement;
+    if (!p || p.phase === 'done') return null;
+    if (String(p.bicycleBlitzOpportunityUnitName || '')) {
+        placementRegisterBicycleBlitz(battle);
+        return p.bicycleBlitzOpportunityUnitName;
+    }
+    if (p.attackerSide !== 'player') return null;
+    if (p.battleMode === 'meeting') return null; // во встречном бою фланги заданы встречным входом
+    const squads = Array.isArray(battle.playerSquads) ? battle.playerSquads : [];
+    const unitNames = [];
+    squads.forEach(squad => {
+        if (!squad || squad.hidden || squad.isDestroyed || squad.dismounted) return;
+        const unitName = String(squad.opUnitName || '');
+        if (!unitName || unitNames.includes(unitName)) return;
+        if (typeof isBicycleTacticalSquad !== 'function' || !isBicycleTacticalSquad(squad)) return;
+        if (!(squad.fighters || []).some(f => f && Number(f.hp) > 0)) return;
+        unitNames.push(unitName);
+    });
+    if (!unitNames.length) return null;
+    const chosen = unitNames.find(name => squads.some(squad => squad && String(squad.opUnitName || '') === name && placementBicycleBlitzHasCard(squad))) || unitNames[0];
+    p.bicycleBlitzOpportunityUnitName = chosen;
+    placementRegisterBicycleBlitz(battle);
+    return chosen;
 }
 function placementRecordBicycleBlitzCardSelection(battle, unitName, selection) {
     const p = battle && battle.placement;
