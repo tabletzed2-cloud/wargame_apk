@@ -428,6 +428,7 @@ body.online-spectator-mode #btnFinishBattleBySuperiority,
 body.online-spectator-mode #btnReturnToCampaign,
 body.online-spectator-mode #onlineStandaloneSurrenderBtn,
 body.online-spectator-mode #onlineStandaloneDrawBtn,
+body.online-spectator-mode #onlineStandaloneSaveExitBtn,
 body.online-spectator-mode button[onclick="nextTurn()"] { display: none !important; }
 @keyframes trainingHlPulse {
   0%, 100% { box-shadow: 0 0 0 3px rgba(255,213,74,.35), 0 0 10px rgba(255,213,74,.55); }

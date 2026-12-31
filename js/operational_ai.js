@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.314
+// ⚡ BUILD-МАРКЕР: v13.316
 /* Single-player campaign AI. This script intentionally does nothing in online games. */
 function isOfflineCampaignAIEnabled() {
     const campaign = (typeof appData !== 'undefined' && appData) ? appData.campaign : null;
@@ -652,7 +652,7 @@ function operationalAIAllocateRadios(assignments, previousByUnit, doctrine) {
     return assigned.map(item => ({ unitName: item.assignment.unitName, priority: priority(item.assignment) }));
 }
 
-// ⚡ v13.314 (ИИ кампании, п.5): АНАЛИЗ УГРОЗ КЛЮЧЕВЫМ ГЕКСАМ И ПРОРЫВОВ.
+// ⚡ v13.316 (ИИ кампании, п.5): АНАЛИЗ УГРОЗ КЛЮЧЕВЫМ ГЕКСАМ И ПРОРЫВОВ.
 //    Видимый враг в радиусе 2 от ключевого гекса сценария — гекс под угрозой.
 //    Враг на ключевом гексе, жмущий удерживаемый нами ключевой гекс или
 //    забравшийся в тыл (≤3 от центра тыла) — прорыв. Планирование по этому
@@ -725,7 +725,7 @@ function operationalAIPlanAssignments(targets) {
     const objectiveUse = Object.create(null);
     const previousByUnit = new Map();
     const strategyTasks = operationalAIStrategyTasks(doctrine);
-    // ⚡ v13.314 (ИИ п.5): угрозы ключевым гексам и прорывы для планирования.
+    // ⚡ v13.316 (ИИ п.5): угрозы ключевым гексам и прорывы для планирования.
     const threat = operationalAIThreatAnalysis(targets, doctrine);
     // Fast/mobile groups choose first; slower infantry then fills gaps instead of
     // every unit independently converging on the same nearest map marker.
@@ -750,7 +750,7 @@ function operationalAIPlanAssignments(targets) {
                 Number(other.col) === Number(objective.col) && Number(other.row) === Number(objective.row));
             const importance = objective.kind === 'primary' ? 3 : 0;
             const garrisonAdjustment = alreadyHeld ? 2 : 0;
-            // ⚡ v13.314 (ИИ п.5): оспариваемый КЛЮЧЕВОЙ гекс притягивает
+            // ⚡ v13.316 (ИИ п.5): оспариваемый КЛЮЧЕВОЙ гекс притягивает
             //    защитников (отбить и держать), а не отпугивает, как обычный.
             const keyThreatened = threat.threatenedKeys.has(`${Number(objective.col)},${Number(objective.row)}`);
             const contactAdjustment = contestedByPlayer ? (keyThreatened ? 6 : -4) : 0;
@@ -805,7 +805,7 @@ function operationalAIPlanAssignments(targets) {
                     label: 'Подкрепление: идущий бой', strategyTask: true, taskKind: 'reinforce' }, 12, null);
             });
         }
-        // ⚡ v13.314 (ИИ п.5): КОНТРАТАКА НА ПРОРЫВ. Видимый враг на ключевом
+        // ⚡ v13.316 (ИИ п.5): КОНТРАТАКА НА ПРОРЫВ. Видимый враг на ключевом
         //    гексе / в тылу / у удерживаемого ключевого гекса — ближайшая
         //    подвижная часть идёт бить именно его, а не по дальней цели.
         //    Потолок — 3 участника на гекс прорыва (без скучивания).
@@ -859,7 +859,7 @@ function operationalAIPlanAssignments(targets) {
             (Number(unit.col) === Number(selected.col) && Number(unit.row) === Number(selected.row) ? 'dig_in' : 'defend');
         else if (selected) orderType = targets.visible.some(enemy => enemy && !enemy.isDestroyed &&
             Number(enemy.col) === Number(selected.col) && Number(enemy.row) === Number(selected.row)) ? 'attack' : 'move';
-        // ⚡ v13.314 (ИИ п.5): отряд уже стоит на угрожаемом ключевом гексе и
+        // ⚡ v13.316 (ИИ п.5): отряд уже стоит на угрожаемом ключевом гексе и
         //    врага прямо на гексе нет — окапываться на месте.
         if (selected && orderType !== 'attack' && Number(unit.col) === Number(selected.col) && Number(unit.row) === Number(selected.row) &&
             threat.threatenedKeys.has(`${Number(unit.col)},${Number(unit.row)}`)) orderType = 'dig_in';
@@ -965,7 +965,7 @@ function operationalAISpreadDestinations(col, row) {
 
 function operationalAIChooseTarget(unit, targets, assignment) {
     const role = assignment && assignment.role || operationalAIRole(unit);
-    // ⚡ v13.314 (ИИ п.5): враг на ключевом гексе сценария — цель номер один.
+    // ⚡ v13.316 (ИИ п.5): враг на ключевом гексе сценария — цель номер один.
     const objectiveHexSet = new Set((targets.objectives || []).map(o => `${Number(o.col)},${Number(o.row)}`));
     const candidates = targets.visible.map(target => ({ target, kind: 'contact',
         priority: objectiveHexSet.has(`${Number(target.col)},${Number(target.row)}`) ? -10 : -2 }))
@@ -1212,7 +1212,7 @@ function operationalAIImproveDefensivePosition(unit, doctrine, visibleTargets) {
     const planTarget = unit && unit.enemyAI && unit.enemyAI.planTarget;
     const onGarrisonHex = !!(planTarget && String(planTarget.id || '').startsWith('garrison:') && taskKind !== 'screen' && taskKind !== 'reserve' &&
         Number(planTarget.col) === Number(unit.col) && Number(planTarget.row) === Number(unit.row));
-    // ⚡ v13.314 (ИИ п.5): угрожаемый ключевой гекс окапывается в ЛЮБОЙ доктрине —
+    // ⚡ v13.316 (ИИ п.5): угрожаемый ключевой гекс окапывается в ЛЮБОЙ доктрине —
     //    оборона ключевых точек не ждёт оборонительной стратегии.
     let onThreatenedKey = false;
     if (!onGarrisonHex && unit && typeof operationalAIThreatAnalysis === 'function') {
@@ -1220,7 +1220,7 @@ function operationalAIImproveDefensivePosition(unit, doctrine, visibleTargets) {
     }
     if (!unit || operationalAIRole(unit) !== 'infantry' || !unit.enemyAI ||
         (!defenceMode && !onThreatenedKey) || (!onGarrisonHex && !onThreatenedKey) || Number(unit.ap) <= 0) return false;
-    // ⚡ v13.314: на угрожаемом ключевом гексе копаем, пока враг не в контакте (дистанция 1).
+    // ⚡ v13.316: на угрожаемом ключевом гексе копаем, пока враг не в контакте (дистанция 1).
     const closeLimit = onThreatenedKey && !onGarrisonHex ? 1 : 2;
     if ((visibleTargets || []).some(enemy => operationalAIUnitDistance(unit, enemy) <= closeLimit)) {
         unit.enemyAIDigProgress = 0;
