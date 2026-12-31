@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.316
+// ⚡ BUILD-МАРКЕР: v13.317
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
@@ -1108,12 +1108,16 @@
         //    добивают гранатой и штыком: ближний бой решает быстрее.
         const finisherBonus = ['grenades', 'melee', 'satchel'].includes(action.id) &&
           (item.squad.suppressed || item.squad.tacticalEncircled || squadStrength(item.squad) <= 0.4) ? 2.2 : 0;
+        // ⚡ v13.317 (тактический ИИ п.6): по окопавшемуся/ДОТу на дистанции
+        //    броска гранаты и связка ценнее винтовок — они для этого и нужны.
+        const fortifiedBonus = ['grenades', 'satchel'].includes(action.id) &&
+          typeof tacticalFortifiedTarget === 'function' && tacticalFortifiedTarget(item.squad) ? 2.6 : 0;
         const finisher = finisherBonus;
         // ⚡ v13.257 (тактика п.6): основной ствол с боекомплектом — приоритет,
         //    чтобы расчёт ПТО не берег снаряды до конца боя.
         const gunBonus = gunReady && ['ordnance', 'vehicle'].includes(action.id) ? 1.6 : 0;
         const score = targetPriority(squad, item.squad, distance, action.id) +
-          (action.id === 'smallArms' ? 0.35 : 0) + focusBonus + harassBonus + finisher + gunBonus;
+          (action.id === 'smallArms' ? 0.35 : 0) + focusBonus + harassBonus + finisher + gunBonus + fortifiedBonus;
         let extra = action.extra;
         // ⚡ v13.238: по ДОТу связка фиксирована (10 гранат, 60 %) — часть выберет satchelCharge.
         if (action.id === 'satchel' && typeof mapActionEnemyIsDot === 'function' && mapActionEnemyIsDot(item.squad)) {
@@ -2042,7 +2046,20 @@
   }
   function takeSquadTurn(squad, index, stats) {
     const squadPos = position(squad, 'enemy');
-    if (!alive(squad) || squad.hidden || !squadPos) return;
+    if (!alive(squad) || !squadPos) return;
+    // ⚡ v13.317 (тактический ИИ п.6): скрытый (ещё не обнаруженный игроком)
+    //    отряд не «мёрзнет» на месте до своего раскрытия — он маневрирует к
+    //    рубежу фазы/последнему контакту по обычному movementPlan, но не
+    //    стреляет: огонь раскрыл бы его раньше времени. Подавленный скрытый
+    //    отряд, по правилам подавления, по-прежнему неподвижен.
+    if (squad.hidden) {
+      if (!squad._trainingImmobile && !tacticalIsMeleeEngaged(squad) &&
+          !(typeof tacticalSquadIsSuppressed === 'function' && tacticalSquadIsSuppressed(squad))) {
+        const plan = movementPlan(squad, index);
+        if (plan && moveSquad(squad, index, plan)) stats.moves++;
+      }
+      return;
+    }
     // Mounted bicycle/motorcycle infantry cannot use its weapons. The player
     // has an explicit dismount action; AI must perform the same state change
     // before selecting fire or the squad can spend the entire duel retreating.

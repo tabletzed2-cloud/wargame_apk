@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.316
+// ⚡ BUILD-МАРКЕР: v13.317
 /* Single-player campaign AI. This script intentionally does nothing in online games. */
 function isOfflineCampaignAIEnabled() {
     const campaign = (typeof appData !== 'undefined' && appData) ? appData.campaign : null;
@@ -663,6 +663,21 @@ function operationalAIDistanceHexes(aCol, aRow, bCol, bRow) {
     try { if (typeof opEngineHexDistance === 'function') return opEngineHexDistance(Number(aCol), Number(aRow), Number(bCol), Number(bRow)); } catch (e) {}
     return Math.abs(Number(aCol) - Number(bCol)) + Math.abs(Number(aRow) - Number(bRow));
 }
+// ⚡ v13.317 (ИИ кампании п.5): УРОВЕНЬ СЛОЖНОСТИ ИИ. 0 — лёгкий, 1 — обычный,
+//    2 — сложный: из кампании (enemyAILevel фиксируется при первом планировании)
+//    или из настройки главного меню (wg_enemy_ai_level). Масштаб 0.7/1/1.35
+//    применяется к приоритетам контратак, обороны ключевых гексов и выбора цели.
+function operationalAIDifficultyLevel() {
+    const c = (typeof appData !== 'undefined' && appData && appData.campaign) || {};
+    const fromCampaign = Number(c.enemyAILevel);
+    if (Number.isFinite(fromCampaign)) return Math.max(0, Math.min(2, Math.round(fromCampaign)));
+    try {
+        const stored = Number(localStorage.getItem('wg_enemy_ai_level'));
+        if (Number.isFinite(stored)) return Math.max(0, Math.min(2, Math.round(stored)));
+    } catch (e) {}
+    return 1;
+}
+function operationalAIDifficultyScale() { return [0.7, 1, 1.35][operationalAIDifficultyLevel()]; }
 function operationalAIThreatAnalysis(targets, doctrine) {
     const visible = (targets && targets.visible) || [];
     const keyHexes = [];
@@ -727,6 +742,8 @@ function operationalAIPlanAssignments(targets) {
     const strategyTasks = operationalAIStrategyTasks(doctrine);
     // ⚡ v13.316 (ИИ п.5): угрозы ключевым гексам и прорывы для планирования.
     const threat = operationalAIThreatAnalysis(targets, doctrine);
+    const difficultyScale = operationalAIDifficultyScale();
+    if (campaign.enemyAILevel === undefined) campaign.enemyAILevel = operationalAIDifficultyLevel();
     // Fast/mobile groups choose first; slower infantry then fills gaps instead of
     // every unit independently converging on the same nearest map marker.
     const planners = eligible.filter(unit => operationalAIRoleCanAdvance(operationalAIRole(unit)))
@@ -753,7 +770,7 @@ function operationalAIPlanAssignments(targets) {
             // ⚡ v13.316 (ИИ п.5): оспариваемый КЛЮЧЕВОЙ гекс притягивает
             //    защитников (отбить и держать), а не отпугивает, как обычный.
             const keyThreatened = threat.threatenedKeys.has(`${Number(objective.col)},${Number(objective.row)}`);
-            const contactAdjustment = contestedByPlayer ? (keyThreatened ? 6 : -4) : 0;
+            const contactAdjustment = contestedByPlayer ? (keyThreatened ? Math.round(6 * difficultyScale) : -4) : 0;
             // ⚡ v13.257: не скучиваться. Свои на целевом гексе — сильный минус,
             //    на соседних — слабый: подход идёт соседними гексами, а не
             //    колонной в одну точку.
@@ -772,7 +789,7 @@ function operationalAIPlanAssignments(targets) {
                 operationalAIHexUnderPlayerGuns(Number(objective.col), Number(objective.row)) ? 20 : 0;
             const score = route.length + used * 3 - importance + garrisonAdjustment + contactAdjustment
                 + stackedPenalty + neighbourPenalty + bracketed + underGuns - (taskPriority || 0)
-                - (keyThreatened ? 5 : 0);
+                - (keyThreatened ? Math.round(5 * difficultyScale) : 0);
             if (!best || score < best.score) best = { objective, route, score, planStep };
         };
         targets.objectives.forEach(objective => consider(objective, 0, null));
@@ -814,14 +831,14 @@ function operationalAIPlanAssignments(targets) {
                 if ((objectiveUse[bt.objectiveId] || 0) >= 3) return;
                 const d = operationalAIDistanceHexes(unit.col, unit.row, bt.col, bt.row);
                 consider({ col: bt.col, row: bt.row, objectiveId: bt.objectiveId, kind: 'counterattack',
-                    label: bt.label, strategyTask: true, taskKind: 'counterattack' }, d <= 4 ? 16 : 9, null);
+                    label: bt.label, strategyTask: true, taskKind: 'counterattack' }, d <= 4 ? Math.round(16 * difficultyScale) : Math.round(9 * difficultyScale), null);
             });
             threat.threatened.filter(h => h.enemyDistance === 0).forEach(hex => {
                 const cid = `counter:${hex.col},${hex.row}`;
                 if ((objectiveUse[cid] || 0) >= 3) return;
                 const d = operationalAIDistanceHexes(unit.col, unit.row, hex.col, hex.row);
                 consider({ col: hex.col, row: hex.row, objectiveId: cid, kind: 'counterattack',
-                    label: 'Контратака: отбить ключевой гекс', strategyTask: true, taskKind: 'counterattack' }, d <= 4 ? 16 : 9, null);
+                    label: 'Контратака: отбить ключевой гекс', strategyTask: true, taskKind: 'counterattack' }, d <= 4 ? Math.round(16 * difficultyScale) : Math.round(9 * difficultyScale), null);
             });
         }
         if (unitRole === 'sapper') targets.visible.filter(target => target && !target.isDestroyed &&
@@ -968,7 +985,7 @@ function operationalAIChooseTarget(unit, targets, assignment) {
     // ⚡ v13.316 (ИИ п.5): враг на ключевом гексе сценария — цель номер один.
     const objectiveHexSet = new Set((targets.objectives || []).map(o => `${Number(o.col)},${Number(o.row)}`));
     const candidates = targets.visible.map(target => ({ target, kind: 'contact',
-        priority: objectiveHexSet.has(`${Number(target.col)},${Number(target.row)}`) ? -10 : -2 }))
+        priority: objectiveHexSet.has(`${Number(target.col)},${Number(target.row)}`) ? -6 - 4 * operationalAIDifficultyLevel() : -2 }))
         .concat(targets.objectives.filter(objective => assignment && assignment.objectiveId === objective.objectiveId)
             .map(target => ({ target, kind: 'objective', priority: 0 })))
         .concat(assignment && assignment.planTarget ? [{
