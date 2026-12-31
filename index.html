@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>На острие v13.313 — операция</title>
+  <title>На острие v13.314 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -28,7 +28,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>На острие v13.313</span></h1>
+    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>На острие v13.314</span></h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/><path d="M23 4v6h-6"/></svg></span><span>Продолжить</span></button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -48,7 +48,7 @@
           <button class="menu-btn" onclick="resetAllData()"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></span><span>Сбросить все данные</span></button>
           <button class="menu-btn" onclick="window.close();"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></span><span>Выход</span></button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.313</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.314</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -122,7 +122,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ На острие v13.313 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ На острие v13.314 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -801,7 +801,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.313';
+var APP_VERSION = 'v13.314';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -1244,27 +1244,31 @@ function newCampaignFromMenu() {
 //   и пошаговый гид, который ведёт игрока по ключевым механикам (выбор отряда,
 //   шкалы статов, движение, огонь, конец хода). Игровые правила не тронуты.
 let trainingGuide = null; // { idx, snapshot, timer, collapsed }
+// ⚡ v13.314 (обучение, п.1): одиночное обучение доведено до уровня кампанийного —
+//    короткие шаги + строка-задача «🎯 Задача» + hl-подсветка кнопок текущего шага
+//    (класс .training-hl, как в обучении кампании v13.312). Идентификаторы шагов
+//    и проверки trainingStepDone не меняются.
 const TRAINING_STEPS = [
-    { id: 'select', title: 'Выберите свой отряд', text: 'Обучение открывает вкладку «🗺️ Поле боя». Нажмите на любой из своих отрядов на карте — справа появятся шкалы его статов: дух, в строю, патроны, гранаты.' },
-    { id: 'stats', title: 'Прочитайте шкалы статов', text: 'Зелёные шкалы — полные. Пока хватает ОД и боекомплекта, отряд готов к действиям; красные — низкие, нужна помощь. Над иконкой отряда — луны: сколько очков действий (ОД) осталось.' },
-    { id: 'status', title: 'Значки статуса отряда', text: 'Над иконкой отряда — значки состояния: 👁️ Скрыт (отряд не обнаружен), 🥷 Обнаружен, 💫 Подавлен, ⚔️ связан рукопашной, ⛔ нет боеприпасов, ⚠️ мало боеприпасов, 🏃 бегство, ↩️ отход, 🚫 обездвижен. Это визуальный словарь боя; полная легенда — в справке «📋 Ещё» → легенда статусов.' },
-    { id: 'move', title: 'Переместите отряд', text: 'После выбора подсветятся зелёным гексы, куда отряд может переместиться. Перемещайте, кликая по подсвеченному гексу. Перемещение тратит очки действий (ОД) — над иконкой отряда остаётся сколько лун (1 полная луна = 2 ОД).' },
-    { id: 'terrain', title: 'Местность: цена движения и укрытие', text: 'Перейдите на другой тип местности (лес, кусты, окоп). Цена движения — в лунах: 1 полная луна = 2 ОД за гекс. Дорога и трава — дёшево и без укрытия; лес, кусты и склоны — дороже, но дают укрытие; вода непроходима. Укрытие снижает шанс промаха по вам, а лес и высоты закрывают линию обзора.' },
-    { id: 'detection', title: 'Обнаружение и скрытое движение', text: 'Каждый ход игра проверяет, заметил ли противник отряд: бросок d10 — 8 и выше: 🥷 Обнаружен; 5–7: ❗ Шум; 4 и ниже: 👁️ Скрыт. Стрельба и шумное движение выдают позицию, а лес, кусты и окопы прячут. Для скрытого движения перед перемещением включите «🥷 Скрытный темп»: отряд идёт медленнее (3 ОД за гекс), но тише. Прячьтесь в лесу, кустах и окопах, двигайтесь тихо и не стреляйте на незнакомой местности.' },
-    { id: 'binoculars', title: 'Разведка биноклем: окоп', text: 'Один из вражеских отрядов закопался в окоп на гексе 7.8. Выберите штаб взвода, нажмите «🔭 Бинокль» и клиньте по гексу 7.8 — бинокль раскроет его и снимет туман войны. Задание от штаба выполнено, теперь видно, где залегает противник.' },
-    { id: 'fire', title: 'Откройте огонь', text: 'Выберите тип атаки — стрелковое, орудия, гранаты, связка или рукопашная — и цель. Подтвердите атаку: попадает только при наличии ОД и боекомплекта. По бронетехнике учитывается пробитие оружия.' },
+    { id: 'select', title: 'Выберите свой отряд', task: 'Кликните свой отряд на карте или в списке «Отряд» справа.', hl: ['#battleSquadToPlaceWrap'], text: 'Нажмите на свой отряд на поле боя. Справа появятся его шкалы: дух, в строю, патроны, гранаты.' },
+    { id: 'stats', title: 'Прочитайте шкалы статов', task: 'Посмотрите шкалы выбранного отряда.', hl: ['#playerTacticalDrawer .squad-stat-bars', '#tacticalSquadSummary .squad-stat-bars'], text: 'Зелёные шкалы полные — отряд готов действовать. Красные — нужна помощь. Над иконкой отряда луны показывают оставшиеся очки действий (ОД): 1 полная луна = 2 ОД.' },
+    { id: 'status', title: 'Значки статуса отряда', task: 'Нажмите «Следующий шаг ▶» — это справочный шаг.', text: 'Над иконкой отряда — его состояние: 👁️ Скрыт (не обнаружен), 🥷 Обнаружен, 💫 Подавлен, ⚔️ связан рукопашной, ⛔ нет боеприпасов, ⚠️ мало боеприпасов, 🏃 бегство, ↩️ отход, 🚫 обездвижен. Полная легенда — в справке «📋 Ещё».' },
+    { id: 'move', title: 'Переместите отряд', task: 'Кликните подсвеченный зелёным гекс.', hl: ['#btnMapModeMove'], text: 'Перемещайте отряд кликом по подсвеченному зелёным гексу. Перемещение тратит ОД — сколько осталось, видно по лунам над отрядом.' },
+    { id: 'terrain', title: 'Местность: цена и укрытие', task: 'Зайдите отрядом на лес, кусты или окоп.', hl: ['#btnMapModeMove'], text: 'Дорога и трава — дёшево, но без укрытия. Лес, кусты и склоны дороже (цена — в лунах: 1 луна = 2 ОД за гекс), зато прячут отряд и закрывают обзор. Вода непроходима.' },
+    { id: 'detection', title: 'Скрытное движение', task: 'Включите «🥷 Скрытный темп», затем переместите отряд.', hl: ['button[onclick="setTacticalMovePace(true)"]', '#crouchMoveCheck'], text: 'Каждый ход отряд может быть обнаружен: бросок d10 — 8+ 🥷 Обнаружен, 5–7 ❗ Шум, 4− 👁️ Скрыт. Лес, кусты и окопы прячут. Скрытный темп идёт медленнее (3 ОД за гекс), но тише.' },
+    { id: 'binoculars', title: 'Разведка биноклем: окоп 7.8', task: 'Выберите штаб взвода, нажмите «🔭 Бинокль» и кликните гекс 7.8.', hl: ['button[onclick="mapBeginBinoculars()"]'], text: 'Враг закопался в окоп на гексе 7.8. Выберите штаб взвода, нажмите «🔭 Бинокль» — он раскроет врага и снимет туман войны.' },
+    { id: 'fire', title: 'Откройте огонь', task: 'Выберите «Стрелковое / Пулемёты» и цель.', hl: ['button[onclick="openTargetModal(\'smallArms\')"]'], text: 'Атака возможна при наличии ОД и боекомплекта. По бронетехнике учитывается пробитие оружия.' },
     // ⚡ P0-1 (GAME_DESIGN_REVIEW §5.1): последовательность спеки
     //    «выбрать → двинуть → стрелять → ПОДАВИТЬ → за БК → фаза» — шага
     //    «подавить» не хватало; подавление даёт визуальный словарь ( значок 💫).
-    { id: 'suppress', title: 'Огонь на подавление', text: 'Когда враг в укрытии и убить его сразу не выходит — прижмите его огнём. Выберите свой отряд, нажмите «💫 Подавить» и укажите вражеский отряд. Подавленный отряд получает значок 💫: он хуже стреляет и медленнее двигается, пока не приходит в себя в своей фазе. Шаг выполнен, когда вражеский отряд подавлен.' },
-    { id: 'grenades', title: 'Бросок гранат', text: 'Гранатная атака — отдельный тип действия: бросок гранат по пехоте в соседнем гексе или связка по технике и ДОТу. Гранатами можно подавить врага.' },
-    { id: 'supply', title: 'Пополнение боекомплекта', text: 'Когда патроны или гранаты на исходе, отправьте бойца за нужным типом боеприпасов (кнопка «📦 За боеприпасами») — боезапас пополнится. Без патронов отряд не может стрелять.' },
-    { id: 'morale', title: 'Боевой дух', text: 'Дух — шкала «Дух». Он падает от потерь, огня, подавления и других явно указанных эффектов; численный перевес сам по себе дух не снижает. Низкий дух снижает меткость и может привести к бегству — отряд не должен поддаться панике. Дух поднимается от успехов в бою и поддержки штаба.' },
-    { id: 'hq', title: 'Штаб взвода', text: 'Штаб взвода — ключевой объект: у него бинокль для разведки (снимает туман войны), а в радиусе 2 гексов он поднимает дух отрядов на +15 (бонус двух штабов не суммируется). Держите подразделения рядом со штабом — там они восстановят дух. Защищайте штаб: его потеря ослабляет связь и приказы.' },
-    { id: 'encircle', title: 'Окружение врага', text: 'Окружение — перерезать врагу пути отхода. Второй вражеский отряд стоит на гексе 9.6: займите 8.6, 9.7 и 10.5 — кольцо сомкнётся, и враг начнёт терять дух. Держите свои пути отхода открытыми, чтобы не оказаться окружённым самим.' },
-    { id: 'turn', title: 'Завершите фазу', text: 'Когда готовы, нажмите «⏭️ Завершить ход». Завершается текущая фаза: наступает ход противника, затем ваша следующая фаза.' },
-    { id: 'kill', title: 'Уничтожьте противника', text: 'Добейтесь уничтожения врага. Когда все вражеские отряды уничтожены или отступили, обучение завершится.' },
-    { id: 'done', title: 'Обучение завершено', text: 'Обучение завершено: вы выбрали отряд, переместились, разведали окоп биноклем, открыли огонь, подавили врага, бросили гранаты, пополнили боезапас и завершили фазу. Уничтожив два вражеских отряда, вы закончили бой. Теперь можно начать обычный бой или перейти к обучению по кампании.' }
+    { id: 'suppress', title: 'Огонь на подавление', task: 'Нажмите «💫 Подавить» и укажите вражеский отряд.', hl: ['#btnSuppressiveFire', '#btnCoordinatedSuppression'], text: 'Подавленный враг получает значок 💫: хуже стреляет и медленнее двигается до своей фазы.' },
+    { id: 'grenades', title: 'Бросок гранат', task: 'Бросьте гранаты по врагу в соседнем гексе.', hl: ['#throwGrenades', 'button[onclick^="mapBeginInfantryThrow"]'], text: 'Гранаты — отдельное действие: по пехоте в соседнем гексе или связкой по технике и ДОТу. Гранатный огонь также подавляет.' },
+    { id: 'supply', title: 'Пополнение боекомплекта', task: 'Когда патроны на исходе, отправьте бойца за боеприпасами кнопкой «📦 За боеприпасами».', hl: ['button[onclick^="sendForAmmo("]'], text: 'Когда патроны или гранаты на исходе, отправьте бойца с кнопкой «📦 За боеприпасами» — боезапас пополнится. Без патронов отряд не может стрелять.' },
+    { id: 'morale', title: 'Боевой дух', task: 'Нажмите «Следующий шаг ▶» — это справочный шаг.', text: 'Дух падает от потерь, огня, подавления, перевеса сил врага, а также из рассказа: гибель бронетехники или командира роняет дух сильнее всего. Низкий дух снижает меткость — отряд может поддаться панике. Дух поднимается от успехов в бою и поддержки штаба.' },
+    { id: 'hq', title: 'Штаб взвода', task: 'Нажмите «Следующий шаг ▶» — это справочный шаг.', text: 'У штаба бинокль для разведки. В радиусе 2 гексов штаб поднимает дух отрядов на +15 (бонус двух штабов не суммируется) — держите отряды рядом, и дух восстановится. Защищайте штаб.' },
+    { id: 'encircle', title: 'Окружение врага', task: 'Займите гексы 8.6, 9.7 и 10.5 вокруг врага на 9.6.', text: 'Второй враг стоит на гексе 9.6: займите 8.6, 9.7 и 10.5 — кольцо сомкнётся и перережет ему пути отхода, окружённый отряд начнёт терять дух. Свои пути отхода держите открытыми.' },
+    { id: 'turn', title: 'Завершите фазу', task: 'Нажмите «⏭️ Завершить ход».', hl: ['button[onclick="nextTurn()"]'], text: 'Наступит фаза противника, затем ваша следующая фаза.' },
+    { id: 'kill', title: 'Уничтожьте противника', task: 'Уничтожьте оба вражеских отряда.', hl: ['#btnFinishStandaloneBattle', '#btnFinishBattle'], text: 'Когда все вражеские отряды уничтожены или отступили, обучение завершится.' },
+    { id: 'done', title: 'Обучение завершено', text: 'Готово: вы выбрали отряд, переместились, разведали окоп биноклем, открыли огонь, подавили врага, бросили гранаты, пополнили боезапас и завершили фазу. Уничтожив два вражеских отряда, вы закончили бой. Теперь можно начать обычный бой или обучение по кампании.' }
 ]
 function trainingSnapshot() {
     try {
@@ -1493,6 +1497,8 @@ function trainingStartGuide() {
 function trainingTick() {
     if (!trainingGuide || !appData || !appData._trainingMode) return;
     const step = TRAINING_STEPS[trainingGuide.idx];
+    // ⚡ v13.314: подсветку переприменяем каждый тик — кнопки боя пересоздаются.
+    try { trainingApplyHighlight(step); } catch (e) {}
     if (step && TRAINING_STEPS[trainingGuide.idx].id !== 'done' && trainingStepDone(step)) {
         if (trainingGuide.idx < TRAINING_STEPS.length - 1) { trainingGuide.idx++; renderTrainingGuide(); }
     }
@@ -1550,6 +1556,7 @@ function renderTrainingGuide() {
         </div>
         <div class="training-guide-body">
           <h3>${step.title}</h3>
+          ${step.task ? `<div class="training-guide-task">🎯 Задача: ${step.task}</div>` : ''}
           <p>${step.text}</p>
           <div class=\"training-guide-collapse-note\">🔖 Если гид перекрывает игровые кнопки или меню — нажмите «—» в шапке гида, чтобы свернуть его в круглую кнопку 🎓 (и развернуть позже).</div>
           <div class="training-guide-actions">
@@ -1567,11 +1574,28 @@ function renderTrainingGuide() {
         panel.classList.add('is-collapsed-round');
         panel.innerHTML = `<button type="button" class="training-guide-fab" onclick="trainingExpandGuide()" title="Развернуть гид обучения" aria-label="Развернуть гид обучения">🎓</button>`;
         panel.style.display = 'block';
+        trainingClearHighlight();
         return;
     }
     panel.classList.remove('is-collapsed-round');
     panel.classList.toggle('is-collapsed', trainingGuide.collapsed);
     panel.style.display = 'block';
+    // ⚡ v13.314 (обучение, п.1): подсвечиваем кнопки текущего шага.
+    trainingApplyHighlight(step);
+}
+// ⚡ v13.314 (обучение, п.1): подсветка кнопок текущего шага одиночного обучения —
+//    тот же приём, что в обучении кампании (campaignTrainingApplyHighlight).
+function trainingApplyHighlight(step) {
+    try {
+        document.querySelectorAll('.training-hl').forEach(el => el.classList.remove('training-hl'));
+        if (!trainingGuide || !step || !Array.isArray(step.hl) || trainingGuide.collapsed) return;
+        step.hl.forEach(sel => {
+            try { document.querySelectorAll(sel).forEach(el => el.classList.add('training-hl')); } catch (e) {}
+        });
+    } catch (e) {}
+}
+function trainingClearHighlight() {
+    try { document.querySelectorAll('.training-hl').forEach(el => el.classList.remove('training-hl')); } catch (e) {}
 }
 function toggleTrainingGuide() {
     if (!trainingGuide) return;
@@ -1602,6 +1626,7 @@ function trainingNextStep() {
 function closeTraining() {
     if (trainingGuide && trainingGuide.timer) { try { clearInterval(trainingGuide.timer); } catch (e) {} }
     trainingGuide = null;
+    trainingClearHighlight();
     const panel = document.getElementById('trainingGuidePanel');
     if (panel) panel.style.display = 'none';
     try { if (appData) appData._trainingMode = false; } catch (e) {}
@@ -55292,6 +55317,10 @@ function openOnlineMenu() {
             <input type="text" id="onlineJoinCode" maxlength="4" style="width:110px; font-size:1.3rem; letter-spacing:0.25em; text-transform:uppercase; text-align:center; background:#444; color:#fff; border-radius:6px; padding:4px;">
             <button class="menu-btn" onclick="onlineJoinRoom()">Подключиться</button>
           </div>
+          <div style="margin-top:12px;">
+            <button class="menu-btn" style="width:100%; background:#34495e;" onclick="onlineToggleOpenRooms()">🌐 Открытые комнаты — войти или наблюдать</button>
+            <div id="onlineOpenRoomsBox" style="display:none; margin-top:8px;"></div>
+          </div>
           <div id="onlineLobbyBox" style="margin-top:14px;"></div>
           ${onlineDiagnostics()}
         `);
@@ -55689,7 +55718,7 @@ async function onlineCreateRoom() {
       try {
         await onlineCreateRoomRecord(db, ref, {code, status:'lobby', gameMode:'campaign', campaign:'libertador', scenario:'valencia', currentTurn:1,
           players:{p1:{id:playerId,name:'Игрок 1',faction:null,supportIds:[],ready:false,placed:false},p2:null},
-          state:null,events:[]});
+          state:null,events:[],open:true,createdAt:Date.now()});
       } catch (error) {
         if (error.message === 'ROOM_EXISTS' && attempt < 4) continue;
         throw error;
@@ -55723,6 +55752,96 @@ async function onlineJoinRoom() {
     if (ONLINE.roomGeneration !== generation) return;
     onlineBody('<p>Не удалось подключиться: ' + onlineEscape(error.message) + '</p><button onclick="openOnlineMenu()">Назад</button>');
   }
+}
+
+// ⚡ v13.314 (онлайн п.4): СПИСОК ОТКРЫТЫХ КОМНАТ + ВХОД НАБЛЮДАТЕЛЕМ.
+//    Запрос по статусу (lobby/placing/playing); поля state/игроков не тянем
+//    целиком в UI — показываем код, тип игры, статус и фракцию хоста.
+//    Если правила Firestore запрещают list-запросы — честная подсказка про
+//    вход по коду (комнаты по-прежнему создаются тем же путём).
+let onlineRoomsListOpen = false;
+function onlineToggleOpenRooms() {
+    onlineRoomsListOpen = !onlineRoomsListOpen;
+    const box = document.getElementById('onlineOpenRoomsBox');
+    if (!box) return;
+    box.style.display = onlineRoomsListOpen ? 'block' : 'none';
+    if (onlineRoomsListOpen) onlineListOpenRooms();
+}
+async function onlineListOpenRooms() {
+    const box = document.getElementById('onlineOpenRoomsBox');
+    if (!box) return;
+    if (!ONLINE.db) { box.innerHTML = '<p style="color:#e74c3c;">Firebase не подключён — откройте онлайн-меню после загрузки игры.</p>'; return; }
+    box.innerHTML = '<p style="color:#aaa;">Загрузка списка открытых комнат…</p>';
+    try {
+        const snap = await ONLINE.db.collection('matches').where('status', 'in', ['lobby', 'placing', 'playing']).limit(40).get();
+        const rows = [];
+        snap.forEach(doc => {
+            const r = doc.data() || {};
+            const code = r.code || doc.id;
+            if (ONLINE.code && code === ONLINE.code) return;
+            rows.push({ code, room: r });
+        });
+        rows.sort((a, b) => {
+            const rank = r => r.status === 'lobby' ? 0 : r.status === 'placing' ? 1 : 2;
+            return rank(a.room) - rank(b.room) || String(a.code).localeCompare(String(b.code));
+        });
+        if (!rows.length) { box.innerHTML = '<p style="color:#aaa;">Открытых комнат сейчас нет. Создайте свою — она появится в списке остальных игроков.</p>'; return; }
+        const campName = id => { try { const d = (typeof CAMPAIGN_DEFS !== 'undefined' && CAMPAIGN_DEFS) ? CAMPAIGN_DEFS[id] : null; return (d && d.name) || id || ''; } catch (e) { return id || ''; } };
+        const modeName = r => r.gameMode === 'battle' ? '⚔️ Отдельный бой' : '🎖️ Кампания: ' + onlineEscape(campName(r.campaign));
+        const statusName = r => r.status === 'lobby' ? '🟢 Лобби — ждёт второго игрока' : r.status === 'placing' ? '📍 Расстановка' : '⚔️ Бой идёт';
+        const canJoin = r => r.status === 'lobby' && !!(r.players && r.players.p1) && !(r.players && r.players.p2);
+        box.innerHTML = rows.map(({ code, room: r }) => {
+            const host = r.players && r.players.p1;
+            const specCount = Object.values(r.spectators || {}).filter(Boolean).length;
+            return `<div style="display:flex; align-items:center; gap:8px; background:#1e2a24; border:1px solid #34495e; border-radius:8px; padding:8px; margin-bottom:6px;">
+              <div style="flex:1; min-width:0;"><b style="color:#f1c40f; letter-spacing:.15em;">${onlineEscape(code)}</b><br>
+              <span style="color:#ccc; font-size:.82rem;">${modeName(r)} · ${statusName}${host && host.faction ? ' · Хост: ' + onlineEscape(host.faction) : ''}${specCount ? ' · 👁 ' + specCount : ''}</span></div>
+              ${canJoin(r) ? `<button class="menu-btn" onclick="onlineJoinRoomByCode('${onlineEscape(code)}')">Войти игроком</button>` : ''}
+              <button class="menu-btn" style="background:#5d6d7e;" onclick="onlineJoinAsSpectator('${onlineEscape(code)}')">👁 Наблюдать</button>
+            </div>`;
+        }).join('') + '<button class="menu-btn" style="width:100%; background:#2c3e50;" onclick="onlineListOpenRooms()">🔄 Обновить список</button>';
+    } catch (e) {
+        console.error('onlineListOpenRooms:', e);
+        box.innerHTML = '<p style="color:#e74c3c;">Не удалось загрузить список комнат: ' + onlineEscape(e.message || String(e)) + '</p>' +
+            '<p style="color:#999; font-size:.8rem;">Если правила Firestore запрещают запросы-списки, комнаты по-прежнему открываются входом по коду.</p>';
+    }
+}
+function onlineJoinRoomByCode(code) {
+    onlineRoomsListOpen = false;
+    const box = document.getElementById('onlineOpenRoomsBox');
+    if (box) box.style.display = 'none';
+    const inp = document.getElementById('onlineJoinCode');
+    if (inp) inp.value = code;
+    onlineJoinRoom();
+}
+// ⚡ v13.314 (онлайн п.4): вход в комнату ТРЕТЬИМ — наблюдателем. Игроков не
+//    занимает, в транзакции боя не участвует; доступность чтения синхронизации
+//    — та же модель, что у игроков комнаты (клиентские проверки ролей).
+async function onlineJoinAsSpectator(code) {
+    if (!ONLINE.db) { openOnlineMenu(); return; }
+    code = String(code || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{4}$/.test(code)) { alert('Некорректный код комнаты.'); return; }
+    try { if (typeof onlineStandaloneResetLocalData === 'function') onlineStandaloneResetLocalData(); } catch (e) {}
+    onlineLeaveCurrentRoom();
+    const generation = ONLINE.roomGeneration;
+    const playerId = onlineGetPlayerId(), ref = ONLINE.db.collection('matches').doc(code);
+    onlineBody('<p>👁 Подключение наблюдателем к комнате ' + onlineEscape(code) + '…</p><div id="onlineLobbyBox"></div>');
+    try {
+        const snap = await ref.get();
+        if (ONLINE.roomGeneration !== generation) return;
+        if (!snap.exists) throw new Error('Комната не найдена.');
+        const room = snap.data();
+        if (room.status === 'finished') throw new Error('Бой уже завершён — наблюдать нечего.');
+        if (room.status !== 'lobby' && room.status !== 'placing' && room.status !== 'playing' && room.status !== 'selecting') throw new Error('Комната в неподходящем статусе: ' + (room.status || '?'));
+        await ref.update({ ['spectators.' + playerId]: { name: 'Наблюдатель', joinedAt: Date.now() } });
+        if (ONLINE.roomGeneration !== generation) return;
+        Object.assign(ONLINE, { code, role: 'spectator', playerId, docRef: ref });
+        onlineListen();
+        try { renderOnlineLobby(); } catch (e) {}
+    } catch (error) {
+        if (ONLINE.roomGeneration !== generation) return;
+        onlineBody('<p>Не удалось войти наблюдателем: ' + onlineEscape(error.message) + '</p><button onclick="openOnlineMenu()">Назад</button>');
+    }
 }
 
 function onlineListen() {

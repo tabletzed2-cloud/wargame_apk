@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.313
+// ⚡ BUILD-МАРКЕР: v13.314
 // Offline tactical opponent AI. Uses the shared tactical target evaluator,
 // action authorization, AP accounting and existing combat routines.
 (function (root) {
