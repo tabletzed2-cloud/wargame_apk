@@ -419,6 +419,16 @@
   box-shadow: 0 0 0 4px rgba(255,213,74,.35), 0 0 16px rgba(255,213,74,.75) !important;
   animation: trainingHlPulse 1.1s ease-in-out infinite;
 }
+/* ⚡ v13.314 (онлайн п.4): наблюдатель смотрит бой read-only — боевые кнопки скрыты. */
+body.online-spectator-mode #btnFinishBattle,
+body.online-spectator-mode #btnFinishStandaloneBattle,
+body.online-spectator-mode #btnRetreatBattle,
+body.online-spectator-mode #btnForceFinishBattleAsDraw,
+body.online-spectator-mode #btnFinishBattleBySuperiority,
+body.online-spectator-mode #btnReturnToCampaign,
+body.online-spectator-mode #onlineStandaloneSurrenderBtn,
+body.online-spectator-mode #onlineStandaloneDrawBtn,
+body.online-spectator-mode button[onclick="nextTurn()"] { display: none !important; }
 @keyframes trainingHlPulse {
   0%, 100% { box-shadow: 0 0 0 3px rgba(255,213,74,.35), 0 0 10px rgba(255,213,74,.55); }
   50% { box-shadow: 0 0 0 7px rgba(255,213,74,.55), 0 0 24px rgba(255,213,74,.9); }

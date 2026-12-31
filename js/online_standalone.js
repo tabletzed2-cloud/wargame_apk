@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.312
+// ⚡ BUILD-МАРКЕР: v13.314
 // Separate online battle: lobby transactions + the existing tactical merge/damage engine.
 // Client role checks are UX/concurrency guarantees, not a replacement for server authentication.
 function onlineStandaloneRoom(room) {
@@ -450,7 +450,19 @@ function onlineStandaloneResume() {
 function onlineStandaloneRenderLobby() {
     if(!onlineStandaloneRoom())return false;
     const room=ONLINE.match,me=onlineMe(),opp=onlineOppData(),host=ONLINE.role==='p1';
-    const box=document.getElementById('onlineLobbyBox');if(!box||!me)return true;
+    const box=document.getElementById('onlineLobbyBox');if(!box)return true;
+    // ⚡ v13.314 (онлайн п.4): наблюдатель — read-only лобби и кнопка боя.
+    if(ONLINE.role==='spectator'){
+        const specCount=Object.values(room.spectators||{}).filter(Boolean).length;
+        box.innerHTML=`<h3>👁 Наблюдатель · отдельный бой · ${onlineEscape(room.code)}</h3>
+        <p>Статус: ${onlineEscape(room.status)} · Наблюдателей в комнате: ${specCount}</p>
+        ${room.status==='finished'?'<p>'+onlineStandaloneResultText(room)+' — бой завершён.</p>':''}
+        <p style="color:#aaa;">Вы смотрите бой со стороны и не влияете на ход игры: боевые действия отключены, видна синхронизированная копия поля боя.</p>
+        <button onclick="onlineSpectatorOpenBattle()">👁 Смотреть бой</button>
+        <button onclick="onlineSpectatorLeave()">🚪 Покинуть комнату наблюдателем</button>`;
+        return true;
+    }
+    if(!me)return true;
     const setup=room.battleSetup || {};
     const options=['BeVe','A.I.R.F.'].map(f=>`<option value="${f}" ${me.faction===f?'selected':''} ${opp?.faction===f?'disabled':''}>${f}</option>`).join('');
     // ⚡ v13.281: честная строка готовности на расстановке/в бою — флаги
@@ -486,7 +498,8 @@ function onlineStandaloneRenderLobby() {
         :'<button onclick="onlineStandaloneOpenBattle()">Открыть отдельный бой</button>'}
         ${roomExitBtn}
 ${placingReady?`<p>Размещение — Вы: ${placingReady.mine?'✅ готовы':'⏳ не готовы'} · Противник: ${placingReady.theirs?'✅ готовы':'⏳ не готовы'}</p>`:`<p>Вы: ${me.ready?'✅ готовы':'⏳ не готовы'}${(room.status==='selecting'||me.draftReady)?' · состав: '+(me.draftReady?'✅ отправлен':'⏳ не отправлен'):''}${room.status==='selecting'&&me.mapReady?' · карта: ✅':''} · Противник: ${opp?onlineEscape(opp.faction || 'фракция не выбрана')+' '+(opp.ready?'✅ готов':'⏳ не готов')+((room.status==='selecting'||opp.draftReady)?' · состав: '+(opp.draftReady?'✅ отправлен':'⏳ не отправлен'):'')+(room.status==='selecting'&&opp.mapReady?' · карта: ✅':''):'ожидание подключения'}</p>`}
-        ${room.status==='finished'?'<p>'+onlineStandaloneResultText(room)+'</p>':''}`;
+        ${room.status==='finished'?'<p>'+onlineStandaloneResultText(room)+'</p><button onclick="onlineStandaloneRematch()">🔁 Реванш — играть снова с тем же соперником</button><p style="color:#aaa;">Реванш начнётся, когда соперник тоже нажмёт «Реванш» (кнопка — в окне итогов и здесь). Фракции сохранятся, карту хост выберет заново.</p>':''}
+        ${(()=>{const n=Object.values(room.spectators||{}).filter(Boolean).length;return n?`<p>👁 Наблюдателей: ${n}</p>`:'';})()}`;
     return true;
 }
 function onlineStandaloneResultText(room) {
@@ -528,6 +541,15 @@ function onlineStandaloneShowResultDialog() {
         dlg.append(wrap);
     }
     const actions = document.createElement('div'); actions.className = 'attack-preview-actions';
+    // ⚡ v13.314 (онлайн п.4): РЕВАНШ одной кнопкой прямо в окне итогов.
+    if (['p1','p2'].includes(ONLINE.role)) {
+        const rematchBtn = document.createElement('button'); rematchBtn.type = 'button';
+        rematchBtn.id = 'onlineStandaloneRematchBtn';
+        rematchBtn.textContent = (ONLINE.match.players?.[ONLINE.role]?.rematch) ? '⏳ Реванш предложен — ждём соперника' : '🔁 Реванш';
+        rematchBtn.disabled = !!ONLINE.match.players?.[ONLINE.role]?.rematch;
+        rematchBtn.onclick = () => { onlineStandaloneRematch(); };
+        actions.append(rematchBtn);
+    }
     const close = document.createElement('button'); close.type = 'button'; close.textContent = 'Закрыть';
     close.onclick = () => { try { dlg.close(); } catch (e) { dlg.removeAttribute('open'); } };
     actions.append(close); dlg.append(actions);
@@ -778,6 +800,21 @@ function onlineStandaloneOnSnapshot() {
     const prevDraftStage=ONLINE._lastDraftStage;
     ONLINE._lastStatus=ONLINE.match.status;
     ONLINE._lastDraftStage=ONLINE.match.status==='selecting'?(ONLINE.match.draftStage||'units'):null;
+    // ⚡ v13.314 (онлайн п.4): НАБЛЮДАТЕЛЬ. Только смотрит: снапшот перестраивает
+    //    локальную read-only копию боя из записи хоста; на финише→лобби (реванш)
+    //    локальная оболочка наблюдателя сбрасывается.
+    if(ONLINE.role==='spectator'){
+        if(['placing','playing'].includes(ONLINE.match.status) && onlineStandaloneSession()){
+            const sig=JSON.stringify(ONLINE.match.state||{});
+            const specState=appData.onlineStandalone||{};
+            if(specState.lastSpecJson!==sig){specState.lastSpecJson=sig;appData.onlineStandalone=specState;onlineSpectatorOpenBattle();}
+        }
+        if(ONLINE.match.status==='lobby' && prevOnlineStatus==='finished'){
+            try{onlineStandaloneResetLocalData();document.body.classList.remove('online-spectator-mode');}catch(e){}
+            try{onlineStandaloneShowLobby();}catch(e){}
+        }
+        return;
+    }
     if(!onlineStandaloneSession()){
         if(!['lobby','selecting'].includes(ONLINE.match.status) && onlineMe()?.faction)onlineStandaloneOpenBattle();
         return;
@@ -787,6 +824,14 @@ function onlineStandaloneOnSnapshot() {
     //    у ОБОИХ клиентов (однократно — на переходе статуса).
     if (ONLINE.match.status === 'finished' && prevOnlineStatus !== 'finished') {
         try { clearBattleLogSurfaces(); } catch (e) {}
+    }
+    // ⚡ v13.314 (онлайн п.4): РЕВАНШ. Оба игрока согласились — комната снова в
+    //    'lobby'; локальные данные завершённого боя сбрасываем у обоих и сразу
+    //    показываем лобби комнаты (без кнопки «продолжается прошлый бой»).
+    if(ONLINE.match.status==='lobby' && prevOnlineStatus==='finished'){
+        try{onlineStandaloneResetLocalData();}catch(e){console.warn('rematch reset:',e);}
+        try{onlineStandaloneShowLobby();}catch(e){console.warn('rematch lobby:',e);}
+        return;
     }
     // ⚡ v13.278: лобби и подготовка ('selecting': юниты → карта) — бою ещё не
     //    открываться: бой создаётся только на 'placing' (оба подтвердили карту).
@@ -863,6 +908,8 @@ function onlineStandaloneOnSnapshot() {
     try { if (typeof updateTacticalTurnUI === 'function') updateTacticalTurnUI(); } catch (e) {}
 }
 function onlineStandaloneMapActionAllowed(mode) {
+    // ⚡ v13.314 (онлайн п.4): наблюдатель только смотрит — боевые действия запрещены.
+    if(ONLINE.role==='spectator')return ['view','marker'].includes(mode);
     if(['placeEnemy','moveEnemy'].includes(mode))return false;
     if(mode==='edit' && !standaloneMapEditable())return false;
     if(!appData.currentBattleId && !['edit','view','marker'].includes(mode))return false;
@@ -892,6 +939,8 @@ function onlineStandaloneUpdateBattleUI() {
     const mini=document.getElementById('campaignMiniMap');if(mini)mini.style.display='none';
     // ⚡ v13.304 (замечание 4): окно итогов при завершении боя (один раз).
     if (typeof onlineStandaloneShowResultDialog === 'function') onlineStandaloneShowResultDialog();
+    // ⚡ v13.314 (онлайн п.4): подпись кнопки реванша — по живому флагу комнаты.
+    if (typeof onlineStandaloneRefreshRematchButtons === 'function') onlineStandaloneRefreshRematchButtons();
 }
 async function onlineStandaloneFinish(action,automatic) {
     if(!['victory','surrender','draw'].includes(action))return false;
@@ -910,4 +959,94 @@ async function onlineStandaloneFinish(action,automatic) {
         }
         update({status:'finished',result});return true;
     }));
+}
+
+// ⚡ v13.314 (онлайн п.4): РЕВАНШ. Любой игрок после финиша ставит флаг
+//    players.<role>.rematch; второй соглашающийся запускает сброс комнаты в
+//    'lobby' (результат/состояние драфты очищаются, фракции и выбор хоста
+//    по стороне атаки сохраняются). Снапшоты оба клиента перехватят переходом
+//    finished→lobby и сбросят локальные данные боя.
+async function onlineStandaloneRematch() {
+    if(!['p1','p2'].includes(ONLINE.role))return false;
+    return onlineStandaloneAttempt(()=>onlineStandaloneTransaction((room,role,update)=>{
+        if(!onlineStandaloneRoom(room)||room.status!=='finished')throw Error('Реванш доступен после завершённого боя');
+        const other=role==='p1'?'p2':'p1';
+        if(room.players?.[other]?.rematch){
+            const setup=room.battleSetup||{};
+            update({status:'lobby',result:null,state:null,draftStage:null,
+                'battleSetup.revision':(Number(setup.revision)||1)+1,
+                'battleSetup.terrainJson':null,'battleSetup.terrainRevision':0,
+                'players.p1.ready':false,'players.p2.ready':false,
+                'players.p1.battleDraft':null,'players.p2.battleDraft':null,
+                'players.p1.draftReady':false,'players.p2.draftReady':false,
+                'players.p1.mapReady':false,'players.p2.mapReady':false,
+                'players.p1.placementReady':false,'players.p2.placementReady':false,
+                'players.p1.drawAccepted':false,'players.p2.drawAccepted':false,
+                'players.p1.rematch':false,'players.p2.rematch':false});
+        }else{
+            update({['players.'+role+'.rematch']:true});
+        }
+        return true;
+    }));
+}
+function onlineStandaloneRefreshRematchButtons() {
+    const btn=document.getElementById('onlineStandaloneRematchBtn');
+    if(!btn||!ONLINE.match||!['p1','p2'].includes(ONLINE.role))return;
+    const mine=!!ONLINE.match.players?.[ONLINE.role]?.rematch;
+    btn.textContent=mine?'⏳ Реванш предложен — ждём соперника':'🔁 Реванш';
+    btn.disabled=mine;
+}
+// ⚡ v13.314 (онлайн п.4): НАБЛЮДАТЕЛЬ. Третий участник: записывается в
+//    spectators комнаты, открывает бой read-only копией из записи хоста
+//    (state.p1.battles['0,0']) и обновляется по каждому снапшоту. Никаких
+//    транзакций боя — его копия никуда не публикуется.
+function onlineSpectatorOpenBattle() {
+    const room=ONLINE.match;
+    if(!room)return false;
+    if(!onlineStandaloneRoom(room)){
+        alert('Наблюдение за ходом боя доступно в отдельном онлайн-бое. В кампании наблюдатель видит лобби и статус комнаты.');
+        return false;
+    }
+    const key=onlineBattleKey('0,0');
+    const entry=(room.state?.p1?.battles?.[key])||(room.state?.p2?.battles?.[key])||null;
+    if(!entry){alert('Бой ещё не начался: синхронизация пуста. Дождитесь расстановки игроков.');return false;}
+    const battle=deepCloneGameData(entry);
+    battle.placement={...(battle.placement||{}),phase:'done',playerReady:true,enemyReady:true};
+    if(!appData.campaign||!appData.campaign.standaloneOnline||appData.campaign.online?.code!==ONLINE.code){
+        appData.campaign={active:true,standaloneOnline:true,online:{code:ONLINE.code,role:'spectator',playerId:ONLINE.playerId},opUnits:[],enemyOpUnits:[],activeBattles:[],currentTurn:1};
+    }
+    appData.campaign.activeBattles=[battle];
+    appData.currentBattleId=battle.id;
+    appData.squads=battle.squads||[];
+    if(entry.map)appData.map=deepCloneGameData(entry.map);
+    else if(room.battleSetup&&room.battleSetup.terrainJson){
+        try{
+            const m=JSON.parse(room.battleSetup.terrainJson);
+            appData.map={...m,grid:deepCloneGameData(m.grid),enemySquads:[],centers:[],mode:'view'};
+        }catch(e){console.warn('spectator terrain:',e);}
+    }
+    if(battle.enemySquads)appData.map.enemySquads=battle.enemySquads;
+    if(!appData.map)appData.map={grid:{},enemySquads:[],centers:[],baseHexSize:30,zoomLevel:1,mode:'view'};
+    appData.map.mode='view';
+    if(!appData.onlineStandalone)appData.onlineStandalone={code:ONLINE.code,role:'spectator'};
+    inStandaloneBattle=true;currentTurn=Number(battle.currentTurn)||1;
+    const modal=document.getElementById('onlineModal');if(modal)modal.style.display='none';
+    showOnlyAppScreen('battleApp');
+    const prep=document.getElementById('standalonePrepPanel');if(prep)prep.style.display='none';
+    const setupPanel=document.getElementById('standaloneSetupPanel');if(setupPanel)setupPanel.style.display='none';
+    document.body.classList.add('online-spectator-mode');
+    try{openTab(null,'mapTab');}catch(e){}
+    try{renderSquadSelector();}catch(e){}
+    try{updateUI();}catch(e){}
+    try{redrawMap();}catch(e){}
+    try{log('👁 Вы наблюдатель: бой открыт только для просмотра.');}catch(e){}
+    return true;
+}
+function onlineSpectatorLeave() {
+    const ref=ONLINE.docRef, pid=ONLINE.playerId;
+    try{onlineStandaloneResetLocalData();}catch(e){console.warn('reset:',e);}
+    try{document.body.classList.remove('online-spectator-mode');}catch(e){}
+    if(ref&&pid){try{const p=ref.update({['spectators.'+pid]:null});if(p&&p.catch)p.catch(()=>{});}catch(e){}}
+    try{onlineLeaveCurrentRoom();}catch(e){}
+    try{openOnlineMenu();}catch(e){}
 }

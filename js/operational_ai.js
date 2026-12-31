@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.312
+// ⚡ BUILD-МАРКЕР: v13.314
 /* Single-player campaign AI. This script intentionally does nothing in online games. */
 function isOfflineCampaignAIEnabled() {
     const campaign = (typeof appData !== 'undefined' && appData) ? appData.campaign : null;
@@ -652,6 +652,69 @@ function operationalAIAllocateRadios(assignments, previousByUnit, doctrine) {
     return assigned.map(item => ({ unitName: item.assignment.unitName, priority: priority(item.assignment) }));
 }
 
+// ⚡ v13.314 (ИИ кампании, п.5): АНАЛИЗ УГРОЗ КЛЮЧЕВЫМ ГЕКСАМ И ПРОРЫВОВ.
+//    Видимый враг в радиусе 2 от ключевого гекса сценария — гекс под угрозой.
+//    Враг на ключевом гексе, жмущий удерживаемый нами ключевой гекс или
+//    забравшийся в тыл (≤3 от центра тыла) — прорыв. Планирование по этому
+//    анализу: (1) держит и окапывает ключевые гексы; (2) ближайшая подвижная
+//    часть контратакует прорыв, а не уходит по дальней цели.
+function operationalAIDistanceHexes(aCol, aRow, bCol, bRow) {
+    try { if (typeof getOpHexDistance === 'function') return getOpHexDistance(Number(aCol), Number(aRow), Number(bCol), Number(bRow)); } catch (e) {}
+    try { if (typeof opEngineHexDistance === 'function') return opEngineHexDistance(Number(aCol), Number(aRow), Number(bCol), Number(bRow)); } catch (e) {}
+    return Math.abs(Number(aCol) - Number(bCol)) + Math.abs(Number(aRow) - Number(bRow));
+}
+function operationalAIThreatAnalysis(targets, doctrine) {
+    const visible = (targets && targets.visible) || [];
+    const keyHexes = [];
+    try {
+        const list = (typeof operationalAIScenarioObjectiveHexes === 'function') ? operationalAIScenarioObjectiveHexes(doctrine) : [];
+        (list || []).forEach(h => { if (h) keyHexes.push({ col: Number(h.col), row: Number(h.row), kind: h.kind || 'hold', label: h.label || '', id: h.id || `${h.col},${h.row}` }); });
+    } catch (e) {}
+    ((targets && targets.objectives) || []).forEach(o => {
+        const k = `${Number(o.col)},${Number(o.row)}`;
+        if (!keyHexes.some(h => `${h.col},${h.row}` === k)) keyHexes.push({ col: Number(o.col), row: Number(o.row), kind: o.kind || 'hold', label: o.label || '', id: o.objectiveId || k });
+    });
+    const threatenedKeys = new Set();
+    const threatened = [];
+    keyHexes.forEach(hex => {
+        let nearest = null;
+        visible.forEach(enemy => {
+            const d = operationalAIDistanceHexes(enemy.col, enemy.row, hex.col, hex.row);
+            if (nearest === null || d < nearest) nearest = d;
+        });
+        if (nearest !== null && nearest <= 2) {
+            threatenedKeys.add(`${hex.col},${hex.row}`);
+            threatened.push({ ...hex, enemyDistance: nearest });
+        }
+    });
+    let rearCenter = null;
+    try { if (typeof operationalAIEnemyRearCenter === 'function') rearCenter = operationalAIEnemyRearCenter(); } catch (e) {}
+    const heldKeys = new Set();
+    ((appData.campaign && appData.campaign.enemyOpUnits) || []).forEach(u => {
+        if (u && !u.isDestroyed && u.col != null && u.row != null) heldKeys.add(`${Number(u.col)},${Number(u.row)}`);
+    });
+    const breakthroughs = [];
+    const seen = new Set();
+    visible.forEach(enemy => {
+        const key = `${Number(enemy.col)},${Number(enemy.row)}`;
+        if (seen.has(key)) return;
+        const onKey = keyHexes.some(h => h.col === Number(enemy.col) && h.row === Number(enemy.row));
+        const pressesHeldKey = keyHexes.some(h => heldKeys.has(`${h.col},${h.row}`) &&
+            operationalAIDistanceHexes(enemy.col, enemy.row, h.col, h.row) <= 1);
+        const nearRear = rearCenter ? operationalAIDistanceHexes(enemy.col, enemy.row, rearCenter.col, rearCenter.row) <= 3 : false;
+        let why = '';
+        if (onKey) why = 'на ключевом гексе';
+        else if (nearRear) why = 'в тылу';
+        else if (pressesHeldKey) why = 'у удерживаемого ключевого гекса';
+        if (why) {
+            seen.add(key);
+            breakthroughs.push({ col: Number(enemy.col), row: Number(enemy.row), objectiveId: `counter:${key}`,
+                kind: 'counterattack', label: `Контратака: прорыв (${why})`, unitName: enemy.name || '' });
+        }
+    });
+    return { keyHexes, threatened, threatenedKeys, breakthroughs, rearCenter };
+}
+
 function operationalAIPlanAssignments(targets) {
     const campaign = appData.campaign;
     const doctrine = operationalAIEnsureStrategy();
@@ -662,6 +725,8 @@ function operationalAIPlanAssignments(targets) {
     const objectiveUse = Object.create(null);
     const previousByUnit = new Map();
     const strategyTasks = operationalAIStrategyTasks(doctrine);
+    // ⚡ v13.314 (ИИ п.5): угрозы ключевым гексам и прорывы для планирования.
+    const threat = operationalAIThreatAnalysis(targets, doctrine);
     // Fast/mobile groups choose first; slower infantry then fills gaps instead of
     // every unit independently converging on the same nearest map marker.
     const planners = eligible.filter(unit => operationalAIRoleCanAdvance(operationalAIRole(unit)))
@@ -685,7 +750,10 @@ function operationalAIPlanAssignments(targets) {
                 Number(other.col) === Number(objective.col) && Number(other.row) === Number(objective.row));
             const importance = objective.kind === 'primary' ? 3 : 0;
             const garrisonAdjustment = alreadyHeld ? 2 : 0;
-            const contactAdjustment = contestedByPlayer ? -4 : 0;
+            // ⚡ v13.314 (ИИ п.5): оспариваемый КЛЮЧЕВОЙ гекс притягивает
+            //    защитников (отбить и держать), а не отпугивает, как обычный.
+            const keyThreatened = threat.threatenedKeys.has(`${Number(objective.col)},${Number(objective.row)}`);
+            const contactAdjustment = contestedByPlayer ? (keyThreatened ? 6 : -4) : 0;
             // ⚡ v13.257: не скучиваться. Свои на целевом гексе — сильный минус,
             //    на соседних — слабый: подход идёт соседними гексами, а не
             //    колонной в одну точку.
@@ -703,7 +771,8 @@ function operationalAIPlanAssignments(targets) {
             const underGuns = stance.cautious && (typeof isArmoredUnit === 'function' && isArmoredUnit(unit)) &&
                 operationalAIHexUnderPlayerGuns(Number(objective.col), Number(objective.row)) ? 20 : 0;
             const score = route.length + used * 3 - importance + garrisonAdjustment + contactAdjustment
-                + stackedPenalty + neighbourPenalty + bracketed + underGuns - (taskPriority || 0);
+                + stackedPenalty + neighbourPenalty + bracketed + underGuns - (taskPriority || 0)
+                - (keyThreatened ? 5 : 0);
             if (!best || score < best.score) best = { objective, route, score, planStep };
         };
         targets.objectives.forEach(objective => consider(objective, 0, null));
@@ -734,6 +803,25 @@ function operationalAIPlanAssignments(targets) {
                 if ((objectiveUse[reinforceId] || 0) >= 4) return;
                 consider({ col: parts[0], row: parts[1], objectiveId: reinforceId, kind: 'reinforce',
                     label: 'Подкрепление: идущий бой', strategyTask: true, taskKind: 'reinforce' }, 12, null);
+            });
+        }
+        // ⚡ v13.314 (ИИ п.5): КОНТРАТАКА НА ПРОРЫВ. Видимый враг на ключевом
+        //    гексе / в тылу / у удерживаемого ключевого гекса — ближайшая
+        //    подвижная часть идёт бить именно его, а не по дальней цели.
+        //    Потолок — 3 участника на гекс прорыва (без скучивания).
+        if (unitRole === 'mobile' || unitRole === 'infantry' || unitRole === 'recon') {
+            (threat.breakthroughs || []).forEach(bt => {
+                if ((objectiveUse[bt.objectiveId] || 0) >= 3) return;
+                const d = operationalAIDistanceHexes(unit.col, unit.row, bt.col, bt.row);
+                consider({ col: bt.col, row: bt.row, objectiveId: bt.objectiveId, kind: 'counterattack',
+                    label: bt.label, strategyTask: true, taskKind: 'counterattack' }, d <= 4 ? 16 : 9, null);
+            });
+            threat.threatened.filter(h => h.enemyDistance === 0).forEach(hex => {
+                const cid = `counter:${hex.col},${hex.row}`;
+                if ((objectiveUse[cid] || 0) >= 3) return;
+                const d = operationalAIDistanceHexes(unit.col, unit.row, hex.col, hex.row);
+                consider({ col: hex.col, row: hex.row, objectiveId: cid, kind: 'counterattack',
+                    label: 'Контратака: отбить ключевой гекс', strategyTask: true, taskKind: 'counterattack' }, d <= 4 ? 16 : 9, null);
             });
         }
         if (unitRole === 'sapper') targets.visible.filter(target => target && !target.isDestroyed &&
@@ -771,6 +859,10 @@ function operationalAIPlanAssignments(targets) {
             (Number(unit.col) === Number(selected.col) && Number(unit.row) === Number(selected.row) ? 'dig_in' : 'defend');
         else if (selected) orderType = targets.visible.some(enemy => enemy && !enemy.isDestroyed &&
             Number(enemy.col) === Number(selected.col) && Number(enemy.row) === Number(selected.row)) ? 'attack' : 'move';
+        // ⚡ v13.314 (ИИ п.5): отряд уже стоит на угрожаемом ключевом гексе и
+        //    врага прямо на гексе нет — окапываться на месте.
+        if (selected && orderType !== 'attack' && Number(unit.col) === Number(selected.col) && Number(unit.row) === Number(selected.row) &&
+            threat.threatenedKeys.has(`${Number(unit.col)},${Number(unit.row)}`)) orderType = 'dig_in';
         // ⚡ v13.257 (п.2): разведка впереди наступления. Пока опорные точки
         //    игрока не вскрыты, разведвзвод выдвигается первым (флаг
         //    reconAhead в задании): он вскрывает ПТО и ДОТы, а линейные взводы
@@ -787,6 +879,7 @@ function operationalAIPlanAssignments(targets) {
                 taskKind: selected.taskKind || '' } } : {}),
             ...(best && best.planStep !== null && best.planStep !== undefined ? { planStep: best.planStep, routeId: selectedIsRoute ? routeTask.routeId : doctrine.strategyId } : {}),
             ...(reconAhead ? { reconAhead: true } : {}),
+            ...(selected && selected.taskKind === 'counterattack' ? { counterattack: true } : {}),
             ...(selected && selected.lastKnown ? { verifyContact: true, lastKnownContactId: selected.objectiveId } : {})
         };
         unit.enemyAI = assignment;
@@ -872,7 +965,10 @@ function operationalAISpreadDestinations(col, row) {
 
 function operationalAIChooseTarget(unit, targets, assignment) {
     const role = assignment && assignment.role || operationalAIRole(unit);
-    const candidates = targets.visible.map(target => ({ target, kind: 'contact', priority: -2 }))
+    // ⚡ v13.314 (ИИ п.5): враг на ключевом гексе сценария — цель номер один.
+    const objectiveHexSet = new Set((targets.objectives || []).map(o => `${Number(o.col)},${Number(o.row)}`));
+    const candidates = targets.visible.map(target => ({ target, kind: 'contact',
+        priority: objectiveHexSet.has(`${Number(target.col)},${Number(target.row)}`) ? -10 : -2 }))
         .concat(targets.objectives.filter(objective => assignment && assignment.objectiveId === objective.objectiveId)
             .map(target => ({ target, kind: 'objective', priority: 0 })))
         .concat(assignment && assignment.planTarget ? [{
@@ -1113,11 +1209,20 @@ function operationalAIImproveDefensivePosition(unit, doctrine, visibleTargets) {
     //    а не по имени цели screen_2_7.
     const taskKind = String((unit.enemyAI && unit.enemyAI.planTarget && unit.enemyAI.planTarget.taskKind) || '');
     const defenceMode = !doctrine || doctrine.mode === 'defense' || /defen[cs]e|defense|оборон/i.test(String(doctrine.strategyId || ''));
-    if (!unit || !defenceMode || operationalAIRole(unit) !== 'infantry' ||
-        !unit.enemyAI || !unit.enemyAI.planTarget || !String(unit.enemyAI.planTarget.id || '').startsWith('garrison:') ||
-        taskKind === 'screen' || taskKind === 'reserve' ||
-        Number(unit.enemyAI.planTarget.col) !== Number(unit.col) || Number(unit.enemyAI.planTarget.row) !== Number(unit.row) || Number(unit.ap) <= 0) return false;
-    if ((visibleTargets || []).some(enemy => operationalAIUnitDistance(unit, enemy) <= 2)) {
+    const planTarget = unit && unit.enemyAI && unit.enemyAI.planTarget;
+    const onGarrisonHex = !!(planTarget && String(planTarget.id || '').startsWith('garrison:') && taskKind !== 'screen' && taskKind !== 'reserve' &&
+        Number(planTarget.col) === Number(unit.col) && Number(planTarget.row) === Number(unit.row));
+    // ⚡ v13.314 (ИИ п.5): угрожаемый ключевой гекс окапывается в ЛЮБОЙ доктрине —
+    //    оборона ключевых точек не ждёт оборонительной стратегии.
+    let onThreatenedKey = false;
+    if (!onGarrisonHex && unit && typeof operationalAIThreatAnalysis === 'function') {
+        try { onThreatenedKey = operationalAIThreatAnalysis(operationalAITargets(), doctrine).threatenedKeys.has(`${Number(unit.col)},${Number(unit.row)}`); } catch (e) {}
+    }
+    if (!unit || operationalAIRole(unit) !== 'infantry' || !unit.enemyAI ||
+        (!defenceMode && !onThreatenedKey) || (!onGarrisonHex && !onThreatenedKey) || Number(unit.ap) <= 0) return false;
+    // ⚡ v13.314: на угрожаемом ключевом гексе копаем, пока враг не в контакте (дистанция 1).
+    const closeLimit = onThreatenedKey && !onGarrisonHex ? 1 : 2;
+    if ((visibleTargets || []).some(enemy => operationalAIUnitDistance(unit, enemy) <= closeLimit)) {
         unit.enemyAIDigProgress = 0;
         return false;
     }
@@ -1130,7 +1235,7 @@ function operationalAIImproveDefensivePosition(unit, doctrine, visibleTargets) {
     if (!Array.isArray(grid[key].markers)) grid[key].markers = [];
     // ⚡ v13.257 (п.3): не копать там, где только что видели противника. Если
     //    отряд ушёл только что или виден с гекса, работа под огнём погубит взвод.
-    if ((visibleTargets || []).some(enemy => operationalAIUnitDistance(unit, enemy) <= 3)) return false;
+    if ((visibleTargets || []).some(enemy => operationalAIUnitDistance(unit, enemy) <= (onThreatenedKey && !onGarrisonHex ? 1 : 3))) return false;
     if (typeof operationalAIKnownContactHexes === 'function') {
         const shelled = operationalAIKnownContactHexes(1).some(contact => contact.state === 'lost' &&
             getOpHexDistance(contact.col, contact.row, Number(unit.col), Number(unit.row)) <= 1);
