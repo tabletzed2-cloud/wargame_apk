@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>На острие v13.315 — операция</title>
+  <title>На острие v13.316 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -28,10 +28,12 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>На острие v13.315</span></h1>
+    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>На острие v13.316</span></h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/><path d="M23 4v6h-6"/></svg></span><span>Продолжить</span></button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
+      <button class="menu-btn menu-btn-online" id="btnOnlineResumeMenu" style="display:none; background:#1e2a3a;" onclick="onlineResumeSavedGame()"><span aria-hidden="true">🌐</span><span>Продолжить онлайн-игру</span></button>
+      <p id="onlineResumeMenuHint" class="menu-continue-hint" style="display:none;"></p>
       <button class="menu-btn menu-btn-main" id="btnNewBattleMenu" onclick="newStandaloneBattleFromMenu()"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/></svg></span><span>Бой</span></button>
       <button class="menu-btn menu-btn-main" id="btnTrainingMenu" style="background:#4f8a3e;" onclick="openTrainingMenu()"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7"/><path d="m12 5 7 7-7 7"/></svg></span><span>Обучение</span></button>
       <button class="menu-btn menu-btn-main" id="btnLibraryMenu" style="background:#8e44ad;" onclick="openLibraryMenu()"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/></svg></span><span>Библиотека</span></button>
@@ -48,7 +50,7 @@
           <button class="menu-btn" onclick="resetAllData()"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></span><span>Сбросить все данные</span></button>
           <button class="menu-btn" onclick="window.close();"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></span><span>Выход</span></button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.315</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.316</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -122,7 +124,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ На острие v13.315 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ На острие v13.316 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -801,7 +803,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.315';
+var APP_VERSION = 'v13.316';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -1124,6 +1126,7 @@ function refreshContinueMenuButton() {
     const target = continueMenuTarget();
     if (btn) { btn.style.display = target ? '' : 'none'; btn.dataset.target = target || ''; }
     if (hint) { hint.textContent = continueMenuDescription(target); hint.style.display = target ? '' : 'none'; }
+    try { onlineRefreshResumeButtons(); } catch (e) {}
     return target;
 }
 function continueLastSession() {
@@ -1244,7 +1247,7 @@ function newCampaignFromMenu() {
 //   и пошаговый гид, который ведёт игрока по ключевым механикам (выбор отряда,
 //   шкалы статов, движение, огонь, конец хода). Игровые правила не тронуты.
 let trainingGuide = null; // { idx, snapshot, timer, collapsed }
-// ⚡ v13.315 (обучение, п.1): одиночное обучение доведено до уровня кампанийного —
+// ⚡ v13.316 (обучение, п.1): одиночное обучение доведено до уровня кампанийного —
 //    короткие шаги + строка-задача «🎯 Задача» + hl-подсветка кнопок текущего шага
 //    (класс .training-hl, как в обучении кампании v13.312). Идентификаторы шагов
 //    и проверки trainingStepDone не меняются.
@@ -1497,7 +1500,7 @@ function trainingStartGuide() {
 function trainingTick() {
     if (!trainingGuide || !appData || !appData._trainingMode) return;
     const step = TRAINING_STEPS[trainingGuide.idx];
-    // ⚡ v13.315: подсветку переприменяем каждый тик — кнопки боя пересоздаются.
+    // ⚡ v13.316: подсветку переприменяем каждый тик — кнопки боя пересоздаются.
     try { trainingApplyHighlight(step); } catch (e) {}
     if (step && TRAINING_STEPS[trainingGuide.idx].id !== 'done' && trainingStepDone(step)) {
         if (trainingGuide.idx < TRAINING_STEPS.length - 1) { trainingGuide.idx++; renderTrainingGuide(); }
@@ -1580,10 +1583,10 @@ function renderTrainingGuide() {
     panel.classList.remove('is-collapsed-round');
     panel.classList.toggle('is-collapsed', trainingGuide.collapsed);
     panel.style.display = 'block';
-    // ⚡ v13.315 (обучение, п.1): подсвечиваем кнопки текущего шага.
+    // ⚡ v13.316 (обучение, п.1): подсвечиваем кнопки текущего шага.
     trainingApplyHighlight(step);
 }
-// ⚡ v13.315 (обучение, п.1): подсветка кнопок текущего шага одиночного обучения —
+// ⚡ v13.316 (обучение, п.1): подсветка кнопок текущего шага одиночного обучения —
 //    тот же приём, что в обучении кампании (campaignTrainingApplyHighlight).
 function trainingApplyHighlight(step) {
     try {
@@ -55321,9 +55324,11 @@ function openOnlineMenu() {
             <button class="menu-btn" style="width:100%; background:#34495e;" onclick="onlineToggleOpenRooms()">🌐 Открытые комнаты — войти или наблюдать</button>
             <div id="onlineOpenRoomsBox" style="display:none; margin-top:8px;"></div>
           </div>
+          <div id="onlineResumeSlotBox"></div>
           <div id="onlineLobbyBox" style="margin-top:14px;"></div>
           ${onlineDiagnostics()}
         `);
+        try { onlineRenderResumeSlotBox(); } catch (e) {}
     } catch (e) {
         console.error('openOnlineMenu error:', e);
         document.getElementById('onlineModal').style.display = 'block';
@@ -55656,7 +55661,7 @@ function onlineGenCode() {
     return c;
 }
 
-// ⚡ v13.315 (онлайн, уборка комнат): хост закрывает СВОЮ комнату в любом
+// ⚡ v13.316 (онлайн, уборка комнат): хост закрывает СВОЮ комнату в любом
 //    режиме — документ удаляется целиком. Раньше такая кнопка была только в
 //    отдельном бое (onlineStandaloneRoomClose), а кампанийные лобби оставались
 //    в Firestore навсегда (главный источник «вечных» открытых комнат).
@@ -55668,6 +55673,160 @@ function onlineRoomClose() {
     try { const p = ref.delete(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
     try { openOnlineMenu(); } catch (e) {}
 }
+// ⚡ v13.316 (онлайн, сохранение прогресса): СОХРАНЕНИЕ ОНЛАЙН-ИГРЫ.
+//    Прогресс матча живёт в комнате Firestore (состояние/драфты/юниты обеих
+//    сторон), а локальное состояние — в сейве браузера. Чтобы игру можно было
+//    закрыть и позже возобновить, запоминаем отдельный слот: код комнаты,
+//    роль, playerId, режим и момент сохранения. Возобновление = переподключение
+//    к той же комнате своим же playerId (место игрока сохраняется в комнате) +
+//    восстановление локальной сессии из сейва браузера, а для кампании без
+//    локальной сессии — из пуша юнитов (state.<role>.units, полные снимки).
+const ONLINE_SAVE_KEY = 'wg_online_save_v1';
+function onlineSaveSlotRead() {
+    try { const raw = localStorage.getItem(ONLINE_SAVE_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+}
+function onlineSaveSlotWrite(slot) {
+    try {
+        if (slot) localStorage.setItem(ONLINE_SAVE_KEY, JSON.stringify(slot));
+        else localStorage.removeItem(ONLINE_SAVE_KEY);
+    } catch (e) {}
+}
+function onlineSaveSlotTouch(status) {
+    const code = ONLINE.code;
+    if (!code || !ONLINE.role || ONLINE.role === 'spectator') return;
+    const st = status || (ONLINE.match && ONLINE.match.status) || null;
+    if (st === 'finished') { onlineSaveSlotWrite(null); onlineRefreshResumeButtons(); return; }
+    const prev = onlineSaveSlotRead();
+    const gameMode = (ONLINE.match && ONLINE.match.gameMode) || (prev && prev.code === code ? prev.gameMode : null) || 'campaign';
+    const turn = (ONLINE.match && ONLINE.match.turn) || null;
+    const now = Date.now();
+    if (prev && prev.code === code && prev.status === st && prev.turn === turn && prev.gameMode === gameMode &&
+        Number.isFinite(Number(prev.savedAt)) && now - Number(prev.savedAt) < 30000) return;
+    onlineSaveSlotWrite({ code, role: ONLINE.role, playerId: ONLINE.playerId || onlineGetPlayerId(),
+        gameMode, status: st, turn, savedAt: now });
+    onlineRefreshResumeButtons();
+}
+function onlineRefreshResumeButtons() {
+    const btn = document.getElementById('btnOnlineResumeMenu');
+    const hint = document.getElementById('onlineResumeMenuHint');
+    const slot = onlineSaveSlotRead();
+    const active = !!(slot && slot.code && !(ONLINE.match && ONLINE.code === slot.code));
+    if (btn) btn.style.display = active ? '' : 'none';
+    if (hint) {
+        hint.style.display = active ? '' : 'none';
+        if (active) {
+            const when = slot.savedAt ? new Date(slot.savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '?';
+            hint.textContent = 'Онлайн · комната ' + String(slot.code).toUpperCase() + ' · сохранена в ' + when;
+        }
+    }
+}
+function onlineSaveSlotForget() {
+    onlineSaveSlotWrite(null);
+    try { onlineRenderResumeSlotBox(); } catch (e) {}
+    onlineRefreshResumeButtons();
+}
+// 💾 «Сохранить и выйти»: сейв браузера + слот возобновления, отписка от
+//    комнаты, выход в главное меню. Локальное состояние НЕ сбрасываем:
+//    боевая запись/кампания остаются в сейве и вернутся при возобновлении
+//    на этом же устройстве; комната в Firestore хранит общий прогресс.
+function onlineSaveAndExit() {
+    if (!ONLINE.code || !ONLINE.role || ONLINE.role === 'spectator') return;
+    try { saveData(); } catch (e) {}
+    onlineSaveSlotTouch();
+    const code = ONLINE.code;
+    try { onlineLeaveCurrentRoom(); } catch (e) {}
+    showOnlyAppScreen('mainMenu');
+    try { refreshContinueMenuButton(); } catch (e) {}
+    try { log('💾 Онлайн-игра сохранена (комната ' + code + '). Возобновить — кнопка «🌐 Продолжить онлайн-игру» в главном меню.'); } catch (e) {}
+}
+// ▶ Возобновление сохранённой онлайн-игры: переподключение к комнате своим
+//    же playerId (место в комнате сохраняется), подписка на снапшоты;
+//    дальше обычные обработчики открывают лобби/бой/кампанию.
+async function onlineResumeSavedGame() {
+    const slot = onlineSaveSlotRead();
+    if (!slot || !slot.code) { alert('Нет сохранённой онлайн-игры.'); return; }
+    if (typeof onlineFirebaseReady !== 'function' || !onlineFirebaseReady()) { openOnlineMenu(); return; }
+    // чужая локальная сессия отдельного боя — сбрасываем, чтобы не смешать бои
+    try {
+        if (typeof onlineStandaloneSession === 'function' && onlineStandaloneSession() &&
+            !(appData.campaign && appData.campaign.online && appData.campaign.online.code === slot.code)) {
+            onlineStandaloneResetLocalData();
+        }
+    } catch (e) {}
+    onlineLeaveCurrentRoom();
+    const generation = ONLINE.roomGeneration;
+    const playerId = slot.playerId || onlineGetPlayerId();
+    const ref = ONLINE.db.collection('matches').doc(slot.code);
+    onlineBody('<p>💾 Возобновление онлайн-игры: комната ' + onlineEscape(slot.code) + '…</p><div id="onlineLobbyBox"></div>');
+    try {
+        const snap = await ref.get();
+        if (ONLINE.roomGeneration !== generation) return;
+        if (!snap.exists) {
+            onlineSaveSlotWrite(null); onlineRefreshResumeButtons();
+            throw new Error('Комната не найдена (удалена хостом или устарела). Сохранение очищено.');
+        }
+        const room = snap.data();
+        if (room.status === 'finished') {
+            onlineSaveSlotWrite(null); onlineRefreshResumeButtons();
+            throw new Error('Эта онлайн-игра уже завершена.');
+        }
+        const seats = room.players || {};
+        let role = null;
+        if (seats.p1 && seats.p1.id === playerId) role = 'p1';
+        else if (seats.p2 && seats.p2.id === playerId) role = 'p2';
+        if (!role) {
+            try { role = await onlineJoinRoomRecord(ONLINE.db, ref, playerId); }
+            catch (e) {
+                throw new Error('Ваше место в этой комнате на этом устройстве не найдено (другой браузер/устройство?). Введите код комнаты вручную в онлайн-меню.');
+            }
+        }
+        if (ONLINE.roomGeneration !== generation) return;
+        const hasLocalCampaign = !!(appData.campaign && appData.campaign.online && appData.campaign.online.code === slot.code);
+        Object.assign(ONLINE, { code: slot.code, role, playerId, docRef: ref, started: hasLocalCampaign });
+        ONLINE._resumeRestoreCampaignUnits = room.gameMode !== 'battle' && !hasLocalCampaign;
+        ONLINE._resumeShowCampaign = room.gameMode !== 'battle' && hasLocalCampaign;
+        onlineSaveSlotTouch(room.status);
+        onlineListen();
+        try { renderOnlineLobby(); } catch (e) {}
+    } catch (error) {
+        if (ONLINE.roomGeneration !== generation) return;
+        onlineBody('<p>Не удалось возобновить онлайн-игру: ' + onlineEscape(error.message) + '</p><button onclick="openOnlineMenu()">Назад</button>');
+    }
+}
+// Восстановление кампанийной сессии без локального сейва на этом устройстве:
+// каркас кампании строится как при старте матча, юниты игрока берутся из его
+// облачного пуша (state.<role>.units — полные снимки), ход/время — из комнаты.
+function onlineRestoreCampaignFromRoom() {
+    const room = ONLINE.match;
+    if (!room || room.gameMode === 'battle') return false;
+    if (appData.campaign && appData.campaign.online && appData.campaign.online.code === ONLINE.code) return true;
+    const myState = room.state && room.state[ONLINE.role];
+    const myUnits = myState && Array.isArray(myState.units) ? myState.units : null;
+    if (!myUnits || !myUnits.length) return false;
+    try { onlineStartLocalCampaign(); } catch (e) { console.warn('restore StartLocalCampaign:', e.message); }
+    if (!(appData.campaign && appData.campaign.online && appData.campaign.online.code === ONLINE.code)) return false;
+    appData.campaign.opUnits = deepCloneGameData(myUnits);
+    if (Number.isFinite(Number(room.turn))) appData.campaign.currentTurn = Number(room.turn);
+    if (Number.isFinite(Number(room.time))) appData.campaign.currentTime = Number(room.time);
+    try { saveData(); } catch (e) {}
+    try { log('💾 Кампания восстановлена из комнаты: юниты и ход ' + (appData.campaign.currentTurn || 1) + ' загружены из облака.'); } catch (e) {}
+    return true;
+}
+function onlineRenderResumeSlotBox() {
+    const box = document.getElementById('onlineResumeSlotBox');
+    if (!box) return;
+    const slot = onlineSaveSlotRead();
+    if (!slot || !slot.code || (ONLINE.match && ONLINE.code === slot.code)) { box.innerHTML = ''; return; }
+    const when = slot.savedAt ? new Date(slot.savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '?';
+    const mode = slot.gameMode === 'battle' ? '⚔️ отдельный бой' : '🎖️ кампания';
+    box.innerHTML = `<div style="background:#1e2a24; border:1px solid #4f8a3e; border-radius:8px; padding:10px; margin-top:10px;">
+      <b>💾 Сохранённая онлайн-игра:</b> комната <b style="color:#f1c40f;">${onlineEscape(slot.code)}</b> · ${mode}${slot.turn ? ' · ход ' + slot.turn : ''} · сохранена в ${when}
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button class="menu-btn" style="flex:1; background:#4f8a3e;" onclick="onlineResumeSavedGame()">▶ Возобновить онлайн-игру</button>
+        <button class="menu-btn" style="background:#573030;" onclick="onlineSaveSlotForget()">Забыть сохранение</button>
+      </div></div>`;
+}
+
 function onlineLeaveCurrentRoom() {
     ONLINE.roomGeneration = (ONLINE.roomGeneration || 0) + 1;
     ONLINE.advancedTurn = null;
@@ -55766,7 +55925,7 @@ async function onlineJoinRoom() {
   }
 }
 
-// ⚡ v13.315 (онлайн п.4): СПИСОК ОТКРЫТЫХ КОМНАТ + ВХОД НАБЛЮДАТЕЛЕМ.
+// ⚡ v13.316 (онлайн п.4): СПИСОК ОТКРЫТЫХ КОМНАТ + ВХОД НАБЛЮДАТЕЛЕМ.
 //    Запрос по статусу (lobby/placing/playing); поля state/игроков не тянем
 //    целиком в UI — показываем код, тип игры, статус и фракцию хоста.
 //    Если правила Firestore запрещают list-запросы — честная подсказка про
@@ -55779,8 +55938,8 @@ function onlineToggleOpenRooms() {
     box.style.display = onlineRoomsListOpen ? 'block' : 'none';
     if (onlineRoomsListOpen) onlineListOpenRooms();
 }
-// ⚡ v13.315 (онлайн, уборка комнат): возраст комнаты по createdAt (поле
-//    пишется с v13.315). Комнаты без даты — созданные старыми версиями: они
+// ⚡ v13.316 (онлайн, уборка комнат): возраст комнаты по createdAt (поле
+//    пишется с v13.316). Комнаты без даты — созданные старыми версиями: они
 //    заведомо не сегодняшние, поэтому считаем их устаревшими для показа, но
 //    автоматически НЕ удаляем (нет даты — нет права решать за владельца).
 //    С датой: lobby старше 3 ч — устаревшая, старше 24 ч — мёртвая (удаляем
@@ -55826,7 +55985,7 @@ async function onlineListOpenRooms(showStale) {
             const code = r.code || doc.id;
             if (ONLINE.code && code === ONLINE.code) return;
             const info = onlineRoomAgeInfo(r, nowMs);
-            // ⚡ v13.315: очень старые комнаты с известной датой убираем из
+            // ⚡ v13.316: очень старые комнаты с известной датой убираем из
             //    Firestore прямо при загрузке списка (ошибки правил игнорируем —
             //    в любом случае они скрыты из показа как устаревшие).
             if (info.veryStale) {
@@ -55885,7 +56044,7 @@ function onlineJoinRoomByCode(code) {
     if (inp) inp.value = code;
     onlineJoinRoom();
 }
-// ⚡ v13.315 (онлайн п.4): вход в комнату ТРЕТЬИМ — наблюдателем. Игроков не
+// ⚡ v13.316 (онлайн п.4): вход в комнату ТРЕТЬИМ — наблюдателем. Игроков не
 //    занимает, в транзакции боя не участвует; доступность чтения синхронизации
 //    — та же модель, что у игроков комнаты (клиентские проверки ролей).
 async function onlineJoinAsSpectator(code) {
@@ -55925,6 +56084,10 @@ function onlineListen() {
             //    онлайн-боя сбрасываются автоматически, иначе следующая
             //    комната стартует с «продолжается прошлый бой».
             ONLINE.match = null;
+            try {
+                const slotNow = onlineSaveSlotRead();
+                if (slotNow && ONLINE.code && slotNow.code === ONLINE.code) { onlineSaveSlotWrite(null); onlineRefreshResumeButtons(); }
+            } catch (e) {}
             const hadSession = typeof onlineStandaloneSession === 'function' && onlineStandaloneSession();
             if (typeof onlineStandaloneResetLocalData === 'function') {
                 try { onlineStandaloneResetLocalData(); } catch (e) { console.warn('reset on room close:', e); }
@@ -55935,10 +56098,26 @@ function onlineListen() {
             return;
         }
         ONLINE.match = snap.data();
+        // ⚡ v13.316 (онлайн, сохранение): слот возобновления ведём по снапшотам;
+        //    при возобновлении без локальной сессии — восстанавливаем кампанию.
+        try { onlineSaveSlotTouch(ONLINE.match.status); } catch (e) {}
+        if (ONLINE._resumeRestoreCampaignUnits) {
+            ONLINE._resumeRestoreCampaignUnits = false;
+            try { onlineRestoreCampaignFromRoom(); } catch (e) { console.warn('onlineRestoreCampaignFromRoom:', e.message); }
+        }
         renderOnlineLobby();
         // ⚡ v13.039: синхронизация карты/ходов по снапшоту
         if (typeof onlineOnSnapshotSync === 'function') {
             try { onlineOnSnapshotSync(); } catch (e) { console.warn('onlineOnSnapshotSync:', e.message); }
+        }
+        // ⚡ v13.316: возобновление кампании с локальной сессией — сразу на карту.
+        if (ONLINE._resumeShowCampaign && ONLINE.match.gameMode !== 'battle' && ONLINE.match.status === 'playing') {
+            ONLINE._resumeShowCampaign = false;
+            try {
+                document.getElementById('onlineModal').style.display = 'none';
+                showOnlyAppScreen('campaignApp');
+                showOperationalMap();
+            } catch (e) { console.warn('resume campaign screen:', e.message); }
         }
     }, err => {
         console.error('online listener error', err);
@@ -56058,6 +56237,7 @@ function renderOnlineLobby() {
           <p style="color:#2ecc71;">🎖️ Кампания идёт! Ход ${m.turn || 1} — время ${(typeof formatTime === 'function') ? formatTime(m.time || 0) : m.time}. Вы ${ftMe.turnDone ? '✅ завершили ход' : '⏳ ещё не завершили ход'}, оппонент ${ftOpp.turnDone ? '✅ завершил' : '⏳ ещё не завершил'}. ${ftMe.turnDone && ftOpp.turnDone ? 'Следующий ход начнётся.' : ''}</p>
           <p style="color:#777; font-size:0.8rem;">Параллельные ходы: оба игрока выполняют один и тот же номер хода одновременно. Следующий ход начнётся, когда завершат его ОБА (придёт уведомление с номером хода и временем). Юниты и урон синхронизированы.</p>
           <button class="menu-btn" onclick="onlineGoToCampaign()">Перейти к кампании</button>
+          <button class="menu-btn" style="background:#8a6d1f;" onclick="onlineSaveAndExit()">💾 Сохранить и выйти в меню</button>
           <button class="menu-btn" style="background:#4f5147; font-size:0.8rem;" onclick="onlineShowBattleSyncReport()" title="Показать, какие бои оппонента дошли до этого устройства и что мешает их отобразить">🩺 Синхронизация боёв</button>
           <div id="onlineBattleSyncBox" style="font-size:0.78rem; color:#ccc;"></div>
         `;

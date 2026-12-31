@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.315
+// ⚡ BUILD-МАРКЕР: v13.316
 // Read-only presentation of known consequences. Never roll dice or simulate combat.
 function attackPreviewCost(squad, type) {
     // ⚡ v13.229: оружие машины и амбразуры ДОТа стреляют без ОД — у каждого свой расчёт.
