@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Эмблема «На острие»: танк в стальном кольце с лавровыми ветвями">
+  <defs>
+    <linearGradient id="ringMetal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ddd6c0"/><stop offset=".35" stop-color="#9a9580"/>
+      <stop offset=".62" stop-color="#55584f"/><stop offset="1" stop-color="#2b2d2a"/>
+    </linearGradient>
+    <radialGradient id="discBg" cx=".5" cy=".38" r=".85">
+      <stop offset="0" stop-color="#454c3e"/><stop offset=".55" stop-color="#2b3028"/><stop offset="1" stop-color="#141712"/>
+    </radialGradient>
+    <linearGradient id="hullGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c2c8ab"/><stop offset=".45" stop-color="#8b9279"/><stop offset="1" stop-color="#4c5247"/>
+    </linearGradient>
+    <linearGradient id="hullDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7c8270"/><stop offset="1" stop-color="#343932"/>
+    </linearGradient>
+    <linearGradient id="turretGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ccd2b4"/><stop offset=".5" stop-color="#969d84"/><stop offset="1" stop-color="#565d4e"/>
+    </linearGradient>
+    <linearGradient id="barrelGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d4dbc2"/><stop offset=".45" stop-color="#8b9279"/><stop offset="1" stop-color="#3c4138"/>
+    </linearGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f2e2a8"/><stop offset=".55" stop-color="#c49c3e"/><stop offset="1" stop-color="#7a5c1e"/>
+    </linearGradient>
+    <radialGradient id="rivetGrad" cx=".35" cy=".3" r=".9">
+      <stop offset="0" stop-color="#efe9d2"/><stop offset=".55" stop-color="#9a9580"/><stop offset="1" stop-color="#45473f"/>
+    </radialGradient>
+    <radialGradient id="wheelGrad" cx=".38" cy=".32" r=".95">
+      <stop offset="0" stop-color="#a8ae9a"/><stop offset=".6" stop-color="#5d6354"/><stop offset="1" stop-color="#2e332c"/>
+    </radialGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="1.8"/>
+    </filter>
+    <clipPath id="tankClip">
+      <path d="M62 96 L72 66 L84 58 L118 58 L130 68 L136 96 Z"/>
+      <path d="M40 132 L48 104 L78 96 L128 96 L150 108 L162 132 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- внешнее стальное кольцо с фаской -->
+  <circle cx="100" cy="100" r="97" fill="url(#ringMetal)" stroke="#101210" stroke-width="2.5"/>
+  <circle cx="100" cy="100" r="84" fill="none" stroke="#14161a" stroke-width="1.6" opacity=".65"/>
+  <circle cx="100" cy="100" r="79" fill="url(#discBg)" stroke="#0c0e0c" stroke-width="2"/>
+  <circle cx="100" cy="100" r="75.5" fill="none" stroke="url(#brass)" stroke-width="1.3" opacity=".85"/>
+
+  <!-- заклёпки по кольцу -->
+  <g fill="url(#rivetGrad)" stroke="#14161a" stroke-width=".6">
+    <circle cx="188" cy="100" r="3.2"/><circle cx="181.3" cy="133.7" r="3.2"/><circle cx="162.2" cy="162.2" r="3.2"/>
+    <circle cx="133.7" cy="181.3" r="3.2"/><circle cx="100" cy="188" r="3.2"/><circle cx="66.3" cy="181.3" r="3.2"/>
+    <circle cx="37.8" cy="162.2" r="3.2"/><circle cx="18.7" cy="133.7" r="3.2"/><circle cx="12" cy="100" r="3.2"/>
+    <circle cx="18.7" cy="66.3" r="3.2"/><circle cx="37.8" cy="37.8" r="3.2"/><circle cx="66.3" cy="18.7" r="3.2"/>
+    <circle cx="133.7" cy="18.7" r="3.2"/><circle cx="162.2" cy="37.8" r="3.2"/><circle cx="181.3" cy="66.3" r="3.2"/>
+  </g>
+
+  <!-- земля и тень под танком -->
+  <ellipse cx="102" cy="162" rx="64" ry="9" fill="#000" opacity=".5" filter="url(#soft)"/>
+  <path d="M36 160 Q100 170 168 158 L168 166 Q100 178 36 168 Z" fill="#23271f" opacity=".8"/>
+
+  <!-- антенна (за кольцо — динамика) -->
+  <path d="M70 62 Q58 34 47 19" fill="none" stroke="#14161a" stroke-width="1.7" stroke-linecap="round"/>
+  <circle cx="47" cy="19" r="1.8" fill="url(#brass)"/>
+
+  <!-- гусеницы -->
+  <g stroke-linejoin="round">
+    <rect x="38" y="132" width="118" height="30" rx="15" fill="#17181c" stroke="#0a0b0d" stroke-width="2.5"/>
+    <rect x="38" y="132" width="118" height="30" rx="15" fill="none" stroke="#6a7062" stroke-width="3" stroke-dasharray="3 5" opacity=".45"/>
+    <rect x="47" y="139.5" width="100" height="15" rx="7.5" fill="#0e0f11"/>
+    <g fill="url(#wheelGrad)" stroke="#101210" stroke-width="1.6">
+      <circle cx="58" cy="147" r="10.5"/><circle cx="80" cy="147" r="10.5"/><circle cx="102" cy="147" r="10.5"/>
+      <circle cx="124" cy="147" r="10.5"/><circle cx="144" cy="147" r="10.5"/>
+    </g>
+    <g fill="#c8cfb8" stroke="#14161a" stroke-width=".8">
+      <circle cx="58" cy="147" r="3.6"/><circle cx="80" cy="147" r="3.6"/><circle cx="102" cy="147" r="3.6"/>
+      <circle cx="124" cy="147" r="3.6"/><circle cx="144" cy="147" r="3.6"/>
+    </g>
+    <g fill="#8f967e">
+      <circle cx="69" cy="139" r="2.4"/><circle cx="91" cy="139" r="2.4"/><circle cx="113" cy="139" r="2.4"/><circle cx="134" cy="139" r="2.4"/>
+    </g>
+  </g>
+
+  <!-- корпус -->
+  <g stroke="#14161a" stroke-width="2.2" stroke-linejoin="round">
+    <path d="M40 132 L48 104 L78 96 L128 96 L150 108 L162 132 Z" fill="url(#hullGrad)"/>
+    <rect x="39" y="127" width="123" height="6" fill="#2e332c"/>
+    <path d="M128 96 L150 108 L162 132 L148 132 L136 112 L130 102 Z" fill="url(#hullDark)" opacity=".85"/>
+    <path d="M128 96 L150 108 L157 119 L139 107 Z" fill="#ffffff" opacity=".16"/>
+    <!-- люк механика-водителя и смотровая щель -->
+    <rect x="58" y="100" width="17" height="11" rx="2" fill="url(#hullDark)"/>
+    <rect x="61" y="103.5" width="11" height="2.6" rx="1.3" fill="#15171a"/>
+    <!-- фара на наклонном листе -->
+    <circle cx="151" cy="117" r="3.4" fill="#ffe9a3"/>
+    <path d="M146 112 a6.5 6.5 0 0 1 10 0" fill="none"/>
+    <!-- запасные траки на борту -->
+    <rect x="84" y="115" width="32" height="10" rx="3" fill="#3d4038"/>
+    <path d="M90 115 v10 M97 115 v10 M104 115 v10 M111 115 v10" stroke="#24261f" stroke-width="1.4"/>
+  </g>
+  <!-- швы корпуса и трос -->
+  <path d="M72 100 V126 M98 99 V127 M122 99 V122" stroke="#00000055" stroke-width="1.3"/>
+  <path d="M52 126 Q100 137 148 123" fill="none" stroke="#2c2e2a" stroke-width="3"/>
+  <path d="M52 125 Q100 136 148 122" fill="none" stroke="#9aa08c" stroke-width="1"/>
+
+  <!-- башня -->
+  <g stroke="#14161a" stroke-width="2.2" stroke-linejoin="round">
+    <path d="M62 96 L72 66 L84 58 L118 58 L130 68 L136 96 Z" fill="url(#turretGrad)"/>
+    <path d="M72 66 L84 58 L88 96 L62 96 Z" fill="#000000" opacity=".18"/>
+    <path d="M118 58 L130 68 L136 96 L124 96 Z" fill="#ffffff" opacity=".14"/>
+    <!-- командирская башенка с люком -->
+    <ellipse cx="97" cy="58" rx="11" ry="5" fill="url(#hullDark)"/>
+    <circle cx="97" cy="54" r="6.5" fill="url(#wheelGrad)"/>
+    <path d="M94.5 54 h5" stroke="#14161a" stroke-width="1.6"/>
+    <!-- приборы наблюдения -->
+    <rect x="77" y="61" width="7" height="4.5" rx="1" fill="#15171a"/>
+    <rect x="110" y="61" width="7" height="4.5" rx="1" fill="#15171a"/>
+    <rect x="78.5" y="62.2" width="4" height="1.6" fill="#bfe3ff"/>
+    <rect x="111.5" y="62.2" width="4" height="1.6" fill="#bfe3ff"/>
+    <!-- ящик на корме башни -->
+    <rect x="63" y="76" width="10" height="15" rx="2" fill="url(#hullDark)"/>
+    <!-- маска пушки -->
+    <rect x="126" y="69" width="15" height="17" rx="4" fill="url(#hullDark)"/>
+  </g>
+
+  <!-- камуфляж поверх корпуса и башни -->
+  <g clip-path="url(#tankClip)" opacity=".55">
+    <ellipse cx="74" cy="112" rx="20" ry="8" fill="#5c6350" transform="rotate(-8 74 112)"/>
+    <ellipse cx="118" cy="76" rx="22" ry="9" fill="#5c6350" transform="rotate(6 118 76)"/>
+    <ellipse cx="140" cy="118" rx="14" ry="7" fill="#8f8a6a" transform="rotate(24 140 118)"/>
+    <ellipse cx="92" cy="88" rx="16" ry="6" fill="#8f8a6a" opacity=".7" transform="rotate(-14 92 88)"/>
+  </g>
+
+  <!-- звезда на борту башни -->
+  <circle cx="102" cy="81" r="9.5" fill="#20241f" stroke="url(#brass)" stroke-width="1.6"/>
+  <path d="M102 75.4 l1.7 3.9 4.2.4-3.2 2.8 1 4.1-3.7-2.2-3.7 2.2 1-4.1-3.2-2.8 4.2-.4 Z" fill="url(#brass)" stroke="#14161a" stroke-width=".7"/>
+
+  <!-- ствол поверх маски (чуть выходит за кольцо) -->
+  <g stroke="#14161a" stroke-width="1.8" stroke-linejoin="round">
+    <path d="M136 73 L176 66.5 L177.5 75 L138 82 Z" fill="url(#barrelGrad)"/>
+    <path d="M147 71.4 L149 80.9 L153.5 80.2 L151.5 70.7 Z" fill="#3c4038"/>
+    <path d="M158 69.7 L160 79.2 L164.5 78.5 L162.5 69 Z" fill="#3c4038"/>
+    <path d="M169 68 L180 66.2 L181.5 76.8 L170.5 78.5 Z" fill="#2c2e2a"/>
+    <ellipse cx="180.6" cy="71.4" rx="1.9" ry="4.4" fill="#0a0b0d" transform="rotate(9 180.6 71.4)"/>
+  </g>
+  <path d="M138 74.6 L175 68.2" stroke="#ffffff" stroke-width="1.6" opacity=".35"/>
+
+  <!-- пучки травы у гусениц -->
+  <g stroke="#78816c" stroke-width="1.6" fill="none" stroke-linecap="round">
+    <path d="M52 161 q1-6 4-8 M56 161 q3-5 6-6"/>
+    <path d="M142 161 q1-6 4-8 M146 161 q3-5 6-6"/>
+  </g>
+
+  <!-- лавровые ветви внизу диска -->
+  <g fill="url(#brass)" stroke="#14161a" stroke-width=".6">
+    <path d="M33 128 Q37 158 63 173" fill="none" stroke="url(#brass)" stroke-width="2.2"/>
+    <path d="M167 128 Q163 158 137 173" fill="none" stroke="url(#brass)" stroke-width="2.2"/>
+    <path d="M34 130 q10-1 14 5 q-9 3-14-5 Z" transform="rotate(38 34 130)"/>
+    <path d="M41 145 q10-1 14 5 q-9 3-14-5 Z" transform="rotate(18 41 145)"/>
+    <path d="M53 159 q10-1 14 5 q-9 3-14-5 Z" transform="rotate(-4 53 159)"/>
+    <path d="M166 130 q-10-1-14 5 q9 3 14-5 Z" transform="rotate(-38 166 130)"/>
+    <path d="M159 145 q-10-1-14 5 q9 3 14-5 Z" transform="rotate(-18 159 145)"/>
+    <path d="M147 159 q-10-1-14 5 q9 3 14-5 Z" transform="rotate(4 147 159)"/>
+  </g>
+
+  <!-- звезда-медальон сверху на кольце -->
+  <circle cx="100" cy="17" r="11" fill="url(#ringMetal)" stroke="#101210" stroke-width="2"/>
+  <circle cx="100" cy="17" r="8" fill="none" stroke="url(#brass)" stroke-width="1.2"/>
+  <path d="M100 11.4 l1.7 3.9 4.2.4-3.2 2.8 1 4.1-3.7-2.2-3.7 2.2 1-4.1-3.2-2.8 4.2-.4 Z" fill="url(#brass)" stroke="#14161a" stroke-width=".7"/>
+</svg>

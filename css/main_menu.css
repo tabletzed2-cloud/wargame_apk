@@ -50,7 +50,7 @@
   flex: 0 0 auto;
   width: clamp(42px, 9vw, 118px);
   height: clamp(42px, 9vw, 118px);
-  background: url('../images/menu/emblem_onostrie.svg') center / contain no-repeat;
+  background: url('../images/menu/emblem_onostrie_v2.svg') center / contain no-repeat;
   filter: drop-shadow(0 3px 2px #000) drop-shadow(0 0 2px #b7ad98);
 }
 #mainMenu h1 > span:last-child { display: inline-block; }
