@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>На острие v13.314 — операция</title>
+  <title>На острие v13.315 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -28,7 +28,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>На острие v13.314</span></h1>
+    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>На острие v13.315</span></h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/><path d="M23 4v6h-6"/></svg></span><span>Продолжить</span></button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -48,7 +48,7 @@
           <button class="menu-btn" onclick="resetAllData()"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></span><span>Сбросить все данные</span></button>
           <button class="menu-btn" onclick="window.close();"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></span><span>Выход</span></button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.314</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.315</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -122,7 +122,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ На острие v13.314 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ На острие v13.315 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -801,7 +801,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.314';
+var APP_VERSION = 'v13.315';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -1244,7 +1244,7 @@ function newCampaignFromMenu() {
 //   и пошаговый гид, который ведёт игрока по ключевым механикам (выбор отряда,
 //   шкалы статов, движение, огонь, конец хода). Игровые правила не тронуты.
 let trainingGuide = null; // { idx, snapshot, timer, collapsed }
-// ⚡ v13.314 (обучение, п.1): одиночное обучение доведено до уровня кампанийного —
+// ⚡ v13.315 (обучение, п.1): одиночное обучение доведено до уровня кампанийного —
 //    короткие шаги + строка-задача «🎯 Задача» + hl-подсветка кнопок текущего шага
 //    (класс .training-hl, как в обучении кампании v13.312). Идентификаторы шагов
 //    и проверки trainingStepDone не меняются.
@@ -1497,7 +1497,7 @@ function trainingStartGuide() {
 function trainingTick() {
     if (!trainingGuide || !appData || !appData._trainingMode) return;
     const step = TRAINING_STEPS[trainingGuide.idx];
-    // ⚡ v13.314: подсветку переприменяем каждый тик — кнопки боя пересоздаются.
+    // ⚡ v13.315: подсветку переприменяем каждый тик — кнопки боя пересоздаются.
     try { trainingApplyHighlight(step); } catch (e) {}
     if (step && TRAINING_STEPS[trainingGuide.idx].id !== 'done' && trainingStepDone(step)) {
         if (trainingGuide.idx < TRAINING_STEPS.length - 1) { trainingGuide.idx++; renderTrainingGuide(); }
@@ -1580,10 +1580,10 @@ function renderTrainingGuide() {
     panel.classList.remove('is-collapsed-round');
     panel.classList.toggle('is-collapsed', trainingGuide.collapsed);
     panel.style.display = 'block';
-    // ⚡ v13.314 (обучение, п.1): подсвечиваем кнопки текущего шага.
+    // ⚡ v13.315 (обучение, п.1): подсвечиваем кнопки текущего шага.
     trainingApplyHighlight(step);
 }
-// ⚡ v13.314 (обучение, п.1): подсветка кнопок текущего шага одиночного обучения —
+// ⚡ v13.315 (обучение, п.1): подсветка кнопок текущего шага одиночного обучения —
 //    тот же приём, что в обучении кампании (campaignTrainingApplyHighlight).
 function trainingApplyHighlight(step) {
     try {
@@ -55656,6 +55656,18 @@ function onlineGenCode() {
     return c;
 }
 
+// ⚡ v13.315 (онлайн, уборка комнат): хост закрывает СВОЮ комнату в любом
+//    режиме — документ удаляется целиком. Раньше такая кнопка была только в
+//    отдельном бое (onlineStandaloneRoomClose), а кампанийные лобби оставались
+//    в Firestore навсегда (главный источник «вечных» открытых комнат).
+function onlineRoomClose() {
+    if (!ONLINE.docRef || ONLINE.role !== 'p1') return;
+    if (typeof confirm === 'function' && !confirm('Закрыть комнату? Документ комнаты будет удалён — матч по этому коду продолжить будет нельзя.')) return;
+    const ref = ONLINE.docRef;
+    try { onlineLeaveCurrentRoom(); } catch (e) {}
+    try { const p = ref.delete(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+    try { openOnlineMenu(); } catch (e) {}
+}
 function onlineLeaveCurrentRoom() {
     ONLINE.roomGeneration = (ONLINE.roomGeneration || 0) + 1;
     ONLINE.advancedTurn = null;
@@ -55754,7 +55766,7 @@ async function onlineJoinRoom() {
   }
 }
 
-// ⚡ v13.314 (онлайн п.4): СПИСОК ОТКРЫТЫХ КОМНАТ + ВХОД НАБЛЮДАТЕЛЕМ.
+// ⚡ v13.315 (онлайн п.4): СПИСОК ОТКРЫТЫХ КОМНАТ + ВХОД НАБЛЮДАТЕЛЕМ.
 //    Запрос по статусу (lobby/placing/playing); поля state/игроков не тянем
 //    целиком в UI — показываем код, тип игры, статус и фракцию хоста.
 //    Если правила Firestore запрещают list-запросы — честная подсказка про
@@ -55767,39 +55779,98 @@ function onlineToggleOpenRooms() {
     box.style.display = onlineRoomsListOpen ? 'block' : 'none';
     if (onlineRoomsListOpen) onlineListOpenRooms();
 }
-async function onlineListOpenRooms() {
+// ⚡ v13.315 (онлайн, уборка комнат): возраст комнаты по createdAt (поле
+//    пишется с v13.315). Комнаты без даты — созданные старыми версиями: они
+//    заведомо не сегодняшние, поэтому считаем их устаревшими для показа, но
+//    автоматически НЕ удаляем (нет даты — нет права решать за владельца).
+//    С датой: lobby старше 3 ч — устаревшая, старше 24 ч — мёртвая (удаляем
+//    при загрузке списка, best-effort); расстановка/бой — 12 ч / 48 ч.
+function onlineRoomAgeInfo(room, nowMs) {
+    const created = Number(room && room.createdAt);
+    const hasDate = Number.isFinite(created) && created > 0;
+    const ageMs = hasDate ? (Number(nowMs) || Date.now()) - created : null;
+    const H = 3600000;
+    let stale = false, veryStale = false;
+    if (!hasDate) {
+        stale = true;
+    } else if (room.status === 'lobby') {
+        stale = ageMs > 3 * H; veryStale = ageMs > 24 * H;
+    } else {
+        stale = ageMs > 12 * H; veryStale = ageMs > 48 * H;
+    }
+    return { hasDate, ageMs, stale, veryStale };
+}
+function onlineRoomAgeLabel(room, nowMs) {
+    const info = onlineRoomAgeInfo(room, nowMs);
+    if (!info.hasDate) return 'создана давно (без даты)';
+    const mins = Math.max(0, Math.round(info.ageMs / 60000));
+    if (mins < 60) return 'создана ' + mins + ' мин назад';
+    const hours = Math.round((mins / 60) * 10) / 10;
+    if (hours < 48) return 'создана ' + hours + ' ч назад';
+    return 'создана ' + (Math.round((hours / 24) * 10) / 10) + ' сут назад';
+}
+let onlineRoomsShowStale = false;
+async function onlineListOpenRooms(showStale) {
     const box = document.getElementById('onlineOpenRoomsBox');
     if (!box) return;
+    if (typeof showStale === 'boolean') onlineRoomsShowStale = showStale;
     if (!ONLINE.db) { box.innerHTML = '<p style="color:#e74c3c;">Firebase не подключён — откройте онлайн-меню после загрузки игры.</p>'; return; }
     box.innerHTML = '<p style="color:#aaa;">Загрузка списка открытых комнат…</p>';
     try {
-        const snap = await ONLINE.db.collection('matches').where('status', 'in', ['lobby', 'placing', 'playing']).limit(40).get();
+        const snap = await ONLINE.db.collection('matches').where('status', 'in', ['lobby', 'placing', 'playing']).limit(100).get();
+        const nowMs = Date.now();
         const rows = [];
+        let cleaned = 0;
         snap.forEach(doc => {
             const r = doc.data() || {};
             const code = r.code || doc.id;
             if (ONLINE.code && code === ONLINE.code) return;
-            rows.push({ code, room: r });
+            const info = onlineRoomAgeInfo(r, nowMs);
+            // ⚡ v13.315: очень старые комнаты с известной датой убираем из
+            //    Firestore прямо при загрузке списка (ошибки правил игнорируем —
+            //    в любом случае они скрыты из показа как устаревшие).
+            if (info.veryStale) {
+                try { const d = doc.ref.delete(); if (d && d.catch) d.catch(() => {}); cleaned++; } catch (e) {}
+            }
+            rows.push({ code, room: r, info });
         });
-        rows.sort((a, b) => {
-            const rank = r => r.status === 'lobby' ? 0 : r.status === 'placing' ? 1 : 2;
-            return rank(a.room) - rank(b.room) || String(a.code).localeCompare(String(b.code));
-        });
+        const rank = r => r.status === 'lobby' ? 0 : r.status === 'placing' ? 1 : 2;
+        rows.sort((a, b) => rank(a.room) - rank(b.room) ||
+            ((Number(b.room.createdAt) || 0) - (Number(a.room.createdAt) || 0)) ||
+            String(a.code).localeCompare(String(b.code)));
+        const fresh = rows.filter(row => !row.info.stale);
+        const staleRows = rows.filter(row => row.info.stale);
+        const shown = onlineRoomsShowStale ? rows : fresh;
         if (!rows.length) { box.innerHTML = '<p style="color:#aaa;">Открытых комнат сейчас нет. Создайте свою — она появится в списке остальных игроков.</p>'; return; }
+        if (!shown.length) {
+            box.innerHTML = '<p style="color:#aaa;">Живых открытых комнат нет — только устаревшие (' + staleRows.length + '), они скрыты. Создайте свою комнату.</p>' +
+                '<button class="menu-btn" style="width:100%; background:#5d6d7e;" onclick="onlineListOpenRooms(true)">⏰ Показать устаревшие комнаты (' + staleRows.length + ')</button>' +
+                '<button class="menu-btn" style="width:100%; margin-top:6px; background:#2c3e50;" onclick="onlineListOpenRooms(false)">🔄 Обновить список</button>';
+            return;
+        }
         const campName = id => { try { const d = (typeof CAMPAIGN_DEFS !== 'undefined' && CAMPAIGN_DEFS) ? CAMPAIGN_DEFS[id] : null; return (d && d.name) || id || ''; } catch (e) { return id || ''; } };
         const modeName = r => r.gameMode === 'battle' ? '⚔️ Отдельный бой' : '🎖️ Кампания: ' + onlineEscape(campName(r.campaign));
         const statusName = r => r.status === 'lobby' ? '🟢 Лобби — ждёт второго игрока' : r.status === 'placing' ? '📍 Расстановка' : '⚔️ Бой идёт';
         const canJoin = r => r.status === 'lobby' && !!(r.players && r.players.p1) && !(r.players && r.players.p2);
-        box.innerHTML = rows.map(({ code, room: r }) => {
+        let html = shown.map(({ code, room: r, info }) => {
             const host = r.players && r.players.p1;
             const specCount = Object.values(r.spectators || {}).filter(Boolean).length;
-            return `<div style="display:flex; align-items:center; gap:8px; background:#1e2a24; border:1px solid #34495e; border-radius:8px; padding:8px; margin-bottom:6px;">
+            return `<div style="display:flex; align-items:center; gap:8px; background:${info.stale ? '#2a2420' : '#1e2a24'}; border:1px solid #34495e; border-radius:8px; padding:8px; margin-bottom:6px;">
               <div style="flex:1; min-width:0;"><b style="color:#f1c40f; letter-spacing:.15em;">${onlineEscape(code)}</b><br>
-              <span style="color:#ccc; font-size:.82rem;">${modeName(r)} · ${statusName}${host && host.faction ? ' · Хост: ' + onlineEscape(host.faction) : ''}${specCount ? ' · 👁 ' + specCount : ''}</span></div>
+              <span style="color:#ccc; font-size:.82rem;">${modeName(r)} · ${statusName}${host && host.faction ? ' · Хост: ' + onlineEscape(host.faction) : ''}${specCount ? ' · 👁 ' + specCount : ''} · ${onlineEscape(onlineRoomAgeLabel(r, nowMs))}${info.stale ? ' · ⏰ устаревшая' : ''}</span></div>
               ${canJoin(r) ? `<button class="menu-btn" onclick="onlineJoinRoomByCode('${onlineEscape(code)}')">Войти игроком</button>` : ''}
               <button class="menu-btn" style="background:#5d6d7e;" onclick="onlineJoinAsSpectator('${onlineEscape(code)}')">👁 Наблюдать</button>
             </div>`;
-        }).join('') + '<button class="menu-btn" style="width:100%; background:#2c3e50;" onclick="onlineListOpenRooms()">🔄 Обновить список</button>';
+        }).join('');
+        if (!onlineRoomsShowStale && staleRows.length) {
+            html += '<button class="menu-btn" style="width:100%; background:#5d6d7e; margin-bottom:6px;" onclick="onlineListOpenRooms(true)">⏰ Показать устаревшие комнаты (' + staleRows.length + ') — брошенные лобби прошлых сессий</button>';
+        }
+        if (onlineRoomsShowStale && staleRows.length) {
+            html += '<button class="menu-btn" style="width:100%; background:#5d6d7e; margin-bottom:6px;" onclick="onlineListOpenRooms(false)">Скрыть устаревшие комнаты</button>';
+        }
+        html += '<button class="menu-btn" style="width:100%; background:#2c3e50;" onclick="onlineListOpenRooms()">🔄 Обновить список</button>';
+        if (cleaned) html = '<p style="color:#7f8c8d; font-size:.8rem;">🧹 При загрузке удалено очень старых комнат: ' + cleaned + '.</p>' + html;
+        box.innerHTML = html;
     } catch (e) {
         console.error('onlineListOpenRooms:', e);
         box.innerHTML = '<p style="color:#e74c3c;">Не удалось загрузить список комнат: ' + onlineEscape(e.message || String(e)) + '</p>' +
@@ -55814,7 +55885,7 @@ function onlineJoinRoomByCode(code) {
     if (inp) inp.value = code;
     onlineJoinRoom();
 }
-// ⚡ v13.314 (онлайн п.4): вход в комнату ТРЕТЬИМ — наблюдателем. Игроков не
+// ⚡ v13.315 (онлайн п.4): вход в комнату ТРЕТЬИМ — наблюдателем. Игроков не
 //    занимает, в транзакции боя не участвует; доступность чтения синхронизации
 //    — та же модель, что у игроков комнаты (клиентские проверки ролей).
 async function onlineJoinAsSpectator(code) {
@@ -55953,6 +56024,7 @@ function renderOnlineLobby() {
           <label style="display:block; margin-top:12px; font-size:1.05rem;"><input type="checkbox" id="onlineReady" ${(me && me.ready) ? 'checked' : ''} onchange="onlineSetReady(this.checked)"> Я готов</label>
           <p style="margin-top:10px; color:#aaa;">${oppInfo}</p>
           <p style="color:#777; font-size:0.8rem;">Старт: у обоих разные фракции + «Я готов».</p>
+          ${isHost ? '<button class="menu-btn" style="background:#3b1d1d; color:#ffb4b4; width:100%; margin-top:10px;" onclick="onlineRoomClose()">🔒 Закрыть комнату (удалить)</button>' : ''}
         `;
         onlineCheckMatchProgress();
         return;
