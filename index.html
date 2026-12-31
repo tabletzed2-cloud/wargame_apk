@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>На острие v13.316 — операция</title>
+  <title>На острие v13.317 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -28,7 +28,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>На острие v13.316</span></h1>
+    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>На острие v13.317</span></h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/><path d="M23 4v6h-6"/></svg></span><span>Продолжить</span></button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -47,10 +47,11 @@
           <button class="menu-btn" onclick="forceAppUpdate()"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></span><span>Обновить игру (свежая версия)</span></button>
           <p id="appUpdateStatus" role="status" aria-live="polite" style="display:none; color:#aaa; font-size:0.85rem; margin:4px 0;"></p>
           <label class="menu-more-option" for="attackConfirmToggle"><input type="checkbox" id="attackConfirmToggle" onchange="setAttackConfirmEnabled(this.checked)"> Подтверждать каждую атаку (окно «Перед атакой»)</label>
+          <label class="menu-more-option" for="enemyAILevelSelect">Сложность ИИ кампании: <select id="enemyAILevelSelect" onchange="setEnemyAILevel(this.value)" style="background:#444; color:#fff; border-radius:4px; padding:2px 4px;"><option value="0">Лёгкая</option><option value="1">Обычная</option><option value="2">Сложная</option></select></label>
           <button class="menu-btn" onclick="resetAllData()"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></span><span>Сбросить все данные</span></button>
           <button class="menu-btn" onclick="window.close();"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></span><span>Выход</span></button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.316</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.317</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -124,7 +125,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ На острие v13.316 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ На острие v13.317 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -803,7 +804,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.316';
+var APP_VERSION = 'v13.317';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -1127,6 +1128,7 @@ function refreshContinueMenuButton() {
     if (btn) { btn.style.display = target ? '' : 'none'; btn.dataset.target = target || ''; }
     if (hint) { hint.textContent = continueMenuDescription(target); hint.style.display = target ? '' : 'none'; }
     try { onlineRefreshResumeButtons(); } catch (e) {}
+    try { syncEnemyAILevelSelect(); } catch (e) {}
     return target;
 }
 function continueLastSession() {
@@ -55827,7 +55829,70 @@ function onlineRenderResumeSlotBox() {
       </div></div>`;
 }
 
+// ⚡ v13.317 (онлайн п.1): ПРИСУТСТВИЕ (heartbeat). Каждый клиент в комнате
+//    обновляет players.<role>.lastSeen (наблюдатель — spectators.<id>.lastSeen)
+//    раз в 20 сек. По этому признаку список комнат и лобби отличают живую
+//    комнату от брошенной — точнее, чем по дате создания: старая, но живая
+//    кампания остаётся видна, а вчерашнее мёртвое лобби честно прячется.
+// ⚡ v13.317 (ИИ кампании п.5): настройка сложности ИИ кампании (меню «Ещё»).
+function setEnemyAILevel(v) {
+    const level = Math.max(0, Math.min(2, Math.round(Number(v) || 0)));
+    try { localStorage.setItem('wg_enemy_ai_level', String(level)); } catch (e) {}
+    if (typeof appData !== 'undefined' && appData && appData.campaign) appData.campaign.enemyAILevel = level;
+    const sel = document.getElementById('enemyAILevelSelect');
+    if (sel) sel.value = String(level);
+}
+function syncEnemyAILevelSelect() {
+    const sel = document.getElementById('enemyAILevelSelect');
+    if (!sel) return;
+    let level = 1;
+    try {
+        const stored = Number(localStorage.getItem('wg_enemy_ai_level'));
+        if (Number.isFinite(stored)) level = Math.max(0, Math.min(2, Math.round(stored)));
+    } catch (e) {}
+    sel.value = String(level);
+}
+function onlinePresenceBeat() {
+    if (!ONLINE.docRef || !ONLINE.role || !ONLINE.match) return;
+    const patch = {};
+    if (ONLINE.role === 'spectator') {
+        if (!ONLINE.playerId) return;
+        patch['spectators.' + ONLINE.playerId + '.lastSeen'] = Date.now();
+    } else if (ONLINE.role === 'p1' || ONLINE.role === 'p2') {
+        patch['players.' + ONLINE.role + '.lastSeen'] = Date.now();
+    } else return;
+    try { const p = ONLINE.docRef.update(patch); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+}
+function onlinePresenceStart() {
+    onlinePresenceStop();
+    onlinePresenceBeat();
+    ONLINE._presenceTimer = setInterval(onlinePresenceBeat, 20000);
+}
+function onlinePresenceStop() {
+    if (ONLINE._presenceTimer) { clearInterval(ONLINE._presenceTimer); ONLINE._presenceTimer = null; }
+}
+function onlinePlayerPresenceText(player, nowMs) {
+    const now = Number(nowMs) || Date.now();
+    const last = Number(player && player.lastSeen);
+    if (!Number.isFinite(last) || last <= 0) return 'присутствие неизвестно';
+    const idle = now - last;
+    if (idle < 45000) return '🟢 онлайн';
+    const mins = Math.max(0, Math.round(idle / 60000));
+    if (mins < 60) return 'был(а) ' + mins + ' мин назад';
+    const hours = Math.round((mins / 60) * 10) / 10;
+    if (hours < 48) return 'был(а) ' + hours + ' ч назад';
+    return 'был(а) ' + (Math.round((hours / 24) * 10) / 10) + ' сут назад';
+}
+function onlineSpectatorOnlineCount(room, nowMs) {
+    const now = Number(nowMs) || Date.now();
+    return Object.values((room && room.spectators) || {}).filter(v => {
+        if (!v) return false;
+        const last = Number(v.lastSeen);
+        return !Number.isFinite(last) || last <= 0 || now - last < 90000;
+    }).length;
+}
 function onlineLeaveCurrentRoom() {
+    onlinePresenceStop();
     ONLINE.roomGeneration = (ONLINE.roomGeneration || 0) + 1;
     ONLINE.advancedTurn = null;
     if (ONLINE.listener) { ONLINE.listener(); ONLINE.listener = null; }
@@ -55852,7 +55917,7 @@ function onlineJoinRoomRecord(db, ref, playerId) {
     if (players.p2) throw new Error('Комната занята двумя игроками.');
     if (room.status !== 'lobby') throw new Error('Матч уже начался.');
     transaction.update(ref, {'players.p2': {id:playerId, name:'Игрок 2', faction:null,
-      supportIds:[], ready:false, placed:false}});
+      supportIds:[], ready:false, placed:false, lastSeen:Date.now()}});
     return 'p2';
   });
 }
@@ -55888,7 +55953,7 @@ async function onlineCreateRoom() {
       const code = onlineGenCode(), ref = db.collection('matches').doc(code);
       try {
         await onlineCreateRoomRecord(db, ref, {code, status:'lobby', gameMode:'campaign', campaign:'libertador', scenario:'valencia', currentTurn:1,
-          players:{p1:{id:playerId,name:'Игрок 1',faction:null,supportIds:[],ready:false,placed:false},p2:null},
+          players:{p1:{id:playerId,name:'Игрок 1',faction:null,supportIds:[],ready:false,placed:false,lastSeen:Date.now()},p2:null},
           state:null,events:[],open:true,createdAt:Date.now()});
       } catch (error) {
         if (error.message === 'ROOM_EXISTS' && attempt < 4) continue;
@@ -55945,23 +56010,33 @@ function onlineToggleOpenRooms() {
 //    С датой: lobby старше 3 ч — устаревшая, старше 24 ч — мёртвая (удаляем
 //    при загрузке списка, best-effort); расстановка/бой — 12 ч / 48 ч.
 function onlineRoomAgeInfo(room, nowMs) {
+    const now = Number(nowMs) || Date.now();
     const created = Number(room && room.createdAt);
     const hasDate = Number.isFinite(created) && created > 0;
-    const ageMs = hasDate ? (Number(nowMs) || Date.now()) - created : null;
+    const ageMs = hasDate ? now - created : null;
+    // ⚡ v13.317 (онлайн п.1): «живость» комнаты — последняя активность игроков
+    //    (lastSeen из heartbeat), а не дата создания. Старая, но живая партия
+    //    не считается мёртвой; вчерашнее брошенное лобби — считается.
+    const seen = [room && room.players && room.players.p1 ? Number(room.players.p1.lastSeen) : NaN,
+                  room && room.players && room.players.p2 ? Number(room.players.p2.lastSeen) : NaN]
+        .filter(n => Number.isFinite(n) && n > 0);
+    const lastActivity = seen.length ? Math.max(...seen) : (hasDate ? created : null);
+    const idleMs = lastActivity != null ? Math.max(0, now - lastActivity) : null;
     const H = 3600000;
     let stale = false, veryStale = false;
-    if (!hasDate) {
+    if (idleMs == null) {
+        // ни даты, ни активности: комната времён до heartbeat — скрываем, не удаляем
         stale = true;
     } else if (room.status === 'lobby') {
-        stale = ageMs > 3 * H; veryStale = ageMs > 24 * H;
+        stale = idleMs > 1 * H; veryStale = idleMs > 24 * H;
     } else {
-        stale = ageMs > 12 * H; veryStale = ageMs > 48 * H;
+        stale = idleMs > 12 * H; veryStale = idleMs > 7 * 24 * H;
     }
-    return { hasDate, ageMs, stale, veryStale };
+    return { hasDate, ageMs, lastActivity, idleMs, stale, veryStale };
 }
 function onlineRoomAgeLabel(room, nowMs) {
     const info = onlineRoomAgeInfo(room, nowMs);
-    if (!info.hasDate) return 'создана давно (без даты)';
+    if (!info.hasDate && info.lastActivity == null) return 'создана давно (без даты)';
     const mins = Math.max(0, Math.round(info.ageMs / 60000));
     if (mins < 60) return 'создана ' + mins + ' мин назад';
     const hours = Math.round((mins / 60) * 10) / 10;
@@ -56013,10 +56088,10 @@ async function onlineListOpenRooms(showStale) {
         const canJoin = r => r.status === 'lobby' && !!(r.players && r.players.p1) && !(r.players && r.players.p2);
         let html = shown.map(({ code, room: r, info }) => {
             const host = r.players && r.players.p1;
-            const specCount = Object.values(r.spectators || {}).filter(Boolean).length;
+            const specCount = onlineSpectatorOnlineCount(r, nowMs);
             return `<div style="display:flex; align-items:center; gap:8px; background:${info.stale ? '#2a2420' : '#1e2a24'}; border:1px solid #34495e; border-radius:8px; padding:8px; margin-bottom:6px;">
               <div style="flex:1; min-width:0;"><b style="color:#f1c40f; letter-spacing:.15em;">${onlineEscape(code)}</b><br>
-              <span style="color:#ccc; font-size:.82rem;">${modeName(r)} · ${statusName}${host && host.faction ? ' · Хост: ' + onlineEscape(host.faction) : ''}${specCount ? ' · 👁 ' + specCount : ''} · ${onlineEscape(onlineRoomAgeLabel(r, nowMs))}${info.stale ? ' · ⏰ устаревшая' : ''}</span></div>
+              <span style="color:#ccc; font-size:.82rem;">${modeName(r)} · ${statusName}${host && host.faction ? ' · Хост: ' + onlineEscape(host.faction) : ''}${specCount ? ' · 👁 ' + specCount : ''} · ${onlineEscape(onlineRoomAgeLabel(r, nowMs))} · хост: ${onlineEscape(onlinePlayerPresenceText(host, nowMs))}${info.stale ? ' · ⏰ устаревшая' : ''}</span></div>
               ${canJoin(r) ? `<button class="menu-btn" onclick="onlineJoinRoomByCode('${onlineEscape(code)}')">Войти игроком</button>` : ''}
               <button class="menu-btn" style="background:#5d6d7e;" onclick="onlineJoinAsSpectator('${onlineEscape(code)}')">👁 Наблюдать</button>
             </div>`;
@@ -56063,7 +56138,7 @@ async function onlineJoinAsSpectator(code) {
         const room = snap.data();
         if (room.status === 'finished') throw new Error('Бой уже завершён — наблюдать нечего.');
         if (room.status !== 'lobby' && room.status !== 'placing' && room.status !== 'playing' && room.status !== 'selecting') throw new Error('Комната в неподходящем статусе: ' + (room.status || '?'));
-        await ref.update({ ['spectators.' + playerId]: { name: 'Наблюдатель', joinedAt: Date.now() } });
+        await ref.update({ ['spectators.' + playerId]: { name: 'Наблюдатель', joinedAt: Date.now(), lastSeen: Date.now() } });
         if (ONLINE.roomGeneration !== generation) return;
         Object.assign(ONLINE, { code, role: 'spectator', playerId, docRef: ref });
         onlineListen();
@@ -56126,6 +56201,8 @@ function onlineListen() {
           <button class="menu-btn" onclick="openOnlineMenu()">Назад</button>
         `);
     });
+    // ⚡ v13.317 (онлайн п.1): подписка жива — запускаем heartbeat присутствия.
+    try { onlinePresenceStart(); } catch (e) {}
 }
 
 function renderOnlineLobbySoon() {
@@ -56182,7 +56259,7 @@ function renderOnlineLobby() {
                    <span style="font-size:0.75rem; color:#ccc;">${b.name}</span></div>`).join('')}
                </div>` : '';
         const oppInfo = opp
-            ? `👥 Оппонент: ${opp.faction || 'фракция не выбрана'} — ${opp.ready ? '✅ готов' : '⏳ не готов'}${((opp.supportIds || []).length ? ' (' + opp.supportIds.length + ' поддержки)' : '')}`
+            ? `👥 Оппонент: ${opp.faction || 'фракция не выбрана'} — ${opp.ready ? '✅ готов' : '⏳ не готов'} · ${onlinePlayerPresenceText(opp)}${((opp.supportIds || []).length ? ' (' + opp.supportIds.length + ' поддержки)' : '')}`
             : '👥 Ожидание оппонента… (перешлите ему код комнаты)';
         box.innerHTML = `
           <div style="text-align:center; margin:8px 0;">

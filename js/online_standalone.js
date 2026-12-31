@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.316
+// ⚡ BUILD-МАРКЕР: v13.317
 // Separate online battle: lobby transactions + the existing tactical merge/damage engine.
 // Client role checks are UX/concurrency guarantees, not a replacement for server authentication.
 function onlineStandaloneRoom(room) {
@@ -453,7 +453,7 @@ function onlineStandaloneRenderLobby() {
     const box=document.getElementById('onlineLobbyBox');if(!box)return true;
     // ⚡ v13.316 (онлайн п.4): наблюдатель — read-only лобби и кнопка боя.
     if(ONLINE.role==='spectator'){
-        const specCount=Object.values(room.spectators||{}).filter(Boolean).length;
+        const specCount=onlineSpectatorOnlineCount(room);
         box.innerHTML=`<h3>👁 Наблюдатель · отдельный бой · ${onlineEscape(room.code)}</h3>
         <p>Статус: ${onlineEscape(room.status)} · Наблюдателей в комнате: ${specCount}</p>
         ${room.status==='finished'?'<p>'+onlineStandaloneResultText(room)+' — бой завершён.</p>':''}
@@ -497,9 +497,9 @@ function onlineStandaloneRenderLobby() {
         <button onclick="onlineStandaloneOpenPreparation()">${(room.draftStage||'units')==='map'?'🗺️ Этап карты':'⚔️ Меню выбора юнитов и карточек'}</button>`
         :'<button onclick="onlineStandaloneOpenBattle()">Открыть отдельный бой</button>'}
         ${roomExitBtn}
-${placingReady?`<p>Размещение — Вы: ${placingReady.mine?'✅ готовы':'⏳ не готовы'} · Противник: ${placingReady.theirs?'✅ готовы':'⏳ не готовы'}</p>`:`<p>Вы: ${me.ready?'✅ готовы':'⏳ не готовы'}${(room.status==='selecting'||me.draftReady)?' · состав: '+(me.draftReady?'✅ отправлен':'⏳ не отправлен'):''}${room.status==='selecting'&&me.mapReady?' · карта: ✅':''} · Противник: ${opp?onlineEscape(opp.faction || 'фракция не выбрана')+' '+(opp.ready?'✅ готов':'⏳ не готов')+((room.status==='selecting'||opp.draftReady)?' · состав: '+(opp.draftReady?'✅ отправлен':'⏳ не отправлен'):'')+(room.status==='selecting'&&opp.mapReady?' · карта: ✅':''):'ожидание подключения'}</p>`}
+${placingReady?`<p>Размещение — Вы: ${placingReady.mine?'✅ готовы':'⏳ не готовы'} · Противник: ${placingReady.theirs?'✅ готовы':'⏳ не готовы'}</p>`:`<p>Вы: ${me.ready?'✅ готовы':'⏳ не готовы'}${(room.status==='selecting'||me.draftReady)?' · состав: '+(me.draftReady?'✅ отправлен':'⏳ не отправлен'):''}${room.status==='selecting'&&me.mapReady?' · карта: ✅':''} · Противник: ${opp?onlineEscape(opp.faction || 'фракция не выбрана')+' '+(opp.ready?'✅ готов':'⏳ не готов')+' · '+onlinePlayerPresenceText(opp)+((room.status==='selecting'||opp.draftReady)?' · состав: '+(opp.draftReady?'✅ отправлен':'⏳ не отправлен'):'')+(room.status==='selecting'&&opp.mapReady?' · карта: ✅':''):'ожидание подключения'}</p>`}
         ${room.status==='finished'?'<p>'+onlineStandaloneResultText(room)+'</p><button onclick="onlineStandaloneRematch()">🔁 Реванш — играть снова с тем же соперником</button><p style="color:#aaa;">Реванш начнётся, когда соперник тоже нажмёт «Реванш» (кнопка — в окне итогов и здесь). Фракции сохранятся, карту хост выберет заново.</p>':''}
-        ${(()=>{const n=Object.values(room.spectators||{}).filter(Boolean).length;return n?`<p>👁 Наблюдателей: ${n}</p>`:'';})()}`;
+        ${(()=>{const n=onlineSpectatorOnlineCount(room);return n?`<p>👁 Наблюдателей онлайн: ${n}</p>`:'';})()}`;
     return true;
 }
 function onlineStandaloneResultText(room) {
@@ -778,9 +778,68 @@ function onlineStandaloneCreateBattle() {
             getScopedCardRecordsForUnit(unit).forEach(({card,faction})=>appData.activeCards.push({...deepCloneGameData(card),faction,opUnitName:unit.name,opSide:side,active:true}));
         });
     });
-    currentTurn=1;appData.currentTurn=1;inStandaloneBattle=false;resetAP();ensureBattleHQFlareSupply(battle);
+    // ⚡ v13.317 (онлайн п.3): ПОЛНЫЙ СНИМОК БОЯ (state.<role>.saveSnap) с прошлой
+    //    сессии/устройства — восстанавливаем позиции, повреждения, фазу и ход
+    //    вместо чистой расстановки по драфтам.
+    let seededSaveSnap=null;
+    try{
+        const __snap=room.state&&room.state[role]?room.state[role].saveSnap:null;
+        if(__snap&&__snap.battleId===battle.id&&Array.isArray(__snap.squads)&&__snap.squads.length){
+            seededSaveSnap=__snap;
+            appData.squads=deepCloneGameData(__snap.squads);
+            if(Array.isArray(__snap.enemySquads))appData.map.enemySquads=deepCloneGameData(__snap.enemySquads);
+            if(__snap.grid&&Object.keys(__snap.grid).length)appData.map.grid=deepCloneGameData(__snap.grid);
+            if(__snap.placement)battle.placement=deepCloneGameData(__snap.placement);
+            battle.tacticalPhasesCompleted=Number(__snap.tacticalPhasesCompleted)||0;
+            battle.phaseRevision=Number(__snap.phaseRevision)||0;
+            battle.currentTurn=Number(__snap.turn)||1;
+            battle.playerSquads=deepCloneGameData(appData.squads);
+            battle.enemySquads=deepCloneGameData(appData.map.enemySquads||[]);
+            if(battle.tacticalMap)battle.tacticalMap=appData.map;
+            Object.values(appData.map.grid||{}).forEach(cell=>{if(cell&&typeof cell==='object'){cell.squadIds=[];cell.enemySquadIds=[];}});
+            (appData.squads||[]).forEach((sq,i)=>{
+                if(!sq||!sq.hexPos||(typeof tacticalEnemyIsNeutralized==='function'&&tacticalEnemyIsNeutralized(sq)))return;
+                const cell=appData.map.grid[sq.hexPos.join(',')];
+                if(cell&&Array.isArray(cell.squadIds)&&!cell.squadIds.includes(i))cell.squadIds.push(i);
+            });
+            (appData.map.enemySquads||[]).forEach((sq,i)=>{
+                if(!sq||!sq.hexPos||(typeof tacticalEnemyIsNeutralized==='function'&&tacticalEnemyIsNeutralized(sq)))return;
+                const cell=appData.map.grid[sq.hexPos.join(',')];
+                if(cell&&Array.isArray(cell.enemySquadIds)&&!cell.enemySquadIds.includes(i))cell.enemySquadIds.push(i);
+            });
+        }
+    }catch(e){console.warn('onlineStandalone saveSnap seed:',e&&e.message);seededSaveSnap=null;}
+    currentTurn=seededSaveSnap?(Number(seededSaveSnap.turn)||1):1;appData.currentTurn=currentTurn;inStandaloneBattle=false;resetAP();ensureBattleHQFlareSupply(battle);
     TACTICAL_MAP_SIZE=Math.max(...Object.keys(appData.map.grid).flatMap(k=>k.split(',').map(Number)))+1;
     ONLINE.started=true;appData.onlineStandalone.lastOppJson=null;saveData();onlinePushBattles(true);
+    try{onlineStandalonePushSaveSnap(true);}catch(e){}
+}
+// ⚡ v13.317 (онлайн п.3): ПУШ ПОЛНОГО СНИМКА СВОЕГО БОЯ в комнату
+//    (state.<role>.saveSnap) — втроём с лёгкими боевыми записями это даёт
+//    восстановление хода боя на другом устройстве/после сброса локальных
+//    данных: позиции отрядов, повреждения, сетка местности, фаза и ход.
+//    Троттлинг 20 сек + принудительно при старте боя; размер ограничен
+//    (документ Firestore ≤1MB — при переполнении снимок пропускается).
+function onlineStandalonePushSaveSnap(force) {
+    if(!onlineStandaloneSession()||!ONLINE.docRef||!ONLINE.match||!['placing','playing'].includes(ONLINE.match.status))return false;
+    const battle=(typeof getTacticalBattleRecord==='function')?getTacticalBattleRecord():null;
+    if(!battle||battle.id!==(ONLINE.match.battleId||battle.id))return false;
+    const now=Date.now();
+    if(!force&&ONLINE._lastSaveSnapAt&&now-ONLINE._lastSaveSnapAt<20000)return false;
+    try{
+        const grid=deepCloneGameData((appData.map&&appData.map.grid)||{});
+        Object.values(grid).forEach(cell=>{if(cell&&typeof cell==='object'){cell.squadIds=[];cell.enemySquadIds=[];}});
+        const clean=list=>(list||[]).map(sq=>{const c=deepCloneGameData(sq);if(c&&typeof c==='object')delete c.availableHexes;return c;});
+        const snap={v:1,battleId:battle.id,turn:Number(battle.currentTurn)||Number(currentTurn)||1,savedAt:now,
+            tacticalPhasesCompleted:battle.tacticalPhasesCompleted||0,phaseRevision:battle.phaseRevision||0,
+            placement:battle.placement?deepCloneGameData(battle.placement):null,
+            squads:clean(appData.squads),enemySquads:clean(appData.map&&appData.map.enemySquads),grid};
+        if(JSON.stringify(snap).length>600000){console.warn('onlineStandalone saveSnap: too large, skipped');return false;}
+        ONLINE._lastSaveSnapAt=now;
+        const p=ONLINE.docRef.update({['state.'+ONLINE.role+'.saveSnap']:snap});
+        if(p&&p.catch)p.catch(e=>console.warn('saveSnap push:',e.message));
+        return true;
+    }catch(e){console.warn('saveSnap:',e&&e.message);return false;}
 }
 function onlineStandaloneOpenBattle() {
     if(!onlineStandaloneEnsureSession() || !['placing','playing','finished'].includes(ONLINE.match.status))return false;
@@ -945,6 +1004,8 @@ function onlineStandaloneUpdateBattleUI() {
     if (typeof onlineStandaloneShowResultDialog === 'function') onlineStandaloneShowResultDialog();
     // ⚡ v13.316 (онлайн п.4): подпись кнопки реванша — по живому флагу комнаты.
     if (typeof onlineStandaloneRefreshRematchButtons === 'function') onlineStandaloneRefreshRematchButtons();
+    // ⚡ v13.317 (онлайн п.3): периодический пуш полного снимка боя (троттлинг внутри).
+    if (typeof onlineStandalonePushSaveSnap === 'function') onlineStandalonePushSaveSnap(false);
 }
 async function onlineStandaloneFinish(action,automatic) {
     if(!['victory','surrender','draw'].includes(action))return false;
@@ -1012,7 +1073,14 @@ function onlineSpectatorOpenBattle() {
         return false;
     }
     const key=onlineBattleKey('0,0');
-    const entry=(room.state?.p1?.battles?.[key])||(room.state?.p2?.battles?.[key])||null;
+    // ⚡ v13.317 (онлайн п.3): полный снимок боя хоста лучше лёгкой записи —
+    //    у наблюдателя тогда настоящие позиции и составы обеих сторон.
+    const fullSnap=(room.state?.p1?.saveSnap&&room.state.p1.saveSnap.squads?.length)?room.state.p1.saveSnap
+        :((room.state?.p2?.saveSnap&&room.state.p2.saveSnap.squads?.length)?room.state.p2.saveSnap:null);
+    const entry=fullSnap
+        ?{id:fullSnap.battleId,squads:fullSnap.squads,enemySquads:fullSnap.enemySquads,currentTurn:fullSnap.turn,
+          placement:fullSnap.placement,map:{grid:fullSnap.grid,enemySquads:fullSnap.enemySquads,centers:[],mode:'view'}}
+        :((room.state?.p1?.battles?.[key])||(room.state?.p2?.battles?.[key])||null);
     if(!entry){alert('Бой ещё не начался: синхронизация пуста. Дождитесь расстановки игроков.');return false;}
     const battle=deepCloneGameData(entry);
     battle.placement={...(battle.placement||{}),phase:'done',playerReady:true,enemyReady:true};

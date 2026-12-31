@@ -48,12 +48,13 @@ const root = path.resolve(__dirname, '..');
         freshPlaying: onlineRoomAgeInfo(mk('playing', 2), now),
         stalePlaying: onlineRoomAgeInfo(mk('playing', 20), now),
         deadPlaying: onlineRoomAgeInfo(mk('playing', 60), now),
+        ancientPlaying: onlineRoomAgeInfo(mk('playing', 24 * 8), now),
         labelFresh: onlineRoomAgeLabel(mk('lobby', 0.5), now),
         labelUndated: onlineRoomAgeLabel(mk('lobby', null), now)
       };
     });
     assert.strictEqual(cls.freshLobby.stale, false, 'fresh lobby is shown');
-    assert.strictEqual(cls.staleLobby.stale, true, 'lobby older than 3h is stale');
+    assert.strictEqual(cls.staleLobby.stale, true, 'lobby idle >1h is stale (v13.317 presence semantics)');
     assert.strictEqual(cls.staleLobby.veryStale, false, '5h lobby is not auto-deleted yet');
     assert.strictEqual(cls.deadLobby.veryStale, true, 'lobby older than 24h is auto-deleted');
     assert.strictEqual(cls.undated.hasDate, false, 'undated room detected');
@@ -61,7 +62,8 @@ const root = path.resolve(__dirname, '..');
     assert.strictEqual(cls.undated.veryStale, false, 'undated room is NOT auto-deleted (no date — no right to decide)');
     assert.strictEqual(cls.freshPlaying.stale, false, '2h playing room is shown');
     assert.strictEqual(cls.stalePlaying.stale, true, 'playing older than 12h is stale');
-    assert.strictEqual(cls.deadPlaying.veryStale, true, 'playing older than 48h is auto-deleted');
+    assert.strictEqual(cls.deadPlaying.veryStale, false, 'playing idle 60h is stale but NOT auto-deleted yet (v13.317: veryStale at 7d idle)');
+    assert.strictEqual(cls.ancientPlaying.veryStale, true, 'playing idle 8 days is auto-deleted');
     assert.ok(/мин назад/.test(cls.labelFresh), 'age label for fresh room: ' + cls.labelFresh);
     assert.ok(/без даты/.test(cls.labelUndated), 'age label for undated room');
 
