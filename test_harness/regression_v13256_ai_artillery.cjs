@@ -57,6 +57,7 @@ function artillerySandbox(campaign, extra = {}) {
   ctx.window = ctx;
   vm.createContext(ctx);
   // ⚡ v13.257 (п.1 обзора): артиллерийный планировщик вынесен в js/operational_artillery.js.
+  vm.runInContext(sliceFunction(ARTILLERY, 'noteAIArtilleryDecision'), ctx); // ⚡ v13.319: журнал решений
   vm.runInContext(sliceFunction(ARTILLERY, 'planEnemyArtilleryFire'), ctx);
   return ctx;
 }

@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.318
+// ⚡ BUILD-МАРКЕР: v13.319
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -380,6 +380,33 @@ function mapExtraButtonBlocked(squad, label) {
     return false;
 }
 
+// ⚡ v13.319 (п.1): проверка LOS с причиной отказа — UI показывает игроку,
+//    ЧТО закрывает линию (лес/гребень/плато) и на каком именно гексе.
+function mapActionSightFn() {
+    return (typeof tacticalHasLineOfSight === 'function') ? tacticalHasLineOfSight
+        : (typeof window !== 'undefined' && typeof window.tacticalHasLineOfSight === 'function' ? window.tacticalHasLineOfSight : null);
+}
+function mapActionLosBlockText(info) {
+    if (!info || !info.reason) return '';
+    const k = info.blockerKey || '?';
+    switch (info.reason) {
+        case 'forest': return `лес на гексе ${k}`;
+        case 'target-forest': return `густой лес на целевом гексе ${k}`;
+        case 'ridge': return `возвышенность на гексе ${k} закрывает линию`;
+        case 'slope-depth': return `плато за гребнем (гекс ${k}) не просматривается вглубь`;
+        case 'ridge-downhill': return `гребень на гексе ${k} выше линии взгляда`;
+        case 'rise-after-descent': return `подъём на гексе ${k} за спуском закрывает цель`;
+        default: return `препятствие на гексе ${k}`;
+    }
+}
+function mapActionLosCheck(sPos, tPos) {
+    const sight = mapActionSightFn();
+    if (!sight || !sPos || !tPos) return { ok: true, info: null };
+    const info = {};
+    const ok = sight({ col: sPos.col, row: sPos.row }, { col: tPos.col, row: tPos.row }, info);
+    return { ok, info };
+}
+
 // ⚡ v13.240: прямая наводка ПТО / орудия расчёта / ДОТа. Возвращает причину, если лес
 //    или высота на линии закрывают цель (tacticalHasLineOfSight: лес в промежуточном гексе
 //    не ниже глаз стрелка — стена). Цель на опушке ближнего леса остаётся доступной.
@@ -395,7 +422,10 @@ function mapActionDirectGunLineBlocked(shooterSquad, sPos, tPos, defId, extra) {
     const sight = typeof tacticalHasLineOfSight === 'function' ? tacticalHasLineOfSight
         : (typeof window !== 'undefined' && typeof window.tacticalHasLineOfSight === 'function' ? window.tacticalHasLineOfSight : null);
     if (!sight) return '';
-    return sight({ col: sPos.col, row: sPos.row }, { col: tPos.col, row: tPos.row }) ? '' : 'нет линии огня: лес или высота между орудием и целью';
+    const chk = mapActionLosCheck(sPos, tPos);
+    if (chk.ok) return '';
+    const txt = mapActionLosBlockText(chk.info);
+    return txt ? `нет линии огня: ${txt}` : 'нет линии огня: лес или высота между орудием и целью';
 }
 
 // Та же проверка внутри attackVehicle / attackOrdnance (старое окно атаки, прямые вызовы).
@@ -438,7 +468,7 @@ function mapActionEvalTarget(def, shooterIdx, enemyIdx, extra, shooterSide) {
         : getTacticalCoverInfoForEnemy(grid, enemyIdx);
     const shooterSquad = shooters[shooterIdx];
     if (shooterSquad && (shooterSquad.armor || shooterSquad.isVehicle) && ['smallArms','ordnance','vehicle'].includes(def.id)) {
-        if (typeof tacticalHasLineOfSight === 'function' && !tacticalHasLineOfSight(sPos,tPos)) { out.reason = 'нет линии обстрела (лес или высота)'; return out; }
+        { const chk = mapActionLosCheck(sPos, tPos); if (!chk.ok) { const txt = mapActionLosBlockText(chk.info); out.reason = txt ? `нет линии обстрела (${txt})` : 'нет линии обстрела (лес или высота)'; return out; } }
         const key = extra && extra.vehicleWeaponKey || appData.map.selectedVehicleFireWeaponKey;
         const lib = typeof getFactionCrewWeapons === 'function' ? getFactionCrewWeapons(shooterSquad.faction) || [] : [];
         const entries = (shooterSquad.crewInstances || []).filter(ci => ci && (!key || ci.uniqueKey === key));
@@ -458,11 +488,11 @@ function mapActionEvalTarget(def, shooterIdx, enemyIdx, extra, shooterSide) {
     if (def.id === 'panzerblinde') {
         if (!(shooterSquad.panzerblindeCharges > 0)) {out.reason='Нет ослепляющих гранат';return out;}
         if (Number(enemy.panzerblindePhasesRemaining)>0) {out.reason='Экипаж уже ослеплён';return out;}
-        if (typeof tacticalHasLineOfSight==='function' && !tacticalHasLineOfSight(sPos,tPos)) {out.reason='Нет линии видимости';return out;}
+        { const chk = mapActionLosCheck(sPos, tPos); if (!chk.ok) { const txt = mapActionLosBlockText(chk.info); out.reason = txt ? `Нет линии видимости (${txt})` : 'Нет линии видимости'; return out; } }
     }
     if (['thermite','flamethrower'].includes(def.id)) {
         if (!def.show(shooterSquad)) {out.reason='Нет зарядов';return out;}
-        if (typeof tacticalHasLineOfSight === 'function' && !tacticalHasLineOfSight(sPos,tPos)) {out.reason='Нет линии видимости';return out;}
+        { const chk = mapActionLosCheck(sPos, tPos); if (!chk.ok) { const txt = mapActionLosBlockText(chk.info); out.reason = txt ? `Нет линии видимости (${txt})` : 'Нет линии видимости'; return out; } }
         if (def.id === 'thermite' && !thermiteEligibleTargets(shooterSquad).some(item => item.enemy === enemy)) {out.reason='Нет доступной цели для термита';return out;}
     }
     // Проверяем, что в целевом гексе нет другого своего отряда (не бить своих).
@@ -1760,10 +1790,13 @@ function mapHexClickDuringBinoculars(key) {
         return true;
     }
     const [targetCol, targetRow] = String(key).split(',').map(Number);
-    if (observerPos && typeof window !== 'undefined' && typeof window.tacticalHasLineOfSight === 'function' &&
-        !window.tacticalHasLineOfSight({ col: observerPos.col, row: observerPos.row }, { col: targetCol, row: targetRow })) {
-        mapActionInfo('⛰️ Лес или возвышенность закрывают обзор бинокля — цель не обнаружена.');
-        return true;
+    if (observerPos) {
+        const chk = mapActionLosCheck({ col: observerPos.col, row: observerPos.row }, { col: targetCol, row: targetRow });
+        if (!chk.ok) {
+            const txt = mapActionLosBlockText(chk.info);
+            mapActionInfo(txt ? `⛰️ Обзор закрыт: ${txt} — цель не обнаружена.` : '⛰️ Лес или возвышенность закрывают обзор бинокля — цель не обнаружена.');
+            return true;
+        }
     }
     // ⚡ v13.271: зона бинокля по схеме зоны наведения техники — день: гекс+6
     //    соседей (7), ночь: веер из двух крыльев (3). Число гексов — от времени суток.
@@ -1861,7 +1894,31 @@ function mapHexClickDuringAttack(key) {
             mapSelectSquadOnMap(hex.squadIds[0], key);
             return true;
         }
-        mapActionInfo('На этом гексе нет отрядов противника. Кликните по врагу или нажмите «✖ Отмена».', '#e74c3c');
+        // ⚡ v13.319 (п.1): называем настоящую причину отказа вместо общей фразы.
+        let emptyReason = 'На этом гексе нет обнаруженного противника.';
+        {
+            const rawEnemies = (hex && Array.isArray(hex.enemySquadIds))
+                ? hex.enemySquadIds.map(i => (appData.map.enemySquads || [])[i]).filter(Boolean) : [];
+            const aliveHidden = rawEnemies.filter(e => mapActionEnemyAlive(e) > 0 && (e.hidden === true || e.detected !== true));
+            const shooterIdx = mapActionSelectedIdx();
+            const shooter = shooterIdx >= 0 ? (appData.squads || [])[shooterIdx] : null;
+            if (shooter && typeof tacticalSquadIsSuppressed === 'function' && tacticalSquadIsSuppressed(shooter)) {
+                emptyReason = `Отряд подавлен и не может вести огонь сейчас (${shooter.name}).`;
+            } else if (aliveHidden.length) {
+                emptyReason = `На гексе ${key} противник есть, но он скрыт туманом войны (не обнаружен): нужен бинокль/разведка, а миномёт, САУ или подавление могут накрыть сам гекс.`;
+            } else if (rawEnemies.length) {
+                emptyReason = `На гексе ${key} отряды противника этим действием обстрелять нельзя (выведены из боя или ДОТ).`;
+            } else {
+                const pos = shooterIdx >= 0 ? getBattleSquadHex(appData.map.grid, shooterIdx, false) : null;
+                const [tc, tr] = String(key).split(',').map(Number);
+                const chk = pos ? mapActionLosCheck({ col: pos.col, row: pos.row }, { col: tc, row: tr }) : null;
+                const txt = chk && !chk.ok ? mapActionLosBlockText(chk.info) : '';
+                emptyReason = txt
+                    ? `На гексе ${key} обнаруженного противника нет, а линию туда закрывает: ${txt}.`
+                    : `На гексе ${key} обнаруженного противника нет. Для огня по площади возьмите «Подавить» или миномёт/САУ.`;
+            }
+        }
+        mapActionInfo(`${emptyReason} Кликните по врагу или нажмите «✖ Отмена».`, '#e74c3c');
         return true;
     }
     if (ids.length === 1) { mapPreviewTarget(ids[0]); return true; }

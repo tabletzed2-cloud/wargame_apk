@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.318
+// ⚡ BUILD-МАРКЕР: v13.319
 // Метки состояния над иконками отрядов на тактической карте.
 // Модуль только ЧИТАЕТ состояние отряда: никаких записей в appData, бросков и
 // побочных эффектов (вместимость БК считается без supplySquadCapacity(), которая
@@ -270,6 +270,15 @@
       statBar('Гранаты', '<img src="images/btn_grenades.png" alt="" style="width:13px;height:13px;vertical-align:-2px;object-fit:contain;">', Number(squad.grenades) || 0, grenFull, statColor(grenFull > 0 ? (Number(squad.grenades) || 0) / grenFull : 0, false))
     ];
     if (ordFull > 0) bars.push(statBar('Снаряды', '🚀', Number(squad.ammoOrdnance) || 0, ordFull, statColor((Number(squad.ammoOrdnance) || 0) / ordFull, false)));
+    // ⚡ v13.319 (п.3): запас осветительных ракет виден в панели отряда —
+    //    носитель (штаб/ДОТ) показывает полосу «Ракеты N/6», у прочих — нет.
+    // Норма носителя — 6: штаб (tacticalHQFlareOwnerKey) или ДОТ. Считаем
+    // локально, без внешних capacity-хелперов (модуль только читает).
+    const flareCap = (call('tacticalHQFlareOwnerKey', squad) || isDot(squad)) ? 6 : 0;
+    const flareNow = Number(squad.flares) || 0;
+    if (flareCap > 0 || flareNow > 0) {
+      bars.push(statBar('Ракеты', '🔆', flareNow, Math.max(flareCap, flareNow, 1), statColor(flareCap > 0 ? flareNow / flareCap : 1, false)));
+    }
     return `<div class="squad-stat-bars">${bars.join('')}</div>`;
   }
 

@@ -178,7 +178,7 @@ check('п.3 привязки «взвод 1 всегда красный» нет
 // ───────────────────────────────────────────────────────────────────────────
 // п.4 — обзор из-под холма: 2 гекса в глубину за гребнем
 // ───────────────────────────────────────────────────────────────────────────
-check('п.4 глубина обзора за гребнем = 2', /TACTICAL_SLOPE_SIGHT_DEPTH = 2/.test(HTML));
+check('п.4 глубина обзора за гребнем = 2', /TACTICAL_SLOPE_SIGHT_DEPTH = 2/.test(HTML) || /TACTICAL_SLOPE_SIGHT_DEPTH = 2/.test(fs.readFileSync(path.join(ROOT, 'js/tactical_los.js'), 'utf8'))); // ⚡ v13.319: LOS в js/tactical_los.js
 {
     // Карта: ряд 0 — низина (level 0), ряд 1 — гребень (level 1), далее плато level 1.
     const gridCodes = [];

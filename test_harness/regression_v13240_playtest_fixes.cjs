@@ -63,7 +63,7 @@ ok('расстановка: укладка в занятый гекс — тол
 ok('ПТО и орудия: лес на линии огня закрывает прямую наводку; миномёт стреляет навесом', () => {
   let sight = true;
   const lib = [{name: '47-мм ПТО', type: 'at_gun'}, {name: '81-мм миномёт', type: 'mortar'}, {name: 'ДП', type: 'mg'}];
-  const ctx = run({getFactionCrewWeapons: () => lib, tacticalHasLineOfSight: () => sight}, ['mapActionDirectGunLineBlocked'], ACTIONS);
+  const ctx = run({getFactionCrewWeapons: () => lib, tacticalHasLineOfSight: () => sight}, ['mapActionSightFn', 'mapActionLosBlockText', 'mapActionLosCheck', 'mapActionDirectGunLineBlocked'], ACTIONS); // ⚡ v13.319: LOS-причина отказа
   const check = (crew, def) => vm.runInContext(`mapActionDirectGunLineBlocked({crewInstances:${JSON.stringify(crew)}}, {col:1,row:1}, {col:6,row:1}, '${def}', null)`, ctx);
   const pto = [{weaponName: '47-мм ПТО', active: true}], mortar = [{weaponName: '81-мм миномёт', active: true}];
   sight = false;

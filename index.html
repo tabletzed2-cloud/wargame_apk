@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>На острие v13.318 — операция</title>
+  <title>На острие v13.319 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -28,7 +28,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>На острие v13.318</span></h1>
+    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>На острие v13.319</span></h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/><path d="M23 4v6h-6"/></svg></span><span>Продолжить</span></button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -51,7 +51,7 @@
           <button class="menu-btn" onclick="resetAllData()"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></span><span>Сбросить все данные</span></button>
           <button class="menu-btn" onclick="window.close();"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></span><span>Выход</span></button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.318</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.319</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -125,7 +125,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ На острие v13.318 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ На острие v13.319 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -419,6 +419,7 @@
     <script src="js/squad_status.js"></script>
     <!-- ⚡ v13.055 (R39#3): размещение в начале боя (зоны атакующего/обороняющегося) -->
     <script src="js/tactical_rules.js"></script>
+    <script src="js/tactical_los.js"></script>
     <script src="js/tactical_shooting.js"></script>
     <script src="js/armor_rules.js"></script>
     <script src="js/playtest_rules.js"></script>
@@ -804,7 +805,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.318';
+var APP_VERSION = 'v13.319';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -6344,6 +6345,10 @@ function drawSupplyDeliveriesOnMap(ctx, deliveries, size) {
         ctx.font = `bold ${size * 0.22}px Arial`;
         ctx.fillStyle = accent;
         ctx.fillText(`${direction} ${delivery.col},${delivery.row}`, pointX, pointY - size * 0.02);
+        // ⚡ v13.319 (п.2): подпись под бейджем — «коробка на палке» объяснена
+        ctx.font = `${size * 0.16}px Arial`;
+        ctx.fillStyle = 'rgba(255,255,255,.82)';
+        ctx.fillText(delivery.status === 'returning' ? '📦 снабж. ↩' : '📦 снабжение', pointX, pointY + size * 0.24);
         ctx.restore();
     });
 }
@@ -9509,6 +9514,20 @@ function drawOpMarkerGlyph(ctx, type, x, y, s) {
       }, 'rgba(236, 239, 241, 0.75)', '#eceff1', lw * 0.6, lw * 0.7);
       break;
     }
+    case 'supplyConvoy': {
+      // колонна снабжения: круглая плашка с коробкой (как на карте)
+      ctx.save();
+      ctx.fillStyle = 'rgba(20, 24, 28, .95)';
+      ctx.strokeStyle = '#ffb347';
+      ctx.lineWidth = lw;
+      ctx.beginPath(); ctx.arc(0, 0, w * 0.34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.font = `${Math.max(8, h * 0.95)}px Arial`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('📦', 0, h * 0.04);
+      ctx.restore();
+      break;
+    }
     case 'dot': {
       // ДОТ: трапеция + амбразурная щель
       fillPath(() => {
@@ -9566,7 +9585,8 @@ const OP_LEGEND_ITEMS = [
   ['destroyedSquadFriendly', 'Наши потери'],
   ['destroyedSquadEnemy', 'Потери врага'],
   ['surrenderedFriendly', 'Пленные наши'],
-  ['surrenderedEnemy', 'Пленные врага']
+  ['surrenderedEnemy', 'Пленные врага'],
+  ['supplyConvoy', 'Колонна снабжения 📦']
 ];
 function initOpMapLegend() {
   if (typeof document === 'undefined') return;
@@ -9576,7 +9596,7 @@ function initOpMapLegend() {
   const pf = (camp && camp.playerFaction) ? camp.playerFaction : '';
   // v13.099 (п.22): набор знаков легенды входит в подпись — иначе легенда не
   // перерисовалась бы после добавления пункта боепитания, огня и ДОТа.
-  const sig = 'pf:' + pf + ':v13109';
+  const sig = 'pf:' + pf + ':v13319'; // ⚡ v13.319: + колонна снабжения
   if (sig === opMapLegendSig && box.children.length) return;
   opMapLegendSig = sig;
   const dpr = (typeof pickCanvasDpr === 'function') ? Math.max(1, Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1)) : 1;
@@ -16415,6 +16435,10 @@ function opRefreshCutPathsEncirclement(options) {
     const logLines = [];
     camp.enemyOpUnits.forEach(enemy => {
         if (!enemy || enemy.isDestroyed || enemy.isSurrendered) return;
+        // ⚡ v13.319 (п.4): враг, ушедший в тактический бой, здесь не
+        //    «пересчитывается»: кольцо/дух не трогаем до его возвращения
+        //    на оперативную карту (как конечные гексы линий, п.16 v13.318).
+        if (enemy.isInBattle) return;
         const inside = rings.find(ring => Number.isFinite(Number(enemy.col)) && Number.isFinite(Number(enemy.row)) &&
             opHexInsideRing(Number(enemy.col), Number(enemy.row), ring));
         const was = !!enemy.cutPathsEncircled;
@@ -34109,14 +34133,14 @@ function setupTacticalMapPanning() {
           for (let col = 0; col < cols; col++) {
             const lvl = reliefLevelAt(grid, col, row);
             if (!lvl) continue;
-            const c = centerOf(col, row), r = Math.max(7, size * 0.17);
+            const c = centerOf(col, row), r = Math.max(6, size * 0.14); // ⚡ v13.319: бейдж уровня чуть меньше
             c.y += size * 0.60;
             octx.save();
             octx.beginPath(); octx.arc(c.x, c.y, r, 0, Math.PI * 2);
             octx.fillStyle = lvl > 0 ? 'rgba(77, 42, 12, .76)' : 'rgba(10, 48, 70, .78)'; octx.fill();
             octx.strokeStyle = lvl > 0 ? 'rgba(255, 221, 160, .92)' : 'rgba(174, 228, 255, .92)';
             octx.lineWidth = Math.max(1, size * .025); octx.stroke();
-            octx.fillStyle = '#fff'; octx.font = `bold ${Math.max(9, size * .18)}px Arial`;
+            octx.fillStyle = '#fff'; octx.font = `bold ${Math.max(8, size * .145)}px Arial`; // ⚡ v13.319: цифра чуть меньше
             octx.textAlign = 'center'; octx.textBaseline = 'middle';
             octx.fillText((lvl > 0 ? '+' : '') + String(lvl), c.x, c.y + .5);
             octx.restore();
@@ -34150,91 +34174,9 @@ function setupTacticalMapPanning() {
       if (appData.campaign && appData.campaign.online) return false;
       return !(appData._standaloneSetup && appData._standaloneSetup.started);
     }
-    function tacticalHexCube(col, row) {
-      const x = col - (row - (row & 1)) / 2, z = row;
-      return { x, y: -x-z, z };
-    }
-    function tacticalCubeToOddR(cube) { return { col: cube.x + (cube.z - (cube.z & 1)) / 2, row: cube.z }; }
-    function tacticalHexLine(from, to) {
-      const a = tacticalHexCube(from.col, from.row), b = tacticalHexCube(to.col, to.row);
-      const n = Math.max(Math.abs(a.x-b.x), Math.abs(a.y-b.y), Math.abs(a.z-b.z));
-      const out = [];
-      for (let i=0; i<=n; i++) {
-        const t = n ? i/n : 0;
-        let x=a.x+(b.x-a.x)*t, y=a.y+(b.y-a.y)*t, z=a.z+(b.z-a.z)*t;
-        let rx=Math.round(x), ry=Math.round(y), rz=Math.round(z);
-        const dx=Math.abs(rx-x), dy=Math.abs(ry-y), dz=Math.abs(rz-z);
-        if (dx>dy && dx>dz) rx=-ry-rz; else if (dy>dz) ry=-rx-rz; else rz=-rx-ry;
-        out.push(tacticalCubeToOddR({x:rx,y:ry,z:rz}));
-      }
-      return out;
-    }
-    function tacticalCellHeight(cell) {
-      const type = String(cell && cell.type || 'grass');
-      const explicit = cell && Number.isFinite(Number(cell.level)) ? Number(cell.level) :
-        (cell && Number.isFinite(Number(cell.elevation)) ? Number(cell.elevation) : 0);
-      // `hill` is a surface type, not an automatic line-of-sight wall. Legacy
-      // mountain cells retain an implicit high elevation.
-      return Math.max(explicit, /mountain/i.test(type) ? 2 : 0);
-    }
-    // ⚡ v13.184 (п.4): ОБЗОР ИЗ-ПОД ХОЛМА.
-    //    Боец, стоящий ниже уровня, раньше видел только кромку склона: любой
-    //    промежуточный гекс выше его глаз обрывал линию обзора. Но с нижней
-    //    террасы склон и ближайшая кромка плато реально просматриваются —
-    //    поэтому гребень не «глухая стена»: за ним открыто ещё
-    //    TACTICAL_SLOPE_SIGHT_DEPTH гекса в глубину (по умолчанию 2). Дальше
-    //    плато снова закрывает обзор, как и раньше.
-    const TACTICAL_SLOPE_SIGHT_DEPTH = 2;
-    function tacticalHasLineOfSight(observer, target) {
-      const line = tacticalHexLine(observer, target);
-      const sourceCell = appData.map.grid[`${observer.col},${observer.row}`] || {};
-      const eye = tacticalCellHeight(sourceCell);
-      const lastIdx = line.length - 1;
-      const targetHeight = tacticalCellHeight(appData.map.grid[`${target.col},${target.row}`] || {});
-      let ridgeIdx = -1, ridgeHeight = 0;
-      let descended = false; // уже спустились ниже глаз наблюдателя (для подъёма за спуском)
-      for (let i=1; i<lastIdx; i++) {
-        const p=line[i], key=`${p.col},${p.row}`;
-        const cell=appData.map.grid[key] || {};
-        const type=String(cell.type || 'grass');
-        const height=tacticalCellHeight(cell);
-        const forest=(type === 'forest' || type === 'shelled_forest');
-        // ⚡ v13.318 (п.1/10): взгляд ВНИЗ идёт по прямой от глаз наблюдателя
-        //    к цели. Раньше любой гекс ниже глаз дальше 3 гексов резал обзор
-        //    целиком — бинокль со склона на низину и огонь ДОТа через низину
-        //    «не видели» даже при чистой линии. Теперь промежуточный гекс
-        //    закрывает обзор только если он выше самой прямой к цели
-        //    (мёртвая зона за гребнем на спуске по-прежнему работает).
-        if (height < eye) {
-          descended = true;
-          const lineH = eye + (targetHeight - eye) * (i / lastIdx);
-          if (height > lineH + 0.001) return false;
-        } else if (descended) {
-          // После спуска подъём (к уровню глаз и выше) снова выше прямой к
-          // цели внизу — стена: из низины за второй грядой цели не видно.
-          const lineH = eye + (targetHeight - eye) * (i / lastIdx);
-          if (height > lineH + 0.001) return false;
-        }
-        // Лес закрывает обзор всегда (высота тут не спасает).
-        if (forest && height >= eye) return false;
-        if (height > eye) {
-          // Первый гребень запоминаем; всё, что за ним выше гребня — стена.
-          if (ridgeIdx < 0) { ridgeIdx = i; ridgeHeight = height; continue; }
-          if (height > ridgeHeight) return false;
-          // Даже равное плато глубже допустимой полосы закрывает обзор.
-          if (i - ridgeIdx > TACTICAL_SLOPE_SIGHT_DEPTH) return false;
-        }
-      }
-      if (ridgeIdx < 0) return true;
-      // Цель за гребнем: видна, если она на плато не глубже допустимой полосы.
-      const targetCell = appData.map.grid[`${target.col},${target.row}`] || {};
-      const targetType = String(targetCell.type || 'grass');
-      if (targetType === 'forest' || targetType === 'shelled_forest') {
-        if (tacticalCellHeight(targetCell) >= eye) return false;
-      }
-      return (lastIdx - ridgeIdx) <= TACTICAL_SLOPE_SIGHT_DEPTH;
-    }
-    window.tacticalHasLineOfSight = tacticalHasLineOfSight;
+    // ⚡ v13.319 (п.11): tacticalHexCube/tacticalCubeToOddR/tacticalHexLine/
+    //    tacticalCellHeight/tacticalHasLineOfSight вынесены в js/tactical_los.js
+    //    (подключён раньше инлайн-скрипта; имена глобальные, как и прежде).
     function buildTacticalVisibleHexes() {
       if (!tacticalFogIsActive()) return null;
       const visible = new Set();
@@ -34314,6 +34256,38 @@ function setupTacticalMapPanning() {
       return changed;
     }
 
+    // ⚡ v13.319 (п.10): подпись состояния, от которого зависит туман войны.
+    //    buildTacticalVisibleHexes гоняет LOS по всем кандидатам каждого
+    //    отряда на КАЖДУЮ перерисовку (а их >100 мест) — на телефоне это
+    //    главный тормоз панорамы/выбора. Кэшируем результат по подписи:
+    //    позиции отрядов, их скрытность/зрение, ход, ночь, дым, разведка.
+    function tacticalVisibleHexSig() {
+      try {
+        const grid = (appData.map && appData.map.grid) || {};
+        const parts = [];
+        Object.keys(grid).sort().forEach(key => {
+          const c = grid[key];
+          if (!c) return;
+          if ((c.squadIds && c.squadIds.length) || (c.enemySquadIds && c.enemySquadIds.length)) {
+            parts.push(key + ':' + (c.squadIds || []).join(',') + '/' + (c.enemySquadIds || []).join(','));
+          }
+        });
+        const squadSig = list => (list || []).map(sq => {
+          if (!sq) return '0';
+          const alive = (sq.fighters || []).some(f => f && Number(f.hp) > 0) ? 1 : 0;
+          return [alive, sq.hidden ? 1 : 0, sq.isDestroyed ? 1 : 0, sq.armor || sq.isVehicle ? 1 : 0, Number(sq.visionRange) || 0].join('');
+        }).join(',');
+        const night = (typeof isNightTime === 'function' && isNightTime()) ? 1 : 0;
+        const illum = (typeof tacticalIlluminationActive === 'function' && tacticalIlluminationActive()) ? 1 : 0;
+        const smoke = ((appData.map && appData.map.smokeClouds) || []).map(c => c && c.key).filter(Boolean).sort().join(',');
+        const recon = ((appData.map && appData.map.reconRevealedHexes) || []).map(r => r && (r.key + '@' + r.expiresTurn)).join(',');
+        const turn = (typeof currentTurn !== 'undefined' ? Number(currentTurn) : 0);
+        return [parts.join('|'), squadSig(appData.squads), squadSig(appData.map && appData.map.enemySquads),
+          turn, night, illum, smoke, recon,
+          (typeof tacticalFogIsActive === 'function' && tacticalFogIsActive()) ? 1 : 0].join('#');
+      } catch (e) { return ''; }
+    }
+
     function redrawMap() {
       const canvas = document.getElementById('gameMap');
       if (!canvas) return;
@@ -34337,7 +34311,17 @@ function setupTacticalMapPanning() {
       ctx.setTransform(dprT, 0, 0, dprT, 0, 0);
       const size = appData.map.baseHexSize * appData.map.zoomLevel;
       const gridCols = TACTICAL_MAP_SIZE, gridRows = TACTICAL_MAP_SIZE;
-      tacticalVisibleHexes = buildTacticalVisibleHexes();
+      // ⚡ v13.319 (п.10): переиспользуем карту видимости, если ничего
+      //    влияющего на неё не изменилось (панорама, выбор, ховер и т.п.).
+      try {
+        const visSig = tacticalVisibleHexSig();
+        if (visSig && tacticalVisibleHexes && redrawMap._visSig === visSig) {
+          // кэш актуален — LOS не пересчитываем
+        } else {
+          tacticalVisibleHexes = buildTacticalVisibleHexes();
+          redrawMap._visSig = visSig;
+        }
+      } catch (e) { tacticalVisibleHexes = buildTacticalVisibleHexes(); }
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       appData.map.centers = [];
@@ -34970,7 +34954,7 @@ if (typeof tacticalVisibleHexes !== 'undefined' && tacticalVisibleHexes && !tact
   } }
 if (appData.map.mode === 'edit' && hexData.level !== undefined && hexData.level !== 0) {
   ctx.fillStyle = '#fff';
-  ctx.font = `bold ${size * 0.25}px Arial`;
+  ctx.font = `bold ${size * 0.20}px Arial`; // ⚡ v13.319: подпись уровня чуть меньше
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   ctx.fillText(`▲${hexData.level}`, x, y + size * 0.55);
