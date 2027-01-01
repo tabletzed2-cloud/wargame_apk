@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.317
+// ⚡ BUILD-МАРКЕР: v13.318
 // v13.062: correct ranges, melee immunity, bicycle controls and tank guns.
 // ⚡ v13.061: explicit and morale-driven tactical retreat; respect melee and active side.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -309,6 +309,14 @@ function mapActionFormatActionLabel(def, squad) {
                 : '';
             return `${iconHtml}💣 Гранаты · ${esc(info.shortName || info.cardName)} (до 1 гекса)`;
         }
+    }
+    // ⚡ v13.318 (п.14): у отряда с карточкой «Скоординированный заградительный
+    //    огонь» кнопка подавления на КАРТЕ — отдельная, с эмблемой 🎯
+    //    (не 💫 как обычное подавление): она накрывает сразу два гекса.
+    if (def.id === 'suppressiveFire' && squad &&
+        ((typeof tacticalCanUseCoordinatedSuppression === 'function' && tacticalCanUseCoordinatedSuppression(squad)) ||
+         (typeof mapActionCanUseCoordinatedBarrage === 'function' && mapActionCanUseCoordinatedBarrage(squad)))) {
+        return '🎯 Скоординированное подавление (2 гекса, 2,5 ОД)';
     }
     return def.label;
 }
@@ -1837,6 +1845,16 @@ function mapHexClickDuringAttack(key) {
                 if (typeof redrawMap === 'function') redrawMap();
                 return true;
             }
+        }
+        // ⚡ v13.318 (п.8): миномёт/САУ обстреливают ГЕКС целиком — в т.ч. по
+        //    скрытым туманом войны отрядам на нём: клик по такому гексу ведёт
+        //    в обычный превью-расчёт огня, а не в отказ «нет целей».
+        if (pa.type === 'ordnance' && hex && Array.isArray(hex.enemySquadIds) && typeof mapPreviewTarget === 'function') {
+            const rawIds = hex.enemySquadIds.filter(i => {
+                const e = (appData.map.enemySquads || [])[i];
+                return e && mapActionEnemyAlive(e) > 0 && !mapActionEnemyIsDot(e);
+            });
+            if (rawIds.length) { mapPreviewTarget(rawIds[0]); return true; }
         }
         // клик по своему отряду — переключаем выбор
         if (hex && hex.squadIds && hex.squadIds.length > 0) {

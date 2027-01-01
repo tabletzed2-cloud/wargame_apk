@@ -242,7 +242,7 @@ test('v13.088 (п.4): executeEscortOrder работает для техники 
   assert.match(s.logs.join('\n'), /держится с «1-й взвод»/, 'на одном гексе — просто следует рядом');
 });
 
-test('v13.254 (замечание 7): escort идёт к гексу, где отряд БУДЕТ (конец приказа движения)', () => {
+test('v13.318 (п.3): escort идёт ЗА лидером к его ТЕКУЩЕМУ гексу, а не бежит в конечный гекс приказа', () => {
   const s = createSandbox(freshAppData());
   s.run('var moved = null; function executeMoveOrder(u, o){ moved = { unit: u.name, hex: o.targetHex }; }');
   s.run(sliceFunction(HTML, 'executeEscortOrder'));
@@ -257,8 +257,9 @@ test('v13.254 (замечание 7): escort идёт к гексу, где от
     executeEscortOrder(tank, { id: 202, type: 'escort', escortInfantryId: 1, status: 'active', behavior: 'hold' });
     var followHex = moved && moved.hex;
   `);
-  // escort идёт не к текущему гексу (5,5), а к конечному точке приказа движения (9,9)
-  assert.equal(s.evalCtx('followHex'), '9,9', 'escort идёт к гексу, где отряд будет после приказа движения, а не к текущему');
+  // ⚡ v13.318 (п.3): эскорт догоняет лидера на его ТЕКУЩЕМ гексе (5,5) —
+  //    колонна не расходится разными маршрутами к конечному гексу приказа.
+  assert.equal(s.evalCtx('followHex'), '5,5', 'escort идёт к текущему гексу лидера, хвост колонны держится за него');
 });
 
 test('v13.088 (п.4): приказы сопровождаемого копируются сопровождающему', () => {

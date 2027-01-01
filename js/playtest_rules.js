@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.317
+// ⚡ BUILD-МАРКЕР: v13.318
 // Shared operational playtest rules. No timers or hidden mission entities.
 function reconRouteCheckpoint(unit, order) {
     if (!unit || !order || !order.reconRoute || unit.isInBattle) return false;
@@ -531,6 +531,10 @@ function tacticalAmmoSourceUnit(squad,side) {
 }
 
 function tacticalAmmoCapacity(squad,field,side) {
+    // ⚡ v13.318 (п.2): осветительные ракеты — отдельная норма носителя (штаб): 6.
+    if (field==='flares') {
+        return (typeof tacticalHQFlareOwnerKey==='function' && tacticalHQFlareOwnerKey(squad)) ? 6 : (Number(squad.flares)||0);
+    }
     const full=Number(squad[field+'Full']);
     if (Number.isFinite(full) && full>0) return full;
     const source=tacticalAmmoSourceUnit(squad,side);
@@ -641,7 +645,7 @@ function tacticalAutoRefillAtDepots(side) {
 // promise the same ammunition, and saving/reloading never charges it twice.
 function tacticalReserveRunnerCargo(squad,fighter,side) {
     if (fighter.ammoCargo?.version===1) return fighter.ammoCargo.amount>0;
-    const spec={'1':['ammoSmall','small',30],'2':['ammoOrdnance','ordnance',10],'3':['grenades','grenades',5]}[String(fighter.ammoType || '1')];
+    const spec={'1':['ammoSmall','small',30],'2':['ammoOrdnance','ordnance',10],'3':['grenades','grenades',5],'4':['flares','flares',6]}[String(fighter.ammoType || '1')];
     if (!spec) return false;
     const [field,kind,limit]=spec;
     let unit=tacticalAmmoSourceUnit(squad,side);
@@ -663,9 +667,16 @@ function tacticalReserveRunnerCargo(squad,fighter,side) {
             if (free>0) { unit=other; amount=Math.min(limit,free,need); break; }
         }
     }
+    // ⚡ v13.318 (п.2): ракеты — не резерв взвода, а складской запас пункта
+    //    боепитания (как автопополнение до 6 на складе): если резерва «flares»
+    //    нет, посыльный берёт ракеты прямо на пункте.
+    if (amount<=0 && kind==='flares' && need>0) {
+        amount=Math.min(limit,need);
+        if (!unit) unit=tacticalAmmoSourceUnit(squad,side);
+    }
     fighter.ammoCargo={version:1,field,kind,amount,ownerName:unit?.name || null,sourceSide:side};
     if (amount<=0) return false;
-    unit.ammoReserve[kind]-=amount;
+    if (unit && unit.ammoReserve && Number(unit.ammoReserve[kind]) >= amount) unit.ammoReserve[kind]-=amount;
     return true;
 }
 
