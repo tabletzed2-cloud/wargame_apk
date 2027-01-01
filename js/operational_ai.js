@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.317
+// ⚡ BUILD-МАРКЕР: v13.318
 /* Single-player campaign AI. This script intentionally does nothing in online games. */
 function isOfflineCampaignAIEnabled() {
     const campaign = (typeof appData !== 'undefined' && appData) ? appData.campaign : null;
@@ -315,11 +315,27 @@ function operationalAIEscortInfantryForArmor(unit, objective, visibleTargets) {
     // Ближайший к цели пехотный взвод — тот, за кем идёт броня.
     const leader = infantry.sort((a, b) => getOpHexDistance(Number(a.col), Number(a.row), Number(objective.col), Number(objective.row)) -
         getOpHexDistance(Number(b.col), Number(b.row), Number(objective.col), Number(objective.row)))[0];
+    // ⚡ v13.318 (п.17, сложность «Сложная»): броня не маркирует время на
+    //    гексе пехоты — её цель на шаг впереди лидера по направлению к
+    //    исходной цели: танк идёт рядом и не отстаёт от темпа взвода.
+    let escortObjective = {
+        col: Number(leader.col), row: Number(leader.row),
+        objectiveId: `escort:${leader.name}`, label: `Сопровождение «${leader.name}»`, kind: 'escort'
+    };
+    if (operationalAIDifficultyLevel() === 2 && typeof getOpHexNeighbors === 'function') {
+        const leaderDist = getOpHexDistance(Number(leader.col), Number(leader.row), Number(objective.col), Number(objective.row));
+        let bestStep = null, bestDist = leaderDist;
+        (getOpHexNeighbors(Number(leader.col), Number(leader.row)) || []).forEach(nb => {
+            const c = Number(nb && nb.col !== undefined ? nb.col : (Array.isArray(nb) ? nb[0] : NaN));
+            const r = Number(nb && nb.row !== undefined ? nb.row : (Array.isArray(nb) ? nb[1] : NaN));
+            if (!Number.isFinite(c) || !Number.isFinite(r)) return;
+            const d = getOpHexDistance(c, r, Number(objective.col), Number(objective.row));
+            if (d < bestDist) { bestDist = d; bestStep = { col: c, row: r }; }
+        });
+        if (bestStep) escortObjective = { ...escortObjective, col: bestStep.col, row: bestStep.row };
+    }
     return {
-        objective: {
-            col: Number(leader.col), row: Number(leader.row),
-            objectiveId: `escort:${leader.name}`, label: `Сопровождение «${leader.name}»`, kind: 'escort'
-        },
+        objective: escortObjective,
         leader
     };
 }
@@ -862,6 +878,29 @@ function operationalAIPlanAssignments(targets) {
             (objectiveUse[task.objective.objectiveId] || 0) < task.capacity).forEach(task =>
             consider(task.objective, task.priority, null));
 
+        // ⚡ v13.318 (п.17, сложность «Сложная»): разведка без задачи уходит
+        //    вскрывать оборону к целям сценария, а броня без задачи не сидит —
+        //    выдвигается общим наступлением к ближайшей цели (подступы —
+        //    кольцом standoff, как обычно).
+        if (!best && operationalAIDifficultyLevel() === 2) {
+            const isArmorUnit = (typeof isArmoredUnit === 'function' && isArmoredUnit(unit));
+            if (unitRole === 'recon' || isArmorUnit) {
+                const objs = (targets.objectives || []).filter(o => o && Number.isFinite(Number(o.col)) && Number.isFinite(Number(o.row)));
+                if (objs.length) {
+                    let nearest = objs[0], nd = Infinity;
+                    objs.forEach(o => {
+                        const d = getOpHexDistance(Number(unit.col), Number(unit.row), Number(o.col), Number(o.row));
+                        if (d < nd) { nd = d; nearest = o; }
+                    });
+                    if (nearest && nd > 0) consider({
+                        col: Number(nearest.col), row: Number(nearest.row),
+                        objectiveId: nearest.objectiveId || `hard-probe:${nearest.col},${nearest.row}`,
+                        kind: unitRole === 'recon' ? 'probe' : 'objective',
+                        label: unitRole === 'recon' ? 'Разведка боем: вскрыть оборону' : 'Наступление брони'
+                    }, 4, null);
+                }
+            }
+        }
         const selected = best && best.objective;
         previousByUnit.set(unit, unit.enemyAI || null);
         const selectedIsRoute = !!(selected && routeTask && selected.objectiveId === routeTask.objective.objectiveId);

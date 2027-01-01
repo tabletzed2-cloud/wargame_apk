@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.317
+// ⚡ BUILD-МАРКЕР: v13.318
 // Оперативная артиллерия ИИ: смена позиции после залпа и планирование
 // навесного огня по гексам (видимые цели, память об огне, реестр
 // контактов). Вынесено из index.html (п.1 обзора: монолит): правила залпа,
@@ -130,7 +130,23 @@ function planEnemyArtilleryFire() {
             const unitValue = group.reduce((sum, unit) => sum + (isArmoredUnit(unit) ? 2 : 1), 0);
             const score = clusterValue + strategicValue + unitValue - distance * 0.2;
             return { key, col, row, group, distance, score };
-        }).filter(Boolean).sort((a, b) => b.score - a.score || a.distance - b.distance);
+        }).filter(Boolean);
+        // ⚡ v13.318 (п.17, сложность «Сложная»): миномёты и САУ накрывают
+        //    ключевые гексы сценария (перекрёстки, ДОТы) и без обнаруженных
+        //    целей — огонь по площади: урон по-прежнему только по
+        //    обнаруженным отрядам (resolveOperationalAreaFire).
+        if (typeof operationalAIDifficultyLevel === 'function' && operationalAIDifficultyLevel() === 2) {
+            strategicHexes.forEach(point => {
+                const key = `${point.col},${point.row}`;
+                if (fireHexes.has(key)) return;
+                const cell = grid[key] || (grid[key] = { types: ['grass'], markers: [] });
+                if (cell.areaFire) return;
+                const distance = getOpHexDistance(art.col, art.row, point.col, point.row);
+                if (distance > range || (typeof isHexInPlayableArea === 'function' && !isHexInPlayableArea(campaign.scenario, point.col, point.row))) return;
+                candidates.push({ key, col: point.col, row: point.row, group: [], distance, score: 1.2 - distance * 0.1, blind: true });
+            });
+        }
+        candidates.sort((a, b) => b.score - a.score || a.distance - b.distance);
         // ⚡ v13.257: контрбатарейные цели из памяти об огне игрока. Гекс, с
         //    которого недавно стреляли, остаётся подозрительной огневой
         //    точкой даже после того, как отряд ушёл в тень.

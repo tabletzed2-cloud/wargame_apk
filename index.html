@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>На острие v13.317 — операция</title>
+  <title>На острие v13.318 — операция</title>
   <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/operational_ui.css">
@@ -28,7 +28,7 @@
        всё служебное (правила, история, обновление, сброс, выход) спрятано в «Ещё».
        Командный режим включён всегда, его переключатель удалён из меню. -->
   <div id="mainMenu" style="text-align:center; padding-top:10vh;">
-    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>На острие v13.317</span></h1>
+    <h1><span class="main-menu-emblem" aria-hidden="true"></span><span>На острие v13.318</span></h1>
     <div class="main-menu-stack">
       <button class="menu-btn menu-btn-continue" id="btnContinueMenu" style="display:none;" onclick="continueLastSession()"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/><path d="M23 4v6h-6"/></svg></span><span>Продолжить</span></button>
       <p id="continueMenuHint" class="menu-continue-hint" style="display:none;"></p>
@@ -51,7 +51,7 @@
           <button class="menu-btn" onclick="resetAllData()"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><path d="M10 11v6M14 11v6"/></svg></span><span>Сбросить все данные</span></button>
           <button class="menu-btn" onclick="window.close();"><span class="menu-glyph" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></span><span>Выход</span></button>
           <div class="menu-more-note">Если «Выход» не работает — просто закройте вкладку.</div>
-          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.317</p>
+          <p id="appVersionBadge" class="menu-more-note" style="color:#f1c40f;font-family:var(--font-hud);letter-spacing:.06em;">v13.318</p>
         </div>
       </details>
       <!-- Совместимость: командный режим всегда включён; старые id сохранены скрытыми. -->
@@ -125,7 +125,7 @@
     </div>
 
 
-  <h2 id="battleModuleTitle">⚔️ На острие v13.317 — операция </h2>
+  <h2 id="battleModuleTitle">⚔️ На острие v13.318 — операция </h2>
     <div class="tab">
     <button class="tablinks active" onclick="openTab(event,'battleTab')">📋 Отряды</button>
     <button class="tablinks" onclick="openTab(event,'rosterTab')">👥 Состав</button>
@@ -804,7 +804,7 @@ const SUPPLY_DEPOT_MAX = { ammoSmall: 1200, grenades: 300, ammoOrdnance: 80 };
 //    каждой стороне отдельно: у A.I.R.F. — 0,11, у BeVe — 7,0.
 const SUPPLY_EVAC_POINTS = { 'BeVe': { col: 7, row: 0 }, 'A.I.R.F.': { col: 0, row: 11 } };
 
-var APP_VERSION = 'v13.317';
+var APP_VERSION = 'v13.318';
 // v13.183: terrain layers as ZONES (contours), road links cost 1 with no penalty,
 //          no layer graphics on the campaign map; supply/combat read zones.
 // v13.172: full recon routes/observation marks, safe supply corridors, unit card editor, review fixes.
@@ -3631,8 +3631,8 @@ function showCampaignIntro(campaignId, faction) {
   const factionName = faction === 'BeVe' ? 'BeVe (Бенелюкс)' : 'A.I.R.F. (Революционный фронт)';
   // Задача фракции (текст прежнего брифинга selectCampaignFaction)
   const taskText = faction === 'BeVe'
-    ? 'Главная задача: Не допустить прорыв противника к перекрестку дорог Валенсия-Гиугуэ до 22:00 16.09.1941.'
-    : 'Главная задача: Перерезать дорогу на Валенсию от Гиугуэ и занять перекрестку дорог Валенсия-Гиугуэ до 22:00 16.09.1941.';
+    ? 'Главная задача: Не допустить прорыв противника к перекрестку дорог Валенсия-Гиугуэ до 05:00.'
+    : 'Главная задача: Перерезать дорогу на Валенсию от Гиугуэ и занять перекрестку дорог Валенсия-Гиугуэ до 05:00.';
   const art = (def.introArt && def.introArt[faction]) ? def.introArt[faction] : null;
   const artHtml = art ? `<img class="campaign-intro-art" src="${art}" alt="Интро фракции ${faction}">` : '';
 
@@ -3830,8 +3830,8 @@ function selectCampaignFaction(faction) {
   const container = document.getElementById('campaignContent');
   const factionName = faction === 'BeVe' ? 'BeVe (Бенелюкс)' : 'A.I.R.F.';
   const taskText = faction === 'BeVe'
-    ? 'Главная задача: Не допустить прорыв противника к перекрестку дорог Валенсия-Гиугуэ до 22:00 16.09.1941.'
-    : 'Главная задача: Перерезать дорогу на Валенсию от Гиугуэ и занять перекрестку дорог Валенсия-Гиугуэ до 22:00 16.09.1941.';
+    ? 'Главная задача: Не допустить прорыв противника к перекрестку дорог Валенсия-Гиугуэ до 05:00.'
+    : 'Главная задача: Перерезать дорогу на Валенсию от Гиугуэ и занять перекрестку дорог Валенсия-Гиугуэ до 05:00.';
 
   container.innerHTML = `
     <h2>Вы выбрали: ${factionName}</h2>
@@ -7785,7 +7785,9 @@ function showOpUnitInfoPopup(unit) {
         const rawMorale = squad.currentMorale;
         const mNow = (rawMorale !== undefined && rawMorale !== null && rawMorale !== '' && Number.isFinite(Number(rawMorale)))
             ? Number(rawMorale) : null;
-        const mPct = mNow === null ? null : Math.max(0, Math.min(100, Math.round(mNow / mMax * 100)));
+        const mPct = (typeof tacticalMoralePercent === 'function')
+            ? Math.round(tacticalMoralePercent(squad))
+            : (mNow === null ? null : Math.max(0, Math.min(100, Math.round(mNow / mMax * 100))));
         const sSmall = Math.max(0, Number(squad.ammoSmall) || 0);
         const sGren = Math.max(0, Number(squad.grenades) || 0);
         const sPhos = Math.max(0, Number(squad.phosphorusGrenades) || 0);
@@ -8116,7 +8118,9 @@ function showTacticalSquadSummary(squad) {
     const sTotal = (squad.fighters || []).length;
     const mMax = Math.max(1, Number(squad.tacticalMoraleMax) || Number(squad.baseMorale) || 100);
     const mNow = Number.isFinite(Number(squad.currentMorale)) ? Number(squad.currentMorale) : null;
-    const mPct = mNow === null ? null : Math.max(0, Math.min(100, Math.round(mNow / mMax * 100)));
+    const mPct = (typeof tacticalMoralePercent === 'function')
+        ? Math.round(tacticalMoralePercent(squad))
+        : (mNow === null ? null : Math.max(0, Math.min(100, Math.round(mNow / mMax * 100))));
     const sSmall = Math.max(0, Number(squad.ammoSmall) || 0);
     const sGren = Math.max(0, Number(squad.grenades) || 0);
     const sPhos = Math.max(0, Number(squad.phosphorusGrenades) || 0);
@@ -12351,9 +12355,10 @@ function mirrorOrderToEscorts(order) {
     if (!order || order.reconDeployment || order.escortMirrorInfantryId !== null && order.escortMirrorInfantryId !== undefined) return 0;
     const type = order.type === 'company_order' ? order.orderType : order.type;
     if (!type || ESCORT_MIRROR_SKIP_TYPES.includes(type)) return 0;
-    // ⚡ v13.312 (п.9): приказ «Атака» сопровождающему НЕ зеркалим — штурм/атаку
-    //    ведёт сам сопровождаемый отряд, сопровождение только прикрывает.
-    if (type === 'attack') return 0;
+    // ⚡ v13.318 (п.3): приказ «Атака» сопровождающему ЗЕРКАЛИМ — тройка идёт
+    //    и вступает в бой вместе (п.11): эскорт получает тот же приказ с той
+    //    же целью, а штурмовое поведение гасится в копии ('assault'→'ignore'
+    //    ниже), чтобы эскорт не лез вперёд лидера сам по себе.
     if (escortMirrorDepth > 3) return 0;
     const recipients = order.type === 'company_order'
         ? (Array.isArray(order.subUnitIdsAll) ? order.subUnitIdsAll : (order.subUnitIds || []))
@@ -15494,13 +15499,13 @@ function showTacticalBattleResult() {
                 fled: group.fled || 0, vehicles: group.vehicles || 0, vehiclesDestroyed: group.vehiclesDestroyed || 0 }
             : { alive: group.remaining || 0, killed: group.losses || 0, surrendered: 0, fled: 0, vehicles: 0, vehiclesDestroyed: 0 };
         const lossHtml = (typeof battleLossesSideHtml === 'function') ? battleLossesSideHtml(lossSum) : '';
-        return `<section style="min-width:260px;flex:1"><h3>${label}: потери ${group.losses} из ${group.initial}</h3>${lossHtml}${rows}${noLossNote}</section>`;
+        return `<section style="min-width:260px;flex:1"><h3 style="color:#17212b;margin:6px 0">${label}: потери ${group.losses} из ${group.initial}</h3>${lossHtml}${rows}${noLossNote}</section>`;
     };
     const resultLabel = report.result === 'victory' ? '🏆 Победа' : report.result === 'defeat' ? '💀 Поражение' : '🟰 Ничья';
     const options = tacticalPostBattleRegroupOptions(report);
     const regroupButtons = options.map(option => `<button type="button" onclick="regroupTacticalBattleSurvivors(${option.unitIdx},${option.donorIdx},${option.receiverIdx})" style="margin:3px;background:#fffdf4;color:#17212b;border:1px solid #8a6d1f;border-radius:8px;padding:6px 10px;font-weight:700;cursor:pointer">Перенести ${option.count} из «${escape(option.donor)}» в «${escape(option.receiver)}»</button>`).join('');
     const regroupHistory = (report.regroupments || []).map(item => `<div style="color:#1e7a46">✅ Перенесено ${item.count}: «${escape(item.donor)}» → «${escape(item.receiver)}»</div>`).join('');
-    const regroupHtml = `<section style="margin-top:14px;padding-top:10px;border-top:1px solid #c9a227"><h3>Перегруппировка (потери не менее половины)</h3>${regroupButtons || '<p>Нет подходящих пар: нужны однотипные отделения одного взвода из последнего боя, донор с потерями не менее половины и достаточно свободных мест у получателя. В бою объединение недоступно.</p>'}${regroupHistory}</section>`;
+    const regroupHtml = `<section style="margin-top:14px;padding-top:10px;border-top:1px solid #c9a227"><h3 style="color:#17212b;margin:6px 0">Перегруппировка (потери не менее половины)</h3>${regroupButtons || '<p>Нет подходящих пар: нужны однотипные отделения одного взвода из последнего боя, донор с потерями не менее половины и достаточно свободных мест у получателя. В бою объединение недоступно.</p>'}${regroupHistory}</section>`;
     const overlay = document.createElement('div');
     overlay.id = 'tacticalBattleResultOverlay';
     overlay.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:12px;';
@@ -18478,9 +18483,14 @@ function tacticalNormalizeMoraleScale(squad) {
   const rawPrev = squad.currentMorale;
   const previous = (rawPrev === undefined || rawPrev === null || rawPrev === '') ? NaN : Number(rawPrev);
   squad.tacticalMoraleLegacyScale = Math.max(1, legacyScale);
-  squad.currentMorale = Number.isFinite(previous)
+  let normalizedMorale = Number.isFinite(previous)
     ? Math.max(0, Math.min(100, Math.round(previous / legacyScale * 100)))
     : 100;
+  // ⚡ v13.318 (п.6): свежий отряд без потерь (миномётные расчёты из шаблонов
+  //    с legacy-духом «5» при шкале 100) не показываем «5/100» — у него полный дух.
+  const freshStartLegacy = (typeof tacticalStartingMoraleIsFull === 'function') && tacticalStartingMoraleIsFull(squad);
+  if (normalizedMorale < 100 && freshStartLegacy) normalizedMorale = 100;
+  squad.currentMorale = normalizedMorale;
   squad.baseMorale = 100;
   squad.tacticalMoraleMax = 100;
   squad.tacticalMoraleScaleVersion = 1;
@@ -20840,6 +20850,13 @@ function tacticalActionAllowed(squad, action, quiet, options) {
   }
   if (action === 'move' && tacticalSquadIsSuppressed(squad)) {
     const lowMorale = tacticalMoraleIsSuppressed(squad);
+    // ⚡ v13.318 (п.4): штаб с обнулённым духом не «прибит к месту»: ему
+    //    разрешён переполз на 1 гекс за фазу (только подавление духом, не
+    //    огнём; ограничение радиуса — в recalcReachable).
+    if (lowMorale && !squad.suppressed && !options.ai &&
+        typeof tacticalIsHeadquartersSquad === 'function' && tacticalIsHeadquartersSquad(squad)) {
+      return true;
+    }
     return deny(lowMorale
       ? 'Дух ниже 30%: отряд подавлен, не может перемещаться и получает −1 к меткости. Подавление снимется при восстановлении духа.'
       : 'Подавленный огнём отряд не может перемещаться в этой фазе. Стрелять можно со штрафом −2 к точности.');
@@ -22121,10 +22138,16 @@ function sendForAmmo(fighterIndex) {
     log('⛔ Не удалось рассчитать маршрут до пункта боепитания.');
     return;
   }
-  const type = prompt('Что принести?\n1 - Патроны (до 30)\n2 - Снаряды (до 10)\n3 - Гранаты (до 5)', '1');
+  const type = prompt('Что принести?\n1 - Патроны (до 30)\n2 - Снаряды (до 10)\n3 - Гранаты (до 5)\n4 - Осветительные ракеты (до 6, только штаб-носитель)', '1');
   if (type === null) return;
-  if (!['1', '2', '3'].includes(String(type).trim())) {
-    log('Выберите тип боеприпаса: 1, 2 или 3.');
+  if (!['1', '2', '3', '4'].includes(String(type).trim())) {
+    log('Выберите тип боеприпаса: 1, 2, 3 или 4.');
+    return;
+  }
+  // ⚡ v13.318 (п.2): ракеты возит только носитель (штаб): у прочих отрядов
+  //    осветительных ракет нет, и посыльный вернётся ни с чем.
+  if (String(type).trim() === '4' && typeof tacticalHQFlareOwnerKey === 'function' && !tacticalHQFlareOwnerKey(currentSquad)) {
+    log('🚀 Осветительные ракеты пополняет только штаб-носитель ракет: у этого отряда их нет.');
     return;
   }
   const supply = typeof nearestSupplyPoint === 'function'
@@ -22134,7 +22157,7 @@ function sendForAmmo(fighterIndex) {
     log('⛔ В общем запасе этого взвода нет нужных боеприпасов либо отделение уже обеспечено.');
     return;
   }
-  const ammoName = fighter.ammoType === '1' ? 'патронами' : fighter.ammoType === '2' ? 'снарядами' : 'гранатами';
+  const ammoName = fighter.ammoType === '1' ? 'патронами' : fighter.ammoType === '2' ? 'снарядами' : fighter.ammoType === '4' ? 'осветительными ракетами' : 'гранатами';
   log(`📦 ${fighter.name} отправился к пункту боепитания (${fighter.ammoSupplyHex}) за ${ammoName} (+${fighter.ammoCargo.amount} из запаса взвода); ETA ${turns} собственных ход(а) / ${turns * 2} мин.`);
   updateUI();
   saveData();
@@ -33831,7 +33854,7 @@ function setupTacticalMapPanning() {
   if (!container || !canvas || container.__tacticalPanReady) return;
   container.__tacticalPanReady = true;
   try { container.style.overscrollBehavior = 'contain'; } catch (e) {}
-  const PAN_THRESHOLD = 7;
+  const PAN_THRESHOLD = 12;
   const pan = { id: null, startX: 0, startY: 0, left: 0, top: 0, moved: false, suppressUntil: 0 };
   // клик, пришедший сразу после прокрутки — не выбор гекса (фаза перехвата)
   container.addEventListener('click', event => {
@@ -33864,9 +33887,12 @@ function setupTacticalMapPanning() {
   const onEnd = () => {
     if (pan.id == null) return;
     const moved = pan.moved;
+    const scrolled = Math.abs(container.scrollLeft - pan.left) + Math.abs(container.scrollTop - pan.top) > 4;
     pan.id = null;
     pan.moved = false;
-    if (moved) pan.suppressUntil = Date.now() + 400;
+    // ⚡ v13.318 (п.5/7): клик глушится, только если карта реально сдвинулась;
+    //    дрожь пальца при тапе больше не «съедает» выбор отряда на телефоне.
+    if (moved && scrolled) pan.suppressUntil = Date.now() + 400;
   };
   document.addEventListener('pointermove', onMove, { passive: true });
   document.addEventListener('pointerup', onEnd, { passive: true });
@@ -34164,17 +34190,31 @@ function setupTacticalMapPanning() {
       const sourceCell = appData.map.grid[`${observer.col},${observer.row}`] || {};
       const eye = tacticalCellHeight(sourceCell);
       const lastIdx = line.length - 1;
+      const targetHeight = tacticalCellHeight(appData.map.grid[`${target.col},${target.row}`] || {});
       let ridgeIdx = -1, ridgeHeight = 0;
+      let descended = false; // уже спустились ниже глаз наблюдателя (для подъёма за спуском)
       for (let i=1; i<lastIdx; i++) {
         const p=line[i], key=`${p.col},${p.row}`;
         const cell=appData.map.grid[key] || {};
         const type=String(cell.type || 'grass');
         const height=tacticalCellHeight(cell);
         const forest=(type === 'forest' || type === 'shelled_forest');
-        // С вершины обзор за удалённый склон не проходит: если линия выходит
-        // с высотного плато на уровень ниже дальше 3 гексов от наблюдателя,
-        // склон закрывает всё, что расположено за ним.
-        if (eye > 0 && height < eye && i > 3) return false;
+        // ⚡ v13.318 (п.1/10): взгляд ВНИЗ идёт по прямой от глаз наблюдателя
+        //    к цели. Раньше любой гекс ниже глаз дальше 3 гексов резал обзор
+        //    целиком — бинокль со склона на низину и огонь ДОТа через низину
+        //    «не видели» даже при чистой линии. Теперь промежуточный гекс
+        //    закрывает обзор только если он выше самой прямой к цели
+        //    (мёртвая зона за гребнем на спуске по-прежнему работает).
+        if (height < eye) {
+          descended = true;
+          const lineH = eye + (targetHeight - eye) * (i / lastIdx);
+          if (height > lineH + 0.001) return false;
+        } else if (descended) {
+          // После спуска подъём (к уровню глаз и выше) снова выше прямой к
+          // цели внизу — стена: из низины за второй грядой цели не видно.
+          const lineH = eye + (targetHeight - eye) * (i / lastIdx);
+          if (height > lineH + 0.001) return false;
+        }
         // Лес закрывает обзор всегда (высота тут не спасает).
         if (forest && height >= eye) return false;
         if (height > eye) {
@@ -35425,6 +35465,23 @@ function recalcReachable(squad, fromKey) {
   appData.map.reachablePrevious = routes.previous || {};
   appData.map.reachableRouteStates = routes.routeStatesByHex || {};
   appData.map.reachableHexes = Object.keys(appData.map.reachableCosts);
+  // ⚡ v13.318 (п.4): штаб в подавлении духом ползёт только на соседний гекс.
+  try {
+    if (squad && !squad.suppressed && typeof tacticalMoraleIsSuppressed === 'function' &&
+        tacticalMoraleIsSuppressed(squad) && typeof tacticalIsHeadquartersSquad === 'function' &&
+        tacticalIsHeadquartersSquad(squad) && fromKey) {
+      const [fc, fr] = String(fromKey).split(',').map(Number);
+      const near = appData.map.reachableHexes.filter(k => {
+        const [c, r] = String(k).split(',').map(Number);
+        return typeof hexGridDistance === 'function'
+          ? hexGridDistance(fc, fr, c, r) <= 1
+          : (Math.abs(c - fc) <= 1 && Math.abs(r - fr) <= 1);
+      });
+      const keep = new Set(near);
+      Object.keys(appData.map.reachableCosts).forEach(k => { if (!keep.has(k)) delete appData.map.reachableCosts[k]; });
+      appData.map.reachableHexes = near;
+    }
+  } catch (e) {}
   console.log('Достижимые гексы (max AP):', appData.map.reachableHexes);
 }
 // ⚡ v13.108 (п.11): какой именно отряд выбрал игрок кликом по гексу.
@@ -39400,8 +39457,45 @@ function operationalHexFireRange(unit) {
     return 3;
 }
 
+// ⚡ v13.318 (п.12): ОГНЕВАЯ ЗАДАЧА НА НЕСКОЛЬКО ХОДОВ. Приказ обстрела со
+//    сроком (shellMinutes > одного хода) остаётся АКТИВНЫМ: батарея/САУ даёт
+//    плановый залп каждый ход, пока не отстреляет все интервалы, приказ не
+//    отменят или не кончатся снаряды (тогда — ожидание снабжения). Пока
+//    задача не завершена, юнит не начинает новый обстрел.
+function opShootMissionPlannedTurns(order) {
+    try { return (typeof shellTurnsForMinutes === 'function') ? shellTurnsForMinutes(order && order.shellMinutes) : 1; }
+    catch (e) { return 1; }
+}
+function opShootMissionStep(unit, order) {
+    const planned = opShootMissionPlannedTurns(order);
+    order.shellVolleysDone = (Number(order.shellVolleysDone) || 0) + 1;
+    if (order.shellVolleysDone < planned) {
+        order.status = 'active';
+        try { log(`💥 ${unit.name}: залп ${order.shellVolleysDone} из ${planned} — огневая задача продолжается, батарея занята ею.`); } catch (e) {}
+        return false;
+    }
+    order.status = 'completed';
+    return true;
+}
 function executeShootOrder(unit, order) {
     if (operationalUnitInTacticalBattle(unit)) return false;
+    // ⚡ v13.318 (п.12): юнит с незавершённой огневой задачей не начинает
+    //    новый обстрел, пока старая не завершена или не отменена.
+    try {
+        const myIdx = (appData.campaign && appData.campaign.opUnits || []).indexOf(unit);
+        const allOrders = (typeof getAllOrdersList === 'function') ? getAllOrdersList() : ((hardMode && hardMode.orders) || []);
+        const busyBy = allOrders.find(o => o && o !== order && o.type === 'shoot' &&
+            ['active', 'pending', 'delivering'].includes(String(o.status)) &&
+            Number(o.toUnitId) === myIdx &&
+            (Number(o.shellVolleysDone) || 0) < opShootMissionPlannedTurns(o));
+        if (busyBy) {
+            if (!order._fireMissionBusyLogged) {
+                order._fireMissionBusyLogged = true;
+                log(`⏳ ${unit.name}: обстрел по новому приказу ждёт — батарея ещё занята предыдущей огневой задачей (гекс ${busyBy.targetHex || '?'}).`);
+            }
+            return;
+        }
+    } catch (e) {}
     // ⚡ Юнит в тактическом бою НЕ ведёт автоматический обстрел
     if (unit.isInBattle) { log(`⏳ ${unit.name}: отряд в тактическом бою — обстрел по карте операции не ведётся, приказ остаётся активным.`); return; }
     if (unit.firedThisTurn) { log(`⏳ [${unit.name}] уже стрелял в этом ходу; приказ ждёт следующего хода.`); return; }
@@ -39475,7 +39569,7 @@ function executeShootOrder(unit, order) {
         if (miArea) { miArea.innerHTML = areaMsg; miArea.style.color = '#f1c40f'; }
         try { if (typeof toast === 'function') toast(`💥 Обстрел гекса (${targetCol},${targetRow}) выполнен`, 'info'); } catch (e) {}
         try { if (typeof showShootNotification === 'function') showShootNotification(unit.name, `гекс (${targetCol},${targetRow})`, distance, 0, 0); } catch (e) {}
-        order.status = 'completed';
+        opShootMissionStep(unit, order);
         saveData(); redrawOperationalMap(); renderActiveOrders();
         return;
     }
@@ -39597,7 +39691,10 @@ function executeShootOrder(unit, order) {
             : (t) => /[\u{274C}\u{26A0}\u{1F6AB}]/u.test(String(t || ''));
         const salvoRefused = salvoLooksRefusal(salvoTextAfter) && salvoTextAfter !== salvoText;
         // ⚡ v13.106 (п.10): продолжение обстрела на следующие ходы
-        if (!salvoRefused && typeof scheduleExtraOpShellSalvos === 'function') scheduleExtraOpShellSalvos(unit, order, targetCol, targetRow);
+        if (!salvoRefused && typeof scheduleExtraOpShellSalvos === 'function') {
+            const remainingAfterThis = Math.max(0, opShootMissionPlannedTurns(order) - ((Number(order.shellVolleysDone) || 0) + 1));
+            scheduleExtraOpShellSalvos(unit, order, targetCol, targetRow, remainingAfterThis);
+        }
 
         // ⚡ ВОССТАНАВЛИВАЕМ ОД
         // ⚡ v13.257: у средней артиллерии ОД за подготовку обстрела уже списаны —
@@ -39623,7 +39720,7 @@ function executeShootOrder(unit, order) {
             log(`❌ ${unit.name}: обстрел гекса (${targetCol},${targetRow}) не выполнен — ${salvoTextAfter}`);
         } else {
             if (isMediumArt) enemies.forEach(enemy => applyOperationalShellShock(enemy, appData.campaign.currentTurn || 1));
-            order.status = 'completed';
+            opShootMissionStep(unit, order);
         }
         saveData();
         redrawOperationalMap();
@@ -39696,8 +39793,7 @@ function executeShootOrder(unit, order) {
         const miRefuse = document.getElementById('mapInfo');
         if (miRefuse) { miRefuse.innerHTML = `❌ ${unit.name}: обстрел гекса не выполнен — ${shootRefusal}`; miRefuse.style.color = '#c77f35'; }
     } else {
-        order.status = 'completed';
-        log(`✅ ${unit.name} обстрелял гекс (${targetCol},${targetRow}).`);
+        if (opShootMissionStep(unit, order)) log(`✅ ${unit.name} обстрелял гекс (${targetCol},${targetRow}).`);
     }
 
     saveData();
@@ -39763,13 +39859,14 @@ function buildOpAreaFireMark(unit, turn, turnsLeft) {
     };
 }
 // Продолжение обстрела после немедленного залпа (отряд уже стреляет по врагам на гексе).
-function scheduleExtraOpShellSalvos(unit, order, col, row) {
+function scheduleExtraOpShellSalvos(unit, order, col, row, turnsOverride) {
     try {
-        const turns = shellTurnsForMinutes(order && order.shellMinutes);
-        if (turns <= 1 || !appData.campaign || !appData.campaign.opMapGrid) return;
+        const turns = Number.isFinite(Number(turnsOverride)) ? Math.max(0, Math.floor(Number(turnsOverride)))
+            : shellTurnsForMinutes(order && order.shellMinutes) - 1;
+        if (turns <= 0 || !appData.campaign || !appData.campaign.opMapGrid) return;
         const key = `${col},${row}`;
         const cell = appData.campaign.opMapGrid[key] || (appData.campaign.opMapGrid[key] = { types: ['grass'], markers: [] });
-        cell.areaFire = buildOpAreaFireMark(unit, appData.campaign.currentTurn || 1, turns - 1);
+        cell.areaFire = buildOpAreaFireMark(unit, appData.campaign.currentTurn || 1, turns);
     } catch (e) { console.warn('scheduleExtraOpShellSalvos:', e.message); }
 }
 
@@ -41464,6 +41561,18 @@ function cutEnemyPhoneLinesOnHex(col, row, unit) {
         if (!line || !line.intact) return;
         const hexes = phoneLinePathHexKeys(line);
         if (!hexes.length || !hexes.includes(key)) return;
+        // ⚡ v13.318 (п.16): конечные гексы линии не «перерезаются» стоящим
+        //    там отрядом игрока: кабель держит сам абонент (бой у него на
+        //    гексе — не повод обрывать его связь). Режется только середина
+        //    трассы, как в логике линий игрока.
+        {
+            const unitsE = enemyPhoneUnits();
+            const byName = nm => unitsE.find(u => u && u.name === nm) || null;
+            const fromU = byName(line.fromName) || unitsE[line.fromUnitId];
+            const toU = byName(line.toName) || unitsE[line.toUnitId];
+            const endpointKeys = [fromU, toU].filter(Boolean).map(u => `${u.col},${u.row}`);
+            if (endpointKeys.includes(key)) return;
+        }
         line.intact = false;
         line.cutTurn = (appData.campaign && appData.campaign.currentTurn) || 1;
         line.cutBy = unit ? unit.name : null;
@@ -45042,14 +45151,13 @@ function executeEscortOrder(unit, order) {
     if (inf.col == null || inf.row == null) return;
     const infAp = Number.isFinite(inf.maxAp) ? inf.maxAp : 4;
     if (Number.isFinite(unit.ap) && unit.ap > infAp) unit.ap = infAp;
-    // ⚡ v13.254 (замечание 7): цель — гекс, где сопровождаемый БУДЕТ:
-    //    конечная точка его активного приказа движения. Если приказа нет
-    //    (отряд стоит на месте) — текущий гекс отряда.
+    // ⚡ v13.318 (п.3): сопровождающий ИДЁТ ЗА сопровождаемым, а не бежит
+    //    сразу в конечный гекс его приказа. Проход сопровождения идёт после
+    //    основного движения, поэтому цель — ТЕКУЩИЙ гекс лидера: он уже на
+    //    новой позиции, и эскорт догоняет его туда же (тем же маршрутом —
+    //    приказ лидера зеркалится сопровождающим). Если лидер ещё не получил
+    //    приказ (доставка/очередь), эскорт остаётся при нём, а не уходит один.
     let target = { col: inf.col, row: inf.row };
-    if (typeof operationalMoveOrderEndForUnit === 'function') {
-        const end = operationalMoveOrderEndForUnit(order.escortInfantryId, order.id);
-        if (end && Number.isFinite(end.col) && Number.isFinite(end.row)) target = end;
-    }
     if (unit.col === target.col && unit.row === target.row) {
         log(`🛡️ [${unit.name}] держится с «${inf.name}» (сопровождение).`);
         return;
@@ -45059,22 +45167,47 @@ function executeEscortOrder(unit, order) {
     if (follow.status === 'cancelled') order.status = 'cancelled';
 }
 function attachEscortVehiclesToBattle(playerUnits, enemyUnits) {
+    // ⚡ v13.318 (п.11): в бой вступает ВСЯ связка сопровождения, а не только
+    //    лидер: любой эскорт участника (и наоборот — лидер эскорта-участника)
+    //    подтягивается в бой. Раньше добавлялась только бронетехника игрока.
     const units = (appData.campaign && appData.campaign.opUnits) || [];
-    const addIf = (veh) => {
-        if (!veh || veh.isDestroyed || veh.isInBattle) return;
-        if (!playerUnits.some(p => p === veh)) playerUnits.push(veh);
+    const eUnits = (appData.campaign && appData.campaign.enemyOpUnits) || [];
+    const addIf = (veh, list) => {
+        if (!veh || veh.isDestroyed || veh.isInBattle) return false;
+        if (list.some(p => p === veh)) return false;
+        list.push(veh);
+        return true;
     };
-    playerUnits.slice().forEach(u => {
-        if (!u) return;
-        units.forEach(v => {
-            if (!v || v === u) return;
-            if (v.escortInfantryId != null && units[v.escortInfantryId] === u) addIf(v);
+    const orders = (typeof hardMode !== 'undefined' && hardMode && hardMode.orders) || [];
+    let expanded = true;
+    let guard = 0;
+    while (expanded && guard++ < 8) {
+        expanded = false;
+        // Сторона игрока: эскорты по приказам и по полям юнитов, в обе стороны.
+        playerUnits.slice().forEach(u => {
+            if (!u) return;
+            const uIdx = units.indexOf(u);
+            units.forEach(v => {
+                if (!v || v === u) return;
+                if (v.escortInfantryId != null && units[v.escortInfantryId] === u) { if (addIf(v, playerUnits)) expanded = true; }
+                if (u.escortInfantryId != null && units[u.escortInfantryId] === v) { if (addIf(v, playerUnits)) expanded = true; }
+            });
+            orders.forEach(o => {
+                if (!o || o.status !== 'active' || o.type !== 'escort') return;
+                if (units[o.escortInfantryId] === u && addIf(units[o.toUnitId], playerUnits)) expanded = true;
+                if (Number(o.toUnitId) === uIdx && units[o.escortInfantryId] && addIf(units[o.escortInfantryId], playerUnits)) expanded = true;
+            });
         });
-        (hardMode.orders || []).forEach(o => {
-            if (!o || o.status !== 'active' || o.type !== 'escort') return;
-            if (units[o.escortInfantryId] === u) addIf(units[o.toUnitId]);
+        // Сторона ИИ: escort-связки ИИ (enemyAIEscortFor — имя лидера).
+        (enemyUnits || []).slice().forEach(u => {
+            if (!u) return;
+            eUnits.forEach(v => {
+                if (!v || v === u) return;
+                if (v.enemyAIEscortFor && u.name && v.enemyAIEscortFor === u.name) { if (addIf(v, enemyUnits)) expanded = true; }
+                if (u.enemyAIEscortFor && v.name && u.enemyAIEscortFor === v.name) { if (addIf(v, enemyUnits)) expanded = true; }
+            });
         });
-    });
+    }
 }
 var actionUndoStack = [];
 function pushUndoAction(entry) {

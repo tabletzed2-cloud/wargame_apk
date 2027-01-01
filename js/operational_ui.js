@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.317 — offline enemy visibility follows detection rules.
+// ⚡ BUILD-МАРКЕР: v13.318 — offline enemy visibility follows detection rules.
 (function () {
   'use strict';
 
@@ -2350,7 +2350,7 @@
       if (!order || ['cancelled', 'completed'].includes(order.status)) return;
       const effectiveType = order.type === 'company_order' ? order.orderType : order.type;
       if (!effectiveType || ['escort', 'series', 'artillery_strike', 'company_order'].includes(effectiveType)) return;
-      if (effectiveType === 'attack') return; // ⚡ v13.312 (п.9): атаку ведёт сам сопровождаемый отряд
+      // ⚡ v13.318 (п.3): «атаку» тоже повторяем — тройка идёт и бьётся вместе
       const recipients = order.type === 'company_order'
         ? (Array.isArray(order.subUnitIdsAll) ? order.subUnitIdsAll : order.subUnitIds || [])
         : [order.toUnitId];
