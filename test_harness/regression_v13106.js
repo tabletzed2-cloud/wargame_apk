@@ -16,7 +16,7 @@ function grabFn(name) {
 }
 function grabConst(name) { const m = new RegExp('^const ' + name + ' = [^\\n]*;', 'm').exec(src); return m[0] + '\n'; }
 const names = ['opHexHasTrenches','opTrenchReducedDamage','normalizeShellMinutes','shellTurnsForMinutes','buildOpAreaFireMark',
-  'beginOpShellCapture','recordOpShellVictim','endOpShellCapture','resolveOperationalAreaFire','scheduleExtraOpShellSalvos','planEnemyArtilleryFire','isMediumArtillery'];
+  'beginOpShellCapture','recordOpShellVictim','endOpShellCapture','resolveOperationalAreaFire','scheduleExtraOpShellSalvos','noteAIArtilleryDecision','planEnemyArtilleryFire','isMediumArtillery']; // ⚡ v13.319: журнал решений артиллерии
 let code = ['OP_SHELL_TURN_MINUTES','OP_SHELL_DURATION_OPTIONS','OP_TRENCH_DAMAGE_DIVISOR'].map(grabConst).join('');
 code += 'let opShellCapture = null;\n' + names.map(grabFn).join('\n');
 const logs = [];

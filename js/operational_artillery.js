@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.318
+// ⚡ BUILD-МАРКЕР: v13.319
 // Оперативная артиллерия ИИ: смена позиции после залпа и планирование
 // навесного огня по гексам (видимые цели, память об огне, реестр
 // контактов). Вынесено из index.html (п.1 обзора: монолит): правила залпа,
@@ -82,6 +82,21 @@ function operationalAIRepositionEnemyArtillery(art, targets, grid) {
     return false;
 }
 
+// ⚡ v13.319 (п.9): журнал решений ИИ-артиллерии — почему батарея стреляла
+//    или молчала (диагностика «миномёты не обстреливали»). Хранится в
+//    campaign.aiArtilleryDecisions (кольцо на 200), читается автоплейтестом.
+function noteAIArtilleryDecision(campaign, art, outcome, extra) {
+    try {
+        if (!campaign || !art) return;
+        if (!Array.isArray(campaign.aiArtilleryDecisions)) campaign.aiArtilleryDecisions = [];
+        const rec = { turn: campaign.currentTurn || 1, unit: art.name || null, outcome };
+        if (extra) Object.assign(rec, extra);
+        campaign.aiArtilleryDecisions.push(rec);
+        if (campaign.aiArtilleryDecisions.length > 200) {
+            campaign.aiArtilleryDecisions.splice(0, campaign.aiArtilleryDecisions.length - 200);
+        }
+    } catch (e) {}
+}
 function planEnemyArtilleryFire() {
     const campaign = (typeof appData !== 'undefined' && appData && appData.campaign) ? appData.campaign : null;
     if (!campaign || campaign.online || !campaign.opMapGrid) return;
@@ -89,7 +104,18 @@ function planEnemyArtilleryFire() {
     const grid = campaign.opMapGrid;
     const ours = (campaign.opUnits || []).filter(u => u && !u.isDestroyed && !u.embarkedInBtr &&
         u.col != null && u.row != null && u.detected === true);
-    if (!ours.length) return;
+    // ⚡ v13.319 (п.9): раньше при нуле обнаруженных батарея молчала ВСЕГДА —
+    //    в т.ч. на «Сложной», где слепой огонь по ключевым гексам задуман.
+    //    Теперь ранний выход только ниже сложной; решения пишутся в журнал.
+    const aiLevel = (typeof operationalAIDifficultyLevel === 'function') ? operationalAIDifficultyLevel() : 1;
+    if (!ours.length && aiLevel < 2) {
+        (campaign.enemyOpUnits || []).forEach(art => {
+            if (art && typeof isMediumArtillery === 'function' && isMediumArtillery(art) && !art.isDestroyed) {
+                noteAIArtilleryDecision(campaign, art, 'no-detected-targets');
+            }
+        });
+        return;
+    }
     const doctrine = campaign.enemyAIDoctrine;
     const strategicHexes = [];
     const plan = doctrine && doctrine.plan || {};
@@ -116,7 +142,10 @@ function planEnemyArtilleryFire() {
     (campaign.enemyOpUnits || []).forEach(art => {
         if (!art || art.isDestroyed || art.isSurrendered || operationalUnitInTacticalBattle(art) || art.col == null || art.row == null) return;
         if (typeof isMediumArtillery !== 'function' || !isMediumArtillery(art)) return;
-        if (typeof operationalAIArtilleryHasAmmo === 'function' && !operationalAIArtilleryHasAmmo(art)) return;
+        if (typeof operationalAIArtilleryHasAmmo === 'function' && !operationalAIArtilleryHasAmmo(art)) {
+            noteAIArtilleryDecision(campaign, art, 'no-ammo');
+            return;
+        }
         const range = (typeof operationalHexFireRange === 'function') ? operationalHexFireRange(art) : 10;
         const candidates = Array.from(hexGroups.entries()).map(([key, group]) => {
             const [col, row] = key.split(',').map(Number);
@@ -128,7 +157,10 @@ function planEnemyArtilleryFire() {
             const clusterValue = Math.max(0, group.length - 1) * 4;
             const strategicValue = objectiveValue <= 1 ? 5 - objectiveValue * 2 : 0;
             const unitValue = group.reduce((sum, unit) => sum + (isArmoredUnit(unit) ? 2 : 1), 0);
-            const score = clusterValue + strategicValue + unitValue - distance * 0.2;
+            // ⚡ v13.319 (п.8): на «Сложной» — подготовка наступления: цели у
+            //    ключевых гексов получают бонус, батарея бьёт перед штурмом.
+            const prepBoost = (aiLevel === 2 && objectiveValue <= 1) ? 2 : 0;
+            const score = clusterValue + strategicValue + unitValue + prepBoost - distance * 0.2;
             return { key, col, row, group, distance, score };
         }).filter(Boolean);
         // ⚡ v13.318 (п.17, сложность «Сложная»): миномёты и САУ накрывают
@@ -175,13 +207,19 @@ function planEnemyArtilleryFire() {
             const cell = grid[entry.key] || (grid[entry.key] = { types: ['grass'], markers: [] });
             if (cell.areaFire || fireHexes.has(entry.key)) return null;
             return { key: entry.key, col: entry.col, row: entry.row, group: [], distance,
-                score: 3.2 + entry.score - distance * 0.2, remembered: true };
+                score: 3.2 + entry.score + (aiLevel === 2 ? 1.5 : 0) - distance * 0.2, remembered: true };
         }).filter(Boolean).sort((a, b) => b.score - a.score || a.distance - b.distance)[0] || null;
         // Объединяем два источника памяти: контакты штаба и память об огне.
         const rememberedTarget = [memoryTarget, fireMemoryTarget].filter(Boolean)
             .sort((a, b) => b.score - a.score || a.distance - b.distance)[0] || null;
         const chosen = (!candidates[0] || (rememberedTarget && rememberedTarget.score > bestVisible)) ? rememberedTarget : candidates[0];
-        if (!chosen) return;
+        if (!chosen) {
+            noteAIArtilleryDecision(campaign, art, 'no-target-in-range', { range });
+            return;
+        }
+        noteAIArtilleryDecision(campaign, art, chosen.blind ? 'blind-strategic' : (chosen.remembered ? 'remembered' : 'visible'), {
+            hex: chosen.key, score: Math.round(Number(chosen.score) * 10) / 10, distance: chosen.distance, targets: (chosen.group || []).length
+        });
         const cell = grid[chosen.key];
         fireHexes.add(chosen.key);
         if (typeof addOperationalArtilleryNoise === 'function') addOperationalArtilleryNoise(art, undefined, 'player');

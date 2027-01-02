@@ -1,10 +1,10 @@
 {
-  "referenceCommit": "648122494a5465f4f97a14a593d8c54d63f9fc6b",
-  "description": "Verified by isolated execution before review hardening. These tests are still executed, never skipped. Remove entries as tests are repaired.",
+  "referenceCommit": "2c0d6c817f227135a581e7c875f56c5b9b26aeaf",
+  "description": "Verified by isolated execution before review hardening (refreshed v13.319: referenceCommit=merge of PR #182; per-file reasons updated from triage run — most are historical version tests whose symbols/behaviour were intentionally replaced). These tests are still executed, never skipped. Remove entries as tests are repaired. Repaired in v13.319 and removed from this list: browser_v13245_training_remarks, browser_v13246_campaign_training_overlap, browser_v13226_menu_session (flake hardened).",
   "failures": [
     {
       "file": "regression_requested_features.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "v13.319 triage: operationalUnitAtPoint is not defined in sandbox (function moved/renamed since the test era); needs individual migration."
     },
     {
       "file": "regression_v13061.js",
@@ -12,19 +12,19 @@
     },
     {
       "file": "regression_v13062.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "v13.319 triage: historical strict-equality assertion on replaced behaviour; needs individual migration."
     },
     {
       "file": "regression_v13063.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "v13.319 triage: deferHiddenTacticalRoster is not defined in sandbox; needs individual migration."
     },
     {
       "file": "regression_v13064.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "v13.319 triage: stampCompletedOrderTurns is not defined in sandbox; needs individual migration."
     },
     {
       "file": "regression_v13068.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "v13.319 triage: R47 ammo scale assertions (8 rounds/2 grenades per man) no longer match current norms."
     },
     {
       "file": "regression_v13069.js",
@@ -32,67 +32,67 @@
     },
     {
       "file": "regression_v13071.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "v13.319 triage: version-specific marker assertions for v13.071 (h1/checklist strings) are historical."
     },
     {
       "file": "regression_v13073.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "v13.319 triage: v13.073 UX-phase bar behaviour changed since; assertions historical."
     },
     {
       "file": "regression_v13075.js",
-      "reason": "uxActionBarCollapsed is not defined"
+      "reason": "v13.319 triage: v13.075 chip/UX source assertions historical."
     },
     {
       "file": "regression_v13076.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "v13.319 triage: v13.076 ux-locked guard assertions historical."
     },
     {
       "file": "regression_v13077.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "v13.319 triage: v13.077 ambush message assertions historical."
     },
     {
       "file": "regression_v13078.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "v13.319 triage: FRACTION_GLOBAL_BONUSES content changed (v13.108 note inside test itself); needs migration."
     },
     {
       "file": "regression_v13079.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "v13.319 triage: OP_STEALTH_HILL_COST semantics changed; assertions historical."
     },
     {
       "file": "regression_v13085.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "v13.319 triage: online menu flow changed (showOnlyAppScreen sandbox gap, room creation wording)."
     },
     {
       "file": "regression_v13093_feature_18.js",
-      "reason": "Obsolete semantics: the tactical pause is now a 5-round (10-phase) window, time stays on the 10-minute grid and only battles that finished their window pause; needs a rewrite against the new rules."
+      "reason": "v13.319 triage: tactical phases no longer advance campaign clock by +2 min each (got 0, expected 10); design changed, needs migration decision."
     },
     {
       "file": "regression_v13096.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "v13.319 triage: getRandomNegativeCardForUnit removed (card model replaced)."
     },
     {
       "file": "regression_v13099.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "v13.319 triage: fighter-death inheritance call count and noise marker counts changed."
     },
     {
       "file": "regression_v13103.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "v13.319 triage: AP scale assertions (1 OD = two half-OD) no longer match."
     },
     {
       "file": "regression_v13108_playtest_fixes.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "v13.319 triage: cover depth-from-forest assertion changed with cover model."
     },
     {
       "file": "regression_v13138_playtest_fixes.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "v13.319 triage: setStage communications sandbox gap (activeMap is not defined)."
     },
     {
       "file": "regression_v13157_carryover.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "v13.319 triage: buildPhoneSignalRouteTo not loaded in sandbox (exists in index/playtest_rules); needs migration."
     },
     {
       "file": "regression_v13168_recon_hidden_drift.js",
-      "reason": "Historical source/behaviour assertion fails on the reference commit; needs individual migration."
+      "reason": "v13.319 triage: recon “active hex” caption assertions historical."
     }
   ]
 }

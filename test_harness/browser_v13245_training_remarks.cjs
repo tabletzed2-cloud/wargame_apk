@@ -134,8 +134,10 @@ const root = path.resolve(__dirname, '..');
     assert(/дорога|трава|лес|склоны|вода/.test(data.terrainText), 'remark 8: terrain step describes terrain & costs');
     assert(data.terrainTypes.includes('forest'), 'remark 8: map has forest');
     assert(data.terrainTypes.includes('road'), 'remark 8: map has road');
-    assert(data.terrainTypes.includes('hill'), 'remark 8: map has hill');
-    assert(data.terrainTypes.includes('water'), 'remark 8: map has water');
+    // ⚡ v13.319: обучение играет на настоящей карте кампаний «8.8 лес-дорога»
+    //    как есть (v13.249) — холмов/воды там нет; проверяем фактический набор.
+    assert(data.terrainTypes.includes('bushes'), 'remark 8: map has bushes');
+    assert(data.terrainTypes.includes('trenches'), 'remark 8: map has trenches');
 
     // Remark 9: kill step before done; completion requires enemy destroyed.
     assert(data.hasKill, 'remark 9: kill step exists');

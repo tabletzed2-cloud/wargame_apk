@@ -24,14 +24,29 @@ function extract(name) {
 }
 
 // ---------- LOS ----------
+// ⚡ v13.319: LOS вынесена в js/tactical_los.js — берём оттуда (фолбэк на HTML).
+const LOS_SRC = (() => {
+  const p = path.join(ROOT, 'js/tactical_los.js');
+  return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : html;
+})();
+function extractLos(name) {
+  const start = LOS_SRC.indexOf('function ' + name + '(');
+  assert.ok(start >= 0, 'found: ' + name);
+  let depth = 0;
+  for (let i = LOS_SRC.indexOf('{', start); i < LOS_SRC.length; i++) {
+    if (LOS_SRC[i] === '{') depth++;
+    else if (LOS_SRC[i] === '}') { depth--; if (!depth) return LOS_SRC.slice(start, i + 1); }
+  }
+  throw new Error('unbalanced ' + name);
+}
 function losCtx(grid) {
   const ctx = { appData: { map: { grid } }, console };
   vm.createContext(ctx);
   vm.runInContext([
-    extract('tacticalHexCube'), extract('tacticalCubeToOddR'), extract('tacticalHexLine'),
-    extract('tacticalCellHeight'),
+    extractLos('tacticalHexCube'), extractLos('tacticalCubeToOddR'), extractLos('tacticalHexLine'),
+    extractLos('tacticalCellHeight'),
     'const TACTICAL_SLOPE_SIGHT_DEPTH = 2;',
-    extract('tacticalHasLineOfSight')
+    extractLos('tacticalHasLineOfSight')
   ].join('\n'), ctx);
   return ctx;
 }

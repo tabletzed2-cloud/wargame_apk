@@ -41,7 +41,7 @@ const root = path.resolve(__dirname, '..');
     await page.evaluate(() => { campaignTrainingGuide.idx = 0; renderCampaignTrainingGuide(); });
     const guideOpenBefore = await page.evaluate(() => {
       const p = document.getElementById('campaignTrainingGuidePanel');
-      return { collapsed: p.classList.contains('is-collapsed'), height: p.offsetHeight };
+      return { collapsed: (p.classList.contains('is-collapsed') || p.classList.contains('is-collapsed-round')), height: p.offsetHeight };
     });
     assert.ok(!guideOpenBefore.collapsed, 'guide expanded before comm panel opens (remark 1)');
     await page.evaluate(() => {
@@ -54,9 +54,9 @@ const root = path.resolve(__dirname, '..');
     }, null, {timeout: 5000});
     const afterComm = await page.evaluate(() => {
       const p = document.getElementById('campaignTrainingGuidePanel');
-      const btn = document.querySelector('#campaignTrainingGuidePanel .training-guide-collapse');
+      const btn = document.querySelector('#campaignTrainingGuidePanel .training-guide-collapse') || document.querySelector('#campaignTrainingGuidePanel .training-guide-fab'); // ⚡ v13.319: свёрнутый гид — круглая кнопка (v13.250)
       return {
-        collapsed: p.classList.contains('is-collapsed'),
+        collapsed: (p.classList.contains('is-collapsed') || p.classList.contains('is-collapsed-round')),
         expandText: btn ? btn.getAttribute('title') : '',
         display: getComputedStyle(p).display,
       };
@@ -74,7 +74,7 @@ const root = path.resolve(__dirname, '..');
       const ok = openInitialCardDistributionStage(true);
       const after = {
         ok: ok,
-        collapsed: p.classList.contains('is-collapsed'),
+        collapsed: (p.classList.contains('is-collapsed') || p.classList.contains('is-collapsed-round')),
         overlayVisible: (() => {
           const o = document.getElementById('initialCardStageOverlay');
           return o ? getComputedStyle(o).display !== 'none' : false;
@@ -131,7 +131,7 @@ const root = path.resolve(__dirname, '..');
     }, null, {timeout: 5000});
     const clickYield = await page.evaluate(() => {
       const p = document.getElementById('campaignTrainingGuidePanel');
-      return { collapsed: p.classList.contains('is-collapsed') };
+      return { collapsed: (p.classList.contains('is-collapsed') || p.classList.contains('is-collapsed-round')) };
     });
     assert.ok(clickYield.collapsed, 'clicking a unit on orders stage collapses the guide (remark 4)');
     // Открываем меню приказов кнопкой «Приказ» (рядом с выбранным юнитом):
@@ -143,10 +143,10 @@ const root = path.resolve(__dirname, '..');
       const popupOpen = popup && !popup.hidden;
       const bar = document.getElementById('opQuickActions');
       const orderBtn = bar ? bar.querySelector('[data-quick-action="order"]') : null;
-      if (!orderBtn) return { popupOpen, popupAfter: false, collapsed: p.classList.contains('is-collapsed'), orderBtn: false };
+      if (!orderBtn) return { popupOpen, popupAfter: false, collapsed: (p.classList.contains('is-collapsed') || p.classList.contains('is-collapsed-round')), orderBtn: false };
       orderBtn.click();
       const popupAfter = popup ? popup.hidden : true;
-      return { popupOpen, popupAfter, collapsed: p.classList.contains('is-collapsed'), orderBtn: true };
+      return { popupOpen, popupAfter, collapsed: (p.classList.contains('is-collapsed') || p.classList.contains('is-collapsed-round')), orderBtn: true };
     });
     assert.ok(ordersYield.orderBtn, 'order button is available next to the selected unit (remark 7)');
     assert.ok(ordersYield.collapsed, 'guide auto-collapsed when orders menu opened (remark 7)');

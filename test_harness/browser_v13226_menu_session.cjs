@@ -121,10 +121,22 @@ const root = path.resolve(__dirname, '..');
           canvas.dispatchEvent(ev('pointermove', b)); canvas.dispatchEvent(ev('pointerup', b));
         };
         const hexAtOk = tacticalCanvasHexAt(at('2,2').x, at('2,2').y, canvas) === '2,2';
+        // ⚡ v13.319: вместо фиксированных sleep ждём фактического переноса
+        //    (под нагрузкой drag успевал не всегда за 400 мс — флейк smoke).
+        const untilMoved = (squadArr, idx, want) => new Promise(resolve => {
+          const t0 = Date.now();
+          const tick = () => {
+            const cur = squadArr && squadArr[idx] && squadArr[idx].hexPos;
+            if (cur && cur[0] === want[0] && cur[1] === want[1]) return resolve(true);
+            if (Date.now() - t0 > 5000) return resolve(false);
+            setTimeout(tick, 50);
+          };
+          tick();
+        });
         drag('2,2', '5,4');
-        await new Promise(r => setTimeout(r, 400));
+        await untilMoved(appData.squads, 0, [5, 4]);
         drag('8,8', '9,7');
-        await new Promise(r => setTimeout(r, 400));
+        await untilMoved(appData.map.enemySquads, 0, [9, 7]);
         const g = appData.map.grid;
         return {hexAtOk, own: appData.squads[0].hexPos, ownOld: g['2,2'].squadIds.includes(0), ownNew: g['5,4'].squadIds.includes(0),
           foe: appData.map.enemySquads[0].hexPos, foeOld: g['8,8'].enemySquadIds.includes(0), foeNew: g['9,7'].enemySquadIds.includes(0)};

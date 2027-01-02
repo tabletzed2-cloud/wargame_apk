@@ -33,7 +33,9 @@ ok('main menu: Continue + new Battle/Campaign + Online, the rest under «Ещё�
   // ⚡ v13.263: в главном меню появилась «📚 Библиотека» (вооружение, техника,
   //    награды по фракциям) — инвентарь кнопок обновлён.
   // ⚡ v13.310: иконки кнопок — единый SVG-набор (.menu-glyph > svg), текста глифов больше нет.
-  assert.deepEqual(topButtons, ['Продолжить', 'Бой', 'Обучение', 'Библиотека', 'Кампания', 'Играть онлайн']);
+  // ⚡ v13.319: с v13.316 в топ-меню вторая кнопка — «🌐 Продолжить онлайн-игру»
+  //    (тест падал детерминированно, а не «флейком»: список не обновили).
+  assert.deepEqual(topButtons, ['Продолжить', '🌐Продолжить онлайн-игру', 'Бой', 'Обучение', 'Библиотека', 'Кампания', 'Играть онлайн']);
   assert.match(topLevel, /<span class="menu-glyph"[^>]*><svg[\s\S]*?<\/svg><\/span><span>Бой<\/span>/, 'иконка «Боя» — SVG в едином наборе');
   assert.match(topLevel, /id="btnContinueMenu"[^>]*onclick="continueLastSession\(\)"/);
   assert.match(topLevel, /onclick="newStandaloneBattleFromMenu\(\)"/);

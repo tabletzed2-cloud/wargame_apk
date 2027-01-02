@@ -1,4 +1,4 @@
-// ⚡ BUILD-МАРКЕР: v13.318
+// ⚡ BUILD-МАРКЕР: v13.319
 /* Single-player campaign AI. This script intentionally does nothing in online games. */
 function isOfflineCampaignAIEnabled() {
     const campaign = (typeof appData !== 'undefined' && appData) ? appData.campaign : null;
@@ -882,9 +882,11 @@ function operationalAIPlanAssignments(targets) {
         //    вскрывать оборону к целям сценария, а броня без задачи не сидит —
         //    выдвигается общим наступлением к ближайшей цели (подступы —
         //    кольцом standoff, как обычно).
-        if (!best && operationalAIDifficultyLevel() === 2) {
+        // ⚡ v13.319 (п.8): роли разнесены по сложности — разведка боем уже
+        //    на «Средней» (level>=1), броня без задачи — только на «Сложной».
+        if (!best && operationalAIDifficultyLevel() >= 1) {
             const isArmorUnit = (typeof isArmoredUnit === 'function' && isArmoredUnit(unit));
-            if (unitRole === 'recon' || isArmorUnit) {
+            if (unitRole === 'recon' || (isArmorUnit && operationalAIDifficultyLevel() === 2)) {
                 const objs = (targets.objectives || []).filter(o => o && Number.isFinite(Number(o.col)) && Number.isFinite(Number(o.row)));
                 if (objs.length) {
                     let nearest = objs[0], nd = Infinity;

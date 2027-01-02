@@ -58,7 +58,7 @@ test('снайперские звенья OIP BeVe получают бинокл
   assert(mapActions.includes("squad.faction === 'BeVe' && /снайперское звено OIP/i.test"), 'BeVe sniper squad has access');
   assert(mapActions.includes('reconRevealedHexes.push({ key: String(key)'), 'selected hex is persisted as recon reveal');
   assert(HTML.includes('appData.map.reconRevealedHexes || []') && HTML.includes("rgba(241,196,15,.20)"), 'revealed hex is visible and highlighted outside normal vision');
-  assert(mapActions.includes('tacticalSmokeBlocksSight(observerPos.key, key, appData.map)') && HTML.includes('window.tacticalHasLineOfSight'), 'smoke, forest and height block the binocular line');
+  assert(mapActions.includes('tacticalSmokeBlocksSight(observerPos.key, key, appData.map)') && (HTML.includes('window.tacticalHasLineOfSight') || fs.readFileSync(path.join(ROOT, 'js/tactical_los.js'), 'utf8').includes('window.tacticalHasLineOfSight')), 'smoke, forest and height block the binocular line');
 });
 
 test('маскировка доступна только в первом раунде до движения/стрельбы на подходящей местности', () => {
